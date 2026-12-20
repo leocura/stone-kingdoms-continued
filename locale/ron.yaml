@@ -1,0 +1,466 @@
+mission1:
+  name: Cherestea și piatră
+  desc: |
+    În această misiune, trebuie să concentrezi pe colectarea resurselor pentru a dezvolta infrastructura regatului tău.
+    Scopul tău este să colectezi 50 de unități de lemn și 20 de unități de piatră în următoarele 5 ani.\n
+    Pentru a realiza acest lucru, va trebui să creați o rețea de colibe și cariere de tăietori de lemne pentru a extrage aceste resurse din mediul înconjurător.
+    Acest lucru poate implica construirea de depozite pentru a stoca resursele.
+mission2:
+  name: Cursa înarmărilor
+  desc: |
+    În această misiune, va trebui să te concentrezi pe dezvoltarea unei armate puternice pentru a-ți apăra regatul de potențiale amenințări.
+    Obiectivul tău este să produci 40 de unități de arcuri, sulițe, macete și armuri în următorii 20 de ani.\n
+    Pentru a realiza acest lucru, va trebui să înființați o industrie metalurgică robustă pentru a confecționa arme și armuri de înaltă calitate.
+    Acest lucru poate implica construirea de fierării, ateliere și mine, precum și recrutarea de meșteri calificați.\n
+    Reține că succesul în această misiune va depinde de abilitatea ta de a-ți echilibra resursele și de a-ți stabili prioritățile obiectivelor.
+    Va trebui să-ți gestionezi cu atenție finanțele și să iei decizii strategice pentru a asigura siguranța și securitatea regatului tău. Mult noroc!
+mission3:
+  name: Festin sau foamete
+  desc: |
+    În această misiune, va trebui să te concentrezi pe producția de hrană pentru a-ți susţine populaţia în creştere. Scopul este de a produce 250 de unități de pâine,
+    100 de unități de carne,
+    200 unități de brânză şi 250 unități de mere în următorii 20 de ani.\n
+    Pentru a realiza acest lucru, va trebui să dezvolți un sistem agricol solid pentru creşterea culturilor şi creşterea animalelor. Acest lucru va necesita construirea de ferme, mori și pășuni, precum și recrutarea de lucrători calificați.\n
+    Pe lângă producția de hrană, va trebui să luați în considerare și stocarea și distribuirea acestor resurse. Acest lucru poate implica construirea de hambare şi piețe pentru a-ți stoca şi vinde produsele.\n
+    Reține că succesul tău în această misiune va depinde de capacitatea ta de a echilibra resursele și de a prioritiza obiectivele. Va trebui să îți gestionezi cu atenție finanțele și să iei decizii strategice pentru a asigura prosperitatea regatului tău. Mult noroc!
+mission4:
+  name: Fortuna Regatului
+  desc: |
+    În această misiune, obiectivul tău este să acumulezi o cantitate considerabila de avere prin cumpărarea a 5000 de unități de aur.
+    Spre deosebire de misiunile anterioare, nu există o limită de timp pentru acest obiectiv, astfel încât să aveți libertatea de a te urmări obiectivele în ritmul propriu.\n
+    Pentru a realiza acest lucru, va trebui să dezvolți o economie puternică prin construirea și gestionarea atelierelor, investiții în comerț și comerț și luarea de decizii financiare strategice.\n
+    Rețineți că succesul dumneavoastră în această misiune va depinde de capacitatea ta de a face investiții înțelepte și de a-ți gestiona finanțele cu atenție.
+    Va trebui să soliciți resursele și să îți asumi riscuri calculate pentru a asigura prosperitatea regatului tău. Mult noroc!
+mission5:
+  name: Încredere în arhitectură
+  desc: |
+    În această misiune, va trebui să te concentrezi pe construirea unei mari catedrale care va servi drept centru al vieții religioase și culturale a regatului tău.
+    Obiectivul tău este să construiești catedrala în următorii 10 ani.\n
+    Rețineți că succesul în această misiune va depinde de capacitatea ta de a gestiona un proiect de construcție complex și de a echilibra eficient resursele.
+    Va trebui să luați decizii strategice și să îți gestionați timpul cu atenție pentru a asigura că catedrala este finalizată la timp. Mult succes!
+groups:
+  castle:
+    name: Castel
+    description: Ziduri, turnuri, porți și orice altceva pentru a apăra Bastionul Tău.
+  industry:
+    name: Industrie
+    description: Construiește industrii puternice pentru a-ți învinge inamicii... sau pentru a-ți umple buzunarele.
+  apple:
+    name: Ferme
+    description: Produ produse agricole de bază.
+  house:
+    name: Civil
+    description: Case și facilități pentru cetățeni.
+  shield:
+    name: Armată
+    description: Ridică armate puternice și construiește arme de asediu terifiante pentru a zdrobi inamicii.
+  sickle:
+    name: Producție de hrană
+    description: Transformarea produselor agricole de bază în bunuri de înaltă calitate.
+  destroy:
+    name: Distruge
+    description: Intră în modul demolare. Apasă pe o clădire pentru a distruge.
+    exitTooltip: Ieși din modul demolare
+  houses:
+    name: Case
+    description: Case pentru a crește limita de populație.
+  goodThings:
+    name: Lucruri bune
+    description: Grădini, statui și divertisment pentru a-ți crește popularitatea.
+buildings:
+  hunterHut:
+    name: Colibă a vânătorului
+    description: Vână căprioară în mediu pentru carne.
+  granary:
+    name: Hambar
+    description: Hambarul este locul unde păstrezi rezervele de mâncare ale regatului tău.
+  orchard:
+    name: Livadă
+    description: Produce mere.
+  wheatFarm:
+    name: Fermă de grâu
+    description: Produce grâu care poate fi prelucrat în făină.
+  dairyFarm:
+    name: Fermă de lapte
+    description: Produce brânză.
+  hopsFarm:
+    name: Fermă de hamei
+    description: Produce hamei care poate fi procesat în bere.
+  castle:
+    name: Sala saxonă
+    description: Sala ta saxonă este centrul castelului tău.
+  stockpile:
+    name: Stoc
+    description: |
+      Crește capacitatea de resurse.\nTrebuie plasat lângă un stoc.
+  woodenKeep:
+    name: Turn de lemn
+    description: Îmbunătățește-ți sala saxonă la turn de lemn
+  keep:
+    name: Turn de piatră
+    description: Îmbunătățește-ți turnul de lemn la turn de piatră
+  fortress:
+    name: Cetate
+    description: Îmbunătățește-ți turnul de piatră la cetate
+  stronghold:
+    name: Bastion
+    description: Îmbunătățește-ți cetatea la bastion (nu suportat pentru acum)
+  barracks:
+    name: Cazărmi
+    description: O clădire care îți permite să recrutezi unități.
+  stoneBarracks:
+    name: Cazări de piatră
+    description: O clădire care îți permite să recrutezi unități.
+  engineersGuild:
+    name: Breasla inginerilor
+    description: O clădire care îți permite să recrutezi unități de asediu.
+  tunnelersGuild:
+    name: Breasla tuneliștilor
+    description: O clădire care îți permite să recrutezi tuneliști.
+  chapel:
+    name: Capelă
+    description: Crește-ți popularitatea cu religia.
+  church:
+    name: Biserică
+    description: Crește-ți popularitatea cu religia.
+  cathedral:
+    name: Catedrală
+    description: Crește-ți popularitatea cu religia și antrenează călugări de război.
+  apothecary:
+    name: Farmacie
+    description: În prezent nu funcționează.
+  woodcutter:
+    name: Colibă a tăietorului
+    description: Taie copaci din apropiere pentru a produce lemn.
+  ironMine:
+    name: Mină
+    description: Produce lingouri de fier din minereu de fier.
+  market:
+    name: Piață
+    description: Îți permite să tranzacționezi bunurile.
+  ox:
+    name: Ox muncitor
+    description: Transportă piatra din carieră în depozit.
+  quarry:
+    name: Carieră
+    description: Produce blocuri de piatră din resursa terestră.
+  armoury:
+    name: Armură
+    description: Armele și armura sunt depozitate aici, care sunt folosite de trupele din cazarmă după recrutare.
+  fletcher:
+    name: Atelier al arcașului
+    description: Produce arcuri și arbalete din lemn.
+  poleturner:
+    name: Atelier al turnătorului
+    description: Produce sulițe și țevi din lemn.
+  blacksmith:
+    name: Atelier a fierarului
+    description: Produce săbii și macarale din fier.
+  armorer:
+    name: Armurier
+    description: Face armură din fier.
+  windmill:
+    name: Moară de vânt
+    description: Prelucrează grâu în făină.
+  bakery:
+    name: Brutărie
+    description: Procesează făina în pâine.
+  brewery:
+    name: Berărie
+    description: Procesează hameiul în bere.
+  inn:
+    name: Han
+    description: Distribuie berea.
+  pitchRig:
+    name: Platformă de mlăștină
+    description: O platformă mică pentru a aduna teren de pe mlaștină.
+  perimeterTower:
+    name: Turn perimetral
+    description: Un turn perimetral, bun pentru observare.
+  defenseTower:
+    name: Turn de apărare
+    description: Un turn făcut pentru apărare.
+  squareTower:
+    name: Turn pătrat
+    description: Esențial pentru castelul tău, poți plasa mașini de război în vârf.
+  roundTower:
+    name: Turn rotund
+    description: Cel mai puternic turn, poți plasa mașini de război în vârf.
+  stoneGateSouth:
+    name: Poartă de piatră (sud)
+    description: O poartă de piatră care poate permite unităților prietenoase să treacă prin ea.
+  stoneGateEast:
+    name: Poartă de piatră (est)
+    description: O poartă de piatră care poate permite unităților prietenoase să treacă prin ea.
+  stoneGateEastBig:
+    name: Poartă de piatră mare (est)
+    description: O poartă de piatră puternică care poate permite unităților prietenoase să treacă prin ea.
+  stoneGateSouthBig:
+    name: Poartă de piatră mare (sud)
+    description: O poartă de piatră puternică care poate permite unităților prietenoase să treacă prin ea.
+  walkableWoodenWall:
+    name: Zid de lemn pasibil
+    description: Un zid defensiv așa făcut ca acesta să fie plimbabil în vârf.
+  woodenTower:
+    name: Turn de lemn
+    description: Un turn de lemn căruia îi lipsesc câteva scări aparent.
+  woodenGateEast:
+    name: Poartă de lemn (est)
+    description: O poartă de lemn care poate permite unităților prietenoase să treacă prin ea.
+  woodenGateSouth:
+    name: Poartă de lemn (sud)
+    description: O poartă de lemn care poate permite unităților prietenoase să treacă prin ea.
+  woodenGateEastBig:
+    name: Poarta de lemn mare (est)
+    description: O poartă de lemn care poate permite unităților prietenoase să treacă prin ea.
+  woodenGateSouthBig:
+    name: Poartă de lemn mare (sud)
+    description: O poartă de lemn care poate permite unităților prietenoase să treacă prin ea.
+  woodenPermimeterTower:
+    name: Turn perimetral de lemn
+    description: Un turn din lemn căruia îi lipsesc câteva scări aparent.
+  woodenDefenseTower:
+    name: Turn de apărare din lemn
+    description: Un turn din lemn căruia îi lipsesc câteva scări aparent.
+  woodenWall:
+    name: Zid de lemn
+    description: Un zid defensiv făcut din trunchiuri ascuțite.
+  hovel:
+    name: Casă
+    description: O colibă mică - oferă adăpost pentru 4 persoane.
+  flat:
+    name: Apartament
+    description: Un mic plat costum - oferă un adăpost pentru 8 persoane.
+  residence:
+    name: Reședință
+    description: O casă drăguță și elegantă - oferă adăpost pentru 12 persoane.
+  bigResidence:
+    name: Reședință mare
+    description: O reședință mare - oferă adăpost pentru 16 persoane.
+  maypole:
+    name: Arminden
+    description: Un stâlp înalt de lemn, în jurul căruia are loc adesea un dans de arminden. Dezactivat temporar.
+  smallPond:
+    name: Iaz mic
+    description: Un iaz mic.
+  largePond:
+    name: Iaz mare
+    description: Un iaz mare.
+  smallGarden:
+    name: Grădină mică
+    description: O grădină mică.
+  mediumGarden:
+    name: Grădină medie
+    description: O grădină medie.
+  largeGarden:
+    name: Grădină mare
+    description: O grădină mare.
+  stable:
+    name: Grajd
+    descriptin: Produce cai.
+freebuild:
+  fernhaven:
+    name: Fernhaven
+    description: Construiește un nou castel pe ruinele unui oraș antic.
+  grasslands:
+    name: Pajiști
+    description: |
+      Pajiști goale. Folosit pentru testare din cauza timpilor rapizi de încărcare.
+rations:
+  no:
+    name: Fără rații
+    description: |
+      Fără rații pentru fiecare lucrător.\n Scade fericirea lor cu 8.
+  half:
+    name: Jumătate de rații
+    description: |
+      0.5x rații pentru fiecare lucrător.\n Scade fericirea lor cu 4.
+  full:
+    name: Rații complete
+    description: |
+      Rații normale pentru fiecare lucrător.
+  extra:
+    name: Rații suplimentare
+    description: |
+      1.5x rații pentru fiecare lucrător.\n Își crește fericirea cu 4.
+  double:
+    name: Rații duble
+    description: |
+      2x rații pentru fiecare lucrător.\n Își crește fericirea cu 8.
+houses:
+  upgradeButton: ÎMBUNĂTĂȚEȘTE
+  description: Oferă adăpost pentru %s persoane.
+taxes:
+  no: Fără taxe
+  auto: Taxe automate
+  generousBribe: Mită generoasă
+  largeBribe: Mită uriașă
+  smallBribe: Mită mică
+  low: Taxe mici
+  avg: Taxe medii
+  high: Taxe mari
+  mean: Taxe răutăcioase
+  extra: Taxe exagerate
+  downrightCruel: Taxe teribil de umilitoare și crude
+popularityText:
+  total: Total
+  rations: Rații
+  taxes: Taxe
+  fearFactor: Factorul de teamă
+  crowding: Aglomerație
+  religion: Religie
+  aleCoverage: Acoperirea berii
+  blessingCoverage: Ponderea clădirilor binecuvântate
+  enclosedKeep: Donjon închis
+  openKeep: Donjon deschis
+  popularity: Popularitate
+  inTheComingMonth: "În luna următoare"
+  typesOfFoodConsumed: "%d tipuri de hrană consumate"
+  foodInGranary: "%d mâncare în hambar"
+  aleInInn: "%d ulcioare în han"
+  nextAleBonus: "Mai mult bonus la acoperirea %d%%"
+  maximumAleBonus: "Bonusul maxim atins"
+  nextBlessingBonus: "Mai mult bonus la acoperirea %d%%"
+  maximumBlessingBonus: "Bonusul maxim atins"
+settings:
+  categories:
+    sound:
+      button: Sunet
+      title: NIVELURI DE SUNET
+      description: Aici poți schimba nivelul de sunet al efectelor de sunet sau al vorbirii după cum dorești.
+      items:
+        masterVolume: Volum principal
+        musicVolume: Muzică
+        soundVolume: Sunet
+        speechVolume: Vorbire
+    graphics:
+      button: Grafică
+      title: SETĂRI GRAFICE
+      description: |
+        Modifică calitatea redării, dimensiunea chunk-ului și comută animațiile pentru a echilibra performanța.\n
+      items:
+        fullScreen: Ecran complet
+        borderless: Fără margini
+        vsync: VSync
+        resolution: Rezoluție
+        display: Afișare
+        apply: Aplică
+    hotkeys:
+      button: Taste rapide
+      title: TASTE RAPIDE ȘI SCURTĂTURI
+      description: |
+        Editează sau adaugă noi taste rapide și scurtături.\n
+    video:
+      button: Video
+      title: SETĂRI VIDEO
+      description: |
+        Schimbă setările ecranului complet, rezoluția ferestrei și comutarea VSync.\n
+    interface:
+      button: Interfață
+      title: SETĂRI DE INTERFAȚĂ
+      description: |
+        Comută elementele interfeței și modifică scara lor.\n
+      items:
+        language: Limbă
+  apply: Aplică
+recruitment:
+  archer: Arcaș
+  spearman: Spătar
+  maceman: Soldat cu buzduganul
+  crossbowman: Arbaletrier
+  pikeman: Lăncier
+  swordsman: Spadasin
+  knight: Cavaler
+  availablePeasants: Țărani disponibili
+objects:
+  hoverText:
+    barracks: Dă clic pentru a recruta unități
+    engineersGuild: Dă clic pentru a recruta unități de asediu
+    fortress: Dă clic pentru a gestiona taxele
+    granary: Dă clic pentru a gestiona rațiile de hrană
+    keep: Dă clic pentru a gestiona taxele
+    market: Dă clic pentru a tranzacționa resurse
+    saxonHall: Dă clic pentru a gestiona taxele
+    stockpile: Dă clic pentru a gestiona resursele
+    stoneBarracks: Dă clic pentru a recruta unități
+    tunnelersGuild: Dă clic pentru a recruta tuneliști
+tips:
+  upgradeKeep: Trebuie să îți îmbunătățești donjonul pentru a construi aceasta
+  notAvailableInMission: Nu este disponibil în această misiune
+  buildMarket: Construiește o piață pentru a tranzacționa!
+  cantTrade: Nu poți tranzacționa aceasta!
+  notImplemented: Nu este încă implementat.
+  increaseTradeQuantity: Crește cantitatea de produse pe care dorești să le tranzacționezi cu 5
+  decreaseTradeQuantity: Scade cantitatea de produse pe care dorești să le tranzacționezi cu 5
+  actionBar:
+    woodenStructures:
+      title: Structuri din lemn
+      description: Turnuri, porți și ziduri.
+    stoneStructures:
+      title: Structuri din piatră
+      description: Turnuri, porți și ziduri mai puternice.
+  warning:
+    obstacle: Există un obstacol pe drum!
+    tooCloseToKeep: Prea aproape de donjon!
+    cliffs: Nu se poate construi pe stânci!
+    water: Nu se poate construi peste apă!
+    unevenTerrain: Nu se poate construi pe un teren prea neuniform!
+    notEnoughResources: Nu ai suficiente resurse!
+    outOfBounds: Nu se poate construi în afara limitelor hărții!
+    adjacentStockpile: Trebuie să fie plasat lângă un stoc!
+    adjacentGranary: Trebuie să fie plasat lângă un hambar!
+    adjacentArmoury: Trebuie să fie plasat lângă o armură!
+    onTopOfStone: Trebuie să fie plasat peste piatră!
+    onTopOfIron: Trebuie să fie plasat peste minereului de fier!
+    unitsInTheWay: Există unități pe drum!
+    structuresInTheWay: Există structuri pe drum!
+    needArmoury: Ai nevoie de o armură pentru a construi aceasta!
+    closeToQuarry: Trebuie să fie plasat aproape de o carieră existentă!
+    keepCloseToEdgeOfMap: Prea aproape de marginea hărții!
+ui:
+  global:
+    start: Începe
+  mainMenu:
+    freebuild: Mod liber
+    campaign: Campanie
+    load: Încărcare
+    save: Salvare
+    resume: Reluare
+    options: Opțiuni
+    exit: Ieși
+  campaign:
+    economicMissions: Misiuni economice
+  load:
+    title: Încarcă jocul
+    saveName: Salvează numele
+    map: Hartă
+    dateSaved: Date salvate
+    version: Versiune
+    states:
+      loadingTextures: Se încarcă texturile...
+      initializingTerrain: Se inițializează terenul...
+      updatingTerrain: Se actualizează terenul...
+      updatingObjects: Se actualizează obiectele...
+      renderingTerrain: Redarea terenului...
+gold: aur
+wood: lemn
+stone: piatră
+wheat: grâu
+iron: fier
+flour: făină
+hop: hamei
+tar: mlăștină
+ale: bere
+months:
+  jan: ian
+  feb: feb
+  mar: mar
+  apr: apr
+  may: mai
+  jun: iun
+  jul: iul
+  aug: aug
+  sep: sep
+  oct: oct
+  nov: noi
+  dec: dec

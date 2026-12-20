@@ -1,0 +1,466 @@
+mission1:
+  name: Timber and Stone
+  desc: |
+    In this mission, you will need to focus on gathering resources to develop your kingdom's infrastructure.
+    Your objective is to collect 50 units of wood and 20 units of stone within the next 5 years.\n
+    To achieve this, you will need to establish a network of woodcutter's huts and quarries to extract these resources from the surrounding environment.
+    This may involve the construction of stockpiles to store your resources.
+mission2:
+  name: Arms Race
+  desc: |
+    In this mission, you will need to focus on developing a strong military to defend your kingdom against potential threats.
+    Your objective is to produce 40 units each of bows, spears, maces, and armor within the next 20 years.\n
+    To achieve this, you will need to establish a robust metalworking industry to craft high-quality weapons and armor.
+    This may involve the construction of blacksmiths, workshops, and mines, as well as the recruitment of skilled craftsmen.\n
+    Keep in mind that your success in this mission will depend on your ability to balance your resources and prioritize your goals.
+    You will need to carefully manage your finances and make strategic decisions to ensure the safety and security of your kingdom. Good luck!
+mission3:
+  name: Feast or famine
+  desc: |
+    In this mission, you will need to focus on food production to sustain your growing population. Your goal is to produce 250 units of bread,
+    100 units of meat,
+    200 units of cheese, and 250 units of apples within the next 20 years.\n
+    To achieve this, you will need to develop a robust agriculture system to grow crops and raise livestock. This will require the construction of farms, mills, and pastures, as well as the recruitment of skilled laborers.\n
+    In addition to food production, you will also need to consider the storage and distribution of these resources. This may involve building granaries and markets to store and sell your products.\n
+    Keep in mind that your success in this mission will depend on your ability to balance your resources and prioritize your goals. You will need to carefully manage your finances and make strategic decisions to ensure the prosperity of your kingdom. Good luck!
+mission4:
+  name: The Kingdom's Fortune
+  desc: |
+    In this mission, your goal is to accumulate a substantial amount of wealth by acquiring 5000 units of gold.
+    Unlike previous missions, there is no time limit on this objective, so you will have the freedom to pursue your goals at your own pace.\n
+    To achieve this, you will need to develop a strong economy by building and managing workshops, investing in trade and commerce, and making strategic financial decisions.\n
+    Keep in mind that your success in this mission will depend on your ability to make wise investments and manage your finances carefully.
+    You will need to balance your resources and take calculated risks to ensure the prosperity of your kingdom. Good luck!
+mission5:
+  name: Faith in Architecture
+  desc: |
+    In this mission, you will need to focus on constructing a grand cathedral to serve as the centerpiece of your kingdom's religious and cultural life.
+    Your objective is to build a cathedral within the next 10 years.\n
+    Keep in mind that your success in this mission will depend on your ability to manage a complex construction project and balance your resources effectively.
+    You will need to make strategic decisions and manage your time carefully to ensure the completion of your cathedral within the allotted timeframe. Good luck!
+groups:
+  castle:
+    name: Hrad
+    description: Walls, Towers, Gates and everything else you need to defend your Stronghold.
+  industry:
+    name: Průmysl
+    description: Build mighty Industries to defeat your enemies ... or fill your pockets.
+  apple:
+    name: Statky
+    description: Produce basic agricultural products.
+  house:
+    name: Civilian
+    description: Houses and amenities for your citizens.
+  shield:
+    name: Vojsko
+    description: Vybudujte mocné armády a postavte děsivé obléhací stroje, pomocí nichž rozdrtíte své nepřátele.
+  sickle:
+    name: Food Production
+    description: Turn basic farm products into high quality goods.
+  destroy:
+    name: Demolish
+    description: Enter demolish mode. Click on a building to destroy.
+    exitTooltip: Exit Demolish Mode
+  houses:
+    name: Houses
+    description: Houses to increase your population limit.
+  goodThings:
+    name: Good things
+    description: Gardens, statues and entertainment to increase your popularity.
+buildings:
+  hunterHut:
+    name: Lovecká chata
+    description: Hunts deer in the environment for meat.
+  granary:
+    name: Sýpka
+    description: The granary is where you store your kingdom's food reserves.
+  orchard:
+    name: Ovocný sad
+    description: Produces apples.
+  wheatFarm:
+    name: Wheat Farm
+    description: Produces wheat which can be processed into flour.
+  dairyFarm:
+    name: Mléčná farma
+    description: Produces cheese.
+  hopsFarm:
+    name: Hops Farm
+    description: Produces hops which can be processed into ale.
+  castle:
+    name: Saxon Hall
+    description: Your Saxon hall is the center of your castle.
+  stockpile:
+    name: Skladiště
+    description: |
+      Increases resource capacity.\nMust be placed adjacent to a stockpile.
+  woodenKeep:
+    name: Wooden Keep
+    description: Upgrade your Saxon hall to a Wooden keep
+  keep:
+    name: Hradní pevnost
+    description: Upgrade your Wooden keep to a Stone keep
+  fortress:
+    name: Pevnost
+    description: Upgrade your Stone keep to a Fortress
+  stronghold:
+    name: Stronghold
+    description: Upgrade your Fortress to a Stronghold (not supported yet)
+  barracks:
+    name: Barracks
+    description: A building allowing you to recruit units.
+  stoneBarracks:
+    name: Stone Barracks
+    description: A building allowing you to recruit units.
+  engineersGuild:
+    name: Engineers Guild
+    description: A building allowing you to recruit siege units.
+  tunnelersGuild:
+    name: Tunnelers Guild
+    description: A building allowing you to recruit tunnelers.
+  chapel:
+    name: Kaple
+    description: Increase your popularity with religion.
+  church:
+    name: Kostel
+    description: Increase your popularity with religion.
+  cathedral:
+    name: Katedrála
+    description: Increase your popularity with religion and train warrior monks.
+  apothecary:
+    name: Lékárník
+    description: V současné době nefunkční.
+  woodcutter:
+    name: Dřevorubecká chýše
+    description: Kácí stromy k okolí a produkuje dřevo.
+  ironMine:
+    name: Důl
+    description: Vyrábí železné ingoty ze surové železné rudy.
+  market:
+    name: Tržiště
+    description: Umožňuje obchodovat s Vašim zbožím.
+  ox:
+    name: Uvázání býka
+    description: Transport stone from the quarry to the stockpile.
+  quarry:
+    name: Kamenolom
+    description: Produces stone blocks from the ground resource.
+  armoury:
+    name: Armoury
+    description: Weapons and armour is stored here, which is used by troops from the barracks upon recruitment.
+  fletcher:
+    name: Fletcher Workshop
+    description: Produces bows and crossbows from wood.
+  poleturner:
+    name: Poleturner Workshop
+    description: Produces spears and pikes from wood.
+  blacksmith:
+    name: Blacksmith Workshop
+    description: Produces swords and maces from iron.
+  armorer:
+    name: Zbrojíř
+    description: Makes armor from iron.
+  windmill:
+    name: Větrný mlýn
+    description: Processes wheat into flour.
+  bakery:
+    name: Pekárna
+    description: Zpracovává mouku na chléb.
+  brewery:
+    name: Pivovar
+    description: Processes hops into ale.
+  inn:
+    name: Hostinec
+    description: Distribuuje pivo.
+  pitchRig:
+    name: Pitch Rig
+    description: Small platform to collect pitch from the swamp.
+  perimeterTower:
+    name: Perimeter Tower
+    description: A small perimeter tower - good for the observation.
+  defenseTower:
+    name: Defense Tower
+    description: Obranná věž sloužící k obraně.
+  squareTower:
+    name: Čtvercová věž
+    description: Crucial for your castle - you can place war machines on the top.
+  roundTower:
+    name: Round Tower
+    description: The strongest tower - you can place war machines on the top.
+  stoneGateSouth:
+    name: Stone Gate South
+    description: A stone gate that can let friendly units pass through.
+  stoneGateEast:
+    name: Stone Gate East
+    description: A stone gate that can let friendly units pass through.
+  stoneGateEastBig:
+    name: Stone Gate Big East
+    description: A strong stone gate that can let friendly units pass through.
+  stoneGateSouthBig:
+    name: Stone Gate Big South
+    description: A strong stone gate that can let friendly units pass through.
+  walkableWoodenWall:
+    name: Walkable WoodenWall
+    description: A defensive wall made that is walkable on the top.
+  woodenTower:
+    name: Wooden Tower
+    description: A wooden tower that is missing some stairs apparently.
+  woodenGateEast:
+    name: Wooden Gate East
+    description: A wooden gate that can let friendly units pass through.
+  woodenGateSouth:
+    name: Wooden Gate South
+    description: A wooden gate that can let friendly units pass through.
+  woodenGateEastBig:
+    name: Big Wooden Gate East
+    description: A wooden gate that can let friendly units pass through.
+  woodenGateSouthBig:
+    name: Big Wooden Gate South
+    description: A wooden gate that can let friendly units pass through.
+  woodenPermimeterTower:
+    name: Wooden Perimeter Tower
+    description: A wooden tower that is missing some stairs apparently.
+  woodenDefenseTower:
+    name: Wooden Defense Tower
+    description: A wooden tower that is missing some stairs apparently.
+  woodenWall:
+    name: Wooden Wall
+    description: A defensive wall made from sharpened tree trunks.
+  hovel:
+    name: House
+    description: A small hut - gives shelter to 4 people.
+  flat:
+    name: Flat
+    description: A small, cosy flat - gives shelter to 8 people
+  residence:
+    name: Residence
+    description: A nice and elegant house - gives shelter to 12 peole.
+  bigResidence:
+    name: Big Residence
+    description: A big residence - gives shelter to 16 people
+  maypole:
+    name: Maypole
+    description: A tall wooden pole, around which a maypole dance often takes place. Temporarily disabled.
+  smallPond:
+    name: Small Pond
+    description: A small pond.
+  largePond:
+    name: Large Pond
+    description: A large pond.
+  smallGarden:
+    name: Small Garden
+    description: A small garden.
+  mediumGarden:
+    name: Medium Garden
+    description: A medium-sized garden.
+  largeGarden:
+    name: Large Garden
+    description: A large garden.
+  stable:
+    name: Stable
+    descriptin: Produces horses
+freebuild:
+  fernhaven:
+    name: Fernhaven
+    description: Build a new castle on the ruins of an ancient city.
+  grasslands:
+    name: Grasslands
+    description: |
+      Empty grasslands. Used for testing due to fast load times.
+rations:
+  no:
+    name: No Rations
+    description: |
+      No rations for each worker.\nDecreases their happiness by 8.
+  half:
+    name: Half Rations
+    description: |
+      0.5x rations for each worker.\nDecreases their happiness by 4.
+  full:
+    name: Full Rations
+    description: |
+      Normal rations for each worker.
+  extra:
+    name: Extra Rations
+    description: |
+      1.5x rations for each worker.\nIncreases their happiness by 4.
+  double:
+    name: Double Rations
+    description: |
+      2x rations for each worker.\nIncreases their happiness by 8.
+houses:
+  upgradeButton: UPGRADE
+  description: Offers shelter to %s people
+taxes:
+  no: No Tax
+  auto: Auto Tax
+  generousBribe: Generous Bribe
+  largeBribe: Large Bribe
+  smallBribe: Small Bribe
+  low: Low Taxes
+  avg: Average Taxes
+  high: High Taxes
+  mean: Mean Taxes
+  extra: Extortionate Taxes
+  downrightCruel: Downright Cruel Taxes
+popularityText:
+  total: Total
+  rations: Rations
+  taxes: Taxes
+  fearFactor: Fear factor
+  crowding: Crowding
+  religion: Religion
+  aleCoverage: Ale Coverage
+  blessingCoverage: Ratio of blessed buildings
+  enclosedKeep: Keep Enclosed
+  openKeep: Open Keep
+  popularity: Popularity
+  inTheComingMonth: "In the coming month"
+  typesOfFoodConsumed: "%d types of food consumed"
+  foodInGranary: "%d food in granary"
+  aleInInn: "%d jugs in inn"
+  nextAleBonus: "More bonus at %d%% coverage"
+  maximumAleBonus: "Maximum bonus reached"
+  nextBlessingBonus: "More bonus at %d%% coverage"
+  maximumBlessingBonus: "Maximum bonus reached"
+settings:
+  categories:
+    sound:
+      button: Sound
+      title: SOUND LEVELS
+      description: Here you can change the sound levels of sound effects or speech to your liking.
+      items:
+        masterVolume: Master volume
+        musicVolume: Music volume
+        soundVolume: Sound volume
+        speechVolume: Speech volume
+    graphics:
+      button: Graphics
+      title: GRAPHIC SETTINGS
+      description: |
+        Modify rendering quality, chunk size and toggle animations in order to balance performance.\n
+      items:
+        fullScreen: Full Screen
+        borderless: Borderless
+        vsync: VSync
+        resolution: Resolution
+        display: Display
+        apply: Apply
+    hotkeys:
+      button: Hotkeys
+      title: KEYBOARD HOTKEYS & SHORTCUTS
+      description: |
+        Edit or add new keyboard hotkeys and shortcuts.\n
+    video:
+      button: Video
+      title: VIDEO SETTINGS
+      description: |
+        Change fullscreen settings, window resolution and toggle VSync.\n
+    interface:
+      button: Interface
+      title: INTERFACE SETTINGS
+      description: |
+        Toggle interface elements and modify their scale.\n
+      items:
+        language: Language
+  apply: Apply
+recruitment:
+  archer: Archer
+  spearman: Spearman
+  maceman: Maceman
+  crossbowman: Crossbowman
+  pikeman: Pikeman
+  swordsman: Swordsman
+  knight: Knight
+  availablePeasants: Available peasants
+objects:
+  hoverText:
+    barracks: Click to recruit units
+    engineersGuild: Click to recruit siege units
+    fortress: Click to manage taxes
+    granary: Click to manage food rations
+    keep: Click to manage taxes
+    market: Click to trade resources
+    saxonHall: Click to manage taxes
+    stockpile: Click to manage resources
+    stoneBarracks: Click to recruit units
+    tunnelersGuild: Click to recruit tunnelers
+tips:
+  upgradeKeep: You need to upgrade your keep to build this
+  notAvailableInMission: Not available in this mission
+  buildMarket: Build a market to trade!
+  cantTrade: You can't trade that!
+  notImplemented: Not implemented yet.
+  increaseTradeQuantity: Increase quantity of items you want to trade by 5
+  decreaseTradeQuantity: Decrease quantity of items you want to trade by 5
+  actionBar:
+    woodenStructures:
+      title: Wooden Structures
+      description: Towers, gates and walls.
+    stoneStructures:
+      title: Stone Structures
+      description: Stronger towers, gates and walls.
+  warning:
+    obstacle: There is an obstacle in the way!
+    tooCloseToKeep: Too close to the keep!
+    cliffs: Cannot build on cliffs!
+    water: Cannot build on top of water!
+    unevenTerrain: Cannot build on too uneven terrain!
+    notEnoughResources: Not enough resources!
+    outOfBounds: Cannot build outside of map bounds!
+    adjacentStockpile: Needs to placed adjacent to a stockpile!
+    adjacentGranary: Needs to placed adjacent to a granary!
+    adjacentArmoury: Needs to placed adjacent to an armoury!
+    onTopOfStone: Needs to placed on top of stone!
+    onTopOfIron: Needs to placed on top of iron ore!
+    unitsInTheWay: There are units in the way!
+    structuresInTheWay: There are structures in the way!
+    needArmoury: You need an armoury to build this!
+    closeToQuarry: Needs to be placed close to an existing quarry!
+    keepCloseToEdgeOfMap: Too close to the edge of the map!
+ui:
+  global:
+    start: Start
+  mainMenu:
+    freebuild: Freebuild
+    campaign: Campaign
+    load: Load
+    save: Save
+    resume: Resume
+    options: Options
+    exit: Exit
+  campaign:
+    economicMissions: Economic Missions
+  load:
+    title: Load Game
+    saveName: Save name
+    map: Map
+    dateSaved: Date saved
+    version: Version
+    states:
+      loadingTextures: Loading textures...
+      initializingTerrain: Initializing terrain...
+      updatingTerrain: Updating terrain...
+      updatingObjects: Updating objects...
+      renderingTerrain: Rendering terrain...
+gold: gold
+wood: wood
+stone: stone
+wheat: wheat
+iron: iron
+flour: flour
+hop: hops
+tar: pitch
+ale: ale
+months:
+  jan: Jan
+  feb: Feb
+  mar: Mar
+  apr: Apr
+  may: May
+  jun: Jun
+  jul: Jul
+  aug: Aug
+  sep: Sep
+  oct: Oct
+  nov: Nov
+  dec: Dec

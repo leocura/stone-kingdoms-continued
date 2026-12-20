@@ -1,0 +1,466 @@
+mission1:
+  name: Legname e Pietra
+  desc: |
+    In questa missione, dovrai concentrarti sulla raccolta di risorse per sviluppare l'infrastruttura del tuo regno.
+    Il tuo obiettivo è quello di raccogliere 50 unità di legno e 20 unità di pietra entro i prossimi 5 anni.\n
+    Per raggiungere questo obiettivo, sarà necessario istituire una rete di capanne dei taglialegna e cave per estrarre queste risorse dall'ambiente circostante.
+    Potresti anche necessitare della costruzione di magazzini per conservare le tue risorse.
+mission2:
+  name: Corsa alle Armi
+  desc: |
+    In questa missione, dovrai concentrarti sullo sviluppo di un forte esercito per difendere il tuo regno dalle potenziali minacce.
+    Il tuo obiettivo è quello di produrre 40 unità ciascuno di archi, lance, mazze e armature entro i prossimi 20 anni.\n
+    Per raggiungere questo obiettivo, dovrai stabilire una robusta industria di lavorazione dei metalli per produrre armi e armature di alta qualità.
+    Ciò può comportare la costruzione di fabbri, armaioli e miniere, nonché il reclutamento di lavoratori qualificati.\n
+    Ricordati che il tuo successo in questa missione dipenderà dalla tua capacità di bilanciare le tue risorse e di dare priorità ai tuoi obiettivi.
+    Dovrai gestire attentamente le tue finanze e prendere decisioni strategiche per garantire la sicurezza del tuo regno. Buona fortuna!
+mission3:
+  name: Tutto o Niente
+  desc: |
+    In questa missione, dovrai concentrarti sulla produzione di cibo per sostenere la tua crescente popolazione. Il tuo obiettivo è quello di produrre 250 unità di pane,
+    100 unità di carne,
+    200 unità di formaggio e 250 unità di mele nei prossimi 20 anni.\n
+    Per raggiungere questo obiettivo, è necessario sviluppare un robusto sistema agricolo per coltivare il raccolto e allevare il bestiame. Ciò richiederà la costruzione di fattorie, mulini e pascoli, nonché il reclutamento di lavoratori qualificati.\n
+    Oltre alla produzione alimentare, dovrai anche considerare la conservazione e la distribuzione di queste risorse. Questo può comportare la costruzione di granai e mercati per immagazzinare e vendere i vostri prodotti.\n
+    Tieni presente che il tuo successo in questa missione dipenderà dalla tua capacità di bilanciare le tue risorse e di dare priorità ai tuoi obiettivi. Dovrai gestire attentamente le tue finanze e prendere decisioni strategiche per garantire la prosperità del tuo regno. Buona fortuna!
+mission4:
+  name: Il Patrimonio del Regno
+  desc: |
+    In questa missione, il tuo obiettivo è quello di accumulare una notevole quantità di ricchezza acquisendo 5000 unità d'oro.
+    A differenza delle missioni precedenti, non vi è alcun limite di tempo, così avrai la libertà di perseguire i tuoi obiettivi secondo il tuo ritmo.\n
+    Per raggiungere questo obiettivo, dovrai sviluppare un'economia forte, costruendo e gestendo botteghe, investendo nel commercio e prendendo decisioni finanziarie strategiche.\n
+    Ricordati che il tuo successo in questa missione dipenderà dalla tua capacità di effettuare investimenti saggi e gestire le proprie finanze con attenzione.
+    Dovrai bilanciare le tue risorse e considerare i rischi calcolati per garantire la prosperità del tuo regno. Buona fortuna!
+mission5:
+  name: Fede Nell'Architettura
+  desc: |
+    In questa missione, dovrai concentrarti sulla costruzione di una grande cattedrale per servire come fulcro della vita religiosa e culturale del tuo regno.
+    Il tuo obiettivo è quello di costruire una cattedrale entro i prossimi 10 anni.\n
+    Ricordati che il tuo successo in questa missione dipenderà dalla tua capacità di gestire un complesso progetto di costruzione e di bilanciare le tue risorse in modo efficace.
+    Dovrai prendere decisioni strategiche e gestire attentamente il tuo tempo per garantire il completamento della tua cattedrale entro i tempi previsti. Buona fortuna!
+groups:
+  castle:
+    name: Castello
+    description: Mura, Torri, Cancelli e tutto ciò di cui hai bisogno per difendere la tua Fortezza.
+  industry:
+    name: Industria
+    description: Costruisci potenti industrie per sconfiggere i tuoi nemici... o riempire le tue tasche.
+  apple:
+    name: Fattorie
+    description: Produzione di risorse agricole di base.
+  house:
+    name: Civile
+    description: Case e servizi per i cittadini.
+  shield:
+    name: Militare
+    description: Forma potenti eserciti e costruisci terrificanti macchine d'assedio per schiacciare i tuoi nemici.
+  sickle:
+    name: Produzione di Cibo
+    description: Trasforma i prodotti agricoli di base in prodotti di alta qualità.
+  destroy:
+    name: Demolisci
+    description: Entra nella modalità demolizione. Clicca su un edificio per distruggerlo.
+    exitTooltip: Esci Dalla Modalità Demolizione
+  houses:
+    name: Case
+    description: Abitazioni per aumentare il limite di popolazione.
+  goodThings:
+    name: Elementi positivi
+    description: Giardini, statue e intrattenimento per aumentare la popolarità.
+buildings:
+  hunterHut:
+    name: Capanna del Cacciatore
+    description: Caccia cervi nell'ambiente per la carne.
+  granary:
+    name: Granaio
+    description: Conserva le risorse alimentari del tuo regno.
+  orchard:
+    name: Meleto
+    description: Produce mele.
+  wheatFarm:
+    name: Fattoria di Grano
+    description: Produce grano che può essere trasformato in farina.
+  dairyFarm:
+    name: Caseificio
+    description: Produce formaggio.
+  hopsFarm:
+    name: Fattoria di Luppolo
+    description: Produce luppolo che può essere trasformato in birra.
+  castle:
+    name: Palazzo Sassone
+    description: Il Palazzo Sassone è il centro del tuo castello.
+  stockpile:
+    name: Magazzino
+    description: |
+      Aumenta la capacità di risorse.\nDeve essere posizionato adiacente a un magazzino.
+  woodenKeep:
+    name: Fortezza di Legno
+    description: Aggiorna il tuo Palazzo Sassone in una Fortezza di Legno
+  keep:
+    name: Fortezza
+    description: Aggiorna la tua Fortezza di Legno in una Fortezza di Pietra
+  fortress:
+    name: Bastione
+    description: Aggiorna la tua Fortezza di Pietra in un Bastione
+  stronghold:
+    name: Roccaforte
+    description: Aggiorna il tuo Bastione in una Roccaforte (non ancora supportato)
+  barracks:
+    name: Caserma
+    description: Un edificio che permette di reclutare unità.
+  stoneBarracks:
+    name: Caserma di Pietra
+    description: Un edificio che permette di reclutare unità.
+  engineersGuild:
+    name: Gilda dei Genieri
+    description: Un edificio che permette di reclutare unità d'assedio.
+  tunnelersGuild:
+    name: Gilda Degli Scavatori
+    description: Un edificio che permette di reclutare scavatori.
+  chapel:
+    name: Cappella
+    description: Aumenta la tua popolarità con la religione.
+  church:
+    name: Chiesa
+    description: Aumenta la tua popolarità con la religione.
+  cathedral:
+    name: Cattedrale
+    description: Aumenta la tua popolarità con la religione e addestra monaci guerrieri.
+  apothecary:
+    name: Speziale
+    description: Attualmente non funzionale.
+  woodcutter:
+    name: Capanna del Taglialegna
+    description: Taglia gli alberi nelle vicinanze per produrre legno.
+  ironMine:
+    name: Miniera
+    description: Produce lingotti di ferro dal minerale di ferro sul terreno.
+  market:
+    name: Mercato
+    description: Permette di scambiare i tuoi beni.
+  ox:
+    name: Bue
+    description: Trasporta la pietra dalla cava al magazzino.
+  quarry:
+    name: Cava
+    description: Produce blocchi di pietra dal terreno.
+  armoury:
+    name: Armeria
+    description: Armi e armature sono immagazzinate qui, che sono utilizzate dalle truppe della caserma al momento del reclutamento.
+  fletcher:
+    name: Officina Dell'Arciere
+    description: Produce archi e balestre dal legno.
+  poleturner:
+    name: Officina del Lanciere
+    description: Produce lance e picche dal legno.
+  blacksmith:
+    name: Officina del Fabbro
+    description: Produce spade e mazze dal ferro.
+  armorer:
+    name: Armaiolo
+    description: Realizza armature dal ferro.
+  windmill:
+    name: Mulino a Vento
+    description: Trasforma il grano in farina.
+  bakery:
+    name: Fornaio
+    description: Trasforma la farina in pane.
+  brewery:
+    name: Birreria
+    description: Trasforma il luppolo in birra.
+  inn:
+    name: Locanda
+    description: Distribuisce birra.
+  pitchRig:
+    name: Piattaforma Della Pece
+    description: Piccola piattaforma per raccogliere pece dalla palude.
+  perimeterTower:
+    name: Torre Perimetrale
+    description: Una piccola torre perimetrale - ottima per l'osservazione.
+  defenseTower:
+    name: Torre Difensiva
+    description: Una torre di difesa realizzata per la difesa.
+  squareTower:
+    name: Torre Quadrata
+    description: Cruciale per il tuo castello - è possibile posizionare macchine da guerra in cima.
+  roundTower:
+    name: Torre Rotonda
+    description: La torre più forte - è possibile posizionare macchine da guerra in cima.
+  stoneGateSouth:
+    name: Cancello di Pietra Sud
+    description: Un cancello di pietra che può far passare le unità amichevoli.
+  stoneGateEast:
+    name: Cancello di Pietra Est
+    description: Un cancello di pietra che può far passare le unità amichevoli.
+  stoneGateEastBig:
+    name: Grande Cancello di Pietra Est
+    description: Un possente cancello in pietra che può far passare le unità amichevoli.
+  stoneGateSouthBig:
+    name: Grande Cancello di Pietra Sud
+    description: Un possente cancello in pietra che può far passare le unità amichevoli.
+  walkableWoodenWall:
+    name: Muro di Legno Camminabile
+    description: Un muro difensivo che è camminabile in cima.
+  woodenTower:
+    name: Torre di Legno
+    description: Una torre di legno che manca di alcune scale.
+  woodenGateEast:
+    name: Cancello di Legno Est
+    description: Un cancello di legno che può far passare le unità amichevoli.
+  woodenGateSouth:
+    name: Cancello di Legno Sud
+    description: Un cancello di legno che può far passare le unità amichevoli.
+  woodenGateEastBig:
+    name: Grande Cancello di Legno Est
+    description: Un cancello di legno che può far passare le unità amichevoli.
+  woodenGateSouthBig:
+    name: Grande Cancello di Legno Sud
+    description: Un cancello di legno che può far passare le unità amichevoli.
+  woodenPermimeterTower:
+    name: Torre Perimetrale di Legno
+    description: Una torre di legno che manca di alcune scale.
+  woodenDefenseTower:
+    name: Torre di Difesa di Legno
+    description: Una torre di legno che manca di alcune scale.
+  woodenWall:
+    name: Muro di Legno
+    description: Un muro difensivo realizzato con tronchi affilati.
+  hovel:
+    name: Capanna
+    description: Una piccola capanna - dà rifugio a 4 persone.
+  flat:
+    name: Appartamento
+    description: Un piccolo e accogliente appartamento - dà rifugio a 8 persone
+  residence:
+    name: Residenza
+    description: Una casa bella ed elegante - dà rifugio a 12 persone.
+  bigResidence:
+    name: Grande Residenza
+    description: Una grande residenza - dà rifugio a 16 persone
+  maypole:
+    name: Albero di Maggio
+    description: Un palo di legno alto, attorno al quale si svolge spesso una danza. Temporaneamente disabilitata.
+  smallPond:
+    name: Laghetto
+    description: Un laghetto.
+  largePond:
+    name: Lago
+    description: Un lago.
+  smallGarden:
+    name: Piccolo Giardino
+    description: Un piccolo giardino.
+  mediumGarden:
+    name: Giardino Medio
+    description: Un giardino di medie dimensioni.
+  largeGarden:
+    name: Grande Giardino
+    description: Un grande giardino.
+  stable:
+    name: Scuderia
+    descriptin: Produce cavalli
+freebuild:
+  fernhaven:
+    name: Fernhaven
+    description: Costruisci un nuovo castello sulle rovine di una città antica.
+  grasslands:
+    name: Praterie
+    description: |
+      Terreni erbosi vuoti. Utilizzata per testare grazie ai veloci tempi di caricamento.
+rations:
+  no:
+    name: Nessuna Razione
+    description: |
+      Nessuna razione per ogni lavoratore.\nDiminuisce la loro felicità di 8.
+  half:
+    name: Metà Razioni
+    description: |
+      Razioni 0.5x per ogni lavoratore.\nDiminuisce la loro felicità di 4.
+  full:
+    name: Razioni Piene
+    description: |
+      Razioni normali per ogni lavoratore.
+  extra:
+    name: Razioni Extra
+    description: |
+      Razioni 1.5x per ogni lavoratore.\nAumenta la loro felicità di 4.
+  double:
+    name: Doppie Razioni
+    description: |
+      Razioni 2x per ogni lavoratore.\nAumenta la loro felicità di 8.
+houses:
+  upgradeButton: AGGIORNA
+  description: Offre rifugio a %s persone
+taxes:
+  no: Nessuna Tassa
+  auto: Tasse Automatiche
+  generousBribe: Donazione Generosa
+  largeBribe: Ricca Donazione
+  smallBribe: Piccola Donazione
+  low: Tasse Lievi
+  avg: Tasse Medie
+  high: Tasse Alte
+  mean: Tasse Pesanti
+  extra: Tasse Esagerate
+  downrightCruel: Tasse Criminali
+popularityText:
+  total: Totale
+  rations: Razioni
+  taxes: Tasse
+  fearFactor: Fattore paura
+  crowding: Affollamento
+  religion: Religione
+  aleCoverage: Fornitura di Birra
+  blessingCoverage: Rapporto degli edifici benedetti
+  enclosedKeep: Fortezza Chiusa
+  openKeep: Fortezza Aperta
+  popularity: Popolarità
+  inTheComingMonth: "Nel prossimo mese"
+  typesOfFoodConsumed: "%d tipi di cibo consumato"
+  foodInGranary: "%d unità di cibo nel granaio"
+  aleInInn: "%d brocche nella locanda"
+  nextAleBonus: "Più bonus alla copertura del %d%%"
+  maximumAleBonus: "Bonus massimo raggiunto"
+  nextBlessingBonus: "Più bonus alla copertura del %d%%"
+  maximumBlessingBonus: "Massimo bonus raggiunto"
+settings:
+  categories:
+    sound:
+      button: Audio
+      title: LIVELLI AUDIO
+      description: Qui puoi cambiare i livelli audio degli effetti sonori o dei dialoghi a tuo piacimento.
+      items:
+        masterVolume: Volume principale
+        musicVolume: Volume musica
+        soundVolume: Volume del suono
+        speechVolume: Volume dei dialoghi
+    graphics:
+      button: Grafica
+      title: IMPOSTAZIONI GRAFICHE
+      description: |
+        Modifica la qualità del rendering, la dimensione dei chunk e attiva/disattiva le animazioni per bilanciare le prestazioni.\n
+      items:
+        fullScreen: Schermo Intero
+        borderless: Senza Bordi
+        vsync: VSync
+        resolution: Risoluzione
+        display: Schermo
+        apply: Applica
+    hotkeys:
+      button: Tasti di Scelta Rapida
+      title: TASTI DI SCELTA RAPIDA & SCORCIATOIE
+      description: |
+        Modifica o aggiungi nuovi tasti di scelta rapida e scorciatoie.\n
+    video:
+      button: Video
+      title: IMPOSTAZIONI VIDEO
+      description: |
+        Cambia impostazioni di schermo intero, risoluzione e VSync.\n
+    interface:
+      button: Interfaccia
+      title: IMPOSTAZIONI INTERFACCIA
+      description: |
+        Attiva/disattiva elementi di interfaccia e modifica la loro grandezza.\n
+      items:
+        language: Lingua
+  apply: Applica
+recruitment:
+  archer: Arciere
+  spearman: Lanciere
+  maceman: Mazziere
+  crossbowman: Balestriere
+  pikeman: Picchiere
+  swordsman: Spadaccino
+  knight: Cavaliere
+  availablePeasants: Popolani disponibili
+objects:
+  hoverText:
+    barracks: Clicca per reclutare unità
+    engineersGuild: Clicca per reclutare unità d'assedio
+    fortress: Clicca per gestire le tasse
+    granary: Clicca per gestire le razioni di cibo
+    keep: Clicca per gestire le tasse
+    market: Clicca per scambiare risorse
+    saxonHall: Clicca per gestire le tasse
+    stockpile: Clicca per gestire le risorse
+    stoneBarracks: Clicca per reclutare unità
+    tunnelersGuild: Clicca per reclutare scavatori
+tips:
+  upgradeKeep: È necessario aggiornare la fortezza per costruirlo
+  notAvailableInMission: Non disponibile in questa missione
+  buildMarket: Costruisci un mercato per commerciare!
+  cantTrade: Non puoi commerciarlo!
+  notImplemented: Non ancora implementato.
+  increaseTradeQuantity: Aumenta la quantità di oggetti che vuoi commerciare di 5
+  decreaseTradeQuantity: Diminuisci la quantità di oggetti che vuoi commerciare di 5
+  actionBar:
+    woodenStructures:
+      title: Strutture in Legno
+      description: Torri, cancelli e mura.
+    stoneStructures:
+      title: Strutture in Pietra
+      description: Torri, porte e mura più forti.
+  warning:
+    obstacle: C'è un ostacolo nell'area!
+    tooCloseToKeep: Troppo vicino alla fortezza!
+    cliffs: Impossibile costruire su un dirupo!
+    water: Impossibile costruire sull'acqua!
+    unevenTerrain: Impossibile costruire su terreni troppo irregolari!
+    notEnoughResources: Risorse insufficienti!
+    outOfBounds: Impossibile costruire al di fuori della mappa!
+    adjacentStockpile: Deve essere posizionato vicino a un magazzino!
+    adjacentGranary: Deve essere posizionato vicino a un granaio!
+    adjacentArmoury: Deve essere posizionato vicino a un'armeria!
+    onTopOfStone: Deve essere costruito su un giacimento di pietra!
+    onTopOfIron: Deve essere costruito su un giacimento di ferro!
+    unitsInTheWay: Ci sono unità nell'area!
+    structuresInTheWay: Ci sono strutture nell'area!
+    needArmoury: Hai bisogno di un'armeria per costruirlo!
+    closeToQuarry: Deve essere posizionato vicino a una cava esistente!
+    keepCloseToEdgeOfMap: Troppo vicino al bordo della mappa!
+ui:
+  global:
+    start: Inizia
+  mainMenu:
+    freebuild: Costruzione Libera
+    campaign: Campagna
+    load: Carica
+    save: Salva
+    resume: Riprendi
+    options: Opzioni
+    exit: Esci
+  campaign:
+    economicMissions: Missioni Economiche
+  load:
+    title: Carica Partita
+    saveName: Nome salvataggio
+    map: Mappa
+    dateSaved: Data salvataggio
+    version: Versione
+    states:
+      loadingTextures: Caricamento texture...
+      initializingTerrain: Inizializzazione del terreno...
+      updatingTerrain: Aggiornamento del terreno...
+      updatingObjects: Aggiornamento degli oggetti...
+      renderingTerrain: Rendering del terreno...
+gold: oro
+wood: legno
+stone: pietra
+wheat: grano
+iron: ferro
+flour: farina
+hop: luppolo
+tar: pece
+ale: birra
+months:
+  jan: Gen
+  feb: Feb
+  mar: Mar
+  apr: Apr
+  may: Mag
+  jun: Giu
+  jul: Lug
+  aug: Ago
+  sep: Set
+  oct: Ott
+  nov: Nov
+  dec: Dic

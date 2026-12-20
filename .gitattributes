@@ -1,0 +1,7 @@
+*.deb binary
+*.dds binary
+*.dxt5 binary
+*.png binary
+*.mp3 binary
+*.bin binary
+assets/tiles/*.png binary

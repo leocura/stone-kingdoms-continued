@@ -1,0 +1,452 @@
+mission1:
+  name: Madeira e Pedra
+  desc: |
+    Nesta missão, você precisará se concentrar na coleta de recursos para desenvolver a infraestrutura do seu Reino. Seu objetivo é coletar 50 unidades de madeira e 20 unidades de pedra nos próximos 5 anos.\n Para conseguir isso, você terá que criar uma rede de cabanas de lenhador e pedreiras para extrair esses recursos do ambiente circundante. Isso pode envolver a construção de depósitos para guardar seus recursos.
+mission2:
+  name: Corrida Armamentista
+  desc: |
+    Nesta missão, você precisará se concentrar no desenvolvimento de um exército forte para defender seu reino contra ameaças potenciais. Seu objetivo é produzir 40 unidades de arcos, lanças, maças e armaduras nos próximos 20 anos.\n Para conseguir isso, você precisará estabelecer uma indústria metalúrgica robusta para fabricar armas e armaduras de alta qualidade. Isso pode envolver a construção de ferreiros, oficinas e minas, bem como o recrutamento de artesãos qualificados.\n Tenha em mente que o seu sucesso nesta missão dependerá da sua capacidade de equilibrar os seus recursos e priorizar os seus objetivos. Você precisará gerenciar cuidadosamente suas finanças e tomar decisões estratégicas para garantir a segurança de seu reino. Boa sorte!
+mission3:
+  name: Banquete ou fome
+  desc: |
+    Nesta missão, você precisará se concentrar na produção de alimentos para sustentar a sua população crescente. Sua meta é produzir 250 unidades de pão, 100 unidades de carne, 200 unidades de queijo e 250 unidades de maçã nos próximos 20 anos.\n Para o conseguir, terá de desenvolver um sistema agrícola robusto para cultivar culturas e criar gado. Isto exigirá a construção de fazendas, moinhos e pastagens, bem como o recrutamento de trabalhadores qualificados.\n Além da produção de alimentos, será necessário considerar também o armazenamento e a distribuição desses recursos. Isso pode envolver a construção de celeiros e mercados para armazenar e vender os seus produtos.\n Tenha em mente que o seu sucesso nesta missão dependerá da sua capacidade de equilibrar seus recursos e priorizar seus objetivos. Você precisará administrar cuidadosamente suas finanças e tomar decisões estratégicas para garantir a prosperidade de seu reino. Boa sorte!
+mission4:
+  name: A Fortuna do Reino
+  desc: |
+    Nesta missão, seu objetivo é acumular uma quantidade substancial de riqueza adquirindo 5000 unidades de ouro. Ao contrário das missões anteriores, não há um limite de tempo para este objetivo, portanto, terá a liberdade de atingir seus objetivos no seu próprio ritmo.\n
+    Para conseguir isso, você precisará desenvolver uma economia forte construindo e gerenciando oficinas, investindo em negociação e comércio e tomando decisões financeiras estratégicas.\n
+    Tenha em mente que o seu sucesso nesta missão dependerá da sua capacidade de fazer investimentos sábios e gerenciar suas finanças com cuidado.
+    Você precisará equilibrar seus recursos e assumir riscos calculados para garantir a prosperidade do seu reino. Boa sorte!
+mission5:
+  name: Fé na Arquitetura
+  desc: |
+    Nesta missão, você precisará focar em construir uma grande catedral para servir como peça central da vida religiosa e cultural do seu Reino.
+    Seu objetivo é construir uma catedral dentro dos próximos 10 anos.\n
+    Tenha em mente que o seu sucesso nesta missão dependerá da sua capacidade de gerenciar um projeto complexo de construção e equilibrar seus recursos de forma eficaz.
+    Você precisará tomar decisões estratégicas e gerir o seu tempo com cuidado para garantir a conclusão da sua catedral dentro do período de tempo definido. Boa Sorte!
+groups:
+  castle:
+    name: Castelo
+    description: Muralhas, Torres, Portões e tudo mais que você precisa para defender sua Fortaleza.
+  industry:
+    name: Indústria
+    description: Construa poderosas indústrias para derrotar seus inimigos... ou encha seus bolsos.
+  apple:
+    name: Fazendas
+    description: Produza produtos agrícolas básicos.
+  house:
+    name: Aldeia
+    description: Casas e serviços para vossos cidadãos.
+  shield:
+    name: Força Militar
+    description: Crie poderosos exércitos e construa armas de cerco aterradoras para esmagar seus inimigos.
+  sickle:
+    name: Produção de Alimentos
+    description: Transforme produtos agrícolas básicos em mercadorias de alta qualidade.
+  destroy:
+    name: Demolir
+    description: Entre no modo de demolição. Clique em um edifício para destruir.
+    exitTooltip: Sair do Modo Demolição
+  houses:
+    name: Moradias
+    description: Moradias que aumentam seu limite populacional.
+  goodThings:
+    name: Coisas boas
+    description: Jardins, estátuas e entretenimento para aumentar a sua popularidade.
+buildings:
+  hunterHut:
+    name: Cabana do Caçador
+    description: Caçam veados no ambiente para obter carne.
+  granary:
+    name: Celeiro
+    description: O celeiro é onde você armazena as reservas de comida do seu reino.
+  orchard:
+    name: Pomar
+    description: Produz maçãs.
+  wheatFarm:
+    name: Plantação de Trigo
+    description: Produz trigo que pode ser transformado em farinha.
+  dairyFarm:
+    name: Fazenda Leiteira
+    description: Produz queijo.
+  hopsFarm:
+    name: Plantação de Lúpulo
+    description: Produz lúpulo que pode ser transformado em cerveja.
+  castle:
+    name: Salão Saxão
+    description: Seu Salão Saxão é o centro do seu castelo.
+  stockpile:
+    name: Depósito
+    description: |
+      Aumenta a capacidade de armazenagem.\n Precisa ser colocado próximo ao depósito.
+  woodenKeep:
+    name: Forte de madeira
+    description: Aprimore seu Salão Saxão para um Forte de Madeira
+  keep:
+    name: Forte
+    description: Aprimore seu Forte de Madeira para um Forte de Pedra
+  fortress:
+    name: Fortaleza
+    description: Aprimore seu Forte de Pedra para uma Fortaleza
+  stronghold:
+    name: Baluarte
+    description: Aprimore a Fortaleza para um Baluarte (não é suportado ainda)
+  barracks:
+    name: Alojamento
+    description: Um edifício que lhe permite recrutar tropas.
+  stoneBarracks:
+    name: Alojamento de Pedra
+    description: Um edifício que lhe permite recrutar tropas.
+  engineersGuild:
+    name: Guilda dos Engenheiros
+    description: Um edifício que lhe permite recrutar engenheiros capazes de construir equipamentos de cerco.
+  tunnelersGuild:
+    name: Guilda dos Cavadores de Túneis
+    description: Um edifício que lhe permite recrutar cavadores de túneis.
+  chapel:
+    name: Capela
+    description: Aumente sua popularidade com religião.
+  church:
+    name: Igreja
+    description: Aumente sua popularidade com religião.
+  cathedral:
+    name: Catedral
+    description: Aumente sua popularidade com religião e treine monges guerreiros.
+  apothecary:
+    name: Curandeiro
+    description: Atualmente não funcional.
+  woodcutter:
+    name: Cabana do Lenhador
+    description: Produz madeira de árvores cortadas nas proximidades.
+  ironMine:
+    name: Mina de Ferro
+    description: Produz barras de ferro a partir de depósitos de ferro bruto encontrados no solo.
+  market:
+    name: Mercado
+    description: Permite que você negocie suas mercadorias.
+  ox:
+    name: Parelha de Bois
+    description: Transporte pedra da pedreira para o depósito.
+  quarry:
+    name: Pedreira
+    description: Produz blocos de pedra de depósitos encontrados no solo.
+  armoury:
+    name: Arsenal
+    description: As armas e armaduras são armazenadas aqui. São usadas pelas tropas do alojamento para o recrutamento.
+  fletcher:
+    name: Oficina do Arqueiro
+    description: Produz arcos e bestas a partir de madeira.
+  poleturner:
+    name: Oficina do Lanceiro
+    description: Produz lanças e piques a partir de madeira.
+  blacksmith:
+    name: Oficina do Ferreiro
+    description: Produz espadas e maças de ferro.
+  armorer:
+    name: Oficina do Armeiro
+    description: Faz armaduras de ferro.
+  windmill:
+    name: Moinho
+    description: Processa trigo em farinha.
+  bakery:
+    name: Padaria
+    description: Usa farinha para fazer pão.
+  brewery:
+    name: Cervejaria
+    description: Usa lúpulo para fazer cerveja.
+  inn:
+    name: Taverna
+    description: Distribui cerveja.
+  pitchRig:
+    name: Poço de Piche
+    description: Pequena plataforma para coletar piche em pântanos.
+  perimeterTower:
+    name: Torre de Perímetro de Pedra
+    description: Uma torre pequena de perímetro feita de pedra — boa para observação.
+  defenseTower:
+    name: Torre de Defesa de Pedra
+    description: Uma torre de pedra média, feita para defesa.
+  squareTower:
+    name: Torre Quadrada de Pedra
+    description: Crucial para a defesa do seu castelo. Você pode colocar máquinas de guerra no topo.
+  roundTower:
+    name: Torre Redonda de Pedra
+    description: A torre mais forte de pedra — pode-se colocar máquinas de guerra no topo.
+  stoneGateSouth:
+    name: Portão de Pedra sul
+    description: Um portão de pedra que permite que unidades amigas passem.
+  stoneGateEast:
+    name: Portão de Pedra leste
+    description: Um portão de pedra que permite que unidades amigas passem.
+  stoneGateEastBig:
+    name: Portão de Pedra Grande leste
+    description: Um portão de pedra que permite que unidades amigas passem.
+  stoneGateSouthBig:
+    name: Portão de Pedra Grande sul
+    description: Um portão de pedra que permite que unidades amigas passem.
+  walkableWoodenWall:
+    name: Passarela de Madeira
+    description: Um andaime junto a muralha de madeira que permite o posicionamento de tropas.
+  woodenTower:
+    name: Plataforma de madeira
+    description: Uma plataforma de madeira que aparenta ter alguns degraus faltando.
+  woodenGateEast:
+    name: Portão de Madeira leste
+    description: Um portão de madeira que permite que unidades amigas passem.
+  woodenGateSouth:
+    name: Portão de Madeira sul
+    description: Um portão de madeira que permite que unidades amigas passem.
+  woodenGateEastBig:
+    name: Grande Portão de Madeira leste
+    description: Um portão de madeira que permite que unidades amigas passem.
+  woodenGateSouthBig:
+    name: Grande Portão de Madeira sul
+    description: Um portão de madeira que permite que unidades amigas passem.
+  woodenPermimeterTower:
+    name: Torre de Perímetro de Madeira
+    description: Uma torre pequena de perímetro feita de madeira — boa para observação.
+  woodenDefenseTower:
+    name: Torre de Defesa de Madeira
+    description: Uma torre de madeira média, feita para defesa.
+  woodenWall:
+    name: Muralha de Madeira
+    description: Uma muralha defensiva feita de troncos de árvores afiadas.
+  hovel:
+    name: Casa
+    description: Uma pequena cabana que abriga 4 pessoas.
+  flat:
+    name: Apartamento
+    description: Um apartamento pequeno e confortável que abriga 8 pessoas
+  residence:
+    name: Residência
+    description: Uma bela e elegante casa que abriga 12 pessoas.
+  bigResidence:
+    name: Residência Grande
+    description: Uma grande residência que abriga 16 pessoas
+  maypole:
+    name: Mastro Decorado
+    description: Um poste de madeira alto, em torno do qual ocorre uma dança majestosa. Temporariamente desabilitado.
+  smallPond:
+    name: Lago Pequeno
+    description: Uma pequena lagoa.
+  largePond:
+    name: Lago Grande
+    description: Uma grande lagoa.
+  smallGarden:
+    name: Jardim Pequeno
+    description: Um pequeno jardim.
+  mediumGarden:
+    name: Jardim Médio
+    description: Um jardim de tamanho médio.
+  largeGarden:
+    name: Grande Jardim
+    description: Um grande jardim.
+  stable:
+    name: Estábulo
+    descriptin: Cria cavalos
+freebuild:
+  fernhaven:
+    name: Refúgio da Samambaia
+    description: Construa um novo castelo nas ruínas de uma cidade antiga.
+  grasslands:
+    name: Pradarias
+    description: |
+      Grama vazia. Usado para testes devido a tempos de carregamento rápidos.
+rations:
+  no:
+    name: Sem Rações
+    description: |
+      Sem rações para os trabalhadores.\nDiminui a felicidade em 8.
+  half:
+    name: Meia Ração
+    description: |
+      0.5x rações para os trabalhadores. \nDiminui a felicidade em 4.
+  full:
+    name: Rações Completas
+    description: |
+      Rações normais para os trabalhador.
+  extra:
+    name: Rações Extras
+    description: |
+      1.5x rações para os trabalhadores. \nAumenta a felicidade em 4.
+  double:
+    name: Rações Duplas
+    description: |
+      2x rações para os trabalhadores. \nAumenta a felicidade em 8.
+houses:
+  upgradeButton: MELHORAR
+  description: Oferece abrigo para %s pessoas
+taxes:
+  no: Sem imposto
+  auto: Imposto Automático
+  generousBribe: Suborno Generoso
+  largeBribe: Suborno Grande
+  smallBribe: Suborno Pequeno
+  low: Impostos Baixos
+  avg: Impostos Médios
+  high: Impostos Elevados
+  mean: Impostos Absurdos
+  extra: Impostos Extorsivos
+  downrightCruel: Impostos Simplesmente Cruéis
+popularityText:
+  total: Total
+  rations: Rações
+  taxes: Impostos
+  fearFactor: Fator de medo
+  crowding: Aglomeração
+  religion: Religião
+  aleCoverage: Cobertura da Cerveja
+  blessingCoverage: Taxa de edifícios abençoados
+  enclosedKeep: Fortaleza Fechada
+  openKeep: Fortaleza Aberta
+  popularity: Popularidade
+  inTheComingMonth: "No próximo mês"
+  typesOfFoodConsumed: " %d  tipos de alimentos consumidos"
+  foodInGranary: "%d de alimento no celeiro"
+  aleInInn: " %d barris na taverna"
+  nextAleBonus: "Mais bônus a %d%% de cobertura"
+  maximumAleBonus: "Bônus máximo alcançado"
+  nextBlessingBonus: "Mais bônus a %d%% de cobertura"
+  maximumBlessingBonus: "Bônus máximo alcançado"
+settings:
+  categories:
+    sound:
+      button: Som
+      title: NÍVEIS DE SOM
+      description: Aqui você pode mudar o volume dos efeitos sonoros ou conversas ao seu gosto.
+      items:
+        masterVolume: Volume geral
+        musicVolume: Volume da música
+        soundVolume: Volume do efeito
+        speechVolume: Volume do diálogo
+    graphics:
+      button: Gráficos
+      title: CONFIGURAÇÕES GRÁFICAS
+      description: |
+        Modifique a qualidade de renderização, tamanho de chunk e alterne as animações para equilibrar o desempenho.\n
+      items:
+        fullScreen: Tela Cheia
+        borderless: Janela sem bordas
+        vsync: Sincronização vertical
+        resolution: Resolução
+        display: Tela
+        apply: Aplicar
+    hotkeys:
+      button: Teclas de Atalho
+      title: CONTROLES  E ATALHOS DO TECLADO
+      description: |
+        Edite ou adicione novos controles e atalhos de teclado.\n
+    video:
+      button: Vídeo
+      title: CONFIGURAÇÕES DE VÍDEO
+      description: |
+        Alterar configurações de tela cheia, resolução da janela e alternar o VSync.\n
+    interface:
+      button: Interface
+      title: CONFIGURAÇÕES DE INTERFACE
+      description: |
+        Alterna os elementos da interface e modifique sua escala.\n
+      items:
+        language: Linguagem
+  apply: Aplicar
+recruitment:
+  archer: Arqueiro
+  spearman: Lanceiro
+  maceman: Maceiro
+  crossbowman: Besteiro
+  pikeman: Piqueiro
+  swordsman: Espadachim
+  knight: Cavaleiro
+  availablePeasants: Camponeses disponíveis
+objects:
+  hoverText:
+    barracks: Clique para recrutar tropas
+    engineersGuild: Clique para recrutar equipamentos de cerco
+    fortress: Clique para gerenciar os impostos
+    granary: Clique para gerenciar as rações
+    keep: Clique para gerenciar os impostos
+    market: Clique para negociar recursos
+    saxonHall: Clique para gerenciar impostos
+    stockpile: Clique para gerenciar recursos
+    stoneBarracks: Clique para recrutar tropas
+    tunnelersGuild: Clique para recrutar cavadores de túneis
+tips:
+  upgradeKeep: Você precisa melhorar o seu forte para construir isso
+  notAvailableInMission: Indisponível nesta missão
+  buildMarket: Construa um mercado para negociar!
+  cantTrade: Você não pode negociar isso!
+  notImplemented: Não implementado ainda.
+  increaseTradeQuantity: Aumentar a quantidade de itens que você deseja negociar em 5
+  decreaseTradeQuantity: Diminui a quantidade de itens que você deseja trocar em 5
+  actionBar:
+    woodenStructures:
+      title: Estruturas de Madeira
+      description: Torres, portões e muralhas.
+    stoneStructures:
+      title: Estruturas de Pedra
+      description: Torres, portões e muralhas mais fortes.
+  warning:
+    obstacle: Há um obstáculo no caminho!
+    tooCloseToKeep: Muito perto do Forte!
+    cliffs: Impossível construir em penhascos!
+    water: Impossível construir sobre a água!
+    unevenTerrain: Impossível construir em terreno ingrime!
+    notEnoughResources: Não há recursos suficientes!
+    outOfBounds: Impossível construir fora dos limites do mapa!
+    adjacentStockpile: Precisa ser colocado ao lado de um depósito!
+    adjacentGranary: Precisa ser colocado ao lado de um celeiro!
+    adjacentArmoury: Precisa ser colocado ao lado de um arsenal!
+    onTopOfStone: Precisa ser colocado sobre as pedras!
+    onTopOfIron: Precisa ser colocado sobre o minério de ferro!
+    unitsInTheWay: Há unidades no caminho!
+    structuresInTheWay: Há estruturas no caminho!
+    needArmoury: Você precisa de um arsenal para construir isso!
+    closeToQuarry: Precisa ser colocado perto de uma pedreira existente!
+    keepCloseToEdgeOfMap: Muito perto da borda do mapa!
+ui:
+  global:
+    start: Iniciar
+  mainMenu:
+    freebuild: Construção Livre
+    campaign: Campanha
+    load: Carregar
+    save: Salvar
+    resume: Continuar
+    options: Opções
+    exit: Sair
+  campaign:
+    economicMissions: Missões Econômicas
+  load:
+    title: Carregar Jogo
+    saveName: Nome do jogo salvo
+    map: Mapa
+    dateSaved: Data de Salvamento
+    version: Versão
+    states:
+      loadingTextures: Carregando texturas...
+      initializingTerrain: Inicializando o terreno...
+      updatingTerrain: Atualizando o terreno...
+      updatingObjects: Atualizando objetos...
+      renderingTerrain: Renderizando o terreno...
+gold: ouro
+wood: madeira
+stone: pedra
+wheat: trigo
+iron: ferro
+flour: farinha
+hop: lúpulo
+tar: piche
+ale: cerveja
+months:
+  jan: Jan
+  feb: Fev
+  mar: Mar
+  apr: Abr
+  may: Mai
+  jun: Jun
+  jul: Jul
+  aug: Ago
+  sep: Set
+  oct: Out
+  nov: Nov
+  dec: Dez
