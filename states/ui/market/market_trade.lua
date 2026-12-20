@@ -40,12 +40,6 @@ local foodButtonClickedImage = love.graphics.newImage("assets/ui/goods/apple_but
 local weaponButtonImage = love.graphics.newImage("assets/ui/goods/shield_button_normal.png")
 local weaponButtonHoverImage = love.graphics.newImage("assets/ui/goods/shield_button_hover.png")
 local weaponButtonClickedImage = love.graphics.newImage("assets/ui/goods/shield_button_clicked.png")
---AUTO TRADE ICONS
-local autoTradeOnImage = love.graphics.newImage("assets/ui/goods/auto_button_clicked.png")
-local autoTradeOffImage = love.graphics.newImage("assets/ui/goods/auto_button_normal.png")
-local autoTradeDeleteOnImage = love.graphics.newImage("assets/ui/goods/delete_button_clicked.png")
-local autoTradeDeleteOffImage = love.graphics.newImage("assets/ui/goods/delete_button_normal.png")
-
 local marketBuyButtonImage = love.graphics.newImage("assets/ui/market_Buy_Button.png")
 local marketBuyButtonHoverImage = love.graphics.newImage("assets/ui/market_Buy_Button_Hover.png")
 local marketSellButtonImage = love.graphics.newImage("assets/ui/market_Sell_Button.png")
@@ -308,18 +302,6 @@ local frBackButtonA = {
     width = 0,
     height = 0
 }
-local frAutoTrade = {
-    x = framesActionBar.frFull.x + 962 * scale,
-    y = framesActionBar.frFull.y + 60 * scale,
-    width = autoTradeOnImage:getWidth() * scale,
-    height = autoTradeOnImage:getWidth() * scale
-}
-local frAutoTradeDelete = {
-    x = framesActionBar.frFull.x + 928 * scale,
-    y = framesActionBar.frFull.y + 60 * scale,
-    width = autoTradeDeleteOnImage:getWidth() * scale,
-    height = autoTradeDeleteOnImage:getWidth() * scale
-}
 local frFood = {
     x = framesActionBar.frFull.x + 124 * scale,
     y = framesActionBar.frFull.y + 60 * scale,
@@ -391,21 +373,33 @@ currentStock:SetText({ {
 currentStock:SetShadow(false)
 currentStock.visible = false
 
+local TRADE_CATEGORIES = {
+    [1] = {
+        storeKey = "foodpile",
+        stateKey = "food",
+        fullSpeech = "granary_full",
+        getLocked = function() return _G.MissionController:getLockedTradeFood() end,
+    },
+    [2] = {
+        storeKey = "stockpile",
+        stateKey = "resources",
+        fullSpeech = "stockpile_full",
+        getLocked = function() return _G.MissionController:getLockedTradeResources() end,
+    },
+    [3] = {
+        storeKey = "weaponpile",
+        stateKey = "weapons",
+        fullSpeech = "armory_full",
+        getLocked = function() return _G.MissionController:getLockedTradeWeapons() end,
+    },
+}
+
 function DisplayCurrentStock(itemGroup)
-    if itemGroup == 1 then
+    local category = TRADE_CATEGORIES[itemGroup]
+    if category then
         currentStock:SetText({ {
             color = { 0, 0, 0, 1 }
-        }, _G.state.food[good] })
-    end
-    if itemGroup == 2 then
-        currentStock:SetText({ {
-            color = { 0, 0, 0, 1 }
-        }, _G.state.resources[good] })
-    end
-    if itemGroup == 3 then
-        currentStock:SetText({ {
-            color = { 0, 0, 0, 1 }
-        }, _G.state.weapons[good] })
+        }, _G.state[category.stateKey][good] })
     end
 end
 
@@ -429,563 +423,127 @@ bigIconTemplate:SetScaleX(frBigButton.width / bigIconTemplate:GetImageWidth())
 bigIconTemplate:SetScaleY(bigIconTemplate:GetScaleX())
 bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
 
--- WOOD ICON BUTTON
-local woodIconButton = loveframes.Create("image")
-woodIconButton:SetState(states.STATE_MARKET)
-woodIconButton:SetImage(woodIcon)
-woodIconButton:SetScaleX(frWoodButton.width / woodIconButton:GetImageWidth())
-woodIconButton:SetScaleY(woodIconButton:GetScaleX())
-woodIconButton:SetPos(frWoodButton.x, frWoodButton.y)
-woodIconButton.OnMouseEnter = function(self)
-    self:SetImage(woodIcon) -- TODO HOVER BUTTON
-end
-woodIconButton.OnMouseDown = function(self)
-    self:SetImage(woodIcon) -- TODO DOWN BUTTON
-end
-woodIconButton.OnClick = function(self)
-    -- TODO add sound
-    bigIconTemplate:SetImage(woodIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.wood
-    goodPrice = goodsPrice.wood.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
+local GOOD_DEFINITIONS = {
+    -- Resources
+    {
+        id = RESOURCES.wood, lockKey = "wood", group = 2,
+        icon = woodIcon, bigIcon = woodIconBig, frame = frWoodButton, priceKey = "wood"
+    },
+    {
+        id = RESOURCES.stone, lockKey = "stone", group = 2,
+        icon = stoneIcon, bigIcon = stoneIconBig, frame = frStoneButton, priceKey = "stone"
+    },
+    {
+        id = RESOURCES.wheat, lockKey = "wheat", group = 2,
+        icon = wheatIcon, bigIcon = wheatIconBig, frame = frWheatButton, priceKey = "wheat"
+    },
+    {
+        id = RESOURCES.tar, lockKey = "tar", group = 2,
+        icon = tarIcon, bigIcon = tarIconBig, frame = frTarButton, priceKey = "tar"
+    },
+    {
+        id = RESOURCES.ale, lockKey = "ale", group = 2,
+        icon = aleIcon, bigIcon = aleIconBig, frame = frAleButton, priceKey = "ale"
+    },
+    {
+        id = RESOURCES.iron, lockKey = "iron", group = 2,
+        icon = ironIcon, bigIcon = ironIconBig, frame = frIronButton, priceKey = "iron"
+    },
+    {
+        id = RESOURCES.hop, lockKey = "hop", group = 2,
+        icon = hopIcon, bigIcon = hopIconBig, frame = frHopButton, priceKey = "hop"
+    },
+    {
+        id = RESOURCES.flour, lockKey = "flour", group = 2,
+        icon = flourIcon, bigIcon = flourIconBig, frame = frFlourButton, priceKey = "flour"
+    },
+    -- Food
+    {
+        id = FOOD.meat, lockKey = "meat", group = 1,
+        icon = meatIcon, bigIcon = meatIconBig, frame = frMeatButton, priceKey = "meat"
+    },
+    {
+        id = FOOD.cheese, lockKey = "cheese", group = 1,
+        icon = cheeseIcon, bigIcon = cheeseIconBig, frame = frCheeseButton, priceKey = "cheese"
+    },
+    {
+        id = FOOD.apples, lockKey = "apple", group = 1,
+        icon = appleIcon, bigIcon = appleIconBig, frame = frAppleButton, priceKey = "apples"
+    },
+    {
+        id = FOOD.bread, lockKey = "bread", group = 1,
+        icon = breadIcon, bigIcon = breadIconBig, frame = frBreadButton, priceKey = "bread"
+    },
+    -- Weapons
+    {
+        id = WEAPON.bow, lockKey = "bow", group = 3,
+        icon = bowIcon, bigIcon = bowIconBig, frame = frBowButton, priceKey = "bow"
+    },
+    {
+        id = WEAPON.crossbow, lockKey = "crossbow", group = 3,
+        icon = crossbowIcon, bigIcon = crossbowIconBig, frame = frCrossbowButton, priceKey = "crossbow"
+    },
+    {
+        id = WEAPON.spear, lockKey = "spear", group = 3,
+        icon = spearIcon, bigIcon = spearIconBig, frame = frSpearButton, priceKey = "spear"
+    },
+    {
+        id = WEAPON.mace, lockKey = "mace", group = 3,
+        icon = maceIcon, bigIcon = maceIconBig, frame = frMaceButton, priceKey = "mace"
+    },
+    {
+        id = WEAPON.sword, lockKey = "sword", group = 3,
+        icon = swordIcon, bigIcon = swordIconBig, frame = frSwordButton, priceKey = "sword"
+    },
+    {
+        id = WEAPON.pike, lockKey = "pike", group = 3,
+        icon = pikeIcon, bigIcon = pikeIconBig, frame = frPikeButton, priceKey = "pike"
+    },
+    {
+        id = WEAPON.leatherArmor, lockKey = "leather", group = 3,
+        icon = leatherIcon, bigIcon = leatherIconBig, frame = frLetherButton, priceKey = "leatherArmor"
+    },
+    {
+        id = WEAPON.shield, lockKey = "shield", group = 3,
+        icon = armorIcon, bigIcon = armorIconBig, frame = frArmourButton, priceKey = "shield"
+    },
+}
+
+local buttonsByGroup = { [1] = {}, [2] = {}, [3] = {} }
+local bigIconsByGood = {}
+
+local function createGoodButton(def)
+    local button = loveframes.Create("image")
+    button:SetState(states.STATE_MARKET)
+    button:SetImage(def.icon)
+    button:SetScaleX(def.frame.width / button:GetImageWidth())
+    button:SetScaleY(button:GetScaleX())
+    button:SetPos(def.frame.x, def.frame.y)
+    button.OnMouseEnter = function(self)
+        self:SetImage(def.icon)
+    end
+    button.OnMouseDown = function(self)
+        self:SetImage(def.icon)
+    end
+    button.OnMouseExit = function(self)
+        self:SetImage(def.icon)
+    end
+    button.OnClick = function(self)
+        bigIconTemplate:SetImage(def.bigIcon)
+        bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
+        good = def.id
+        goodPrice = goodsPrice[def.priceKey].gold
+        DisplayCurrentStock(def.group)
+        backButtonA:hide()
+        _G.bus.emit(Events.OnMarketResourceClicked, good)
+    end
+    buttonsByGroup[def.group][def.lockKey] = button
+    bigIconsByGood[def.id] = def.bigIcon
+    return button
 end
 
--- STONE ICON BUTTON
-local stoneIconButton = loveframes.Create("image")
-stoneIconButton:SetState(states.STATE_MARKET)
-stoneIconButton:SetImage(stoneIcon)
-stoneIconButton:SetScaleX(frStoneButton.width / stoneIconButton:GetImageWidth())
-stoneIconButton:SetScaleY(stoneIconButton:GetScaleX())
-stoneIconButton:SetPos(frStoneButton.x, frStoneButton.y)
-stoneIconButton.OnMouseEnter = function(self)
-    self:SetImage(stoneIcon) -- TODO HOVER BUTTON
-end
-stoneIconButton.OnMouseDown = function(self)
-    self:SetImage(stoneIcon) -- TODO DOWN BUTTON
-end
-stoneIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(stoneIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.stone
-    goodPrice = goodsPrice.stone.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-woodIconButton.OnMouseExit = function(self)
-    self:SetImage(woodIcon)
-end
-
--- WHEAT ICON BUTTON
-local wheatIconButton = loveframes.Create("image")
-wheatIconButton:SetState(states.STATE_MARKET)
-wheatIconButton:SetImage(wheatIcon)
-wheatIconButton:SetScaleX(frWheatButton.width / wheatIconButton:GetImageWidth())
-wheatIconButton:SetScaleY(wheatIconButton:GetScaleX())
-wheatIconButton:SetPos(frWheatButton.x, frWheatButton.y)
-wheatIconButton.OnMouseEnter = function(self)
-    self:SetImage(wheatIcon) -- TODO HOVER BUTTON
-end
-wheatIconButton.OnMouseDown = function(self)
-    self:SetImage(wheatIcon) -- TODO DOWN BUTTON
-end
-wheatIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(wheatIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.wheat
-    goodPrice = goodsPrice.wheat.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-wheatIconButton.OnMouseExit = function(self)
-    self:SetImage(wheatIcon)
-end
-
--- TAR ICON BUTTON
-local tarIconButton = loveframes.Create("image")
-tarIconButton:SetState(states.STATE_MARKET)
-tarIconButton:SetImage(tarIcon)
-tarIconButton:SetScaleX(frTarButton.width / tarIconButton:GetImageWidth())
-tarIconButton:SetScaleY(tarIconButton:GetScaleX())
-tarIconButton:SetPos(frTarButton.x, frTarButton.y)
-tarIconButton.OnMouseEnter = function(self)
-    self:SetImage(tarIcon) -- TODO HOVER BUTTON
-end
-tarIconButton.OnMouseDown = function(self)
-    self:SetImage(tarIcon) -- TODO DOWN BUTTON
-end
-tarIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(tarIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.tar
-    goodPrice = goodsPrice.tar.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-tarIconButton.OnMouseExit = function(self)
-    self:SetImage(tarIcon)
-end
-
--- ALE ICON BUTTON
-local aleIconButton = loveframes.Create("image")
-aleIconButton:SetState(states.STATE_MARKET)
-aleIconButton:SetImage(aleIcon)
-aleIconButton:SetScaleX(frAleButton.width / aleIconButton:GetImageWidth())
-aleIconButton:SetScaleY(aleIconButton:GetScaleX())
-aleIconButton:SetPos(frAleButton.x, frAleButton.y)
-aleIconButton.OnMouseEnter = function(self)
-    self:SetImage(aleIcon) -- TODO HOVER BUTTON
-end
-aleIconButton.OnMouseDown = function(self)
-    self:SetImage(aleIcon) -- TODO DOWN BUTTON
-end
-aleIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(aleIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.ale
-    goodPrice = goodsPrice.ale.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-aleIconButton.OnMouseExit = function(self)
-    self:SetImage(aleIcon)
-end
-
--- IRON ICON BUTTON
-local ironIconButton = loveframes.Create("image")
-ironIconButton:SetState(states.STATE_MARKET)
-ironIconButton:SetImage(ironIcon)
-ironIconButton:SetScaleX(frIronButton.width / ironIconButton:GetImageWidth())
-ironIconButton:SetScaleY(ironIconButton:GetScaleX())
-ironIconButton:SetPos(frIronButton.x, frIronButton.y)
-ironIconButton.OnMouseEnter = function(self)
-    self:SetImage(ironIcon) -- TODO HOVER BUTTON
-end
-ironIconButton.OnMouseDown = function(self)
-    self:SetImage(ironIcon) -- TODO DOWN BUTTON
-end
-ironIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(ironIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.iron
-    goodPrice = goodsPrice.iron.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-ironIconButton.OnMouseExit = function(self)
-    self:SetImage(ironIcon)
-end
-
--- HOP ICON BUTTON
-local hopIconButton = loveframes.Create("image")
-hopIconButton:SetState(states.STATE_MARKET)
-hopIconButton:SetImage(hopIcon)
-hopIconButton:SetScaleX(frIronButton.width / hopIconButton:GetImageWidth())
-hopIconButton:SetScaleY(hopIconButton:GetScaleX())
-hopIconButton:SetPos(frHopButton.x, frHopButton.y)
-hopIconButton.OnMouseEnter = function(self)
-    self:SetImage(hopIcon) -- TODO HOVER BUTTON
-end
-hopIconButton.OnMouseDown = function(self)
-    self:SetImage(hopIcon) -- TODO DOWN BUTTON
-end
-hopIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(hopIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.hop
-    goodPrice = goodsPrice.hop.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-hopIconButton.OnMouseExit = function(self)
-    self:SetImage(hopIcon)
-end
-
--- FLOUR ICON BUTTON
-local flourIconButton = loveframes.Create("image")
-flourIconButton:SetState(states.STATE_MARKET)
-flourIconButton:SetImage(flourIcon)
-flourIconButton:SetScaleX(frFlourButton.width / flourIconButton:GetImageWidth())
-flourIconButton:SetScaleY(flourIconButton:GetScaleX())
-flourIconButton:SetPos(frFlourButton.x, frFlourButton.y)
-flourIconButton.OnMouseEnter = function(self)
-    self:SetImage(flourIcon) -- TODO HOVER BUTTON
-end
-flourIconButton.OnMouseDown = function(self)
-    self:SetImage(flourIcon) -- TODO DOWN BUTTON
-end
-flourIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(flourIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = RESOURCES.flour
-    goodPrice = goodsPrice.flour.gold
-    DisplayCurrentStock(2)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-flourIconButton.OnMouseExit = function(self)
-    self:SetImage(flourIcon)
-end
-
--- MEAT ICON BUTTON
-local meatIconButton = loveframes.Create("image")
-meatIconButton:SetState(states.STATE_MARKET)
-meatIconButton:SetImage(meatIcon)
-meatIconButton:SetScaleX(frMeatButton.width / meatIconButton:GetImageWidth())
-meatIconButton:SetScaleY(meatIconButton:GetScaleX())
-meatIconButton:SetPos(frMeatButton.x, frMeatButton.y)
-meatIconButton.OnMouseEnter = function(self)
-    self:SetImage(meatIcon) -- TODO HOVER BUTTON
-end
-meatIconButton.OnMouseDown = function(self)
-    self:SetImage(meatIcon) -- TODO DOWN BUTTON
-end
-meatIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(meatIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = FOOD.meat
-    goodPrice = goodsPrice.meat.gold
-    DisplayCurrentStock(1)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-meatIconButton.OnMouseExit = function(self)
-    self:SetImage(meatIcon)
-end
-
--- CHEESE ICON BUTTON
-local cheeseIconButton = loveframes.Create("image")
-cheeseIconButton:SetState(states.STATE_MARKET)
-cheeseIconButton:SetImage(cheeseIcon)
-cheeseIconButton:SetScaleX(frCheeseButton.width / cheeseIconButton:GetImageWidth())
-cheeseIconButton:SetScaleY(cheeseIconButton:GetScaleX())
-cheeseIconButton:SetPos(frCheeseButton.x, frCheeseButton.y)
-cheeseIconButton.OnMouseEnter = function(self)
-    self:SetImage(cheeseIcon) -- TODO HOVER BUTTON
-end
-cheeseIconButton.OnMouseDown = function(self)
-    self:SetImage(cheeseIcon) -- TODO DOWN BUTTON
-end
-cheeseIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(cheeseIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = FOOD.cheese
-    goodPrice = goodsPrice.cheese.gold
-    DisplayCurrentStock(1)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-cheeseIconButton.OnMouseExit = function(self)
-    self:SetImage(cheeseIcon)
-end
-
--- APPLE ICON BUTTON
-local appleIconButton = loveframes.Create("image")
-appleIconButton:SetState(states.STATE_MARKET)
-appleIconButton:SetImage(appleIcon)
-appleIconButton:SetScaleX(frAppleButton.width / appleIconButton:GetImageWidth())
-appleIconButton:SetScaleY(appleIconButton:GetScaleX())
-appleIconButton:SetPos(frAppleButton.x, frAppleButton.y)
-appleIconButton.OnMouseEnter = function(self)
-    self:SetImage(appleIcon) -- TODO HOVER BUTTON
-end
-appleIconButton.OnMouseDown = function(self)
-    self:SetImage(appleIcon) -- TODO DOWN BUTTON
-end
-appleIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(appleIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = FOOD.apples
-    goodPrice = goodsPrice.apples.gold
-    DisplayCurrentStock(1)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-appleIconButton.OnMouseExit = function(self)
-    self:SetImage(appleIcon)
-end
-
--- BREAD ICON BUTTON
-local breadIconButton = loveframes.Create("image")
-breadIconButton:SetState(states.STATE_MARKET)
-breadIconButton:SetImage(breadIcon)
-breadIconButton:SetScaleX(frBreadButton.width / breadIconButton:GetImageWidth())
-breadIconButton:SetScaleY(breadIconButton:GetScaleX())
-breadIconButton:SetPos(frBreadButton.x, frBreadButton.y)
-breadIconButton.OnMouseEnter = function(self)
-    self:SetImage(breadIcon) -- TODO HOVER BUTTON
-end
-breadIconButton.OnMouseDown = function(self)
-    self:SetImage(breadIcon) -- TODO DOWN BUTTON
-end
-breadIconButton.OnClick = function(self)
-    -- TODO add sound
-    bigIconTemplate:SetImage(breadIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-    good = FOOD.bread
-    goodPrice = goodsPrice.bread.gold
-    DisplayCurrentStock(1)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-breadIconButton.OnMouseExit = function(self)
-    self:SetImage(breadIcon)
-end
--- WEAPON BUTTONS
--- BOW ICON BUTTON
-local bowIconButton = loveframes.Create("image")
-bowIconButton:SetState(states.STATE_MARKET)
-bowIconButton:SetImage(bowIcon)
-bowIconButton:SetScaleX(frBowButton.width / bowIconButton:GetImageWidth())
-bowIconButton:SetScaleY(bowIconButton:GetScaleX())
-bowIconButton:SetPos(frBowButton.x, frBowButton.y)
-bowIconButton.OnMouseEnter = function(self)
-    self:SetImage(bowIcon) -- TODO HOVER BUTTON
-end
-bowIconButton.OnMouseDown = function(self)
-    self:SetImage(bowIcon) -- TODO DOWN BUTTON
-end
-bowIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(bowIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.bow
-    goodPrice = goodsPrice.bow.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-bowIconButton.OnMouseExit = function(self)
-    self:SetImage(bowIcon)
-end
--- CROSSBOW ICON BUTTON
-local crossbowIconButton = loveframes.Create("image")
-crossbowIconButton:SetState(states.STATE_MARKET)
-crossbowIconButton:SetImage(crossbowIcon)
-crossbowIconButton:SetScaleX(frCrossbowButton.width / crossbowIconButton:GetImageWidth())
-crossbowIconButton:SetScaleY(crossbowIconButton:GetScaleX())
-crossbowIconButton:SetPos(frCrossbowButton.x, frCrossbowButton.y)
-crossbowIconButton.OnMouseEnter = function(self)
-    self:SetImage(crossbowIcon) -- TODO HOVER BUTTON
-end
-crossbowIconButton.OnMouseDown = function(self)
-    self:SetImage(crossbowIcon) -- TODO DOWN BUTTON
-end
-crossbowIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(crossbowIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.crossbow
-    goodPrice = goodsPrice.crossbow.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-crossbowIconButton.OnMouseExit = function(self)
-    self:SetImage(crossbowIcon)
-end
--- SPEAR ICON BUTTON
-local spearIconButton = loveframes.Create("image")
-spearIconButton:SetState(states.STATE_MARKET)
-spearIconButton:SetImage(spearIcon)
-spearIconButton:SetScaleX(frSpearButton.width / spearIconButton:GetImageWidth())
-spearIconButton:SetScaleY(spearIconButton:GetScaleX())
-spearIconButton:SetPos(frSpearButton.x, frSpearButton.y)
-spearIconButton.OnMouseEnter = function(self)
-    self:SetImage(spearIcon) -- TODO HOVER BUTTON
-end
-spearIconButton.OnMouseDown = function(self)
-    self:SetImage(spearIcon) -- TODO DOWN BUTTON
-end
-spearIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(spearIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.spear
-    goodPrice = goodsPrice.spear.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-spearIconButton.OnMouseExit = function(self)
-    self:SetImage(spearIcon)
-end
--- MACE ICON BUTTON
-local maceIconButton = loveframes.Create("image")
-maceIconButton:SetState(states.STATE_MARKET)
-maceIconButton:SetImage(maceIcon)
-maceIconButton:SetScaleX(frMaceButton.width / maceIconButton:GetImageWidth())
-maceIconButton:SetScaleY(maceIconButton:GetScaleX())
-maceIconButton:SetPos(frMaceButton.x, frMaceButton.y)
-maceIconButton.OnMouseEnter = function(self)
-    self:SetImage(maceIcon) -- TODO HOVER BUTTON
-end
-maceIconButton.OnMouseDown = function(self)
-    self:SetImage(maceIcon) -- TODO DOWN BUTTON
-end
-maceIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(maceIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.mace
-    goodPrice = goodsPrice.mace.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-maceIconButton.OnMouseExit = function(self)
-    self:SetImage(maceIcon)
-end
--- SWORD ICON BUTTON
-local swordIconButton = loveframes.Create("image")
-swordIconButton:SetState(states.STATE_MARKET)
-swordIconButton:SetImage(swordIcon)
-swordIconButton:SetScaleX(frSwordButton.width / swordIconButton:GetImageWidth())
-swordIconButton:SetScaleY(swordIconButton:GetScaleX())
-swordIconButton:SetPos(frSwordButton.x, frSwordButton.y)
-swordIconButton.OnMouseEnter = function(self)
-    self:SetImage(swordIcon) -- TODO HOVER BUTTON
-end
-swordIconButton.OnMouseDown = function(self)
-    self:SetImage(swordIcon) -- TODO DOWN BUTTON
-end
-swordIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(swordIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.sword
-    goodPrice = goodsPrice.sword.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-swordIconButton.OnMouseExit = function(self)
-    self:SetImage(swordIcon)
-end
--- PIKE ICON BUTTON
-local pikeIconButton = loveframes.Create("image")
-pikeIconButton:SetState(states.STATE_MARKET)
-pikeIconButton:SetImage(pikeIcon)
-pikeIconButton:SetScaleX(frPikeButton.width / pikeIconButton:GetImageWidth())
-pikeIconButton:SetScaleY(pikeIconButton:GetScaleX())
-pikeIconButton:SetPos(frPikeButton.x, frPikeButton.y)
-pikeIconButton.OnMouseEnter = function(self)
-    self:SetImage(pikeIcon) -- TODO HOVER BUTTON
-end
-pikeIconButton.OnMouseDown = function(self)
-    self:SetImage(pikeIcon) -- TODO DOWN BUTTON
-end
-pikeIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(pikeIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.pike
-    goodPrice = goodsPrice.pike.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-pikeIconButton.OnMouseExit = function(self)
-    self:SetImage(pikeIcon)
-end
--- LETHER ICON BUTTON
-local leatherIconButton = loveframes.Create("image")
-leatherIconButton:SetState(states.STATE_MARKET)
-leatherIconButton:SetImage(leatherIcon)
-leatherIconButton:SetScaleX(frLetherButton.width / leatherIconButton:GetImageWidth())
-leatherIconButton:SetScaleY(leatherIconButton:GetScaleX())
-leatherIconButton:SetPos(frLetherButton.x, frLetherButton.y)
-leatherIconButton.OnMouseEnter = function(self)
-    self:SetImage(leatherIcon) -- TODO HOVER BUTTON
-end
-leatherIconButton.OnMouseDown = function(self)
-    self:SetImage(leatherIcon) -- TODO DOWN BUTTON
-end
-leatherIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(leatherIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.leatherArmor
-    goodPrice = goodsPrice.leatherArmor.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-leatherIconButton.OnMouseExit = function(self)
-    self:SetImage(leatherIcon)
-end
--- ARMOUR ICON BUTTON
-local armourIconButton = loveframes.Create("image")
-armourIconButton:SetState(states.STATE_MARKET)
-armourIconButton:SetImage(armorIcon)
-armourIconButton:SetScaleX(frArmourButton.width / armourIconButton:GetImageWidth())
-armourIconButton:SetScaleY(armourIconButton:GetScaleX())
-armourIconButton:SetPos(frArmourButton.x, frArmourButton.y)
-armourIconButton.OnMouseEnter = function(self)
-    self:SetImage(armorIcon) -- TODO HOVER BUTTON
-end
-armourIconButton.OnMouseDown = function(self)
-    self:SetImage(armorIcon) -- TODO DOWN BUTTON
-end
-armourIconButton.OnClick = function(self)
-    -- TODO add sound
-
-    bigIconTemplate:SetImage(armorIconBig)
-    bigIconTemplate:SetPos(frBigButton.x, frBigButton.y)
-
-    good = WEAPON.shield
-    goodPrice = goodsPrice.shield.gold
-    DisplayCurrentStock(3)
-    backButtonA:hide()
-    _G.bus.emit(Events.OnMarketResourceClicked, good)
-end
-armourIconButton.OnMouseExit = function(self)
-    self:SetImage(armorIcon)
+for _, def in ipairs(GOOD_DEFINITIONS) do
+    createGoodButton(def)
 end
 
 -- QUICK TAB ICONS
@@ -993,82 +551,18 @@ local foodButton = loveframes.Create("image")
 local materialButton = loveframes.Create("image")
 local weaponButton = loveframes.Create("image")
 
-local materialButtons = {
-    wood = woodIconButton,
-    stone = stoneIconButton,
-    wheat = wheatIconButton,
-    tar = tarIconButton,
-    ale = aleIconButton,
-    iron = ironIconButton,
-    hop = hopIconButton,
-    flour = flourIconButton
-}
-
-local weaponButtons = {
-    bow = bowIconButton,
-    crossbow = crossbowIconButton,
-    mace = maceIconButton,
-    pike = pikeIconButton,
-    spear = spearIconButton,
-    leather = leatherIconButton,
-    sword = swordIconButton,
-    shield = armourIconButton
-}
-
-local foodButtons = {
-    meat = meatIconButton,
-    cheese = cheeseIconButton,
-    apple = appleIconButton,
-    bread = breadIconButton
-}
-
-local function DisplayFoodIcons(option)
-    local foodList = _G.MissionController:getLockedTradeFood()
+local function displayCategoryIcons(groupId, option)
+    local category = TRADE_CATEGORIES[groupId]
+    local lockedList = category.getLocked()
+    local buttons = buttonsByGroup[groupId]
     option = (option ~= false)
-    for _, button in pairs(foodButtons) do
+    for _, button in pairs(buttons) do
         button:SetVisible(option)
     end
 
-    if foodList ~= nil then
-        for _, value in ipairs(foodList) do
-            local button = foodButtons[value]
-            if button then
-                button.disablehover = true
-                button:SetColor(1, 1, 1, 0.5)
-            end
-        end
-    end
-end
-
-local function DisplayMaterialIcons(option)
-    backButtonA:show()
-    local materialList = _G.MissionController:getLockedTradeResources()
-    option = (option ~= false)
-    for _, button in pairs(materialButtons) do
-        button:SetVisible(option)
-    end
-
-    if materialList ~= nil then
-        for _, value in ipairs(materialList) do
-            local button = materialButtons[value]
-            if button then
-                button.disablehover = true
-                button:SetColor(1, 1, 1, 0.5)
-            end
-        end
-    end
-end
-
-local function DisplayWeaponIcons(option)
-    local weaponList = _G.MissionController:getLockedTradeWeapons()
-    option = (option ~= false)
-    for _, button in pairs(weaponButtons) do
-        button:SetVisible(option)
-    end
-
-    if weaponList ~= nil then
-        for _, value in ipairs(weaponList) do
-            local button = weaponButtons[value]
+    if lockedList ~= nil then
+        for _, value in ipairs(lockedList) do
+            local button = buttons[value]
             if button then
                 button.disablehover = true
                 button:SetColor(1, 1, 1, 0.5)
@@ -1078,61 +572,28 @@ local function DisplayWeaponIcons(option)
 end
 
 local function SetBigIcon(g)
-    if g == RESOURCES.wood then
-        bigIconTemplate:SetImage(woodIconBig)
-    elseif g == RESOURCES.stone then
-        bigIconTemplate:SetImage(stoneIconBig)
-    elseif g == RESOURCES.hop then
-        bigIconTemplate:SetImage(hopIconBig)
-    elseif g == RESOURCES.iron then
-        bigIconTemplate:SetImage(ironIconBig)
-    elseif g == RESOURCES.tar then
-        bigIconTemplate:SetImage(tarIconBig)
-    elseif g == RESOURCES.ale then
-        bigIconTemplate:SetImage(aleIconBig)
-    elseif g == RESOURCES.wheat then
-        bigIconTemplate:SetImage(wheatIconBig)
-    elseif g == RESOURCES.flour then
-        bigIconTemplate:SetImage(flourIconBig)
-    elseif g == WEAPON.bow then
-        bigIconTemplate:SetImage(bowIconBig)
-    elseif g == WEAPON.spear then
-        bigIconTemplate:SetImage(spearIconBig)
-    elseif g == WEAPON.pike then
-        bigIconTemplate:SetImage(pikeIconBig)
-    elseif g == WEAPON.crossbow then
-        bigIconTemplate:SetImage(crossbowIconBig)
-    elseif g == WEAPON.mace then
-        bigIconTemplate:SetImage(maceIconBig)
-    elseif g == WEAPON.sword then
-        bigIconTemplate:SetImage(swordIconBig)
-    elseif g == WEAPON.leatherArmor then
-        bigIconTemplate:SetImage(leatherIconBig)
-    elseif g == WEAPON.shield then
-        bigIconTemplate:SetImage(armorIconBig)
+    local image = bigIconsByGood[g]
+    if image then
+        bigIconTemplate:SetImage(image)
     end
 end
 
 local function switchTradeGroup(groupType)
     local groupTypeStockpile = require("states.ui.stockpile.stockpile_goods")
     local groupTypeAromury = require("states.ui.armoury.armoury_ui")
+    backButtonA:show()
+    currentStock:SetText("")
+    displayCategoryIcons(1, groupType == 1)
+    displayCategoryIcons(2, groupType == 2)
+    displayCategoryIcons(3, groupType == 3)
     if groupType == 1 then
-        currentStock:SetText("")
-        DisplayFoodIcons(true)
-        DisplayMaterialIcons(false)
-        DisplayWeaponIcons(false)
         foodButton:SetImage(foodButtonClickedImage)
         materialButton:SetImage(materialButtonImage)
         weaponButton:SetImage(weaponButtonImage)
-        bigIconTemplate:SetImage(emptyIconBig)
         groupTypeMarket.name = 1
         bigIconTemplate:SetImage(emptyIconBig)
         setButtonVisibility(false)
     elseif groupType == 2 then
-        currentStock:SetText("")
-        DisplayFoodIcons(false)
-        DisplayMaterialIcons(true)
-        DisplayWeaponIcons(false)
         foodButton:SetImage(foodButtonImage)
         materialButton:SetImage(materialButtonClickedImage)
         weaponButton:SetImage(weaponButtonImage)
@@ -1147,10 +608,6 @@ local function switchTradeGroup(groupType)
             setButtonVisibility(false)
         end
     elseif groupType == 3 then
-        currentStock:SetText("")
-        DisplayFoodIcons(false)
-        DisplayMaterialIcons(false)
-        DisplayWeaponIcons(true)
         foodButton:SetImage(foodButtonImage)
         materialButton:SetImage(materialButtonImage)
         weaponButton:SetImage(weaponButtonClickedImage)
@@ -1350,56 +807,35 @@ marketBuyButton.OnMouseDown = function(self)
     self:SetImage(marketBuyButtonHoverImage) -- TODO DOWN BUTTON
 end
 marketBuyButton.OnClick = function(self)
-    -- TODO add sound
-    local goldBeforeTrade = _G.state.gold
-    if good and good ~= "" and _G.state.gold >= price then
-        if groupTypeMarket.name == 1 then
-            if _G.foodpile:store(good) then
-                for _ = 1, quantity - 1 do
-                    if _G.foodpile:store(good) then
-                        _G.state.gold = _G.state.gold - (price / quantity)
-                    end
-                end
-                _G.state.gold = _G.state.gold - (price / quantity)
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            else
-                _G.playSpeech("granary_full")
-            end
-        end
-
-        if groupTypeMarket.name == 2 then
-            if _G.stockpile:store(good) then
-                for _ = 1, quantity - 1 do
-                    if _G.stockpile:store(good) then
-                        _G.state.gold = _G.state.gold - (price / quantity)
-                    end
-                end
-                _G.state.gold = _G.state.gold - (price / quantity)
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            else
-                _G.playSpeech("stockpile_full")
-            end
-        end
-
-        if groupTypeMarket.name == 3 then
-            if _G.weaponpile:store(good) then
-                for _ = 1, quantity - 1 do
-                    if _G.weaponpile:store(good) then
-                        _G.state.gold = _G.state.gold - (price / quantity)
-                    end
-                end
-                _G.state.gold = _G.state.gold - (price / quantity)
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            else
-                _G.playSpeech("armory_full")
-            end
-        end
-        _G.bus.emit(Events.OnMarketBuy, quantity, good)
-        _G.bus.emit(Events.OnGoldChanged, goldBeforeTrade, _G.state.gold)
-        DisplayCurrentStock(groupTypeMarket.name)
-        actionBar:updateStockpileResourcesCount()
-        actionBar:updateGoldCount()
+    if not good or good == "" or _G.state.gold < price then
+        return
     end
+    local category = TRADE_CATEGORIES[groupTypeMarket.name]
+    if not category then
+        return
+    end
+    local store = _G[category.storeKey]
+    local goldBeforeTrade = _G.state.gold
+    local unitPrice = price / quantity
+    local bought = 0
+    for _ = 1, quantity do
+        if store:store(good) then
+            _G.state.gold = _G.state.gold - unitPrice
+            bought = bought + 1
+        else
+            break
+        end
+    end
+    if bought == 0 then
+        _G.playSpeech(category.fullSpeech)
+        return
+    end
+    _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
+    _G.bus.emit(Events.OnMarketBuy, bought, good)
+    _G.bus.emit(Events.OnGoldChanged, goldBeforeTrade, _G.state.gold)
+    DisplayCurrentStock(groupTypeMarket.name)
+    actionBar:updateStockpileResourcesCount()
+    actionBar:updateGoldCount()
 end
 marketBuyButton.OnMouseExit = function(self)
     self:SetImage(marketBuyButtonImage)
@@ -1420,77 +856,34 @@ marketSellButton.OnMouseDown = function(self)
     self:SetImage(marketSellButtonHoverImage) -- TODO DOWN BUTTON
 end
 marketSellButton.OnClick = function(self)
-    -- TODO add sound
-    local goldBeforeTrade = _G.state.gold
-    local quantity_temp = quantity
-    if good then
-        if _G.state.resources[good] == 0 or _G.state.food[good] == 0 or _G.state.weapons[good] == 0 then
-            _G.playSpeech("not_enough_goods")
-            return
-        end
-
-        if groupTypeMarket.name == 1 then
-            if _G.state.food[good] < 5 then
-                quantity_temp = _G.state.food[good]
-                for _ = 1, quantity_temp do
-                    _G.foodpile:take(good)
-                    _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            elseif _G.state.food[good] >= quantity then
-                for _ = 1, quantity do
-                    _G.foodpile:take(good)
-                    _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            end
-        end
-
-        if groupTypeMarket.name == 2 then
-            if _G.state.resources[good] >= quantity then
-                for _ = 1, quantity do
-                    if _G.stockpile:take(good) then
-                        _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                    end
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            elseif _G.state.resources[good] < 5 then
-                quantity_temp = _G.state.resources[good]
-                for _ = 1, quantity_temp do
-                    if _G.stockpile:take(good) then
-                        _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                    end
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            end
-        end
-
-        if groupTypeMarket.name == 3 then
-            print("Weapon sell: " .. good .. " " .. quantity .. " for " .. price)
-            if _G.state.weapons[good] >= quantity then
-                for _ = 1, quantity do
-                    if _G.weaponpile:take(good) then
-                        _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                    end
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            elseif _G.state.weapons[good] < 5 then
-                quantity_temp = _G.state.weapons[good]
-                for _ = 1, quantity_temp do
-                    if _G.weaponpile:take(good) then
-                        _G.state.gold = _G.state.gold + (price / (quantity * 2))
-                    end
-                end
-                _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
-            end
-        end
-        local goldAfterTrade = _G.state.gold
-        _G.bus.emit(Events.OnMarketSell, quantity_temp, good, goldBeforeTrade, goldAfterTrade)
-        _G.bus.emit(Events.OnGoldChanged, goldBeforeTrade, _G.state.gold)
-        DisplayCurrentStock(groupTypeMarket.name)
-        actionBar:updateStockpileResourcesCount()
-        actionBar:updateGoldCount()
+    if not good or good == "" then
+        return
     end
+    local category = TRADE_CATEGORIES[groupTypeMarket.name]
+    if not category then
+        return
+    end
+    local available = _G.state[category.stateKey][good] or 0
+    if available <= 0 then
+        _G.playSpeech("not_enough_goods")
+        return
+    end
+    local toSell = math.min(available, quantity)
+    local store = _G[category.storeKey]
+    local goldBeforeTrade = _G.state.gold
+    if not store:take(good, toSell) then
+        _G.playSpeech("not_enough_goods")
+        return
+    end
+    local unitPrice = price / quantity
+    _G.state.gold = _G.state.gold + toSell * (unitPrice / 2)
+    local goldAfterTrade = _G.state.gold
+    _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
+    _G.bus.emit(Events.OnMarketSell, toSell, good, goldBeforeTrade, goldAfterTrade)
+    _G.bus.emit(Events.OnGoldChanged, goldBeforeTrade, goldAfterTrade)
+    DisplayCurrentStock(groupTypeMarket.name)
+    actionBar:updateStockpileResourcesCount()
+    actionBar:updateGoldCount()
 end
 marketSellButton.OnMouseExit = function(self)
     self:SetImage(marketSellButtonImage)
