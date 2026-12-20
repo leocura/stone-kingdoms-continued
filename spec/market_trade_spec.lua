@@ -304,6 +304,18 @@ describe("market_trade", function()
         assert.is_false(findImageByPath("assets/ui/goods/woodIcon.png").visible)
     end)
 
+    it("resets disablehover and color when a previously locked good is unlocked", function()
+        switchTradeGroup(1)
+        local appleBtn = findImageByPath("assets/ui/goods/appleIcon.png")
+        assert.is_true(appleBtn.disablehover)
+        assert.are.same({ 1, 1, 1, 0.5 }, appleBtn.color)
+
+        _G.MissionController.lockedFood = {}
+        switchTradeGroup(1)
+        assert.is_false(appleBtn.disablehover)
+        assert.are.same({ 1, 1, 1, 1 }, appleBtn.color)
+    end)
+
     it("sells partial resource stock in [5, quantity - 1] regardless of other category tables", function()
         switchTradeGroup(2)
         _G.state.gold = 100
@@ -335,8 +347,7 @@ describe("market_trade", function()
         assert.are.equal(expectedGold, goldEv.args[2])
     end)
 
-    it("sells partial food and weapon stock in [5, quantity - 1]", function()
-        -- Food
+    it("sells partial food stock in [5, quantity - 1]", function()
         switchTradeGroup(1)
         _G.state.gold = 50
         _G.state.food.meat = 6
@@ -350,12 +361,14 @@ describe("market_trade", function()
         assert.are.equal(50 + 6 * (goodsPrice.meat.gold / 2), _G.state.gold)
         assert.are.equal(1, #sfxs)
         assert.are.equal(6, findEvent(emitted, Events.OnMarketSell).args[1])
+    end)
 
-        -- Weapons
+    it("sells partial weapon stock in [5, quantity - 1]", function()
         switchTradeGroup(3)
         _G.state.gold = 200
         _G.state.weapons.bow = 8
         findImageByPath("assets/ui/goods/bowIcon.png"):OnClick()
+        incBtn:OnClick() -- quantity = 10
         emitted, speeches, sfxs = {}, {}, {}
 
         sellBtn:OnClick()

@@ -558,6 +558,8 @@ local function displayCategoryIcons(groupId, option)
     option = (option ~= false)
     for _, button in pairs(buttons) do
         button:SetVisible(option)
+        button.disablehover = false
+        button:SetColor(1, 1, 1, 1)
     end
 
     if lockedList ~= nil then
@@ -876,6 +878,7 @@ marketSellButton.OnClick = function(self)
         return
     end
     local unitPrice = price / quantity
+    -- FUTURE: Move to a Gold, Silver, Copper system
     _G.state.gold = _G.state.gold + toSell * (unitPrice / 2)
     local goldAfterTrade = _G.state.gold
     _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
