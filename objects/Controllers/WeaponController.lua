@@ -13,29 +13,58 @@ function WeaponController:initialize()
     self.nodeList = {}
 end
 
-function WeaponController:store(weapon) -- TODO add amount
-    if _G.state.notFullArmoury[weapon] < 1 then
-        for _, v in ipairs(self.list) do
-            if v:store(weapon) then
-                _G.bus.emit(Events.OnWeaponStore, WEAPON[weapon])
-                return true
-            end
-        end
-    else
-        self.weapons[weapon][#self.weapons[weapon]].id.parent:store(weapon)
-        _G.bus.emit(Events.OnWeaponStore, WEAPON[weapon])
+---Stores one or more units of a weapon in available armouries.
+---@param weapon string name of the weapon.
+---@param amount? number amount of weapon to store (defaults to 1).
+---@return boolean true if all units were stored (or amount <= 0); false if storage filled before completing.
+function WeaponController:store(weapon, amount)
+    amount = amount or 1
+    if amount <= 0 then
         return true
     end
+    for _ = 1, amount do
+        local stored = false
+        if _G.state.notFullArmoury[weapon] < 1 then
+            for _, v in ipairs(self.list) do
+                if v:store(weapon) then
+                    _G.bus.emit(Events.OnWeaponStore, WEAPON[weapon])
+                    stored = true
+                    break
+                end
+            end
+        else
+            local pile = self.weapons[weapon][#self.weapons[weapon]]
+            if pile and pile.id.parent:store(weapon) then
+                _G.bus.emit(Events.OnWeaponStore, WEAPON[weapon])
+                stored = true
+            end
+        end
+        if not stored then
+            return false
+        end
+    end
+    return true
 end
 
+---Atomically takes one or more units of a weapon from armouries.
+---@param weapon string name of the weapon.
+---@param amount? number amount of weapon to take (defaults to 1).
+---@return boolean true if all units were taken (or amount <= 0); false with no side effects if insufficient stock.
 function WeaponController:take(weapon, amount)
-    for _ = 1, (amount or 1) do
-        if next(self.weapons[weapon]) == nil then
+    amount = amount or 1
+    if amount <= 0 then
+        return true
+    end
+    if (_G.state.weapons[weapon] or 0) < amount then
+        return false
+    end
+    local weaponPile = self.weapons[weapon]
+    for _ = 1, amount do
+        if not weaponPile or next(weaponPile) == nil then
             return false
-        else
-            self.weapons[weapon][#self.weapons[weapon]].id.parent:take(weapon,
-                self.weapons[weapon][#self.weapons[weapon]])
         end
+        weaponPile[#weaponPile].id.parent:take(weapon, weaponPile[#weaponPile])
+        _G.bus.emit(Events.OnWeaponTake, WEAPON[weapon])
     end
     return true
 end

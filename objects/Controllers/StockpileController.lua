@@ -28,38 +28,64 @@ function StockpileController:initialize()
     self.nodeList = {}
 end
 
-function StockpileController:store(resource) -- TODO: add amount
-    if _G.state.notFullStockpiles[resource] < 1 then
-        for _, v in ipairs(self.list) do
-            if v:store(resource) then
-                if stockpileFx[resource] then
-                    _G.playSfx(v, stockpileFx[resource], true)
-                end
-                _G.bus.emit(Events.OnResourceStore, Resources[resource])
-                return true
-            end
-        end
-    else
-        self.resources[resource][#self.resources[resource]].id.parent:store(resource)
-        if stockpileFx[resource] then
-            _G.playSfx(self.resources[resource][#self.resources[resource]].id, stockpileFx[resource], true)
-        end
-        _G.bus.emit(Events.OnResourceStore, Resources[resource])
+---Stores one or more units of a resource in available stockpiles.
+---@param resource string name of the resource.
+---@param amount? number amount of resource to store (defaults to 1).
+---@return boolean true if all units were stored (or amount <= 0); false if storage filled before completing.
+function StockpileController:store(resource, amount)
+    amount = amount or 1
+    if amount <= 0 then
         return true
     end
+    for _ = 1, amount do
+        local stored = false
+        if _G.state.notFullStockpiles[resource] < 1 then
+            for _, v in ipairs(self.list) do
+                if v:store(resource) then
+                    if stockpileFx[resource] then
+                        _G.playSfx(v, stockpileFx[resource], true)
+                    end
+                    _G.bus.emit(Events.OnResourceStore, Resources[resource])
+                    stored = true
+                    break
+                end
+            end
+        else
+            local pile = self.resources[resource][#self.resources[resource]]
+            if pile and pile.id.parent:store(resource) then
+                if stockpileFx[resource] then
+                    _G.playSfx(pile.id, stockpileFx[resource], true)
+                end
+                _G.bus.emit(Events.OnResourceStore, Resources[resource])
+                stored = true
+            end
+        end
+        if not stored then
+            return false
+        end
+    end
+    return true
 end
 
+---Atomically takes one or more units of a resource from stockpiles.
+---@param resource string name of the resource.
+---@param amount? number amount of resource to take (defaults to 1).
+---@return boolean true if all units were taken (or amount <= 0); false with no side effects if insufficient stock.
 function StockpileController:take(resource, amount)
     amount = amount or 1
-    -- TODO: won't work with multiple amount - will return true even if 1 out of 3 resources are present
+    if amount <= 0 then
+        return true
+    end
+    if (_G.state.resources[resource] or 0) < amount then
+        return false
+    end
+    local resTable = self.resources[resource]
     for _ = 1, amount do
-        if next(self.resources[resource]) == nil then
+        if not resTable or next(resTable) == nil then
             return false
-        else
-            local resTable = self.resources[resource]
-            resTable[#resTable].id.parent:take(resource, resTable[#resTable])
-            _G.bus.emit(Events.OnResourceTake, Resources[resource])
         end
+        resTable[#resTable].id.parent:take(resource, resTable[#resTable])
+        _G.bus.emit(Events.OnResourceTake, Resources[resource])
     end
     return true
 end

@@ -16,6 +16,7 @@ require("spec.woodcutter_spec")
 require("spec.orchard_spec")
 require("spec.house_upgrade_spec")
 require("spec.buildings_serialization_spec")
+require("spec.storage_controllers_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()
