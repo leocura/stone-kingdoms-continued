@@ -27,6 +27,18 @@ local function removeWhileIterating(t, fnKeep)
     return t
 end
 
+local function isAllowedObstacleAt(gx, gy, allowedClasses)
+    if not allowedClasses then
+        return false
+    end
+    for _, className in ipairs(allowedClasses) do
+        if _G.objectFromClassAtGlobal(gx, gy, className) then
+            return true
+        end
+    end
+    return false
+end
+
 local BuildController = _G.class("BuildController")
 function BuildController:initialize()
     self.width = 0
@@ -196,14 +208,26 @@ function BuildController:update()
             local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
             local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
             self.firstTerrainHeight = firstTerrainHeight
-            if building[self.building].overrideRequirements then
-                building[self.building]:overrideRequirements(self)
+            local spec = building[self.building]
+            if spec.overrideRequirements then
+                spec:overrideRequirements(self)
             else
                 local totalTerrainDifference = 0
                 for xx = 0, self.width - 1 do
                     for yy = 0, self.height - 1 do
                         local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                        if _G.importantObjectAt(ccx, ccy, xxx, yyy) then
+                        if spec.skipObstacleCheck then
+                            if _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Unit") then
+                                warningTooltip:ShowTooltip(SID.tips.warning.unitsInTheWay)
+                                self.canBuild = false
+                                break
+                            elseif _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Structure") then
+                                warningTooltip:ShowTooltip(SID.tips.warning.structuresInTheWay)
+                                self.canBuild = false
+                                break
+                            end
+                        elseif _G.importantObjectAt(ccx, ccy, xxx, yyy) and
+                            not isAllowedObstacleAt(xx + self.gx, yy + self.gy, spec.allowedObstacleClasses) then
                             warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
                             self.canBuild = false
                             break

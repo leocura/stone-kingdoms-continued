@@ -193,6 +193,7 @@ local buildings = {
         offsetY = 7 * 16 + 6,
         w = 6,
         h = 6,
+        skipObstacleCheck = true,
         cost = {
             ["wood"] = 20
         },
@@ -224,89 +225,6 @@ local buildings = {
                 return true
             end
             warningTooltip:ShowTooltip(SID.tips.warning.onTopOfStone)
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    if _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Unit") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.unitsInTheWay)
-                        break
-                    elseif _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Structure") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.structuresInTheWay)
-                        break
-                    end
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
     },
     [Mine.name] = {
@@ -315,6 +233,7 @@ local buildings = {
         offsetY = 64 - 16 - 4,
         w = 4,
         h = 4,
+        skipObstacleCheck = true,
         cost = {
             ["wood"] = 20
         },
@@ -342,89 +261,6 @@ local buildings = {
         end,
         onFailedSpecialRequirement = function()
             _G.playSpeech("iron_mine_needs_iron_ore")
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    if _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Unit") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.unitsInTheWay)
-                        break
-                    elseif _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Structure") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.structuresInTheWay)
-                        break
-                    end
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
     },
     [Chapel.name] = {
@@ -709,92 +545,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
-        end
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
     },
     [WoodenGateSouth.name] = {
         quad = tileQuads["wooden_gate (2)"],
@@ -816,92 +567,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
-        end
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
     },
     [WoodenGateEastBig.name] = {
         quad = tileQuads["large_wooden_gate_east"],
@@ -923,92 +589,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
-        end
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
     },
     [WoodenGateSouthBig.name] = {
         quad = tileQuads["large_wooden_gate_south"],
@@ -1030,92 +611,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
-        end
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
     },
     [StoneGateEast.name] = {
         quad = tileQuads["small_stone_gate (1)"],
@@ -1136,93 +632,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
+        -- TODO: set allowedObstacleClasses once stone wall classes are added
     },
     [StoneGateSouth.name] = {
         quad = tileQuads["small_stone_gate (2)"],
@@ -1243,93 +654,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
+        -- TODO: set allowedObstacleClasses once stone wall classes are added
     },
     [StoneGateEastBig.name] = {
         quad = tileQuads["large_stone_gate (1)"],
@@ -1350,93 +676,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
+        -- TODO: set allowedObstacleClasses once stone wall classes are added
     },
     [StoneGateSouthBig.name] = {
         quad = tileQuads["large_stone_gate (2)"],
@@ -1457,93 +698,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WoodenWall") and
-                        not _G.objectFromClassAtGlobal(xx + self.gx, yy + self.gy, "WalkableWoodenWall") then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
+        -- TODO: set allowedObstacleClasses once stone wall classes are added
     },
     [WheatFarm.name] = {
         quad = tileQuads["farm (1)"],
@@ -1969,92 +1125,8 @@ local buildings = {
                     end
                 end
             end
+            warningTooltip:ShowTooltip(SID.tips.warning.closeToQuarry)
             return false
-        end,
-        overrideRequirements = function(this, self)
-            self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
-                self.gy + math.floor(self.height / 2)
-            local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
-            self.firstTerrainHeight = firstTerrainHeight
-            local totalTerrainDifference = 0
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.importantObjectAt(ccx, ccy, xxx, yyy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
-                        break
-                    end
-                    if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
-                        warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
-                        self.canBuild = false
-                        break
-                    end
-                    if firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                        totalTerrainDifference = totalTerrainDifference +
-                            math.abs(
-                                firstTerrainHeight - (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                    end
-                    if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                    if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                        self.canBuild = false
-                        warningTooltip:ShowTooltip(SID.tips.warning.water)
-                        break
-                    end
-                end
-            end
-            self.totalTerrainDifference = totalTerrainDifference
-            if self.totalTerrainDifference >= math.min(3 * self.width * self.height, 220) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
-            end
-            if not this:specialRequirements(self.gx, self.gy) then
-                self.canBuild = false
-                self.cannotBuildBecauseSpecial = true
-                warningTooltip:ShowTooltip(SID.tips.warning.closeToQuarry)
-            else
-                self.cannotBuildBecauseSpecial = false
-            end
-            if not self.start and not self:isBuildingAffordable(self.building) then
-                self.canBuild = false
-                warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
-            end
-            self.batch:clear()
-            local type
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                    if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
-                        if self.canBuild then
-                            type = 2
-                        else
-                            type = 3
-                        end
-                    else
-                        if self.canBuild then
-                            type = 3
-                        else
-                            type = 1
-                        end
-                    end
-                    local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                    self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                        (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
-                end
-            end
-            if self.canBuild then
-                warningTooltip:HideTooltip()
-            end
-            self.batch:flush()
-            self.previousGx = self.gx
-            self.previousGy = self.gy
-            self.previousCanBuild = self.canBuild
-            self.lastBuilding = self.building
         end
     },
     ["Maypole"] = {
