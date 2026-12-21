@@ -88,6 +88,11 @@ end
 function RationController:setRationLevel(level)
     self.rationLevel = self.class.RATION_LEVELS[level]
     self.moodFoodFactor = self.class.MOOD_LEVELS[level]
+    if level == "NoRations" then
+        self.recentConsumedFoods = {}
+        self.consumedFoodsMood = 0
+        self.previousConsumedFoods = 0
+    end
     self:updateUI()
     if level == "NoRations" then
         _G.ScribeController:triggerUnhappyEvent()

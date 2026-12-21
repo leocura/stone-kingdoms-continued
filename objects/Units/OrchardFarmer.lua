@@ -258,7 +258,21 @@ end
 
 function OrchardFarmer:animate()
     self:update()
-    Worker.animate(self)
+    if self.state == "Working" then
+        local mult = 1.0
+        if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
+            mult = _G.PopularityController:getProductivityMultiplier()
+        end
+        local savedDt = _G.dt
+        _G.dt = savedDt * mult
+        local ok, err = pcall(Worker.animate, self)
+        _G.dt = savedDt
+        if not ok then
+            error(err, 0)
+        end
+    else
+        Worker.animate(self)
+    end
 end
 
 return OrchardFarmer

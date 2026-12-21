@@ -137,7 +137,11 @@ function HopsFarmPlant:animate(dt)
 end
 
 function HopsFarmPlant:update(dt)
-    dt = dt or _G.dt
+    local mult = 1.0
+    if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
+        mult = _G.PopularityController:getProductivityMultiplier()
+    end
+    dt = (dt or _G.dt) * mult
     if self.state > 0 and self.state < 7 and ((self.parent.tilesSowed >= self.parent.availablePlantTiles) or self.parent.state == 2) and
         (_G.state.hopsGrowingSeason or self.startedGrowing) then
         self.startedGrowing = true

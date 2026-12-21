@@ -234,10 +234,11 @@ function ActionBarButton:setImage(image)
         image:getWidth() / 2):SetOffsetY(image:getHeight() / 2)
     if (self.foregroundFrame.width) / self.foreground:GetImageWidth() < (self.foregroundFrame.height) /
         self.foreground:GetImageHeight() then
-        self.foreground:SetScale((self.foregroundFrame.width) / self.foreground:GetImageWidth())
+        self.targetForegroundScale = (self.foregroundFrame.width) / self.foreground:GetImageWidth()
     else
-        self.foreground:SetScale((self.foregroundFrame.height) / self.foreground:GetImageHeight())
+        self.targetForegroundScale = (self.foregroundFrame.height) / self.foreground:GetImageHeight()
     end
+    self.foreground:SetScale(self.targetForegroundScale)
     self.image = image
 end
 

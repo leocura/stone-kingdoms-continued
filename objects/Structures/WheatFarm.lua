@@ -139,7 +139,11 @@ function WheatFarmPlant:animate(dt)
 end
 
 function WheatFarmPlant:update(dt)
-    dt = dt or _G.dt
+    local mult = 1.0
+    if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
+        mult = _G.PopularityController:getProductivityMultiplier()
+    end
+    dt = (dt or _G.dt) * mult
     if self.state > 0 and self.state < 4 and self.parent.tilesSowed == self.parent.availablePlantTiles and
         (_G.state.wheatGrowingSeason or self.startedGrowing) then
         self.startedGrowing = true

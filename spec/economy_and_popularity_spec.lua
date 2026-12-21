@@ -11,6 +11,9 @@ local State = require("objects.State")
 local Structure = require("objects.Structure")
 local Gallows = require("objects.Structures.Gallows")
 local Gibbet = require("objects.Structures.Gibbet")
+local WheatFarm = require("objects.Structures.WheatFarm")
+local HopsFarm = require("objects.Structures.HopsFarm")
+local OrchardFarmer = require("objects.Units.OrchardFarmer")
 local Swordsman = require("objects.Units.Swordsman")
 local Archer = require("objects.Units.Archer")
 local Lord = require("objects.Units.Lord")
@@ -267,6 +270,84 @@ describe("economy and popularity loops", function()
             assert.are.equal(10, restoredGibbet.gy)
         end)
 
+        it("round-trips Gallows and Gibbet through State without duplicating aliases and blocks walkability until destroyed",
+            function()
+            local savedStart = _G.BuildController.start
+            _G.BuildController.start = true
+            local gallows = Gallows:new(10, 10)
+            local gibbet = Gibbet:new(14, 10)
+            _G.BuildingManager:add(gallows)
+            _G.BuildingManager:add(gibbet)
+
+            for xx = 0, 1 do
+                for yy = 0, 1 do
+                    assert.are.equal(1, _G.state.map:getWalkable(10 + xx, 10 + yy))
+                    assert.are.equal(1, _G.state.map:getWalkable(14 + xx, 10 + yy))
+                end
+            end
+
+            local saved = bitser.loads(bitser.dumps(_G.state:serialize()))
+            _G.BuildController.start = savedStart
+            local oldState = _G.state
+            _G.state = State:new()
+            _G.state.newGame = true
+            _G.channel.mapUpdate:push("final")
+            _G.channel2.mapUpdate:push("final")
+            _G.state:deserialize(saved)
+            oldState:cleanupPathfindingThreads()
+
+            for _, origin in ipairs({ { 10, 10, "Gallows", "GallowsAlias" }, { 14, 10, "Gibbet", "GibbetAlias" } }) do
+                local gx, gy, mainName, aliasName = origin[1], origin[2], origin[3], origin[4]
+                for xx = 0, 1 do
+                    for yy = 0, 1 do
+                        local objs = _G.allObjectsFromSubclassAtGlobal(gx + xx, gy + yy, Structure)
+                        assert.are.equal(1, #objs)
+                        if xx == 0 and yy == 0 then
+                            assert.are.equal(mainName, objs[1].class.name)
+                            assert.is_true(objs[1].animated)
+                            assert.is_not_nil(objs[1].animation)
+                        else
+                            assert.are.equal(aliasName, objs[1].class.name)
+                        end
+                        assert.are.equal(1, _G.state.map:getWalkable(gx + xx, gy + yy))
+                    end
+                end
+            end
+
+            _G.DestructionController:destroyAtLocation(10, 10, false, false, true)
+            _G.DestructionController:destroyAtLocation(14, 10, false, false, true)
+            for xx = 0, 1 do
+                for yy = 0, 1 do
+                    assert.are.equal(0, _G.state.map:getWalkable(10 + xx, 10 + yy))
+                    assert.are.equal(0, _G.state.map:getWalkable(14 + xx, 10 + yy))
+                end
+            end
+        end)
+
+        it("restores Gallows and Gibbet walkability on deserialize for legacy saves", function()
+            local gallows = Gallows:new(10, 10)
+            local gibbet = Gibbet:new(14, 10)
+            local gData = bitser.loads(bitser.dumps(gallows:serialize()))
+            local bData = bitser.loads(bitser.dumps(gibbet:serialize()))
+
+            for xx = 0, 1 do
+                for yy = 0, 1 do
+                    _G.state.map:setWalkable(10 + xx, 10 + yy, 0)
+                    _G.state.map:setWalkable(14 + xx, 10 + yy, 0)
+                end
+            end
+
+            Gallows:deserialize(gData)
+            Gibbet:deserialize(bData)
+
+            for xx = 0, 1 do
+                for yy = 0, 1 do
+                    assert.are.equal(1, _G.state.map:getWalkable(10 + xx, 10 + yy))
+                    assert.are.equal(1, _G.state.map:getWalkable(14 + xx, 10 + yy))
+                end
+            end
+        end)
+
         it("clamps fearFactor to [-5, +5] and computes productivity and combat multipliers", function()
             local posCount = 0
             local negCount = 0
@@ -364,6 +445,95 @@ describe("economy and popularity loops", function()
             dummyStructure:animateProduction(1.0, true)
             assert.is_near(1.40, capturedDt, 1e-6)
         end)
+
+        it("scales WheatFarmPlant, HopsFarmPlant, and OrchardFarmer work rate with Fear Factor", function()
+            assert.is_not_nil(WheatFarm)
+            assert.is_not_nil(HopsFarm)
+            local WheatFarmPlant = _G.getClassByName("WheatFarmPlant")
+            local HopsFarmPlant = _G.getClassByName("HopsFarmPlant")
+            local posCount = 0
+            local negCount = 0
+            _G.BuildingManager = {
+                getCountOfPositiveBuildings = function() return posCount end,
+                getCountOfNegativeBuildings = function() return negCount end,
+            }
+            _G.state.population = 10
+
+            local wheatParent = {
+                availablePlantTiles = 0,
+                tilesSowed = 0,
+                tilesFullyGrown = 0,
+                state = 2,
+                gx = 20,
+                gy = 20,
+                cx = 0,
+                cy = 0,
+                i = 0,
+                o = 0,
+                class = { WIDTH = 3, LENGTH = 3, HEIGHT = 14 },
+            }
+            local wheatPlant = WheatFarmPlant:new(20, 20, wheatParent)
+            wheatParent.tilesSowed = wheatParent.availablePlantTiles
+            wheatPlant.state = 1
+            wheatPlant.startedGrowing = true
+
+            local hopsParent = {
+                availablePlantTiles = 0,
+                tilesSowed = 0,
+                tilesFullyGrown = 0,
+                state = 2,
+                gx = 22,
+                gy = 20,
+                cx = 0,
+                cy = 0,
+                i = 0,
+                o = 0,
+                class = { WIDTH = 3, LENGTH = 3, HEIGHT = 14 },
+            }
+            local hopsPlant = HopsFarmPlant:new(22, 20, hopsParent, true)
+            hopsParent.tilesSowed = hopsParent.availablePlantTiles
+            hopsPlant.state = 1
+            hopsPlant.startedGrowing = true
+
+            -- Negative fear (-5): 1.5x faster
+            posCount, negCount = 0, 5
+            wheatPlant.wheatMatureCounter = 0
+            hopsPlant.hopsMatureCounter = 0
+            wheatPlant:update(1.0)
+            hopsPlant:update(1.0)
+            assert.is_near(1.5, wheatPlant.wheatMatureCounter, 1e-6)
+            assert.is_near(1.5, hopsPlant.hopsMatureCounter, 1e-6)
+
+            -- Positive fear (+5): 0.75x slower
+            posCount, negCount = 5, 0
+            wheatPlant.wheatMatureCounter = 0
+            hopsPlant.hopsMatureCounter = 0
+            wheatPlant:update(1.0)
+            hopsPlant:update(1.0)
+            assert.is_near(0.75, wheatPlant.wheatMatureCounter, 1e-6)
+            assert.is_near(0.75, hopsPlant.hopsMatureCounter, 1e-6)
+
+            -- OrchardFarmer working animation scales with productivity multiplier
+            local farmer = OrchardFarmer:new(24, 20, "OrchardFarmer")
+            farmer.state = "Working"
+            local animDt
+            local realAnim = farmer.animation
+            local origUpdate = realAnim.update
+            realAnim.update = function(self, dt)
+                animDt = dt
+                return origUpdate(self, dt)
+            end
+            _G.dt = 1.0
+            posCount, negCount = 0, 5
+            farmer:animate()
+            assert.is_near(1.5, animDt, 1e-6)
+            assert.is_near(1.0, _G.dt, 1e-6)
+
+            posCount, negCount = 5, 0
+            farmer:animate()
+            assert.is_near(0.75, animDt, 1e-6)
+            assert.is_near(1.0, _G.dt, 1e-6)
+        end)
     end)
 
     describe("RationController food variety and starvation", function()
@@ -454,6 +624,28 @@ describe("economy and popularity loops", function()
             end
             assert.are.equal(1, RationController:getConsumedFoodVarietyCount())
             assert.are.equal(0, RationController.consumedFoodsMood)
+        end)
+
+        it("clears stale variety bonus when switching to NoRations", function()
+            local savedScribe = _G.ScribeController
+            _G.ScribeController = {
+                triggerUnhappyEvent = function() end,
+                triggerHappyEvent = function() end,
+            }
+            RationController.recentConsumedFoods = { FOOD.apples, FOOD.bread, FOOD.cheese }
+            RationController.consumedFoodsMood = 3
+            RationController.previousConsumedFoods = 3
+
+            RationController:setRationLevel("NoRations")
+            assert.are.equal(0, #RationController.recentConsumedFoods)
+            assert.are.equal(0, RationController.consumedFoodsMood)
+            assert.are.equal(0, RationController.previousConsumedFoods)
+            assert.are.equal(0, RationController:getConsumedFoodVarietyCount())
+
+            RationController:setRationLevel("NormalRations")
+            assert.are.equal(0, RationController.consumedFoodsMood)
+            assert.are.equal(0, RationController:getConsumedFoodVarietyCount())
+            _G.ScribeController = savedScribe
         end)
     end)
 

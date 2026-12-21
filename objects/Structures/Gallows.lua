@@ -62,6 +62,7 @@ function Gallows:initialize(gx, gy)
 
     for xx = 0, self.class.WIDTH - 1 do
         for yy = 0, self.class.LENGTH - 1 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 1)
             if not (xx == 0 and yy == 0) then
                 if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, "Structure") then
                     GallowsAlias:new(tileQuads["empty"], self.gx + xx, self.gy + yy, self, 0, 0)
@@ -100,13 +101,28 @@ function Gallows:serialize()
 end
 
 function Gallows.static:deserialize(data)
-    local obj = self:new(data.gx, data.gy)
+    local obj = self:allocate()
     Object.deserialize(obj, data)
     Structure.load(obj, data)
+    obj.tile = tileQuads["empty"]
+    obj.offsetX = data.offsetX or 0
+    obj.offsetY = data.offsetY or -44
+    obj.animated = data.animated ~= false
     if data.animation then
         local animId = data.animation.animationIdentifier or ANIM_IDLE
         obj.animation = anim.newAnimation(an[animId], 0.12, nil, animId)
         obj.animation:deserialize(data.animation)
+    else
+        obj.animation = anim.newAnimation(an[ANIM_IDLE], 0.12, nil, ANIM_IDLE)
+    end
+    for xx = 0, self.WIDTH - 1 do
+        for yy = 0, self.LENGTH - 1 do
+            _G.state.map:setWalkable(obj.gx + xx, obj.gy + yy, 1)
+        end
+    end
+    obj:applyBuildingHeightMap(true)
+    if _G.registerAnimatedEntity then
+        _G.registerAnimatedEntity(obj)
     end
     return obj
 end
