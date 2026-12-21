@@ -57,26 +57,30 @@ function PreservationChains.registerVariants()
     end
 end
 
----Atomically dries grain (`rye`, `barley`, or `fine_wheat`) into low-spoilage `dried_grain`.
----@param sourceVariant string|nil defaults to "rye"
----@param amount number|nil defaults to 1
----@param ledger? table
----@return boolean, string?
-function PreservationChains.dryGrain(sourceVariant, amount, ledger)
+local function convertPreserved(category, defaultSource, targetVariant, sourceVariant, amount, ledger)
     PreservationChains.registerVariants()
     local target = getLedger(ledger)
     if not target then
         return false, "no_ledger"
     end
-    local src = sourceVariant or "rye"
-    if src == "dried_grain" or VariantRegistry.getCategory(src) ~= "grain" then
+    local src = sourceVariant or defaultSource
+    if src == targetVariant or VariantRegistry.getCategory(src) ~= category then
         return false, "invalid_source_variant"
     end
     local qty = amount or 1
     if not isValidBatch(qty) then
         return false, "invalid_amount"
     end
-    return target:convert({ [src] = qty }, { dried_grain = qty })
+    return target:convert({ [src] = qty }, { [targetVariant] = qty })
+end
+
+---Atomically dries grain (`rye`, `barley`, or `fine_wheat`) into low-spoilage `dried_grain`.
+---@param sourceVariant string|nil defaults to "rye"
+---@param amount number|nil defaults to 1
+---@param ledger? table
+---@return boolean, string?
+function PreservationChains.dryGrain(sourceVariant, amount, ledger)
+    return convertPreserved("grain", "rye", "dried_grain", sourceVariant, amount, ledger)
 end
 
 ---Atomically bakes/preserves bread (`rye_bread` or `white_bread`) into low-spoilage `hardtack`.
@@ -85,20 +89,7 @@ end
 ---@param ledger? table
 ---@return boolean, string?
 function PreservationChains.bakeHardtack(sourceVariant, amount, ledger)
-    PreservationChains.registerVariants()
-    local target = getLedger(ledger)
-    if not target then
-        return false, "no_ledger"
-    end
-    local src = sourceVariant or "rye_bread"
-    if src == "hardtack" or VariantRegistry.getCategory(src) ~= "bread" then
-        return false, "invalid_source_variant"
-    end
-    local qty = amount or 1
-    if not isValidBatch(qty) then
-        return false, "invalid_amount"
-    end
-    return target:convert({ [src] = qty }, { hardtack = qty })
+    return convertPreserved("bread", "rye_bread", "hardtack", sourceVariant, amount, ledger)
 end
 
 ---Atomically ages/spices ale (`small_ale` or `strong_ale`) into low-spoilage `spiced_ale`.
@@ -107,20 +98,7 @@ end
 ---@param ledger? table
 ---@return boolean, string?
 function PreservationChains.spiceAle(sourceVariant, amount, ledger)
-    PreservationChains.registerVariants()
-    local target = getLedger(ledger)
-    if not target then
-        return false, "no_ledger"
-    end
-    local src = sourceVariant or "strong_ale"
-    if src == "spiced_ale" or VariantRegistry.getCategory(src) ~= "ale" then
-        return false, "invalid_source_variant"
-    end
-    local qty = amount or 1
-    if not isValidBatch(qty) then
-        return false, "invalid_amount"
-    end
-    return target:convert({ [src] = qty }, { spiced_ale = qty })
+    return convertPreserved("ale", "strong_ale", "spiced_ale", sourceVariant, amount, ledger)
 end
 
 PreservationChains.registerVariants()

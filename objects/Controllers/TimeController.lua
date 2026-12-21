@@ -2,6 +2,8 @@ local TimeController = _G.class("TimeController")
 local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
 local SeasonCalendar = require("objects.Economy.SeasonCalendar")
+local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 TimeController.static.TIME_MONTHS = {
     SID.months.jan,
     SID.months.feb,
@@ -45,11 +47,14 @@ function TimeController:deserialize(data)
     for k, v in pairs(data) do
         self[k] = v
     end
-    self.month = self.month or 1
+    local rawMonth = tonumber(self.month) or 1
+    self.month = ((math.floor(rawMonth) - 1) % 12) + 1
     self.year = self.year or 1000
     self.timer = self.timer or 0
     self.currentMonth = self.currentMonth or self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
-    if type(data.activeShock) == "string" and SeasonCalendar.getShockDefinition(data.activeShock) then
+    if type(data.activeShock) == "string"
+        and SeasonCalendar.getShockDefinition(data.activeShock)
+        and SeasonCalendar.isShockValidForSeason(data.activeShock, self:getSeason()) then
         self.activeShock = data.activeShock
     else
         self.activeShock = "none"
@@ -116,7 +121,7 @@ function TimeController:update()
     if self.timer >= self.class.TIME_INTERVAL then
         self:setMonth(self.month + 1)
         self:setCurrentMonth(self.month)
-        if self.month == 13 then
+        if self.month > 12 then
             self:setCurrentMonth(1)
             self:setMonth(1)
             self:setCurrentYear(self.year + 1)
@@ -130,6 +135,8 @@ function TimeController:update()
         if _G.LedgerController and _G.LedgerController.applySpoilage then
             _G.LedgerController:applySpoilage(1.0, self:getSeasonSpoilageMultiplier())
         end
+        FiefTradeNetwork.tickMonth()
+        FeudalLevyController.tickMonth()
 
         -- Dispatch in-game time changed event
         local Events = require "objects.Enums.Events"

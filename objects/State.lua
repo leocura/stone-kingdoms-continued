@@ -478,6 +478,10 @@ function State:serialize()
     if _G.AleController and _G.AleController.serialize then
         data.aleController = _G.AleController:serialize()
     end
+    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+    data.fiefTradeNetwork = FiefTradeNetwork.serialize()
+    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+    data.feudalLevies = FeudalLevyController.serialize()
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -590,6 +594,12 @@ function State:deserialize(load)
     end
     if not self.newGame and _G.AleController and _G.AleController.deserialize then
         _G.AleController:deserialize(load.aleController)
+    end
+    if not self.newGame then
+        local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+        FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
+        local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+        FeudalLevyController.deserialize(load.feudalLevies)
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

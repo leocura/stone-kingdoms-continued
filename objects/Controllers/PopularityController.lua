@@ -114,7 +114,10 @@ function PopularityController:update()
         local _, religion = _G.ReligionController:getCoverageStats()
         local fearFactor = math.floor(self:calculateFearFactor())
         self.fearFactor = fearFactor
-        local rate = tax + rations + fearFactor + ale + religion
+        local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+        local levyPenalty = FeudalLevyController.getOverduePenalty()
+        local rate = tax + rations + fearFactor + ale + religion - levyPenalty
+        self.effects["levyPenalty"] = -levyPenalty
         self.effects["tax"] = tax
         self.effects["rations"] = rations
         self.effects["positiveBuildings"] = fearFactor
