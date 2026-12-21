@@ -467,110 +467,50 @@ end
 ---@return boolean isInBounds
 ---@private
 function WoodcutterHut:isInBounds(gx, gy)
-    if (gx < 0 or gy < 0
-            or gx > _G.chunkWidth * _G.chunksWide
-            or gy > _G.chunkHeight * _G.chunksHigh) then
+    local map = _G.state and _G.state.map
+    local defaultW = _G.chunkWidth * _G.chunksWide
+    local defaultH = (_G.chunkHeight or _G.chunkWidth) * (_G.chunksHigh or _G.chunksWide)
+    local maxW = (map and map:getMapWidthInTiles()) or defaultW
+    local maxH = (map and map:getMapHeightInTiles()) or defaultH
+    if gx < 0 or gy < 0 or gx >= maxW or gy >= maxH then
         return false
     end
     return true
 end
 
+local NEIGHBOR_OFFSETS = {
+    { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 },
+    { 1, -1 }, { -1, -1 }, { 1, 1 }, { -1, 1 },
+}
+
 function WoodcutterHut:findNearestTreesViaFloodfill()
     local x, y = self.gx, self.gy
     local Tree = require("objects.Environment.Tree")
-    local queue = require("libraries.queue")
-    local stack = queue:new()
+    local stack = { { x, y } }
+    local head = 1
     local visited = newAutotable(2)
     local trees = {}
     local maxTiles = 10000
-    stack:push({ x, y })
     visited[x][y] = true
-    while #stack > 0 or maxTiles > 0 do
-        local p = stack:pop()
-        if not p then return trees end
+    while head <= #stack and maxTiles > 0 do
+        local p = stack[head]
+        head = head + 1
         x, y = p[1], p[2]
-        local tree = objectFromSubclassAtGlobal(x + 1, y, Tree)
-        if tree then
-            trees[#trees + 1] = tree
+        for _, offset in ipairs(NEIGHBOR_OFFSETS) do
+            local nx, ny = x + offset[1], y + offset[2]
+            if self:isInBounds(nx, ny) then
+                local tree = _G.objectFromSubclassAtGlobal(nx, ny, Tree)
+                if tree then
+                    trees[#trees + 1] = tree
+                end
+                if not visited[nx][ny] and _G.state.map:getWalkable(nx, ny) == 0 then
+                    stack[#stack + 1] = { nx, ny }
+                    visited[nx][ny] = true
+                    maxTiles = maxTiles - 1
+                    if maxTiles == 0 then return trees end
+                end
+            end
         end
-        tree = objectFromSubclassAtGlobal(x - 1, y, Tree)
-        if tree then
-            trees[#trees + 1] = tree
-        end
-        tree = objectFromSubclassAtGlobal(x, y + 1, Tree)
-        if tree then
-            trees[#trees + 1] = tree
-        end
-        tree = objectFromSubclassAtGlobal(x, y - 1, Tree)
-        if tree then
-            trees[#trees + 1] = tree
-        end
-        -- TODO: fix diagonals
-        -- tree = objectFromSubclassAtGlobal(x + 1, y - 1, Tree)
-        -- if tree then
-        --     trees[#trees + 1] = tree
-        -- end
-        -- tree = objectFromSubclassAtGlobal(x - 1, y - 1, Tree)
-        -- if tree then
-        --     trees[#trees + 1] = tree
-        -- end
-        -- tree = objectFromSubclassAtGlobal(x + 1, y + 1, Tree)
-        -- if tree then
-        --     trees[#trees + 1] = tree
-        -- end
-        -- tree = objectFromSubclassAtGlobal(x - 1, y + 1, Tree)
-        -- if tree then
-        --     trees[#trees + 1] = tree
-        -- end
-        if self:isInBounds(x + 1, y) and not visited[x + 1][y] and _G.state.map:getWalkable(x + 1, y) == 0 then
-            stack:push({ x + 1, y })
-            visited[x + 1][y] = true
-            maxTiles = maxTiles - 1
-            if maxTiles == 0 then return trees end
-        end
-        if self:isInBounds(x - 1, y) and not visited[x - 1][y] and _G.state.map:getWalkable(x - 1, y) == 0 then
-            stack:push({ x - 1, y })
-            visited[x - 1][y] = true
-            maxTiles = maxTiles - 1
-            if maxTiles == 0 then return trees end
-        end
-        if self:isInBounds(x, y + 1) and not visited[x][y + 1] and _G.state.map:getWalkable(x, y + 1) == 0 then
-            stack:push({ x, y + 1 })
-            visited[x][y + 1] = true
-            maxTiles = maxTiles - 1
-            if maxTiles == 0 then return trees end
-        end
-        if self:isInBounds(x, y - 1) and not visited[x][y - 1] and _G.state.map:getWalkable(x, y - 1) == 0 then
-            stack:push({ x, y - 1 })
-            visited[x][y - 1] = true
-            maxTiles = maxTiles - 1
-            if maxTiles == 0 then return trees end
-        end
-        -- TODO: fix diagonals
-        -- if self:isInBounds(x, y - 1) and not visited[x + 1][y - 1] and _G.state.map:getWalkable(x + 1, y - 1) == 0 then
-        --     stack:push({ x + 1, y - 1 })
-        --     visited[x + 1][y - 1] = true
-        --     maxTiles = maxTiles - 1
-        --     if maxTiles == 0 then return trees end
-        -- end
-        -- if self:isInBounds(x, y - 1) and not visited[x - 1][y - 1] and _G.state.map:getWalkable(x - 1, y - 1) == 0 then
-        --     stack:push({ x - 1, y - 1 })
-        --     visited[x - 1][y - 1] = true
-        --     maxTiles = maxTiles - 1
-        --     if maxTiles == 0 then return trees end
-        -- end
-        -- if self:isInBounds(x + 1, y + 1) and not visited[x + 1][y + 1] and _G.state.map:getWalkable(x + 1, y + 1) == 0 then
-        --     stack:push({ x + 1, y + 1 })
-        --     visited[x + 1][y + 1] = true
-        --     maxTiles = maxTiles - 1
-        --     if maxTiles == 0 then return trees end
-        -- end
-        -- if self:isInBounds(x - 1, y + 1) and not visited[x - 1][y + 1] and _G.state.map:getWalkable(x - 1, y + 1) == 0 then
-        --     stack:push({ x - 1, y + 1 })
-        --     visited[x - 1][y + 1] = true
-        --     maxTiles = maxTiles - 1
-        --     if maxTiles == 0 then return trees end
-        -- end
     end
     return trees
 end

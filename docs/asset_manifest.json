@@ -7,34 +7,34 @@
       "total_quad_entries": 38181,
       "duplicate_quad_keys": 285,
       "total_families": 1036,
-      "wired_families": 515,
+      "wired_families": 651,
       "partial_families": 5,
-      "unused_families": 516,
-      "wired_or_partial_pct": 50.2,
-      "unused_pct": 49.8,
-      "wired_quads": 22655,
-      "unused_quads": 15526,
+      "unused_families": 380,
+      "wired_or_partial_pct": 63.3,
+      "unused_pct": 36.7,
+      "wired_quads": 26809,
+      "unused_quads": 11372,
       "by_category": {
         "Buildings & Economy": {
           "families": 173,
           "quads": 2772,
-          "wired": 107,
+          "wired": 129,
           "partial": 0,
-          "unused": 66
+          "unused": 44
         },
         "Environment & Terrain": {
           "families": 329,
           "quads": 8362,
-          "wired": 202,
+          "wired": 209,
           "partial": 0,
-          "unused": 127
+          "unused": 120
         },
         "Fortifications": {
           "families": 98,
           "quads": 682,
-          "wired": 34,
+          "wired": 37,
           "partial": 0,
-          "unused": 64
+          "unused": 61
         },
         "Misc / Uncategorized": {
           "families": 20,
@@ -46,47 +46,47 @@
         "Siege & Military Props": {
           "families": 50,
           "quads": 2800,
-          "wired": 4,
+          "wired": 42,
           "partial": 0,
-          "unused": 46
+          "unused": 8
         },
         "Units & Characters": {
           "families": 284,
           "quads": 22507,
-          "wired": 155,
+          "wired": 163,
           "partial": 5,
-          "unused": 124
+          "unused": 116
         },
         "VFX & Projectiles": {
           "families": 82,
           "quads": 1031,
-          "wired": 12,
+          "wired": 70,
           "partial": 0,
-          "unused": 70
+          "unused": 12
         }
       }
     },
     "animations": {
-      "total_unit_tables": 13,
-      "valid_tables": 13,
+      "total_unit_tables": 20,
+      "valid_tables": 20,
       "tables_with_broken_refs": 0
     },
     "standalone_assets": {
-      "total_files": 647,
-      "total_images": 620,
-      "wired_images": 589,
-      "unused_images": 31,
-      "ui_images_total": 449,
-      "ui_images_wired": 426,
-      "ui_images_unused": 23,
+      "total_files": 679,
+      "total_images": 652,
+      "wired_images": 627,
+      "unused_images": 25,
+      "ui_images_total": 481,
+      "ui_images_wired": 462,
+      "ui_images_unused": 19,
       "fonts_total": 25,
       "fonts_wired": 5
     },
     "audio": {
       "fx_disk_files": 701,
       "fx_registered_keys": 761,
-      "fx_wired_keys": 266,
-      "fx_registered_unused_keys": 495,
+      "fx_wired_keys": 375,
+      "fx_registered_unused_keys": 386,
       "fx_unregistered_disk_files": 0,
       "speech_unique_clips_disk": 137,
       "speech_total_localized_files_disk": 959,
@@ -100,8 +100,8 @@
         "rus"
       ],
       "speech_registered_keys": 84,
-      "speech_wired_keys": 34,
-      "speech_registered_unused_keys": 50,
+      "speech_wired_keys": 71,
+      "speech_registered_unused_keys": 13,
       "speech_unregistered_clips_disk": 0,
       "music_disk_files": 35,
       "music_registered_tracks": 31,
@@ -915,9 +915,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/BoilingOilPot.lua"
+      ],
+      "referenced_base_names": [
+        "anim_boiled_oil_fill"
+      ]
     },
     "anim_boiled_oil_fire": {
       "family": "anim_boiled_oil_fire",
@@ -938,9 +942,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/BoilingOilPot.lua"
+      ],
+      "referenced_base_names": [
+        "anim_boiled_oil_fire"
+      ]
     },
     "anim_boiled_oil_ladder": {
       "family": "anim_boiled_oil_ladder",
@@ -961,9 +969,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 29,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/BoilingOilPot.lua"
+      ],
+      "referenced_base_names": [
+        "anim_boiled_oil_ladder"
+      ]
     },
     "anim_boiled_oil_pot": {
       "family": "anim_boiled_oil_pot",
@@ -984,9 +996,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 61,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/BoilingOilPot.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_boiled_oil_pot"
+      ]
     },
     "anim_brewer": {
       "family": "anim_brewer",
@@ -1057,9 +1074,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 10,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/DuckingStool.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_ducking_stool"
+      ]
     },
     "anim_dungeon": {
       "family": "anim_dungeon",
@@ -1080,9 +1102,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 13,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Dungeon.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_dungeon"
+      ]
     },
     "anim_flag_small": {
       "family": "anim_flag_small",
@@ -1103,9 +1130,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/BannerController.lua"
+      ],
+      "referenced_base_names": [
+        "anim_flag_small"
+      ]
     },
     "anim_gallows": {
       "family": "anim_gallows",
@@ -1637,9 +1668,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/KillingPits.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_killing_pits"
+      ]
     },
     "anim_market": {
       "family": "anim_market",
@@ -1981,9 +2017,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 21,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Rack.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_rack"
+      ]
     },
     "anim_shields": {
       "family": "anim_shields",
@@ -2096,9 +2137,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 20,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Stake.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_stake"
+      ]
     },
     "anim_stocks": {
       "family": "anim_stocks",
@@ -2119,9 +2165,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 7,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Stocks.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "anim_stocks"
+      ]
     },
     "anim_tanner_1": {
       "family": "anim_tanner_1",
@@ -2142,9 +2193,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 25,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/TannerWorkshop.lua"
+      ],
+      "referenced_base_names": [
+        "anim_tanner_1"
+      ]
     },
     "anim_tanner_2": {
       "family": "anim_tanner_2",
@@ -2165,9 +2220,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 26,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/TannerWorkshop.lua"
+      ],
+      "referenced_base_names": [
+        "anim_tanner_2"
+      ]
     },
     "anim_tanner_3": {
       "family": "anim_tanner_3",
@@ -2188,9 +2247,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 25,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/TannerWorkshop.lua"
+      ],
+      "referenced_base_names": [
+        "anim_tanner_3"
+      ]
     },
     "anim_tunnelors_guild": {
       "family": "anim_tunnelors_guild",
@@ -4409,9 +4472,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Ballista.lua"
+      ],
+      "referenced_base_names": [
+        "body_ballista_destroyed_e",
+        "body_ballista_destroyed_n",
+        "body_ballista_destroyed_ne",
+        "body_ballista_destroyed_nw",
+        "body_ballista_destroyed_s",
+        "body_ballista_destroyed_se",
+        "body_ballista_destroyed_sw",
+        "body_ballista_destroyed_w"
+      ]
     },
     "body_ballista_engineers": {
       "family": "body_ballista_engineers",
@@ -4448,9 +4522,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 168,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Ballista.lua"
+      ],
+      "referenced_base_names": [
+        "body_ballista_engineers_e",
+        "body_ballista_engineers_n",
+        "body_ballista_engineers_ne",
+        "body_ballista_engineers_nw",
+        "body_ballista_engineers_s",
+        "body_ballista_engineers_se",
+        "body_ballista_engineers_sw",
+        "body_ballista_engineers_w"
+      ]
     },
     "body_ballista_fire": {
       "family": "body_ballista_fire",
@@ -4487,9 +4572,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Ballista.lua"
+      ],
+      "referenced_base_names": [
+        "body_ballista_fire_e",
+        "body_ballista_fire_n",
+        "body_ballista_fire_ne",
+        "body_ballista_fire_nw",
+        "body_ballista_fire_s",
+        "body_ballista_fire_se",
+        "body_ballista_fire_sw",
+        "body_ballista_fire_w"
+      ]
     },
     "body_ballista_load": {
       "family": "body_ballista_load",
@@ -4526,9 +4622,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Ballista.lua"
+      ],
+      "referenced_base_names": [
+        "body_ballista_load_e",
+        "body_ballista_load_n",
+        "body_ballista_load_ne",
+        "body_ballista_load_nw",
+        "body_ballista_load_s",
+        "body_ballista_load_se",
+        "body_ballista_load_sw",
+        "body_ballista_load_w"
+      ]
     },
     "body_ballista_rotate": {
       "family": "body_ballista_rotate",
@@ -4565,9 +4672,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 40,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Ballista.lua"
+      ],
+      "referenced_base_names": [
+        "body_ballista_rotate_e",
+        "body_ballista_rotate_n",
+        "body_ballista_rotate_ne",
+        "body_ballista_rotate_nw",
+        "body_ballista_rotate_s",
+        "body_ballista_rotate_se",
+        "body_ballista_rotate_sw",
+        "body_ballista_rotate_w"
+      ]
     },
     "body_bear_attack": {
       "family": "body_bear_attack",
@@ -5108,9 +5226,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/TownBoy.lua"
+      ],
+      "referenced_base_names": [
+        "body_boy_idle"
+      ]
     },
     "body_boy_run": {
       "family": "body_boy_run",
@@ -5248,9 +5370,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/SiegeEngine.lua"
+      ],
+      "referenced_base_names": [
+        "body_brazier"
+      ]
     },
     "body_brewer_die_arrow": {
       "family": "body_brewer_die_arrow",
@@ -5510,9 +5636,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 7,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Catapult.lua"
+      ],
+      "referenced_base_names": [
+        "body_catapult_destroyed_e",
+        "body_catapult_destroyed_n",
+        "body_catapult_destroyed_ne",
+        "body_catapult_destroyed_nw",
+        "body_catapult_destroyed_s",
+        "body_catapult_destroyed_se",
+        "body_catapult_destroyed_sw",
+        "body_catapult_destroyed_w"
+      ]
     },
     "body_catapult_fire": {
       "family": "body_catapult_fire",
@@ -5549,9 +5686,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 224,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Catapult.lua"
+      ],
+      "referenced_base_names": [
+        "body_catapult_fire_e",
+        "body_catapult_fire_n",
+        "body_catapult_fire_ne",
+        "body_catapult_fire_nw",
+        "body_catapult_fire_s",
+        "body_catapult_fire_se",
+        "body_catapult_fire_sw",
+        "body_catapult_fire_w"
+      ]
     },
     "body_catapult_fire_engineers": {
       "family": "body_catapult_fire_engineers",
@@ -5588,9 +5736,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 224,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Catapult.lua"
+      ],
+      "referenced_base_names": [
+        "body_catapult_fire_engineers_e",
+        "body_catapult_fire_engineers_n",
+        "body_catapult_fire_engineers_ne",
+        "body_catapult_fire_engineers_nw",
+        "body_catapult_fire_engineers_s",
+        "body_catapult_fire_engineers_se",
+        "body_catapult_fire_engineers_sw",
+        "body_catapult_fire_engineers_w"
+      ]
     },
     "body_catapult_move": {
       "family": "body_catapult_move",
@@ -5627,9 +5786,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Catapult.lua"
+      ],
+      "referenced_base_names": [
+        "body_catapult_move_e",
+        "body_catapult_move_n",
+        "body_catapult_move_ne",
+        "body_catapult_move_nw",
+        "body_catapult_move_s",
+        "body_catapult_move_se",
+        "body_catapult_move_sw",
+        "body_catapult_move_w"
+      ]
     },
     "body_catapult_move_engineers": {
       "family": "body_catapult_move_engineers",
@@ -5666,9 +5836,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Catapult.lua"
+      ],
+      "referenced_base_names": [
+        "body_catapult_move_engineers_e",
+        "body_catapult_move_engineers_n",
+        "body_catapult_move_engineers_ne",
+        "body_catapult_move_engineers_nw",
+        "body_catapult_move_engineers_s",
+        "body_catapult_move_engineers_se",
+        "body_catapult_move_engineers_sw",
+        "body_catapult_move_engineers_w"
+      ]
     },
     "body_chicken_brown_die": {
       "family": "body_chicken_brown_die",
@@ -7295,9 +7476,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Dog.lua"
+      ],
+      "referenced_base_names": [
+        "body_dog_die_arrow"
+      ]
     },
     "body_dog_die_sword": {
       "family": "body_dog_die_sword",
@@ -7318,9 +7503,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 5,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Dog.lua"
+      ],
+      "referenced_base_names": [
+        "body_dog_die_sword"
+      ]
     },
     "body_dog_idle": {
       "family": "body_dog_idle",
@@ -7341,9 +7530,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Dog.lua"
+      ],
+      "referenced_base_names": [
+        "body_dog_idle"
+      ]
     },
     "body_dog_pee": {
       "family": "body_dog_pee",
@@ -7364,9 +7557,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Dog.lua"
+      ],
+      "referenced_base_names": [
+        "body_dog_pee"
+      ]
     },
     "body_dog_run": {
       "family": "body_dog_run",
@@ -8915,9 +9112,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/TownGirl.lua"
+      ],
+      "referenced_base_names": [
+        "body_girl_idle"
+      ]
     },
     "body_girl_run": {
       "family": "body_girl_run",
@@ -10875,9 +11076,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/TownLady.lua"
+      ],
+      "referenced_base_names": [
+        "body_lady_die"
+      ]
     },
     "body_lady_idle": {
       "family": "body_lady_idle",
@@ -11894,9 +12099,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Mangonel.lua"
+      ],
+      "referenced_base_names": [
+        "body_mangonel_destroyed_e",
+        "body_mangonel_destroyed_n",
+        "body_mangonel_destroyed_ne",
+        "body_mangonel_destroyed_nw",
+        "body_mangonel_destroyed_s",
+        "body_mangonel_destroyed_se",
+        "body_mangonel_destroyed_sw",
+        "body_mangonel_destroyed_w"
+      ]
     },
     "body_mangonel_fire": {
       "family": "body_mangonel_fire",
@@ -11933,9 +12149,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 80,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Mangonel.lua"
+      ],
+      "referenced_base_names": [
+        "body_mangonel_fire_e",
+        "body_mangonel_fire_n",
+        "body_mangonel_fire_ne",
+        "body_mangonel_fire_nw",
+        "body_mangonel_fire_s",
+        "body_mangonel_fire_se",
+        "body_mangonel_fire_sw",
+        "body_mangonel_fire_w"
+      ]
     },
     "body_mangonel_load": {
       "family": "body_mangonel_load",
@@ -11972,9 +12199,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 160,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Mangonel.lua"
+      ],
+      "referenced_base_names": [
+        "body_mangonel_load_e",
+        "body_mangonel_load_n",
+        "body_mangonel_load_ne",
+        "body_mangonel_load_nw",
+        "body_mangonel_load_s",
+        "body_mangonel_load_se",
+        "body_mangonel_load_sw",
+        "body_mangonel_load_w"
+      ]
     },
     "body_mangonel_loadfire_engineers": {
       "family": "body_mangonel_loadfire_engineers",
@@ -12011,9 +12249,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 240,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Mangonel.lua"
+      ],
+      "referenced_base_names": [
+        "body_mangonel_loadfire_engineers_e",
+        "body_mangonel_loadfire_engineers_n",
+        "body_mangonel_loadfire_engineers_ne",
+        "body_mangonel_loadfire_engineers_nw",
+        "body_mangonel_loadfire_engineers_s",
+        "body_mangonel_loadfire_engineers_se",
+        "body_mangonel_loadfire_engineers_sw",
+        "body_mangonel_loadfire_engineers_w"
+      ]
     },
     "body_miller_die_arrow": {
       "family": "body_miller_die_arrow",
@@ -12253,9 +12502,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_1"
+      ]
     },
     "body_missile_2_arrow_10": {
       "family": "body_missile_2_arrow_10",
@@ -12276,9 +12529,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_10"
+      ]
     },
     "body_missile_2_arrow_11": {
       "family": "body_missile_2_arrow_11",
@@ -12299,9 +12556,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_11"
+      ]
     },
     "body_missile_2_arrow_12": {
       "family": "body_missile_2_arrow_12",
@@ -12322,9 +12583,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_12"
+      ]
     },
     "body_missile_2_arrow_13": {
       "family": "body_missile_2_arrow_13",
@@ -12345,9 +12610,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_13"
+      ]
     },
     "body_missile_2_arrow_14": {
       "family": "body_missile_2_arrow_14",
@@ -12368,9 +12637,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_14"
+      ]
     },
     "body_missile_2_arrow_15": {
       "family": "body_missile_2_arrow_15",
@@ -12391,9 +12664,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_15"
+      ]
     },
     "body_missile_2_arrow_16": {
       "family": "body_missile_2_arrow_16",
@@ -12414,9 +12691,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_16"
+      ]
     },
     "body_missile_2_arrow_2": {
       "family": "body_missile_2_arrow_2",
@@ -12437,9 +12718,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_2"
+      ]
     },
     "body_missile_2_arrow_3": {
       "family": "body_missile_2_arrow_3",
@@ -12460,9 +12745,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_3"
+      ]
     },
     "body_missile_2_arrow_4": {
       "family": "body_missile_2_arrow_4",
@@ -12483,9 +12772,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_4"
+      ]
     },
     "body_missile_2_arrow_5": {
       "family": "body_missile_2_arrow_5",
@@ -12506,9 +12799,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_5"
+      ]
     },
     "body_missile_2_arrow_6": {
       "family": "body_missile_2_arrow_6",
@@ -12529,9 +12826,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_6"
+      ]
     },
     "body_missile_2_arrow_7": {
       "family": "body_missile_2_arrow_7",
@@ -12552,9 +12853,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_7"
+      ]
     },
     "body_missile_2_arrow_8": {
       "family": "body_missile_2_arrow_8",
@@ -12575,9 +12880,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_8"
+      ]
     },
     "body_missile_2_arrow_9": {
       "family": "body_missile_2_arrow_9",
@@ -12598,9 +12907,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_2_arrow_9"
+      ]
     },
     "body_missile_arrow_1": {
       "family": "body_missile_arrow_1",
@@ -12621,9 +12934,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_1"
+      ]
     },
     "body_missile_arrow_10": {
       "family": "body_missile_arrow_10",
@@ -12644,9 +12961,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_10"
+      ]
     },
     "body_missile_arrow_11": {
       "family": "body_missile_arrow_11",
@@ -12667,9 +12988,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_11"
+      ]
     },
     "body_missile_arrow_12": {
       "family": "body_missile_arrow_12",
@@ -12690,9 +13015,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_12"
+      ]
     },
     "body_missile_arrow_13": {
       "family": "body_missile_arrow_13",
@@ -12713,9 +13042,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_13"
+      ]
     },
     "body_missile_arrow_14": {
       "family": "body_missile_arrow_14",
@@ -12736,9 +13069,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_14"
+      ]
     },
     "body_missile_arrow_15": {
       "family": "body_missile_arrow_15",
@@ -12759,9 +13096,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_15"
+      ]
     },
     "body_missile_arrow_16": {
       "family": "body_missile_arrow_16",
@@ -12782,9 +13123,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_16"
+      ]
     },
     "body_missile_arrow_2": {
       "family": "body_missile_arrow_2",
@@ -12805,9 +13150,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_2"
+      ]
     },
     "body_missile_arrow_3": {
       "family": "body_missile_arrow_3",
@@ -12828,9 +13177,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_3"
+      ]
     },
     "body_missile_arrow_4": {
       "family": "body_missile_arrow_4",
@@ -12851,9 +13204,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_4"
+      ]
     },
     "body_missile_arrow_5": {
       "family": "body_missile_arrow_5",
@@ -12874,9 +13231,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_5"
+      ]
     },
     "body_missile_arrow_6": {
       "family": "body_missile_arrow_6",
@@ -12897,9 +13258,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_6"
+      ]
     },
     "body_missile_arrow_7": {
       "family": "body_missile_arrow_7",
@@ -12920,9 +13285,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_7"
+      ]
     },
     "body_missile_arrow_8": {
       "family": "body_missile_arrow_8",
@@ -12943,9 +13312,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_8"
+      ]
     },
     "body_missile_arrow_9": {
       "family": "body_missile_arrow_9",
@@ -12966,9 +13339,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_arrow_9"
+      ]
     },
     "body_missile_cow_flying": {
       "family": "body_missile_cow_flying",
@@ -12989,9 +13366,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 12,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_cow_flying"
+      ]
     },
     "body_missile_cow_landing": {
       "family": "body_missile_cow_landing",
@@ -13012,9 +13393,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 5,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_cow_landing"
+      ]
     },
     "body_missile_cow_shadow": {
       "family": "body_missile_cow_shadow",
@@ -13035,9 +13420,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 7,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_cow_shadow"
+      ]
     },
     "body_missile_fire_arrow_1": {
       "family": "body_missile_fire_arrow_1",
@@ -13058,9 +13447,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_1"
+      ]
     },
     "body_missile_fire_arrow_10": {
       "family": "body_missile_fire_arrow_10",
@@ -13081,9 +13474,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_10"
+      ]
     },
     "body_missile_fire_arrow_11": {
       "family": "body_missile_fire_arrow_11",
@@ -13104,9 +13501,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_11"
+      ]
     },
     "body_missile_fire_arrow_12": {
       "family": "body_missile_fire_arrow_12",
@@ -13127,9 +13528,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_12"
+      ]
     },
     "body_missile_fire_arrow_13": {
       "family": "body_missile_fire_arrow_13",
@@ -13150,9 +13555,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_13"
+      ]
     },
     "body_missile_fire_arrow_14": {
       "family": "body_missile_fire_arrow_14",
@@ -13173,9 +13582,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_14"
+      ]
     },
     "body_missile_fire_arrow_15": {
       "family": "body_missile_fire_arrow_15",
@@ -13196,9 +13609,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_15"
+      ]
     },
     "body_missile_fire_arrow_16": {
       "family": "body_missile_fire_arrow_16",
@@ -13219,9 +13636,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_16"
+      ]
     },
     "body_missile_fire_arrow_2": {
       "family": "body_missile_fire_arrow_2",
@@ -13242,9 +13663,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_2"
+      ]
     },
     "body_missile_fire_arrow_3": {
       "family": "body_missile_fire_arrow_3",
@@ -13265,9 +13690,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_3"
+      ]
     },
     "body_missile_fire_arrow_4": {
       "family": "body_missile_fire_arrow_4",
@@ -13288,9 +13717,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_4"
+      ]
     },
     "body_missile_fire_arrow_5": {
       "family": "body_missile_fire_arrow_5",
@@ -13311,9 +13744,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_5"
+      ]
     },
     "body_missile_fire_arrow_6": {
       "family": "body_missile_fire_arrow_6",
@@ -13334,9 +13771,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_6"
+      ]
     },
     "body_missile_fire_arrow_7": {
       "family": "body_missile_fire_arrow_7",
@@ -13357,9 +13798,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_7"
+      ]
     },
     "body_missile_fire_arrow_8": {
       "family": "body_missile_fire_arrow_8",
@@ -13380,9 +13825,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_8"
+      ]
     },
     "body_missile_fire_arrow_9": {
       "family": "body_missile_fire_arrow_9",
@@ -13403,9 +13852,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 9,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_fire_arrow_9"
+      ]
     },
     "body_missile_stone_big": {
       "family": "body_missile_stone_big",
@@ -13426,9 +13879,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_stone_big"
+      ]
     },
     "body_missile_stone_medium": {
       "family": "body_missile_stone_medium",
@@ -13449,9 +13906,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_stone_medium"
+      ]
     },
     "body_missile_stone_shadow": {
       "family": "body_missile_stone_shadow",
@@ -13472,9 +13933,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_stone_shadow"
+      ]
     },
     "body_missile_stone_small": {
       "family": "body_missile_stone_small",
@@ -13495,9 +13960,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/ArrowController.lua"
+      ],
+      "referenced_base_names": [
+        "body_missile_stone_small"
+      ]
     },
     "body_mother_idle_1": {
       "family": "body_mother_idle_1",
@@ -13518,9 +13987,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/TownMother.lua"
+      ],
+      "referenced_base_names": [
+        "body_mother_idle_1"
+      ]
     },
     "body_mother_idle_2": {
       "family": "body_mother_idle_2",
@@ -13541,9 +14014,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/TownMother.lua"
+      ],
+      "referenced_base_names": [
+        "body_mother_idle_2"
+      ]
     },
     "body_mother_run": {
       "family": "body_mother_run",
@@ -15001,9 +15478,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/BatteringRam.lua"
+      ],
+      "referenced_base_names": [
+        "body_ram_anim_e",
+        "body_ram_anim_n",
+        "body_ram_anim_ne",
+        "body_ram_anim_nw",
+        "body_ram_anim_s",
+        "body_ram_anim_se",
+        "body_ram_anim_sw",
+        "body_ram_anim_w"
+      ]
     },
     "body_ram_body": {
       "family": "body_ram_body",
@@ -15040,9 +15528,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/BatteringRam.lua"
+      ],
+      "referenced_base_names": [
+        "body_ram_body_e",
+        "body_ram_body_n",
+        "body_ram_body_ne",
+        "body_ram_body_nw",
+        "body_ram_body_s",
+        "body_ram_body_se",
+        "body_ram_body_sw",
+        "body_ram_body_w"
+      ]
     },
     "body_ram_destroyed": {
       "family": "body_ram_destroyed",
@@ -15063,9 +15562,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 1,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/BatteringRam.lua"
+      ],
+      "referenced_base_names": [
+        "body_ram_destroyed"
+      ]
     },
     "body_ram_move": {
       "family": "body_ram_move",
@@ -15102,9 +15605,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/BatteringRam.lua"
+      ],
+      "referenced_base_names": [
+        "body_ram_move_e",
+        "body_ram_move_n",
+        "body_ram_move_ne",
+        "body_ram_move_nw",
+        "body_ram_move_s",
+        "body_ram_move_se",
+        "body_ram_move_sw",
+        "body_ram_move_w"
+      ]
     },
     "body_ram_wheels": {
       "family": "body_ram_wheels",
@@ -15141,9 +15655,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/BatteringRam.lua"
+      ],
+      "referenced_base_names": [
+        "body_ram_wheels_e",
+        "body_ram_wheels_n",
+        "body_ram_wheels_ne",
+        "body_ram_wheels_nw",
+        "body_ram_wheels_s",
+        "body_ram_wheels_se",
+        "body_ram_wheels_sw",
+        "body_ram_wheels_w"
+      ]
     },
     "body_seagull_1": {
       "family": "body_seagull_1",
@@ -15900,9 +16425,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 1,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/PortableShield.lua"
+      ],
+      "referenced_base_names": [
+        "body_shield_destroyed"
+      ]
     },
     "body_shield_unmanned": {
       "family": "body_shield_unmanned",
@@ -15939,9 +16468,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/PortableShield.lua"
+      ],
+      "referenced_base_names": [
+        "body_shield_unmanned_e",
+        "body_shield_unmanned_n",
+        "body_shield_unmanned_ne",
+        "body_shield_unmanned_nw",
+        "body_shield_unmanned_s",
+        "body_shield_unmanned_se",
+        "body_shield_unmanned_sw",
+        "body_shield_unmanned_w"
+      ]
     },
     "body_shield_walk": {
       "family": "body_shield_walk",
@@ -15978,9 +16518,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/PortableShield.lua"
+      ],
+      "referenced_base_names": [
+        "body_shield_walk_e",
+        "body_shield_walk_n",
+        "body_shield_walk_ne",
+        "body_shield_walk_nw",
+        "body_shield_walk_s",
+        "body_shield_walk_se",
+        "body_shield_walk_sw",
+        "body_shield_walk_w"
+      ]
     },
     "body_siege_engineer_die_arrow": {
       "family": "body_siege_engineer_die_arrow",
@@ -17076,9 +17627,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Tanner.lua"
+      ],
+      "referenced_base_names": [
+        "body_tanner_idle_1"
+      ]
     },
     "body_tanner_tan_attack": {
       "family": "body_tanner_tan_attack",
@@ -17154,9 +17709,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Tanner.lua"
+      ],
+      "referenced_base_names": [
+        "body_tanner_walk_e",
+        "body_tanner_walk_n",
+        "body_tanner_walk_ne",
+        "body_tanner_walk_nw",
+        "body_tanner_walk_s",
+        "body_tanner_walk_se",
+        "body_tanner_walk_sw",
+        "body_tanner_walk_w"
+      ]
     },
     "body_tanner_walk_leather_armor": {
       "family": "body_tanner_walk_leather_armor",
@@ -17193,9 +17759,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Tanner.lua"
+      ],
+      "referenced_base_names": [
+        "body_tanner_walk_leather_armor_e",
+        "body_tanner_walk_leather_armor_n",
+        "body_tanner_walk_leather_armor_ne",
+        "body_tanner_walk_leather_armor_nw",
+        "body_tanner_walk_leather_armor_s",
+        "body_tanner_walk_leather_armor_se",
+        "body_tanner_walk_leather_armor_sw",
+        "body_tanner_walk_leather_armor_w"
+      ]
     },
     "body_tent": {
       "family": "body_tent",
@@ -17216,9 +17793,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 3,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/SiegeEngine.lua"
+      ],
+      "referenced_base_names": [
+        "body_tent"
+      ]
     },
     "body_tower_bottom_move": {
       "family": "body_tower_bottom_move",
@@ -17255,9 +17836,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/SiegeTower.lua"
+      ],
+      "referenced_base_names": [
+        "body_tower_bottom_move_e",
+        "body_tower_bottom_move_n",
+        "body_tower_bottom_move_ne",
+        "body_tower_bottom_move_nw",
+        "body_tower_bottom_move_s",
+        "body_tower_bottom_move_se",
+        "body_tower_bottom_move_sw",
+        "body_tower_bottom_move_w"
+      ]
     },
     "body_tower_misc": {
       "family": "body_tower_misc",
@@ -17278,9 +17870,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 4,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/SiegeTower.lua"
+      ],
+      "referenced_base_names": [
+        "body_tower_misc"
+      ]
     },
     "body_tower_top": {
       "family": "body_tower_top",
@@ -17317,9 +17913,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/SiegeTower.lua"
+      ],
+      "referenced_base_names": [
+        "body_tower_top_e",
+        "body_tower_top_n",
+        "body_tower_top_ne",
+        "body_tower_top_nw",
+        "body_tower_top_s",
+        "body_tower_top_se",
+        "body_tower_top_sw",
+        "body_tower_top_w"
+      ]
     },
     "body_tower_top_destroyed": {
       "family": "body_tower_top_destroyed",
@@ -17340,9 +17947,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 1,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/SiegeTower.lua"
+      ],
+      "referenced_base_names": [
+        "body_tower_top_destroyed"
+      ]
     },
     "body_tower_top_door": {
       "family": "body_tower_top_door",
@@ -17379,9 +17990,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/SiegeTower.lua"
+      ],
+      "referenced_base_names": [
+        "body_tower_top_door_e",
+        "body_tower_top_door_n",
+        "body_tower_top_door_ne",
+        "body_tower_top_door_nw",
+        "body_tower_top_door_s",
+        "body_tower_top_door_se",
+        "body_tower_top_door_sw",
+        "body_tower_top_door_w"
+      ]
     },
     "body_tower_top_door_open": {
       "family": "body_tower_top_door_open",
@@ -17527,9 +18149,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Trebuchet.lua"
+      ],
+      "referenced_base_names": [
+        "body_trebuchet_bottom_e",
+        "body_trebuchet_bottom_n",
+        "body_trebuchet_bottom_ne",
+        "body_trebuchet_bottom_nw",
+        "body_trebuchet_bottom_s",
+        "body_trebuchet_bottom_se",
+        "body_trebuchet_bottom_sw",
+        "body_trebuchet_bottom_w"
+      ]
     },
     "body_trebuchet_destroyed": {
       "family": "body_trebuchet_destroyed",
@@ -17566,9 +18199,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Trebuchet.lua"
+      ],
+      "referenced_base_names": [
+        "body_trebuchet_destroyed_e",
+        "body_trebuchet_destroyed_n",
+        "body_trebuchet_destroyed_ne",
+        "body_trebuchet_destroyed_nw",
+        "body_trebuchet_destroyed_s",
+        "body_trebuchet_destroyed_se",
+        "body_trebuchet_destroyed_sw",
+        "body_trebuchet_destroyed_w"
+      ]
     },
     "body_trebuchet_loadfire": {
       "family": "body_trebuchet_loadfire",
@@ -17605,9 +18249,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 280,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Trebuchet.lua"
+      ],
+      "referenced_base_names": [
+        "body_trebuchet_loadfire_e",
+        "body_trebuchet_loadfire_n",
+        "body_trebuchet_loadfire_ne",
+        "body_trebuchet_loadfire_nw",
+        "body_trebuchet_loadfire_s",
+        "body_trebuchet_loadfire_se",
+        "body_trebuchet_loadfire_sw",
+        "body_trebuchet_loadfire_w"
+      ]
     },
     "body_trebuchet_loadfire_engineers": {
       "family": "body_trebuchet_loadfire_engineers",
@@ -17644,9 +18299,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 280,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Trebuchet.lua"
+      ],
+      "referenced_base_names": [
+        "body_trebuchet_loadfire_engineers_e",
+        "body_trebuchet_loadfire_engineers_n",
+        "body_trebuchet_loadfire_engineers_ne",
+        "body_trebuchet_loadfire_engineers_nw",
+        "body_trebuchet_loadfire_engineers_s",
+        "body_trebuchet_loadfire_engineers_se",
+        "body_trebuchet_loadfire_engineers_sw",
+        "body_trebuchet_loadfire_engineers_w"
+      ]
     },
     "body_tunnelor_attack": {
       "family": "body_tunnelor_attack",
@@ -18033,9 +18699,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Wolf.lua"
+      ],
+      "referenced_base_names": [
+        "body_wolf_die_arrow"
+      ]
     },
     "body_wolf_die_sword": {
       "family": "body_wolf_die_sword",
@@ -18056,9 +18726,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 8,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Wolf.lua"
+      ],
+      "referenced_base_names": [
+        "body_wolf_die_sword"
+      ]
     },
     "body_wolf_howl": {
       "family": "body_wolf_howl",
@@ -18981,9 +19655,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 21,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/ChoppingBlock.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "chopping_block_anim"
+      ]
     },
     "church_large": {
       "family": "church_large",
@@ -19506,9 +20185,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Units/Crow.lua"
+      ],
+      "referenced_base_names": [
+        "crow_fly_idle"
+      ]
     },
     "dairy_farm_anim_babycow": {
       "family": "dairy_farm_anim_babycow",
@@ -19993,9 +20676,18 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 28,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Drawbridge.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "drawbridge",
+        "drawbridge_east",
+        "drawbridge_north",
+        "drawbridge_south",
+        "drawbridge_west"
+      ]
     },
     "drawbridge_chain": {
       "family": "drawbridge_chain",
@@ -20016,9 +20708,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Drawbridge.lua"
+      ],
+      "referenced_base_names": [
+        "drawbridge_chain"
+      ]
     },
     "drawbridge_moats": {
       "family": "drawbridge_moats",
@@ -20039,9 +20735,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Drawbridge.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "drawbridge_moats"
+      ]
     },
     "dungeon_closed": {
       "family": "dungeon_closed",
@@ -20133,6 +20834,7 @@
       "offset_quad_count": 0,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DefenseController.lua",
         "objects/Environment/Rock_2x2.lua",
         "objects/Environment/Rock_3x3.lua",
         "objects/Environment/Rock_4x4.lua",
@@ -20149,9 +20851,13 @@
         "objects/Structures/Campfire.lua",
         "objects/Structures/Cathedral.lua",
         "objects/Structures/Chapel.lua",
+        "objects/Structures/ChoppingBlock.lua",
         "objects/Structures/Church.lua",
         "objects/Structures/DairyFarm.lua",
         "objects/Structures/DefenseTower.lua",
+        "objects/Structures/Drawbridge.lua",
+        "objects/Structures/DuckingStool.lua",
+        "objects/Structures/Dungeon.lua",
         "objects/Structures/EngineersGuild.lua",
         "objects/Structures/Flat.lua",
         "objects/Structures/Fletcher.lua",
@@ -20159,36 +20865,49 @@
         "objects/Structures/Gallows.lua",
         "objects/Structures/Gibbet.lua",
         "objects/Structures/Granary.lua",
+        "objects/Structures/Graveyard.lua",
         "objects/Structures/HopsFarm.lua",
         "objects/Structures/House.lua",
         "objects/Structures/HunterHut.lua",
         "objects/Structures/Inn.lua",
         "objects/Structures/Keep.lua",
+        "objects/Structures/KillingPits.lua",
         "objects/Structures/LargeGarden.lua",
         "objects/Structures/LargePond.lua",
         "objects/Structures/Market.lua",
         "objects/Structures/Maypole.lua",
         "objects/Structures/MediumGarden.lua",
         "objects/Structures/Mine.lua",
+        "objects/Structures/Moat.lua",
         "objects/Structures/Orchard.lua",
         "objects/Structures/OxTether.lua",
         "objects/Structures/PerimeterTower.lua",
+        "objects/Structures/PitchDitch.lua",
         "objects/Structures/PitchRig.lua",
         "objects/Structures/Poleturner.lua",
         "objects/Structures/Quarry.lua",
+        "objects/Structures/Rack.lua",
         "objects/Structures/Residence.lua",
         "objects/Structures/RoundTower.lua",
         "objects/Structures/SaxonHall.lua",
+        "objects/Structures/Shrine.lua",
         "objects/Structures/SmallGarden.lua",
         "objects/Structures/SmallPond.lua",
         "objects/Structures/SquareTower.lua",
         "objects/Structures/Stable.lua",
+        "objects/Structures/Stake.lua",
+        "objects/Structures/Statue.lua",
+        "objects/Structures/StatueNordic.lua",
         "objects/Structures/Stockpile.lua",
+        "objects/Structures/Stocks.lua",
         "objects/Structures/StoneBarracks.lua",
         "objects/Structures/StoneGate.lua",
         "objects/Structures/StoneGateBig.lua",
+        "objects/Structures/StretchingRack.lua",
         "objects/Structures/Stronghold.lua",
+        "objects/Structures/TannerWorkshop.lua",
         "objects/Structures/TunnelersGuild.lua",
+        "objects/Structures/Well.lua",
         "objects/Structures/WheatFarm.lua",
         "objects/Structures/Windmill.lua",
         "objects/Structures/WoodcutterHut.lua",
@@ -20299,9 +21018,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/BannerController.lua"
+      ],
+      "referenced_base_names": [
+        "flag_type_1"
+      ]
     },
     "flag_type_2": {
       "family": "flag_type_2",
@@ -20322,9 +21045,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/BannerController.lua"
+      ],
+      "referenced_base_names": [
+        "flag_type_2"
+      ]
     },
     "flag_type_3": {
       "family": "flag_type_3",
@@ -20345,9 +21072,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/BannerController.lua"
+      ],
+      "referenced_base_names": [
+        "flag_type_3"
+      ]
     },
     "flag_type_4": {
       "family": "flag_type_4",
@@ -20368,9 +21099,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/BannerController.lua"
+      ],
+      "referenced_base_names": [
+        "flag_type_4"
+      ]
     },
     "flatties_stone_shaded": {
       "family": "flatties_stone_shaded",
@@ -20954,9 +21689,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Graveyard.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "graveyard"
+      ]
     },
     "head_on_stick": {
       "family": "head_on_stick",
@@ -20977,9 +21717,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/HeadOnStick.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "head_on_stick"
+      ]
     },
     "hill_1": {
       "family": "hill_1",
@@ -23611,9 +24356,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DefenseController.lua"
+      ],
+      "referenced_base_names": [
+        "oil_drop_type_1"
+      ]
     },
     "oil_drop_type_2": {
       "family": "oil_drop_type_2",
@@ -23634,9 +24383,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DefenseController.lua"
+      ],
+      "referenced_base_names": [
+        "oil_drop_type_2"
+      ]
     },
     "orange_grass_1x1": {
       "family": "orange_grass_1x1",
@@ -24374,6 +25127,7 @@
       "offset_quad_count": 0,
       "status": "wired",
       "used_in": [
+        "objects/buildings.lua",
         "terrain/terrain.lua"
       ],
       "referenced_base_names": [
@@ -24534,9 +25288,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/BoilingOilPot.lua"
+      ],
+      "referenced_base_names": [
+        "pitch_tank"
+      ]
     },
     "poleturner_workshop": {
       "family": "poleturner_workshop",
@@ -25616,9 +26374,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Shrine.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "shrines"
+      ]
     },
     "shrub_1": {
       "family": "shrub_1",
@@ -26745,9 +27508,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/StatueNordic.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "statue_nordic"
+      ]
     },
     "statues": {
       "family": "statues",
@@ -26768,9 +27536,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Statue.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "statues"
+      ]
     },
     "stockpile": {
       "family": "stockpile",
@@ -27217,9 +27990,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/StretchingRack.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "stretching_rack"
+      ]
     },
     "sword_goods": {
       "family": "sword_goods",
@@ -27267,9 +28045,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/TannerWorkshop.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "tanner_workshop"
+      ]
     },
     "tile_buildings_crossroad_sign": {
       "family": "tile_buildings_crossroad_sign",
@@ -30125,9 +30908,14 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Well.lua",
+        "objects/buildings.lua"
+      ],
+      "referenced_base_names": [
+        "well"
+      ]
     },
     "wheat_stockpile": {
       "family": "wheat_stockpile",
@@ -31109,6 +31897,439 @@
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "Ballista",
+      "file": "objects/Animations/Ballista.lua",
+      "state_count": 5,
+      "states": [
+        {
+          "state": "body_ballista_rotate",
+          "quad_source": "body_ballista_rotate",
+          "start": 1,
+          "end": 5,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ballista_load",
+          "quad_source": "body_ballista_load",
+          "start": 1,
+          "end": 8,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ballista_fire",
+          "quad_source": "body_ballista_fire",
+          "start": 1,
+          "end": 8,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ballista_engineers",
+          "quad_source": "body_ballista_engineers",
+          "start": 1,
+          "end": 21,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ballista_destroyed",
+          "quad_source": "body_ballista_destroyed",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "BatteringRam",
+      "file": "objects/Animations/BatteringRam.lua",
+      "state_count": 4,
+      "states": [
+        {
+          "state": "body_ram_move",
+          "quad_source": "body_ram_move",
+          "start": 1,
+          "end": 8,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ram_anim",
+          "quad_source": "body_ram_anim",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ram_body",
+          "quad_source": "body_ram_body",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_ram_wheels",
+          "quad_source": "body_ram_wheels",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "Catapult",
+      "file": "objects/Animations/Catapult.lua",
+      "state_count": 5,
+      "states": [
+        {
+          "state": "body_catapult_move",
+          "quad_source": "body_catapult_move",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_catapult_move_engineers",
+          "quad_source": "body_catapult_move_engineers",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_catapult_fire",
+          "quad_source": "body_catapult_fire",
+          "start": 1,
+          "end": 28,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_catapult_fire_engineers",
+          "quad_source": "body_catapult_fire_engineers",
+          "start": 1,
+          "end": 28,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_catapult_destroyed",
+          "quad_source": "body_catapult_destroyed",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
           "missing_quads": 0
         }
       ],
@@ -32565,6 +33786,131 @@
       "all_states_valid": true
     },
     {
+      "unit": "Mangonel",
+      "file": "objects/Animations/Mangonel.lua",
+      "state_count": 4,
+      "states": [
+        {
+          "state": "body_mangonel_load",
+          "quad_source": "body_mangonel_load",
+          "start": 1,
+          "end": 20,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_mangonel_fire",
+          "quad_source": "body_mangonel_fire",
+          "start": 1,
+          "end": 10,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_mangonel_loadfire_engineers",
+          "quad_source": "body_mangonel_loadfire_engineers",
+          "start": 1,
+          "end": 30,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_mangonel_destroyed",
+          "quad_source": "body_mangonel_destroyed",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
       "unit": "Monk",
       "file": "objects/Animations/Monk.lua",
       "state_count": 5,
@@ -32993,6 +34339,180 @@
       "all_states_valid": true
     },
     {
+      "unit": "PortableShield",
+      "file": "objects/Animations/PortableShield.lua",
+      "state_count": 2,
+      "states": [
+        {
+          "state": "body_shield_walk",
+          "quad_source": "body_shield_walk",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_shield_unmanned",
+          "quad_source": "body_shield_unmanned",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "SiegeTower",
+      "file": "objects/Animations/SiegeTower.lua",
+      "state_count": 4,
+      "states": [
+        {
+          "state": "body_tower_bottom_move",
+          "quad_source": "body_tower_bottom_move",
+          "start": 1,
+          "end": 8,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_tower_top",
+          "quad_source": "body_tower_top",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_tower_top_door",
+          "quad_source": "body_tower_top_door",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_tower_misc",
+          "quad_source": "body_tower_misc",
+          "start": 1,
+          "end": 4,
+          "directional": false,
+          "directions_defined": [],
+          "directions_present_in_atlas": [],
+          "all_8_directions_present": false,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
       "unit": "Spearman",
       "file": "objects/Animations/Spearman.lua",
       "state_count": 6,
@@ -33345,6 +34865,131 @@
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
+          "missing_quads": 0
+        }
+      ],
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "Trebuchet",
+      "file": "objects/Animations/Trebuchet.lua",
+      "state_count": 4,
+      "states": [
+        {
+          "state": "body_trebuchet_bottom",
+          "quad_source": "body_trebuchet_bottom",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_trebuchet_loadfire",
+          "quad_source": "body_trebuchet_loadfire",
+          "start": 1,
+          "end": 35,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_trebuchet_loadfire_engineers",
+          "quad_source": "body_trebuchet_loadfire_engineers",
+          "start": 1,
+          "end": 35,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_trebuchet_destroyed",
+          "quad_source": "body_trebuchet_destroyed",
+          "start": 1,
+          "end": 1,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
           "missing_quads": 0
         }
       ],
@@ -35960,6 +37605,7 @@
       "size_bytes": 14190,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DefenseController.lua",
         "objects/Controllers/DestructionController.lua"
       ]
     },
@@ -35974,6 +37620,7 @@
       "size_bytes": 15415,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DefenseController.lua",
         "objects/Controllers/DestructionController.lua"
       ]
     },
@@ -36000,8 +37647,11 @@
       "width": 126,
       "height": 64,
       "size_bytes": 12534,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DefenseController.lua",
+        "objects/Structures/Moat.lua"
+      ]
     },
     {
       "path": "assets/tiles/generated/pitch_ditch_tile.png",
@@ -36012,8 +37662,11 @@
       "width": 126,
       "height": 64,
       "size_bytes": 12645,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DefenseController.lua",
+        "objects/Structures/PitchDitch.lua"
+      ]
     },
     {
       "path": "assets/tiles/image_strip.png",
@@ -36623,6 +38276,7 @@
         "states/ui/barracks/units_recruitment.lua",
         "states/ui/construction/back_button_factory.lua",
         "states/ui/construction/level_3_castleStone.lua",
+        "states/ui/construction/level_3_defenses.lua",
         "states/ui/granary/food_rations.lua",
         "states/ui/guilds/guild_ui.lua",
         "states/ui/houses/house_ui.lua",
@@ -36648,6 +38302,34 @@
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_sickle.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/banners/defeat_banner.png",
+      "subdir": "ui/banners",
+      "filename": "defeat_banner.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 512,
+      "height": 160,
+      "size_bytes": 4499,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AmbienceController.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/banners/victory_banner.png",
+      "subdir": "ui/banners",
+      "filename": "victory_banner.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 512,
+      "height": 160,
+      "size_bytes": 4524,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AmbienceController.lua"
       ]
     },
     {
@@ -36801,8 +38483,7 @@
       "size_bytes": 1222,
       "status": "wired",
       "used_in": [
-        "states/ui/barracks/units_recruitment.lua",
-        "states/ui/guilds/guild_ui.lua"
+        "states/ui/barracks/units_recruitment.lua"
       ]
     },
     {
@@ -37294,6 +38975,20 @@
       ]
     },
     {
+      "path": "assets/ui/campaign_map.png",
+      "subdir": "ui",
+      "filename": "campaign_map.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 640,
+      "height": 360,
+      "size_bytes": 9253,
+      "status": "wired",
+      "used_in": [
+        "states/ui/economic/window.lua"
+      ]
+    },
+    {
       "path": "assets/ui/castle_ab.png",
       "subdir": "ui",
       "filename": "castle_ab.png",
@@ -37471,6 +39166,301 @@
       "used_in": [
         "objects/Controllers/DestructionController.lua",
         "states/ui/construction/destroy_button_factory.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/chopping_block_ab.png",
+      "subdir": "ui/decor",
+      "filename": "chopping_block_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 5760,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/ducking_stool_ab.png",
+      "subdir": "ui/decor",
+      "filename": "ducking_stool_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 3255,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/dungeon_ab.png",
+      "subdir": "ui/decor",
+      "filename": "dungeon_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 7132,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/fear_buildings_ab.png",
+      "subdir": "ui/decor",
+      "filename": "fear_buildings_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 7139,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_2_house.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/good_buildings_ab.png",
+      "subdir": "ui/decor",
+      "filename": "good_buildings_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 4435,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_2_house.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/graveyard_ab.png",
+      "subdir": "ui/decor",
+      "filename": "graveyard_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 3077,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/head_on_stick_ab.png",
+      "subdir": "ui/decor",
+      "filename": "head_on_stick_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 2163,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/rack_ab.png",
+      "subdir": "ui/decor",
+      "filename": "rack_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 4174,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/shrine_ab.png",
+      "subdir": "ui/decor",
+      "filename": "shrine_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 5403,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_good_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/stake_ab.png",
+      "subdir": "ui/decor",
+      "filename": "stake_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 3451,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/statue_ab.png",
+      "subdir": "ui/decor",
+      "filename": "statue_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 4250,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_good_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/statue_nordic_ab.png",
+      "subdir": "ui/decor",
+      "filename": "statue_nordic_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 3558,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_good_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/stocks_ab.png",
+      "subdir": "ui/decor",
+      "filename": "stocks_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 3176,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/stretching_rack_ab.png",
+      "subdir": "ui/decor",
+      "filename": "stretching_rack_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 4654,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_fear_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/decor/well_ab.png",
+      "subdir": "ui/decor",
+      "filename": "well_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 4916,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_good_buildings.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/boiling_oil_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "boiling_oil_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 6693,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_2_castle.lua",
+        "states/ui/construction/level_3_defenses.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/drawbridge_east_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "drawbridge_east_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 3579,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_defenses.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/drawbridge_south_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "drawbridge_south_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 3496,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_defenses.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/killing_pits_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "killing_pits_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 678,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_defenses.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/moat_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "moat_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 3044,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_defenses.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/defenses/pitch_ditch_ab.png",
+      "subdir": "ui/defenses",
+      "filename": "pitch_ditch_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 60,
+      "size_bytes": 3608,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_3_defenses.lua"
       ]
     },
     {
@@ -40220,6 +42210,62 @@
       ]
     },
     {
+      "path": "assets/ui/lords/lord_baron_rickard.png",
+      "subdir": "ui/lords",
+      "filename": "lord_baron_rickard.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 128,
+      "height": 128,
+      "size_bytes": 1649,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AILordProfiles.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/lords/lord_duke_aldric.png",
+      "subdir": "ui/lords",
+      "filename": "lord_duke_aldric.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 128,
+      "height": 128,
+      "size_bytes": 1871,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AILordProfiles.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/lords/lord_lady_seraphina.png",
+      "subdir": "ui/lords",
+      "filename": "lord_lady_seraphina.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 128,
+      "height": 128,
+      "size_bytes": 1834,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AILordProfiles.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/lords/lord_lord_malcor.png",
+      "subdir": "ui/lords",
+      "filename": "lord_lord_malcor.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 128,
+      "height": 128,
+      "size_bytes": 1803,
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/AILordProfiles.lua"
+      ]
+    },
+    {
       "path": "assets/ui/market_Buy_Button.png",
       "subdir": "ui",
       "filename": "market_Buy_Button.png",
@@ -40757,6 +42803,20 @@
       ]
     },
     {
+      "path": "assets/ui/siege/siege_ballista_ab.png",
+      "subdir": "ui/siege",
+      "filename": "siege_ballista_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 72,
+      "height": 66,
+      "size_bytes": 7955,
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
+    },
+    {
       "path": "assets/ui/siege/siege_catapult_ab.png",
       "subdir": "ui/siege",
       "filename": "siege_catapult_ab.png",
@@ -40765,8 +42825,24 @@
       "width": 72,
       "height": 60,
       "size_bytes": 9140,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/siege/siege_mangonel_ab.png",
+      "subdir": "ui/siege",
+      "filename": "siege_mangonel_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 41,
+      "height": 68,
+      "size_bytes": 4968,
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
     },
     {
       "path": "assets/ui/siege/siege_ram_ab.png",
@@ -40777,8 +42853,24 @@
       "width": 72,
       "height": 63,
       "size_bytes": 10186,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/siege/siege_shield_ab.png",
+      "subdir": "ui/siege",
+      "filename": "siege_shield_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 60,
+      "height": 68,
+      "size_bytes": 9306,
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
     },
     {
       "path": "assets/ui/siege/siege_tower_ab.png",
@@ -40789,8 +42881,10 @@
       "width": 61,
       "height": 72,
       "size_bytes": 9187,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
     },
     {
       "path": "assets/ui/siege/siege_trebuchet_ab.png",
@@ -40801,8 +42895,10 @@
       "width": 72,
       "height": 61,
       "size_bytes": 10052,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "states/ui/guilds/guild_ui.lua"
+      ]
     },
     {
       "path": "assets/ui/sleepButton.png",
@@ -40916,6 +43012,20 @@
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
+      ]
+    },
+    {
+      "path": "assets/ui/tanner_ab.png",
+      "subdir": "ui",
+      "filename": "tanner_ab.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 54,
+      "height": 54,
+      "size_bytes": 6176,
+      "status": "wired",
+      "used_in": [
+        "states/ui/construction/level_2_shield.lua"
       ]
     },
     {
@@ -42379,8 +44489,10 @@
         "file": "sounds/fx/Shieldclick.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua"
+        ]
       },
       "streamlp_02": {
         "key": "streamlp_02",
@@ -42459,8 +44571,10 @@
         "file": "sounds/fx/armycharge1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "armycharge2": {
         "key": "armycharge2",
@@ -42469,8 +44583,10 @@
         "file": "sounds/fx/armycharge2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "arrbounce1": {
         "key": "arrbounce1",
@@ -42584,8 +44700,10 @@
         "file": "sounds/fx/arrowswish1 22k.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "arrowswish2 22k": {
         "key": "arrowswish2 22k",
@@ -42594,8 +44712,10 @@
         "file": "sounds/fx/arrowswish2 22k.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "arrwdth_01": {
         "key": "arrwdth_01",
@@ -42930,8 +45050,10 @@
         "file": "sounds/fx/baliscrank_01.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "baliscrank_02": {
         "key": "baliscrank_02",
@@ -42940,8 +45062,10 @@
         "file": "sounds/fx/baliscrank_02.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "baliscrank_03": {
         "key": "baliscrank_03",
@@ -42950,8 +45074,10 @@
         "file": "sounds/fx/baliscrank_03.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "ballistalaunch_01": {
         "key": "ballistalaunch_01",
@@ -42960,8 +45086,10 @@
         "file": "sounds/fx/ballistalaunch_01.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "ballistalaunch_02": {
         "key": "ballistalaunch_02",
@@ -42970,8 +45098,10 @@
         "file": "sounds/fx/ballistalaunch_02.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "ballistalaunch_03": {
         "key": "ballistalaunch_03",
@@ -42980,8 +45110,10 @@
         "file": "sounds/fx/ballistalaunch_03.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ballista.lua"
+        ]
       },
       "battlehorn": {
         "key": "battlehorn",
@@ -43176,8 +45308,10 @@
         "file": "sounds/fx/bowtwang 22k.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "broom_1": {
         "key": "broom_1",
@@ -43550,8 +45684,10 @@
         "file": "sounds/fx/button4 22k.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua"
+        ]
       },
       "ca_fire1": {
         "key": "ca_fire1",
@@ -43560,8 +45696,11 @@
         "file": "sounds/fx/ca_fire1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Catapult.lua"
+        ]
       },
       "ca_fire2": {
         "key": "ca_fire2",
@@ -43570,8 +45709,11 @@
         "file": "sounds/fx/ca_fire2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Catapult.lua"
+        ]
       },
       "ca_fire3": {
         "key": "ca_fire3",
@@ -43580,8 +45722,11 @@
         "file": "sounds/fx/ca_fire3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Catapult.lua"
+        ]
       },
       "ca_load1": {
         "key": "ca_load1",
@@ -43590,8 +45735,10 @@
         "file": "sounds/fx/ca_load1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Catapult.lua"
+        ]
       },
       "ca_load2": {
         "key": "ca_load2",
@@ -43600,8 +45747,10 @@
         "file": "sounds/fx/ca_load2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Catapult.lua"
+        ]
       },
       "ca_load3": {
         "key": "ca_load3",
@@ -43610,8 +45759,10 @@
         "file": "sounds/fx/ca_load3.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Catapult.lua"
+        ]
       },
       "cathedral_01": {
         "key": "cathedral_01",
@@ -43678,8 +45829,10 @@
         "file": "sounds/fx/cbow_04.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "cbow_05": {
         "key": "cbow_05",
@@ -43688,8 +45841,10 @@
         "file": "sounds/fx/cbow_05.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "cbowwind_01": {
         "key": "cbowwind_01",
@@ -43740,8 +45895,10 @@
         "file": "sounds/fx/cheer2.ogg",
         "exists_on_disk": true,
         "category": "Ambience & Environment",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "chicflap_01": {
         "key": "chicflap_01",
@@ -43858,8 +46015,11 @@
         "file": "sounds/fx/clickglove.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua",
+          "states/ui/guilds/guild_ui.lua"
+        ]
       },
       "clubdth_01": {
         "key": "clubdth_01",
@@ -44078,8 +46238,10 @@
         "file": "sounds/fx/cow_slaughter.ogg",
         "exists_on_disk": true,
         "category": "Ambience & Environment",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Cow.lua"
+        ]
       },
       "cowhitsdust": {
         "key": "cowhitsdust",
@@ -44088,8 +46250,10 @@
         "file": "sounds/fx/cowhitsdust.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "cowmoo_1": {
         "key": "cowmoo_1",
@@ -44138,8 +46302,10 @@
         "file": "sounds/fx/cowsplat_01.ogg",
         "exists_on_disk": true,
         "category": "Ambience & Environment",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "crowmulti_01": {
         "key": "crowmulti_01",
@@ -44362,8 +46528,10 @@
         "file": "sounds/fx/drawbridge_lowered.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/Drawbridge.lua"
+        ]
       },
       "drawbridge_lowering": {
         "key": "drawbridge_lowering",
@@ -44382,8 +46550,10 @@
         "file": "sounds/fx/drawbridge_raised.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/Drawbridge.lua"
+        ]
       },
       "drawbridge_raising": {
         "key": "drawbridge_raising",
@@ -44424,8 +46594,10 @@
         "file": "sounds/fx/drumhorn.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "dungeon1": {
         "key": "dungeon1",
@@ -44518,8 +46690,10 @@
         "file": "sounds/fx/fireout1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/PitchDitch.lua"
+        ]
       },
       "fireout2": {
         "key": "fireout2",
@@ -44668,8 +46842,10 @@
         "file": "sounds/fx/flamearrow_01.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "flamearrow_02": {
         "key": "flamearrow_02",
@@ -44678,8 +46854,10 @@
         "file": "sounds/fx/flamearrow_02.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "flamearrow_03": {
         "key": "flamearrow_03",
@@ -44688,8 +46866,10 @@
         "file": "sounds/fx/flamearrow_03.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "flamearrow_04": {
         "key": "flamearrow_04",
@@ -44698,8 +46878,10 @@
         "file": "sounds/fx/flamearrow_04.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua"
+        ]
       },
       "fletch23": {
         "key": "fletch23",
@@ -45622,8 +47804,10 @@
         "file": "sounds/fx/ignite_oil.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/BoilingOilPot.lua"
+        ]
       },
       "ignite_pitch": {
         "key": "ignite_pitch",
@@ -45632,8 +47816,10 @@
         "file": "sounds/fx/ignite_pitch.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/PitchDitch.lua"
+        ]
       },
       "ilplop_01": {
         "key": "ilplop_01",
@@ -45958,8 +48144,10 @@
         "file": "sounds/fx/ladder_01.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ladderman.lua"
+        ]
       },
       "ladder_02": {
         "key": "ladder_02",
@@ -45968,8 +48156,10 @@
         "file": "sounds/fx/ladder_02.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ladderman.lua"
+        ]
       },
       "ladder_03": {
         "key": "ladder_03",
@@ -45978,8 +48168,10 @@
         "file": "sounds/fx/ladder_03.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ladderman.lua"
+        ]
       },
       "ladder_04": {
         "key": "ladder_04",
@@ -45988,8 +48180,10 @@
         "file": "sounds/fx/ladder_04.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeTower.lua"
+        ]
       },
       "ladder_05": {
         "key": "ladder_05",
@@ -46018,8 +48212,10 @@
         "file": "sounds/fx/ladderbreak_01.ogg",
         "exists_on_disk": true,
         "category": "Construction & Destruction",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ladderman.lua"
+        ]
       },
       "ladderbreak_02": {
         "key": "ladderbreak_02",
@@ -46028,8 +48224,10 @@
         "file": "sounds/fx/ladderbreak_02.ogg",
         "exists_on_disk": true,
         "category": "Construction & Destruction",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Ladderman.lua"
+        ]
       },
       "ladderbreak_03": {
         "key": "ladderbreak_03",
@@ -46162,8 +48360,11 @@
         "file": "sounds/fx/ma_fire1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "ma_fire2": {
         "key": "ma_fire2",
@@ -46172,8 +48373,11 @@
         "file": "sounds/fx/ma_fire2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "ma_fire3": {
         "key": "ma_fire3",
@@ -46182,8 +48386,11 @@
         "file": "sounds/fx/ma_fire3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "ma_load1": {
         "key": "ma_load1",
@@ -46192,8 +48399,10 @@
         "file": "sounds/fx/ma_load1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "ma_load2": {
         "key": "ma_load2",
@@ -46202,8 +48411,10 @@
         "file": "sounds/fx/ma_load2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "ma_load3": {
         "key": "ma_load3",
@@ -46212,8 +48423,10 @@
         "file": "sounds/fx/ma_load3.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Mangonel.lua"
+        ]
       },
       "macebasic_01": {
         "key": "macebasic_01",
@@ -46368,8 +48581,11 @@
         "file": "sounds/fx/menusl_1.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "menusl_2": {
         "key": "menusl_2",
@@ -46378,8 +48594,11 @@
         "file": "sounds/fx/menusl_2.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "menusl_3": {
         "key": "menusl_3",
@@ -46388,8 +48607,11 @@
         "file": "sounds/fx/menusl_3.ogg",
         "exists_on_disk": true,
         "category": "UI",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBarButton.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "metpush1": {
         "key": "metpush1",
@@ -46424,7 +48646,9 @@
         "category": "UI",
         "status": "wired",
         "used_in": [
-          "states/ui/construction/level_2_house.lua"
+          "states/ui/construction/level_2_house.lua",
+          "states/ui/construction/level_3_fear_buildings.lua",
+          "states/ui/construction/level_3_good_buildings.lua"
         ]
       },
       "metpush15": {
@@ -46439,6 +48663,7 @@
           "states/ui/construction/level_2_farms.lua",
           "states/ui/construction/level_3_castleStone.lua",
           "states/ui/construction/level_3_castleWood.lua",
+          "states/ui/construction/level_3_defenses.lua",
           "states/ui/construction/level_3_house.lua"
         ]
       },
@@ -46765,8 +48990,10 @@
         "file": "sounds/fx/moatdig2.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/Moat.lua"
+        ]
       },
       "moatdig3": {
         "key": "moatdig3",
@@ -47109,8 +49336,10 @@
         "file": "sounds/fx/pit_scoop1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/KillingPits.lua"
+        ]
       },
       "pit_scoop2": {
         "key": "pit_scoop2",
@@ -47469,8 +49698,11 @@
         "file": "sounds/fx/ramhit_01.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/BatteringRam.lua",
+          "objects/Units/SiegeTower.lua"
+        ]
       },
       "ramhit_02": {
         "key": "ramhit_02",
@@ -47479,8 +49711,10 @@
         "file": "sounds/fx/ramhit_02.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/BatteringRam.lua"
+        ]
       },
       "ramhit_03": {
         "key": "ramhit_03",
@@ -47489,8 +49723,10 @@
         "file": "sounds/fx/ramhit_03.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/BatteringRam.lua"
+        ]
       },
       "rocksplash_01": {
         "key": "rocksplash_01",
@@ -47731,8 +49967,11 @@
         "file": "sounds/fx/shieldrollover.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "states/ui/guilds/guild_ui.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "siegedie_1": {
         "key": "siegedie_1",
@@ -47741,8 +49980,10 @@
         "file": "sounds/fx/siegedie_1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegedie_2": {
         "key": "siegedie_2",
@@ -47751,8 +49992,10 @@
         "file": "sounds/fx/siegedie_2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegedie_3": {
         "key": "siegedie_3",
@@ -47761,8 +50004,10 @@
         "file": "sounds/fx/siegedie_3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegeroll1": {
         "key": "siegeroll1",
@@ -47771,8 +50016,10 @@
         "file": "sounds/fx/siegeroll1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegeroll2": {
         "key": "siegeroll2",
@@ -47781,8 +50028,10 @@
         "file": "sounds/fx/siegeroll2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegeroll3": {
         "key": "siegeroll3",
@@ -47791,8 +50040,10 @@
         "file": "sounds/fx/siegeroll3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "siegeroll4": {
         "key": "siegeroll4",
@@ -47801,8 +50052,10 @@
         "file": "sounds/fx/siegeroll4.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeEngine.lua"
+        ]
       },
       "snakedie_01": {
         "key": "snakedie_01",
@@ -48306,8 +50559,10 @@
         "file": "sounds/fx/swclang1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "swclang2": {
         "key": "swclang2",
@@ -48316,8 +50571,10 @@
         "file": "sounds/fx/swclang2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "swclang3": {
         "key": "swclang3",
@@ -48326,8 +50583,10 @@
         "file": "sounds/fx/swclang3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "swclang4": {
         "key": "swclang4",
@@ -48336,8 +50595,10 @@
         "file": "sounds/fx/swclang4.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swclang5": {
         "key": "swclang5",
@@ -48346,8 +50607,10 @@
         "file": "sounds/fx/swclang5.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swcombi1": {
         "key": "swcombi1",
@@ -48577,8 +50840,10 @@
         "file": "sounds/fx/swhit1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "swhit11": {
         "key": "swhit11",
@@ -48587,8 +50852,10 @@
         "file": "sounds/fx/swhit11.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swhit15": {
         "key": "swhit15",
@@ -48597,8 +50864,10 @@
         "file": "sounds/fx/swhit15.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swhit3": {
         "key": "swhit3",
@@ -48607,8 +50876,10 @@
         "file": "sounds/fx/swhit3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "swhit8": {
         "key": "swhit8",
@@ -48617,8 +50888,10 @@
         "file": "sounds/fx/swhit8.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swhit9": {
         "key": "swhit9",
@@ -48627,8 +50900,10 @@
         "file": "sounds/fx/swhit9.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Lord.lua"
+        ]
       },
       "swing_01": {
         "key": "swing_01",
@@ -48793,8 +51068,10 @@
         "file": "sounds/fx/tan_cut4.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_cut5": {
         "key": "tan_cut5",
@@ -48803,8 +51080,10 @@
         "file": "sounds/fx/tan_cut5.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_cut6": {
         "key": "tan_cut6",
@@ -48813,8 +51092,10 @@
         "file": "sounds/fx/tan_cut6.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_dnbrush1": {
         "key": "tan_dnbrush1",
@@ -48823,8 +51104,10 @@
         "file": "sounds/fx/tan_dnbrush1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_dnbrush2": {
         "key": "tan_dnbrush2",
@@ -48833,8 +51116,10 @@
         "file": "sounds/fx/tan_dnbrush2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_dnbrush3": {
         "key": "tan_dnbrush3",
@@ -48843,8 +51128,10 @@
         "file": "sounds/fx/tan_dnbrush3.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_lilcut7": {
         "key": "tan_lilcut7",
@@ -48853,8 +51140,10 @@
         "file": "sounds/fx/tan_lilcut7.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_lilcut8": {
         "key": "tan_lilcut8",
@@ -48863,8 +51152,10 @@
         "file": "sounds/fx/tan_lilcut8.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_lilcut9": {
         "key": "tan_lilcut9",
@@ -48873,8 +51164,10 @@
         "file": "sounds/fx/tan_lilcut9.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_upbrush1": {
         "key": "tan_upbrush1",
@@ -48883,8 +51176,10 @@
         "file": "sounds/fx/tan_upbrush1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_upbrush2": {
         "key": "tan_upbrush2",
@@ -48893,8 +51188,10 @@
         "file": "sounds/fx/tan_upbrush2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "tan_upbrush3": {
         "key": "tan_upbrush3",
@@ -48903,8 +51200,10 @@
         "file": "sounds/fx/tan_upbrush3.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Structures/TannerWorkshop.lua"
+        ]
       },
       "throwwater1": {
         "key": "throwwater1",
@@ -48943,8 +51242,10 @@
         "file": "sounds/fx/towersmash_01.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "towersmash_02": {
         "key": "towersmash_02",
@@ -48953,8 +51254,10 @@
         "file": "sounds/fx/towersmash_02.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "towersmash_03": {
         "key": "towersmash_03",
@@ -48963,8 +51266,10 @@
         "file": "sounds/fx/towersmash_03.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "tr_fire1": {
         "key": "tr_fire1",
@@ -48973,8 +51278,11 @@
         "file": "sounds/fx/tr_fire1.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Trebuchet.lua"
+        ]
       },
       "tr_fire2": {
         "key": "tr_fire2",
@@ -48983,8 +51291,11 @@
         "file": "sounds/fx/tr_fire2.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Trebuchet.lua"
+        ]
       },
       "tr_fire3": {
         "key": "tr_fire3",
@@ -48993,8 +51304,11 @@
         "file": "sounds/fx/tr_fire3.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ArrowController.lua",
+          "objects/Units/Trebuchet.lua"
+        ]
       },
       "tr_load1": {
         "key": "tr_load1",
@@ -49003,8 +51317,10 @@
         "file": "sounds/fx/tr_load1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Trebuchet.lua"
+        ]
       },
       "tr_load2": {
         "key": "tr_load2",
@@ -49013,8 +51329,10 @@
         "file": "sounds/fx/tr_load2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Trebuchet.lua"
+        ]
       },
       "trebdie_1": {
         "key": "trebdie_1",
@@ -49043,8 +51361,10 @@
         "file": "sounds/fx/trot_mult_01.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "trot_mult_02": {
         "key": "trot_mult_02",
@@ -49053,8 +51373,10 @@
         "file": "sounds/fx/trot_mult_02.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "trot_mult_03": {
         "key": "trot_mult_03",
@@ -49093,8 +51415,10 @@
         "file": "sounds/fx/trot_sing_01.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "tunnel1": {
         "key": "tunnel1",
@@ -49103,8 +51427,10 @@
         "file": "sounds/fx/tunnel1.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Digger.lua"
+        ]
       },
       "tunnel2": {
         "key": "tunnel2",
@@ -49113,8 +51439,10 @@
         "file": "sounds/fx/tunnel2.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Digger.lua"
+        ]
       },
       "tunnel3": {
         "key": "tunnel3",
@@ -49123,8 +51451,10 @@
         "file": "sounds/fx/tunnel3.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Digger.lua"
+        ]
       },
       "tunnel4": {
         "key": "tunnel4",
@@ -49133,8 +51463,10 @@
         "file": "sounds/fx/tunnel4.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Digger.lua"
+        ]
       },
       "tunnel5": {
         "key": "tunnel5",
@@ -49223,8 +51555,10 @@
         "file": "sounds/fx/walldrop_01.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "walldrop_02": {
         "key": "walldrop_02",
@@ -49233,8 +51567,10 @@
         "file": "sounds/fx/walldrop_02.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "walldrop_03": {
         "key": "walldrop_03",
@@ -49243,8 +51579,10 @@
         "file": "sounds/fx/walldrop_03.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "walldrop_04": {
         "key": "walldrop_04",
@@ -49253,8 +51591,10 @@
         "file": "sounds/fx/walldrop_04.ogg",
         "exists_on_disk": true,
         "category": "Gates & Fortifications",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/DestructionController.lua"
+        ]
       },
       "waterfalllp_01": {
         "key": "waterfalllp_01",
@@ -49273,8 +51613,10 @@
         "file": "sounds/fx/whinny_m_01.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "whinny_m_02": {
         "key": "whinny_m_02",
@@ -49293,8 +51635,10 @@
         "file": "sounds/fx/whinny_s_02.ogg",
         "exists_on_disk": true,
         "category": "Other / Economy",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "whinny_s_03": {
         "key": "whinny_s_03",
@@ -49433,8 +51777,10 @@
         "file": "sounds/fx/woodhit_01.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/SiegeTower.lua"
+        ]
       },
       "woodhit_02": {
         "key": "woodhit_02",
@@ -49879,7 +52225,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Archer.lua"
+          "objects/Units/Archer.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Archer_Selected_2": {
@@ -49951,7 +52298,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Move_2": {
@@ -49963,7 +52311,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Move_3": {
@@ -49975,7 +52324,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Move_Inaccessible": {
@@ -49987,7 +52337,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Selected_1": {
@@ -49999,7 +52350,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Selected_2": {
@@ -50011,7 +52363,8 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
-          "objects/Units/Crossbowman.lua"
+          "objects/Units/Crossbowman.lua",
+          "objects/Units/Engineer.lua"
         ]
       },
       "Crossbowman_Selected_3": {
@@ -50071,6 +52424,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50083,6 +52437,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50095,6 +52450,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50107,6 +52463,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50119,6 +52476,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50131,6 +52489,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50143,6 +52502,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Digger.lua",
           "objects/Units/Maceman.lua"
         ]
       },
@@ -50191,6 +52551,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50203,6 +52564,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50215,6 +52577,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50227,6 +52590,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50239,6 +52603,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50251,6 +52616,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50263,6 +52629,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Monk.lua",
           "objects/Units/Pikeman.lua"
         ]
       },
@@ -50311,6 +52678,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50323,6 +52691,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50335,6 +52704,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50347,6 +52717,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50359,6 +52730,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50371,6 +52743,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50383,6 +52756,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Ladderman.lua",
           "objects/Units/Spearman.lua"
         ]
       },
@@ -50432,6 +52806,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50445,6 +52820,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50458,6 +52834,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50471,6 +52848,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50484,6 +52862,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50497,6 +52876,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50510,6 +52890,7 @@
         "status": "wired",
         "used_in": [
           "objects/Units/Knight.lua",
+          "objects/Units/Lord.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50582,8 +52963,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Food_Warning2": {
         "key": "Food_Warning2",
@@ -50601,8 +52984,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Food_Warning3": {
         "key": "Food_Warning3",
@@ -50620,8 +53005,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Food_Warning4": {
         "key": "Food_Warning4",
@@ -50639,8 +53026,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Food_Warning5": {
         "key": "Food_Warning5",
@@ -50658,8 +53047,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Food_None": {
         "key": "Food_None",
@@ -50782,8 +53173,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Pop_Immigrate": {
         "key": "Pop_Immigrate",
@@ -50801,8 +53194,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need6": {
         "key": "Resource_Need6",
@@ -50858,8 +53253,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Gold_2": {
         "key": "Resource_Need_Gold_2",
@@ -50877,8 +53274,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Gold_3": {
         "key": "Resource_Need_Gold_3",
@@ -50896,8 +53295,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Gold_4": {
         "key": "Resource_Need_Gold_4",
@@ -50915,8 +53316,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Gold_5": {
         "key": "Resource_Need_Gold_5",
@@ -50934,8 +53337,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Iron_1": {
         "key": "Resource_Need_Iron_1",
@@ -50953,8 +53358,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Iron_2": {
         "key": "Resource_Need_Iron_2",
@@ -50972,8 +53379,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Iron_3": {
         "key": "Resource_Need_Iron_3",
@@ -50991,8 +53400,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Iron_4": {
         "key": "Resource_Need_Iron_4",
@@ -51010,8 +53421,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Iron_5": {
         "key": "Resource_Need_Iron_5",
@@ -51029,8 +53442,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Pitch_1": {
         "key": "Resource_Need_Pitch_1",
@@ -51048,8 +53463,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Pitch_2": {
         "key": "Resource_Need_Pitch_2",
@@ -51067,8 +53484,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Pitch_3": {
         "key": "Resource_Need_Pitch_3",
@@ -51086,8 +53505,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Pitch_4": {
         "key": "Resource_Need_Pitch_4",
@@ -51105,8 +53526,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Pitch_5": {
         "key": "Resource_Need_Pitch_5",
@@ -51124,8 +53547,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Stone_1": {
         "key": "Resource_Need_Stone_1",
@@ -51143,8 +53568,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Stone_2": {
         "key": "Resource_Need_Stone_2",
@@ -51162,8 +53589,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Stone_3": {
         "key": "Resource_Need_Stone_3",
@@ -51181,8 +53610,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Stone_4": {
         "key": "Resource_Need_Stone_4",
@@ -51200,8 +53631,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Stone_5": {
         "key": "Resource_Need_Stone_5",
@@ -51219,8 +53652,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_1": {
         "key": "Resource_Need_Wood_1",
@@ -51238,8 +53673,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_2": {
         "key": "Resource_Need_Wood_2",
@@ -51257,8 +53694,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_3": {
         "key": "Resource_Need_Wood_3",
@@ -51276,8 +53715,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_4": {
         "key": "Resource_Need_Wood_4",
@@ -51295,8 +53736,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_5": {
         "key": "Resource_Need_Wood_5",
@@ -51314,8 +53757,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Resource_Need_Wood_And_Stone": {
         "key": "Resource_Need_Wood_And_Stone",
@@ -51333,8 +53778,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "Taxes_Rate1": {
         "key": "Taxes_Rate1",
@@ -51659,8 +54106,11 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "cannot_place_1": {
         "key": "cannot_place_1",
@@ -51758,8 +54208,11 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "hop_farms_need_valley_floor": {
         "key": "hop_farms_need_valley_floor",
@@ -51817,8 +54270,10 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua"
+        ]
       },
       "not_enough_goods": {
         "key": "not_enough_goods",
@@ -51960,8 +54415,11 @@
         ],
         "exists_on_disk": true,
         "category": "Scribe & Advisor Speech",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Controllers/ScribeController.lua",
+          "states/ui/market/market_trade.lua"
+        ]
       },
       "too_close_to_enemy": {
         "key": "too_close_to_enemy",

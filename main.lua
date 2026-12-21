@@ -82,6 +82,13 @@ function love.load()
     KeybindManager:loadKeybinds()
 end
 
+function love.resize(width, height)
+    local uiBase = package.loaded["states.ui.base"]
+    if uiBase and uiBase.updateDimensions then
+        uiBase.updateDimensions(width, height)
+    end
+end
+
 function love.quit()
     loader.quit()
     if _G.state then _G.state:destroy() end

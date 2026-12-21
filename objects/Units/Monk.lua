@@ -3,6 +3,13 @@ local an = require("objects.Animations.Monk")
 
 local Monk = _G.class("Monk", Soldier)
 
+Monk.static.SELECTED_SOUNDS = {
+    _G.fx["Pikeman_Selected_1"], _G.fx["Pikeman_Selected_2"], _G.fx["Pikeman_Selected_3"],
+}
+Monk.static.MOVE_SOUNDS = {
+    _G.fx["Pikeman_Move_1"], _G.fx["Pikeman_Move_2"], _G.fx["Pikeman_Move_3"],
+}
+Monk.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Pikeman_Move_Inaccessible"]
 Monk.static.ATTACK_SOUNDS = { _G.fx["hit_01"], _G.fx["hit_02"] }
 Monk.static.DEATH_SOUNDS = { _G.fx["clubdth_04"], _G.fx["clubdth_05"] }
 Monk.static.ANIMATIONS = an

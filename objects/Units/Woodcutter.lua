@@ -303,12 +303,18 @@ end
 function Woodcutter:checkTrees(cx, cy)
     local Tree = require("objects.Environment.Tree")
     local chunkx, chunky = cx or self.cx, cy or self.cy
-    local closestObject, closestDistance = nil, 10000000
+    local closestObject, closestDistance = nil, math.huge
+    local map = _G.state and _G.state.map
+    local defaultW = _G.chunksWide * _G.chunkWidth
+    local defaultH = (_G.chunksHigh or _G.chunksWide) * (_G.chunkHeight or _G.chunkWidth)
+    local mapWidth = (map and map:getMapWidthInTiles()) or defaultW
+    local mapHeight = (map and map:getMapHeightInTiles()) or defaultH
+    local minTileX, maxTileX = 1, mapWidth - 2
+    local minTileY, maxTileY = 1, mapHeight - 2
     if _G.state.chunkObjects[chunkx][chunky] then
         for _, obj in pairs(_G.state.chunkObjects[chunkx][chunky]) do
             if obj.class:isSubclassOf(Tree) and obj.cuttable and not self.stump and not obj.marked then
-                -- TODO: Fix magic numbers CRITICAL
-                if obj.gx > 0 and obj.gx < 2047 and obj.gy > 0 and obj.gy < 2047 then -- and _G.nodes[obj.gx][obj.gy+1].walkable == 0 then --fixme
+                if obj.gx >= minTileX and obj.gx <= maxTileX and obj.gy >= minTileY and obj.gy <= maxTileY then
                     local dist = _G.manhattanDistance(self.gx, self.gy, obj.gx, obj.gy)
                     if dist < closestDistance then
                         closestObject = obj

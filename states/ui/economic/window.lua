@@ -44,8 +44,10 @@ buttonStart.OnClick = function(self)
     loveframes.SetState()
     local Gamestate = require("libraries.gamestate")
     local game = require("states.game")
-    -- TODO: ability to run missions on different maps
-    Gamestate.switch(game, "map_Fernhaven", 8, 8)
+    local mapId = buttonStart.mapId or "map_Fernhaven"
+    local chunksWide = buttonStart.chunksWide or 8
+    local chunksHigh = buttonStart.chunksHigh or 8
+    Gamestate.switch(game, mapId, chunksWide, chunksHigh)
 end
 buttonStart:SetVisible(false)
 
@@ -59,6 +61,24 @@ descriptionText:SetState(states.STATE_ECONOMIC_MISSION_PICKER)
 descriptionText:SetFont(loveframes.basicfontmedium)
 descriptionText:SetPos(frames["frDescription"].x, frames["frDescription"].y)
 descriptionText:SetMaxWidth(frames["frDescription"].width)
+
+if love.filesystem.getInfo("assets/ui/campaign_map.png") then
+    local campaignMapImage = love.graphics.newImage("assets/ui/campaign_map.png")
+    local campaignMapElement = loveframes.Create("image")
+    campaignMapElement:SetState(states.STATE_ECONOMIC_MISSION_PICKER)
+    campaignMapElement:SetImage(campaignMapImage)
+    local frDesc = frames["frDescription"]
+    if frDesc then
+        local mapY = frDesc.y + frDesc.height + 16 * scale
+        local maxW = frDesc.width
+        local maxH = (frames["frStart"].y - 16 * scale) - mapY
+        local mapScale = math.min(maxW / campaignMapImage:getWidth(), maxH / campaignMapImage:getHeight())
+        if mapScale > 0 then
+            campaignMapElement:SetScale(mapScale, mapScale)
+            campaignMapElement:SetPos(frDesc.x + (maxW - campaignMapImage:getWidth() * mapScale) / 2, mapY)
+        end
+    end
+end
 
 local MissionListButton = require("states.ui.economic.MissionListButton")
 local mapList = {}
@@ -75,6 +95,20 @@ _G.bus.on(Events.OnMissionCompleted, function(name)
     end
 end)
 
+local SaveManager = require("objects.Controllers.SaveManager")
+
+local function buildMissionEntry(mission)
+    local mapId = mission.map or "map_Fernhaven"
+    local meta = SaveManager:getMapMetadata(mapId)
+    return {
+        name = mission.name or (meta and meta.mapName) or mapId,
+        description = mission.description or (meta and meta.description) or "",
+        map = mapId,
+        chunksWide = mission.chunksWide or (meta and meta.w) or 8,
+        chunksHigh = mission.chunksHigh or (meta and meta.h) or 8,
+    }
+end
+
 local mission1 = require("saves.Missions.mission1")
 mapList[#mapList + 1] =
     MissionListButton:new(
@@ -83,11 +117,7 @@ mapList[#mapList + 1] =
         callback,
         states.STATE_ECONOMIC_MISSION_PICKER,
         frames.frListItem_1,
-        -- TODO: load the description and image from the map metadata
-        {
-            name = mission1.name,
-            description = mission1.description,
-        },
+        buildMissionEntry(mission1),
         buttonStart,
         titleText,
         descriptionText,
@@ -100,10 +130,7 @@ mapList[#mapList + 1] = MissionListButton:new(
     callback,
     states.STATE_ECONOMIC_MISSION_PICKER,
     frames.frListItem_2,
-    {
-        name = mission2.name,
-        description = mission2.description,
-    },
+    buildMissionEntry(mission2),
     buttonStart,
     titleText,
     descriptionText,
@@ -116,10 +143,7 @@ mapList[#mapList + 1] = MissionListButton:new(
     callback,
     states.STATE_ECONOMIC_MISSION_PICKER,
     frames.frListItem_3,
-    {
-        name = mission3.name,
-        description = mission3.description,
-    },
+    buildMissionEntry(mission3),
     buttonStart,
     titleText,
     descriptionText,
@@ -132,10 +156,7 @@ mapList[#mapList + 1] = MissionListButton:new(
     callback,
     states.STATE_ECONOMIC_MISSION_PICKER,
     frames.frListItem_4,
-    {
-        name = mission4.name,
-        description = mission4.description,
-    },
+    buildMissionEntry(mission4),
     buttonStart,
     titleText,
     descriptionText,
@@ -148,10 +169,7 @@ mapList[#mapList + 1] = MissionListButton:new(
     callback,
     states.STATE_ECONOMIC_MISSION_PICKER,
     frames.frListItem_5,
-    {
-        name = mission5.name,
-        description = mission5.description,
-    },
+    buildMissionEntry(mission5),
     buttonStart,
     titleText,
     descriptionText,

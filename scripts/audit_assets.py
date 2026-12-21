@@ -1218,6 +1218,30 @@ def cross_reference_codebase(
                 for k in audio_data["speech_entries"]:
                     if k.startswith("Taxes_Rate"):
                         speech_used_in[k].add(rel)
+            for m in re.finditer(r'playAdvisorSpeech\s*\(\s*["\']([^"\']+)["\']', text):
+                k = m.group(1)
+                if k in audio_data["speech_entries"]:
+                    speech_used_in[k].add(rel)
+            for m in re.finditer(r'playAdvisorSfx\s*\(\s*["\']([^"\']+)["\']', text):
+                k = m.group(1)
+                if k in audio_data["fx_entries"]:
+                    fx_used_in[k].add(rel)
+            for m in re.finditer(r'fullSpeech\s*=\s*["\']([^"\']+)["\']', text):
+                k = m.group(1)
+                if k in audio_data["speech_entries"]:
+                    speech_used_in[k].add(rel)
+            if "FOOD_WARNINGS" in text and "onFoodLow" in text:
+                for k in audio_data["speech_entries"]:
+                    if k.startswith("Food_Warning"):
+                        speech_used_in[k].add(rel)
+            if "RESOURCE_SPEECH_KEYS" in text and "onResourceNeeded" in text:
+                for k in audio_data["speech_entries"]:
+                    if k.startswith("Resource_Need_"):
+                        speech_used_in[k].add(rel)
+            if "onStorageFull" in text:
+                for k in ("granary_full", "stockpile_full", "armory_full"):
+                    if k in audio_data["speech_entries"] and f'"{k}"' in text:
+                        speech_used_in[k].add(rel)
 
     for icon_p, uses in sorted(icon_usage_by_button.items()):
         if len(uses) > 1:

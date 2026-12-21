@@ -524,17 +524,22 @@ describe("economy and popularity loops", function()
 
             local capturedDt
             local dummyStructure = setmetatable({}, { __index = Structure })
-            dummyStructure.animate = function(_, dt)
+            local origAnimate = Structure.animate
+            Structure.animate = function(_, dt)
                 capturedDt = dt
             end
-            dummyStructure:animateProduction(1.0, true)
-            assert.is_near(0.80, capturedDt, 1e-6)
+            local ok, err = pcall(function()
+                dummyStructure:animateProduction(1.0, true)
+                assert.is_near(0.80, capturedDt, 1e-6)
 
-            posCount, negCount = 0, 4 -- fear = -4 -> combat = 0.80, productivity = 1.40
-            assert.is_near(16, playerSoldier:getEffectiveDamage(20), 1e-6)
-            assert.are.equal(20, enemySoldier:getEffectiveDamage(20))
-            dummyStructure:animateProduction(1.0, true)
-            assert.is_near(1.40, capturedDt, 1e-6)
+                posCount, negCount = 0, 4 -- fear = -4 -> combat = 0.80, productivity = 1.40
+                assert.is_near(16, playerSoldier:getEffectiveDamage(20), 1e-6)
+                assert.are.equal(20, enemySoldier:getEffectiveDamage(20))
+                dummyStructure:animateProduction(1.0, true)
+                assert.is_near(1.40, capturedDt, 1e-6)
+            end)
+            Structure.animate = origAnimate
+            if not ok then error(err) end
         end)
 
         it("scales WheatFarmPlant, HopsFarmPlant, and OrchardFarmer work rate with Fear Factor", function()
@@ -869,5 +874,189 @@ describe("economy and popularity loops", function()
             restored:load(data)
             assert.is_near(1.75, restored.healTimer, 1e-6)
         end)
+    end)
+
+    describe("Tanner leather armor production chain", function()
+        it("registers TannerWorkshop in buildings and JobController and requires an Armoury", function()
+            local buildings = require("objects.buildings")
+            local spec = buildings.TannerWorkshop
+            assert.is_table(spec)
+            assert.are.equal(4, spec.w)
+            assert.are.equal(4, spec.h)
+            assert.is_table(_G.JobController.list.Tanner)
+
+            local armouryCount = 0
+            local origBM = _G.BuildingManager
+            _G.BuildingManager = {
+                count = function(_, name)
+                    return name == "Armoury" and armouryCount or 0
+                end
+            }
+            local ok, err = pcall(function()
+                assert.is_falsy((spec:specialRequirements(10, 10)))
+                armouryCount = 1
+                assert.is_true(spec:specialRequirements(10, 10))
+            end)
+            _G.BuildingManager = origBM
+            if not ok then error(err) end
+        end)
+
+        it("takes cows from DairyFarm without lowering human population and resets milking safely", function()
+            local DairyFarm = require("objects.Structures.DairyFarm")
+            local Cow = require("objects.Units.Cow")
+            local origBM = _G.BuildingManager
+            local origJob = _G.JobController
+            _G.JobController = { add = function() end, remove = function() end }
+            _G.BuildingManager = { add = function() end, remove = function() end }
+
+            local ok, err = pcall(function()
+                _G.state.population = 10
+                local farm = DairyFarm:new(20, 20)
+                local cow1 = Cow:new(25, 23)
+                local cow2 = Cow:new(22, 25)
+                local cow3 = Cow:new(25, 25)
+                farm.cowBreed.cowOne = cow1
+                farm.cowBreed.cowTwo = cow2
+                farm.cowBreed.cowThree = cow3
+                farm.cowCounter = 3
+
+                -- Simulate active milking when a tanner harvests a cow
+                farm.cowMilking.animated = true
+                farm.cowMilkingFarmer.animated = true
+                farm.worker = { state = "Working" }
+
+                assert.is_true(farm:hasAvailableCow())
+                assert.is_true(farm:takeCow())
+                assert.are.equal(2, farm.cowCounter)
+                assert.is_true(cow3.toBeDeleted)
+                assert.is_nil(farm.cowBreed.cowThree)
+                assert.are.equal(10, _G.state.population)
+                assert.is_false(farm.cowMilking.animated)
+                assert.is_false(farm.cowMilkingFarmer.animated)
+                assert.are.equal("Waiting", farm.worker.state)
+
+                assert.is_true(farm:takeCow())
+                assert.is_true(farm:takeCow())
+                assert.are.equal(0, farm.cowCounter)
+                assert.is_false(farm:hasAvailableCow())
+                assert.is_false(farm:takeCow())
+                assert.are.equal(10, _G.state.population)
+
+                farm.worker = nil
+                farm:destroy()
+            end)
+            _G.BuildingManager = origBM
+            _G.JobController = origJob
+            if not ok then error(err) end
+        end)
+
+        it("completes the DairyFarm -> Tanner -> TannerWorkshop -> Armoury leatherArmor loop and round-trips state",
+            function()
+                local DairyFarm = require("objects.Structures.DairyFarm")
+                local TannerWorkshop = require("objects.Structures.TannerWorkshop")
+                local Tanner = require("objects.Units.Tanner")
+                local Cow = require("objects.Units.Cow")
+
+                local origBM = _G.BuildingManager
+                local origJob = _G.JobController
+                local farms = {}
+                _G.JobController = { add = function() end, remove = function() end, findJob = function() end }
+                _G.BuildingManager = {
+                    add = function() end,
+                    remove = function() end,
+                    getCountOfPositiveBuildings = function() return 0 end,
+                    getCountOfNegativeBuildings = function() return 0 end,
+                    getPlayerBuildings = function(_, cls)
+                        local name = type(cls) == "string" and cls or cls.name
+                        if name == "DairyFarm" then return farms end
+                        return {}
+                    end
+                }
+
+                local ok, err = pcall(function()
+                    local wp = createFakeWeaponPile()
+                    wp.nodeList = { { gx = 30, gy = 30 } }
+                    _G.weaponpile = wp
+
+                    local farm = DairyFarm:new(10, 10)
+                    farm.cowBreed.cowOne = Cow:new(15, 13)
+                    farm.cowCounter = 1
+                    farms[1] = farm
+
+                    local workshop = TannerWorkshop:new(20, 20)
+                    local tanner = Tanner:new(20, 24, "Tanner")
+                    workshop:join(tanner)
+
+                    -- Worker with no cows waits; with cow available, targets farm and harvests hide
+                    tanner.targetFarm = farm
+                    tanner.state = "Going to dairy farm"
+                    tanner.nd = { { 11, 14 } }
+                    tanner.path = { { 11, 14 } }
+                    tanner.count = 1
+                    tanner.waypointX = 11.5
+                    tanner.waypointY = 14.5
+                    tanner.gx = 11.5
+                    tanner.gy = 14.5
+                    tanner.reachedWaypoint = function() return true end
+                    tanner.reachedPathEnd = function() return true end
+                    tanner:update()
+                    assert.are.equal("Go to workplace with HIDE", tanner.state)
+                    assert.are.equal(0, farm.cowCounter)
+
+                    -- Worker delivers hide to workshop -> starts crafting stage 1
+                    tanner.state = "Going to workplace with HIDE"
+                    tanner.jobUpdate = function() end
+                    workshop:work(tanner)
+                    assert.is_true(workshop.working)
+                    assert.is_true(workshop.leatherCrafting.animated)
+                    assert.are.equal("Tanning_1", workshop.leatherCrafting.animation.animationIdentifier)
+
+                    -- Round-trip workshop + crafting child serialization while active
+                    local serialData = bitser.loads(bitser.dumps({
+                        workshop = workshop:serialize(),
+                        crafting = workshop.leatherCrafting:serialize(),
+                    }))
+                    assert.are.equal("Tanning_1", serialData.crafting.animation.animationIdentifier)
+
+                    -- Advance crafting callbacks through stages 1 -> 2 -> 3 -> Armoury delivery
+                    workshop.leatherCrafting:craftCallback_1()()
+                    assert.are.equal("Tanning_2", workshop.leatherCrafting.animation.animationIdentifier)
+                    workshop.leatherCrafting:craftCallback_2()()
+                    assert.are.equal("Tanning_3", workshop.leatherCrafting.animation.animationIdentifier)
+
+                    local origFindExit = workshop.findExitPointTo
+                    workshop.findExitPointTo = function(self, storageType, cb)
+                        assert.are.equal("Armoury", storageType)
+                        self.spawnpointGX = self.gx
+                        self.spawnpointGY = self.gy + 4
+                        cb(true)
+                    end
+                    workshop.leatherCrafting:craftCallback_3()()
+                    workshop.findExitPointTo = origFindExit
+                    assert.is_false(workshop.working)
+                    assert.are.equal("Go to armoury", tanner.state)
+
+                    -- Deliver leatherArmor into Armoury weaponpile
+                    tanner.state = "Going to armoury"
+                    tanner:update()
+                    assert.are.equal(1, _G.state.weapons[WEAPON.leatherArmor])
+                    assert.are.same({ WEAPON.leatherArmor }, wp.storeCalls)
+                    assert.are.equal("Go to dairy farm", tanner.state)
+
+                    -- Serialize/deserialize Tanner safely with nil targetFarm (legacy save compat)
+                    local tData = bitser.loads(bitser.dumps(tanner:serialize()))
+                    tData.targetFarm = nil
+                    local restoredTanner = Tanner:allocate()
+                    restoredTanner:load(tData)
+                    assert.is_nil(restoredTanner.targetFarm)
+                    assert.are.equal("Go to dairy farm", restoredTanner.state)
+
+                    workshop:destroy()
+                    farm:destroy()
+                end)
+                _G.BuildingManager = origBM
+                _G.JobController = origJob
+                if not ok then error(err) end
+            end)
     end)
 end)

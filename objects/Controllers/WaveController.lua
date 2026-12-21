@@ -36,6 +36,18 @@ local BLOCKING_STRUCTURE_NAMES = {
     StoneWall = true,
 }
 
+local TOWER_STRUCTURE_NAMES = {
+    WoodenTower = true,
+    WoodenPerimeterTower = true,
+    WoodenDefenseTower = true,
+    PerimeterTower = true,
+    DefenseTower = true,
+    RoundTower = true,
+    SquareTower = true,
+}
+
+local UnitStats = require("objects.Combat.UnitStats")
+
 local function distanceBetween(x1, y1, x2, y2)
     local dx = x2 - x1
     local dy = y2 - y1
@@ -263,11 +275,28 @@ function WaveController:spawnWave(wave)
         local cls = resolveUnitClass(spec.type)
         local count = math.max(0, spec.count or 0)
         if cls then
+            local stats = UnitStats.get(spec.type)
+            local isSiege = (cls.static and cls.static.IS_SIEGE) or (stats and stats.isSiege) or false
             for _ = 1, count do
                 local tile = tiles[tileIdx] or tiles[#tiles]
                 tileIdx = tileIdx + 1
-                local unit = cls:new(tile.gx, tile.gy, Factions.ENEMY)
+                local unit
+                if isSiege then
+                    unit = cls:new(tile.gx, tile.gy, Factions.ENEMY, { preCrewed = true })
+                    unit.isSiege = true
+                else
+                    unit = cls:new(tile.gx, tile.gy, Factions.ENEMY)
+                end
                 unit.faction = Factions.ENEMY
+                if wave.lordId then
+                    unit.lordProfileId = wave.lordId
+                    local AILordProfiles = require("objects.Controllers.AILordProfiles")
+                    local profile = AILordProfiles.getProfile(wave.lordId)
+                    if profile and profile.palette and unit.usePallete then
+                        unit.lordPalette = profile.palette
+                        unit:usePallete(profile.palette, unit.class and unit.class.PALETTE_CLASS or nil)
+                    end
+                end
                 if unit.setStance then
                     unit:setStance("aggressive")
                 end
@@ -495,6 +524,42 @@ function WaveController:findBlockingStructure(raider, target)
     return nil
 end
 
+function WaveController:findNearestBreachTarget(raider, keep)
+    if not raider then
+        return nil
+    end
+    if keep then
+        local onLine = self:findBlockingStructure(raider, keep)
+        if onLine then
+            return onLine
+        end
+    end
+    if not _G.BuildingManager or not _G.BuildingManager.getAllPlayerBuildings then
+        return nil
+    end
+    local buildings = _G.BuildingManager:getAllPlayerBuildings()
+    local bestBlock, bestBlockDist = nil, math.huge
+    local bestTower, bestTowerDist = nil, math.huge
+    for _, building in ipairs(buildings) do
+        if isAliveDestructibleStructure(building) then
+            local name = building.class and building.class.name
+            local dist = distanceToStructure(raider.gx, raider.gy, building)
+            if name and BLOCKING_STRUCTURE_NAMES[name] and building.isOpen ~= true then
+                if dist < bestBlockDist then
+                    bestBlock = building
+                    bestBlockDist = dist
+                end
+            elseif name and TOWER_STRUCTURE_NAMES[name] then
+                if dist < bestTowerDist then
+                    bestTower = building
+                    bestTowerDist = dist
+                end
+            end
+        end
+    end
+    return bestBlock or bestTower
+end
+
 function WaveController:isPathBlockedTo(raider, target)
     if raider.pathState == "No path" then
         return true
@@ -526,6 +591,19 @@ function WaveController:orderRaiderToTarget(raider, target, keep)
 
     local isKeep = target.isSyntheticKeep
         or (target.class and target.class.DESTRUCTIBLE == false)
+
+    -- Immobile siege engines (e.g. Trebuchet/Mangonel) fire directly without pathfinding.
+    if raider.isSiege and raider.isMobile == false then
+        if not isKeep and raider.attackTarget then
+            return raider:attackTarget(target)
+        end
+        local breach = self:findNearestBreachTarget(raider, keep)
+            or self:findNearestDestructibleBuilding(raider)
+        if breach and raider.attackTarget then
+            return raider:attackTarget(breach)
+        end
+        return false
+    end
 
     if self:isPathBlockedTo(raider, target) then
         local blocker = self:findBlockingStructure(raider, blockedTarget)
@@ -583,6 +661,33 @@ function WaveController:orderRaiderToTarget(raider, target, keep)
 end
 
 function WaveController:selectRaiderTarget(raider)
+    if raider and raider.isSiege then
+        if raider.canAttack == false then
+            return nil, nil
+        end
+        local keep = self:findPlayerKeep()
+        local breach = self:findNearestBreachTarget(raider, keep)
+        if breach then
+            return breach, "breach"
+        end
+        local building = self:findNearestDestructibleBuilding(raider)
+        if building then
+            return building, "building"
+        end
+        local soldier = self:findClosestPlayerSoldier(raider, raider.aggroRange or DEFAULT_AGGRO_RANGE)
+        if soldier then
+            return soldier, "soldier"
+        end
+        local lord = self:findPlayerLord()
+        if lord then
+            return lord, "lord"
+        end
+        if keep then
+            return keep, "keep"
+        end
+        return nil, nil
+    end
+
     local soldier = self:findClosestPlayerSoldier(raider, raider.aggroRange or DEFAULT_AGGRO_RANGE)
     if soldier then
         return soldier, "soldier"
@@ -609,7 +714,23 @@ function WaveController:updateRaiderAI()
     end
     local keep = self:findPlayerKeep()
     for _, raider in ipairs(self.activeRaiders) do
-        if raider.state == "Attacking" and raider.target and raider.isValidTarget
+        if raider.isSiege and raider.canAttack == false then
+            -- Escort units like PortableShield follow advancing siege/infantry instead of attacking.
+            local anchor = nil
+            local bestDist = math.huge
+            for _, ally in ipairs(self.activeRaiders) do
+                if ally ~= raider and ally.canAttack ~= false and Factions.isAlive(ally) then
+                    local d = distanceBetween(raider.gx, raider.gy, ally.gx, ally.gy)
+                    if d < bestDist then
+                        bestDist = d
+                        anchor = ally
+                    end
+                end
+            end
+            if anchor and bestDist > 2.5 and raider.requestPath then
+                raider:requestPath(math.floor(anchor.gx), math.floor(anchor.gy))
+            end
+        elseif raider.state == "Attacking" and raider.target and raider.isValidTarget
             and raider:isValidTarget(raider.target) then
             if raider.pathState == "No path" then
                 local blocker = self:findBlockingStructure(raider, keep or raider.target)

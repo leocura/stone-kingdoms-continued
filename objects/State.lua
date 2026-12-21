@@ -52,7 +52,6 @@ function State:initialize()
     self.postitiveBuildings = 0
     self.gameTime = 0 --Represents how long a game running in game time (not real time)
     self.missionNr = nil
-    -- TODO: Make the collision map dynamic
     self.resources = {
         ["wood"] = 0,
         ['hop'] = 0,
@@ -167,6 +166,21 @@ function State:destroy()
     _G.TimeController:initialize()
     if _G.WaveController then
         _G.WaveController:initialize()
+    end
+    if _G.DefenseController and _G.DefenseController.clear then
+        _G.DefenseController:clear()
+    end
+    if _G.BannerController and _G.BannerController.clear then
+        _G.BannerController:clear()
+    end
+    if _G.DiplomacyController and _G.DiplomacyController.clear then
+        _G.DiplomacyController:clear()
+    end
+    if _G.AmbienceController and _G.AmbienceController.clear then
+        _G.AmbienceController:clear()
+    end
+    if _G.ScribeController and _G.ScribeController.clear then
+        _G.ScribeController:clear()
     end
     _G.MissionController:initialize()
     _G.PopularityController:initialize()
@@ -449,6 +463,12 @@ function State:serialize()
     if _G.WaveController then
         data.waveController = _G.WaveController:serialize()
     end
+    if _G.DiplomacyController and _G.DiplomacyController.serialize then
+        data.diplomacyController = _G.DiplomacyController:serialize()
+    end
+    if _G.AmbienceController and _G.AmbienceController.serialize then
+        data.ambienceController = _G.AmbienceController:serialize()
+    end
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -549,6 +569,12 @@ function State:deserialize(load)
     _G.state:processLazyReferences()
     if not self.newGame and _G.WaveController then
         _G.WaveController:deserialize(load.waveController)
+    end
+    if not self.newGame and _G.DiplomacyController and _G.DiplomacyController.deserialize then
+        _G.DiplomacyController:deserialize(load.diplomacyController)
+    end
+    if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
+        _G.AmbienceController:deserialize(load.ambienceController)
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

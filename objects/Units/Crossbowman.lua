@@ -14,6 +14,7 @@ Crossbowman.static.WALK_ANIM = "body_crossbowman_walk"
 Crossbowman.static.IDLE_ANIM = "body_crossbowman_idle_stand"
 Crossbowman.static.ATTACK_ANIMS = { "body_crossbowman_attack_1", "body_crossbowman_attack_2" }
 Crossbowman.static.DIE_ANIM = "body_crossbowman_die"
+Crossbowman.static.PROJECTILE_TYPE = "crossbow_bolt"
 
 function Crossbowman:initialize(gx, gy, faction)
     Soldier.initialize(self, gx, gy, "Crossbowman", faction)

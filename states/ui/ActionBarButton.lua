@@ -20,13 +20,14 @@ local ButtonFx = {
         _G.fx["woodrollover7"],
         _G.fx["woodrollover8"],
     },
-    -- TODO: add special hover sounds for submenus
     ["CastleHover"] = { _G.fx["metrollover3a"], },
     ["ResourcesHover"] = { _G.fx["metrollover13"], },
     ["FarmsHover"] = { _G.fx["metrollover2"], },
     ["HouseHover"] = { _G.fx["metrollover15"], },
     ["ShieldHover"] = { _G.fx["metrollover12"], },
     ["SickleHover"] = { _G.fx["metrollover4"], },
+    ["MenuSlide"] = { _G.fx["menusl_1"], _G.fx["menusl_2"], _G.fx["menusl_3"] },
+    ["Click"] = { _G.fx["clickglove"], _G.fx["shieldclick"], _G.fx["button4 22k"] },
 }
 
 function ActionBarButton:initialize(image, state, position, bigFrameForeground, onclick, disabled)
@@ -292,15 +293,37 @@ function ActionBarButton:setOnClick(callback)
     self.background.OnClick = callback
 end
 
+function ActionBarButton:setHoverSound(soundGroup)
+    self.hoverSoundGroup = soundGroup
+end
+
+function ActionBarButton:setClickSound(soundGroup)
+    self.clickSoundGroup = soundGroup
+end
+
 function ActionBarButton:press()
+    local clickFx = ButtonFx[self.clickSoundGroup or "Click"]
+    if clickFx and _G.playInterfaceSfx then
+        local valid = {}
+        for _, sfx in ipairs(clickFx) do
+            if sfx then
+                valid[#valid + 1] = sfx
+            end
+        end
+        if #valid > 0 then
+            _G.playInterfaceSfx(valid, 1, true)
+        end
+    end
     if self.background.OnClick then
         self.background.OnClick()
     end
 end
 
 function ActionBarButton:onMouseEnter(element)
-    -- TODO: add special hover sounds for submenus
-    _G.playInterfaceSfx(ButtonFx["BuildHover"], 1)
+    local hoverFx = ButtonFx[self.hoverSoundGroup or "BuildHover"] or ButtonFx["BuildHover"]
+    if hoverFx and _G.playInterfaceSfx then
+        _G.playInterfaceSfx(hoverFx, 1)
+    end
     if not self.selected and not self.disabled then
         element:SetImage(ActionBarButton.backgroundHoverImage)
         element:SetScale((self.frame.width) / element:GetImageWidth())

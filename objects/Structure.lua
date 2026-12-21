@@ -210,7 +210,7 @@ function Structure:animateProduction(dt, forceUpdate)
     if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
         mult = _G.PopularityController:getProductivityMultiplier()
     end
-    return self:animate((dt or _G.dt) * mult, forceUpdate)
+    return Structure.animate(self, (dt or _G.dt) * mult, forceUpdate)
 end
 
 function Structure:animate(dt, forceUpdate)

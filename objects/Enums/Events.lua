@@ -28,6 +28,8 @@ local EVENTS = {
     OnWaveSpawned = 26,
     OnMissionFailed = 27,
     OnStorageUnreachable = 28,
+    OnWallBreached = 29,
+    OnDiplomacyMessage = 30,
 }
 
 return EVENTS

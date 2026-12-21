@@ -135,15 +135,26 @@ function Object:renderAlias()
 end
 
 function Object:usePallete(number, classNameOverride)
-    local classname = classNameOverride or self.class.name
+    if number == nil then
+        return false
+    end
+    local classname = classNameOverride
+        or (self.class and self.class.PALETTE_CLASS)
+        or (self.class and self.class.name)
     number = tostring(number)
-    if _G.colortables[classname] and _G.colortables[classname][number] then
-        self.pallete = _G.ctables[_G.colortables[classname][number]] + 1
+    local classTable = classname and _G.colortables and _G.colortables[classname]
+    local imageData = classTable and classTable[number]
+    local ctableIdx = imageData and _G.ctables and _G.ctables[imageData]
+    if ctableIdx ~= nil then
+        self.pallete = ctableIdx + 1
         self.palleteNumber = number
         self.palleteOverride = classNameOverride
-    else
-        error("pallete number not found")
+        return true
     end
+    self.pallete = 0
+    self.palleteNumber = nil
+    self.palleteOverride = nil
+    return false
 end
 
 function Object:destroy()
@@ -228,12 +239,16 @@ function Object:serialize()
         data.className ~= "ChurchAlias" and
         data.className ~= "DairyFarmAlias" and
         data.className ~= "DefenseTowerAlias" and
+        data.className ~= "DrawbridgeAlias" and
+        data.className ~= "DuckingStoolAlias" and
+        data.className ~= "DungeonAlias" and
         data.className ~= "EngineersGuildAlias" and
         data.className ~= "FlatAlias" and
         data.className ~= "FletcherAlias" and
         data.className ~= "GallowsAlias" and
         data.className ~= "GibbetAlias" and
         data.className ~= "GranaryAlias" and
+        data.className ~= "GraveyardAlias" and
         data.className ~= "HopsFarmAlias" and
         data.className ~= "HouseAlias" and
         data.className ~= "HunterHutAlias" and
@@ -251,11 +266,15 @@ function Object:serialize()
         data.className ~= "PoleturnerAlias" and
         data.className ~= "PitchRigAlias" and
         data.className ~= "QuarryAlias" and
+        data.className ~= "RackAlias" and
         data.className ~= "ResidenceAlias" and
         data.className ~= "RoundTowerAlias" and
+        data.className ~= "ShrineAlias" and
         data.className ~= "SmallGardenAlias" and
         data.className ~= "SmallPondAlias" and
         data.className ~= "SquareTowerAlias" and
+        data.className ~= "StatueAlias" and
+        data.className ~= "StatueNordicAlias" and
         data.className ~= "StockpileAlias" and
         data.className ~= "StoneBarracksAlias" and
         data.className ~= "StoneGateEastAlias" and
@@ -265,7 +284,10 @@ function Object:serialize()
         data.className ~= "StoneGateBigAlias" and
         data.className ~= "StoneGateEastBigAlias" and
         data.className ~= "StoneGateSouthBigAlias" and
+        data.className ~= "StretchingRackAlias" and
+        data.className ~= "TannerWorkshopAlias" and
         data.className ~= "TunnelersGuildAlias" and
+        data.className ~= "WellAlias" and
         data.className ~= "WheatFarmAlias" and
         data.className ~= "WoodPoleAlias" and
         data.className ~= "WoodcutterHutAlias" and

@@ -16,6 +16,8 @@ local Ladderman = require("objects.Units.Ladderman")
 local Digger = require("objects.Units.Digger")
 local Soldier = require("objects.Units.Soldier")
 local Lord = require("objects.Units.Lord")
+local ArrowController = require("objects.Controllers.ArrowController")
+local StoneWall = require("objects.Structures.StoneWall")
 local bitser = require("libraries.bitser")
 
 describe("combat system", function()
@@ -429,6 +431,178 @@ describe("combat system", function()
             table.insert(_G.state.activeEntities, dummy)
             assert.is_not_nil(lord)
             assert.is_nil(u1:scanForTargets())
+        end)
+    end)
+
+    describe("generalized projectile system", function()
+        local savedDestruction
+
+        before_each(function()
+            savedDestruction = _G.DestructionController
+        end)
+
+        after_each(function()
+            _G.DestructionController = savedDestruction
+            ArrowController:clearImpactHooks()
+            ArrowController.landingEffects = {}
+        end)
+
+        local function forceImpact(proj, tx, ty)
+            proj.fx = tx * 10
+            proj.fy = ty * 10
+            proj.vsp = 0
+            proj._y = 490 + 1
+            proj:update(0.01)
+        end
+
+        it("registers all projectile types and loads all body_missile atlas families", function()
+            local expectedTypes = {
+                "arrow", "crossbow_bolt", "flaming_arrow", "ballista_bolt",
+                "boulder", "boulder_medium", "boulder_small", "diseased_cow",
+            }
+            for _, t in ipairs(expectedTypes) do
+                assert.is_table(ArrowController.PROJECTILE_TYPES[t])
+            end
+
+            local quads = ArrowController:getMissileQuads()
+            assert.is_table(quads)
+            for dir = 1, 16 do
+                assert.are.equal(9, #quads.arrow[dir])
+                assert.are.equal(9, #quads.ballista_bolt[dir])
+                assert.are.equal(9, #quads.fire_arrow[dir])
+            end
+            assert.are.equal(8, #quads.stone_big)
+            assert.are.equal(8, #quads.stone_medium)
+            assert.are.equal(8, #quads.stone_small)
+            assert.are.equal(16, #quads.stone_shadow)
+            assert.are.equal(12, #quads.cow_flying)
+            assert.are.equal(5, #quads.cow_landing)
+            assert.are.equal(7, #quads.cow_shadow)
+        end)
+
+        it("returns nil with explicit reason for out_of_range and too_close shots", function()
+            local origin = { gx = 10, gy = 10, fx = 10000, fy = 10000, faction = Factions.PLAYER }
+            local p1, err1 = ArrowController:shootArrow(origin, 90, 10)
+            assert.is_nil(p1)
+            assert.are.equal("out_of_range", err1)
+
+            local p2, err2 = ArrowController:shootProjectile("arrow", origin, 10, 10)
+            assert.is_nil(p2)
+            assert.are.equal("too_close", err2)
+        end)
+
+        it("keeps shootArrow backward compatible and wires Crossbowman to crossbow_bolt", function()
+            _G.ArrowController = ArrowController
+            local archer = Archer:new(10, 10, Factions.PLAYER)
+            local xbow = Crossbowman:new(10, 12, Factions.PLAYER)
+            local enemy = Spearman:new(18, 10, Factions.ENEMY)
+
+            local hit = false
+            local arrow = ArrowController:shootArrow(archer, 18, 10, function() hit = true end)
+            assert.is_not_nil(arrow)
+            assert.are.equal("arrow", arrow.projectileType)
+            assert.are.equal("arrow_images", arrow.renderer)
+            forceImpact(arrow, 18, 10)
+            assert.is_true(hit)
+            assert.is_true(arrow.toBeDeleted)
+
+            _G.state.projectiles = {}
+            assert.is_true(xbow:performRangedAttack(enemy))
+            assert.are.equal(1, #_G.state.projectiles)
+            local bolt = _G.state.projectiles[1]
+            assert.are.equal("crossbow_bolt", bolt.projectileType)
+            assert.are.equal("atlas_directional", bolt.renderer)
+            assert.are.equal(UnitStats.Crossbowman.attackCooldown, xbow.attackTimer)
+            assert.are.equal(UnitStats.Crossbowman.attackRange, xbow.attackRange)
+            -- Crenellation damage reduction still applies to bolts
+            local wall = StoneWall:new(20, 20)
+            wall:setCrenelated(true)
+            assert.are.equal(12, ArrowController:modifyDamageForTile(20, 20, 20))
+        end)
+
+        it("applies boulder AoE splash damage to hostiles and destroys structures with noRefund = true", function()
+            local destroyCalls = {}
+            _G.DestructionController = {
+                destroyAtLocation = function(_, gx, gy, force, targetAlias, noRefund)
+                    destroyCalls[#destroyCalls + 1] = {
+                        gx = gx, gy = gy, force = force, targetAlias = targetAlias, noRefund = noRefund,
+                    }
+                end,
+            }
+
+            local origin = { gx = 10, gy = 10, fx = 10000, fy = 10000, faction = Factions.ENEMY }
+            local nearPlayer = Spearman:new(20, 20, Factions.PLAYER)
+            local rimPlayer = Spearman:new(22, 20, Factions.PLAYER)
+            local farPlayer = Spearman:new(25, 20, Factions.PLAYER)
+            local friendlyEnemy = Spearman:new(20, 20, Factions.ENEMY)
+            local wall = StoneWall:new(20, 21)
+            wall.faction = Factions.PLAYER
+            wall.health = 50
+            wall.maxHealth = 100
+
+            local nearHpBefore = nearPlayer.health
+            local rimHpBefore = rimPlayer.health
+            local farHpBefore = farPlayer.health
+            local friendlyHpBefore = friendlyEnemy.health
+
+            local boulder = ArrowController:shootProjectile("boulder", origin, 20, 20)
+            assert.is_not_nil(boulder)
+            assert.is_false(boulder.lowArc)
+            assert.are.equal("atlas_spin", boulder.renderer)
+            forceImpact(boulder, 20, 20)
+
+            assert.is_true(nearPlayer.health < nearHpBefore)
+            assert.is_true(rimPlayer.health < rimHpBefore)
+            assert.is_true((nearHpBefore - nearPlayer.health) > (rimHpBefore - rimPlayer.health))
+            assert.are.equal(farHpBefore, farPlayer.health)
+            assert.are.equal(friendlyHpBefore, friendlyEnemy.health)
+            assert.are.equal(0, wall.health)
+            assert.are.equal(1, #destroyCalls)
+            assert.is_true(destroyCalls[1].noRefund)
+        end)
+
+        it("fires flaming_arrow, diseased_cow poison/landing, and ballista_bolt knockback hooks", function()
+            local origin = { gx = 10, gy = 10, fx = 10000, fy = 10000, faction = Factions.PLAYER }
+            local globalFireHit = nil
+            local localFireHit = nil
+            ArrowController:registerFireImpactHook(function(gx, gy, proj)
+                globalFireHit = { gx = gx, gy = gy, kind = proj.projectileType }
+            end)
+
+            local fireArrow = ArrowController:shootProjectile("flaming_arrow", origin, 18, 10, {
+                onFireImpact = function(proj, gx, gy)
+                    localFireHit = { gx = gx, gy = gy, kind = proj.projectileType }
+                end,
+            })
+            assert.is_not_nil(fireArrow)
+            forceImpact(fireArrow, 18, 10)
+            assert.are.same({ gx = 18, gy = 10, kind = "flaming_arrow" }, globalFireHit)
+            assert.are.same({ gx = 18, gy = 10, kind = "flaming_arrow" }, localFireHit)
+
+            local poisonHookFired = false
+            ArrowController:registerPoisonImpactHook(function() poisonHookFired = true end)
+            local enemy = Spearman:new(20, 12, Factions.ENEMY)
+            local cow = ArrowController:shootProjectile("diseased_cow", origin, 20, 12)
+            assert.is_not_nil(cow)
+            forceImpact(cow, 20, 12)
+            assert.is_true(poisonHookFired)
+            assert.is_true(enemy.poisoned)
+            assert.is_true(enemy.poisonTimer > 0)
+            assert.are.equal(1, #ArrowController.landingEffects)
+
+            local knockTarget = Spearman:new(22, 10, Factions.ENEMY)
+            local knockCalled = false
+            local ballistaBolt = ArrowController:shootProjectile("ballista_bolt", origin, 22, 10, {
+                onKnockback = function(unit)
+                    if unit == knockTarget then
+                        knockCalled = true
+                    end
+                end,
+            })
+            assert.is_not_nil(ballistaBolt)
+            assert.are.equal("atlas_directional", ballistaBolt.renderer)
+            forceImpact(ballistaBolt, 22, 10)
+            assert.is_true(knockCalled)
         end)
     end)
 end)

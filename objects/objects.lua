@@ -36,6 +36,22 @@ function _G.recursiveLoadModules(folder, fileTree, modules)
                         if string.find(className, "Farmer") and not loadedFarmerColortables then
                             className = "Farmer"
                             loadedFarmerColortables = true
+                        elseif className == "PortableShield" then
+                            className = "Shield"
+                        elseif className == "Digger" then
+                            className = "Tunnelor"
+                        elseif className == "TownBoy" then
+                            className = "Boy"
+                        elseif className == "TownGirl" then
+                            className = "Girl"
+                        elseif className == "TownLady" then
+                            className = "Lady"
+                        elseif className == "TownMother" then
+                            className = "Mother"
+                        elseif className == "TownTrader" then
+                            className = "Trader"
+                        elseif className == "TownMan" then
+                            className = "Peasant"
                         end
                         local folderPath = "colortables/" .. className
                         local classColortables = {}

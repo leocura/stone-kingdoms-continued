@@ -333,14 +333,25 @@ backButton:SetScaleX(frBackButton.width / backButton:GetImageWidth())
 backButton:SetScaleY(backButton:GetScaleX())
 backButton:SetPos(frBackButton.x, frBackButton.y)
 
+local function applyButtonDownTint(button)
+    button:SetColor(0.85, 0.85, 0.85, 1)
+end
+
+local function resetButtonTint(button)
+    button:SetColor(1, 1, 1, 1)
+end
+
 backButton.OnMouseEnter = function(self)
-    self:SetImage(backButtonHover) -- TODO HOVER BUTTON
+    self:SetImage(backButtonHover)
+    resetButtonTint(self)
 end
 backButton.OnMouseDown = function(self)
-    self:SetImage(backButtonHover) -- TODO DOWN BUTTON
+    self:SetImage(backButtonHover)
+    applyButtonDownTint(self)
 end
 backButton.OnMouseExit = function(self)
     self:SetImage(backButtonImage)
+    resetButtonTint(self)
 end
 
 local priceText = loveframes.Create("text")
@@ -726,12 +737,20 @@ IncButton:SetScaleY(IncButton:GetScaleX())
 IncButton:SetPos(frIncButton.x, frIncButton.y)
 IncButton.OnMouseEnter = function(self)
     self:SetImage(IncButtonImageHover)
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["shieldrollover"] then
+        _G.playInterfaceSfx(_G.fx["shieldrollover"], 1, true)
+    end
 end
 IncButton.OnMouseDown = function(self)
-    self:SetImage(IncButtonImageHover) -- TODO DOWN BUTTON
+    self:SetImage(IncButtonImageHover)
+    applyButtonDownTint(self)
 end
 IncButton.OnClick = function(self)
-    -- TODO add sound
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["menusl_1"] then
+        _G.playInterfaceSfx(_G.fx["menusl_1"], 1, true)
+    end
 
     quantity = quantity + 5
     price = ((goodPrice * 5) * quantity) / 5
@@ -747,6 +766,7 @@ end
 IncButton.visible = false
 IncButton.OnMouseExit = function(self)
     self:SetImage(IncButtonImage)
+    resetButtonTint(self)
 end
 
 local DecButton = loveframes.Create("image")
@@ -758,12 +778,20 @@ DecButton:SetScaleY(DecButton:GetScaleX())
 DecButton:SetPos(frDecButton.x, frDecButton.y)
 DecButton.OnMouseEnter = function(self)
     self:SetImage(DecButtonImageHover)
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["shieldrollover"] then
+        _G.playInterfaceSfx(_G.fx["shieldrollover"], 1, true)
+    end
 end
 DecButton.OnMouseDown = function(self)
-    self:SetImage(DecButtonImageHover) -- TODO DOWN BUTTON
+    self:SetImage(DecButtonImageHover)
+    applyButtonDownTint(self)
 end
 DecButton.OnClick = function(self)
-    -- TODO add sound
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["menusl_2"] then
+        _G.playInterfaceSfx(_G.fx["menusl_2"], 1, true)
+    end
 
     if quantity > 5 then
         quantity = quantity - 5
@@ -781,6 +809,7 @@ end
 DecButton.visible = false
 DecButton.OnMouseExit = function(self)
     self:SetImage(DecButtonImage)
+    resetButtonTint(self)
 end
 
 local marketBuyButton = loveframes.Create("image")
@@ -802,14 +831,26 @@ marketBuyButton:SetScaleY(marketBuyButton:GetScaleX())
 marketBuyButton:SetPos(frBuyButton.x, frBuyButton.y)
 marketBuyButton.OnMouseEnter = function(self)
     self:SetImage(marketBuyButtonHoverImage)
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["menusl_3"] then
+        _G.playInterfaceSfx(_G.fx["menusl_3"], 1, true)
+    end
     UpdateTooltip()
 end
 marketBuyButton.visible = false
 marketBuyButton.OnMouseDown = function(self)
-    self:SetImage(marketBuyButtonHoverImage) -- TODO DOWN BUTTON
+    self:SetImage(marketBuyButtonHoverImage)
+    applyButtonDownTint(self)
 end
 marketBuyButton.OnClick = function(self)
-    if not good or good == "" or _G.state.gold < price then
+    resetButtonTint(self)
+    if not good or good == "" then
+        return
+    end
+    if _G.state.gold < price then
+        if _G.ScribeController and _G.ScribeController.onResourceNeeded then
+            _G.ScribeController:onResourceNeeded("gold")
+        end
         return
     end
     local category = TRADE_CATEGORIES[groupTypeMarket.name]
@@ -841,6 +882,7 @@ marketBuyButton.OnClick = function(self)
 end
 marketBuyButton.OnMouseExit = function(self)
     self:SetImage(marketBuyButtonImage)
+    resetButtonTint(self)
 end
 
 marketSellButton:SetState(states.STATE_MARKET)
@@ -851,13 +893,19 @@ marketSellButton:SetScaleY(marketSellButton:GetScaleX())
 marketSellButton:SetPos(frSellButton.x, frSellButton.y)
 marketSellButton.OnMouseEnter = function(self)
     self:SetImage(marketSellButtonHoverImage)
+    resetButtonTint(self)
+    if _G.playInterfaceSfx and _G.fx and _G.fx["menusl_3"] then
+        _G.playInterfaceSfx(_G.fx["menusl_3"], 1, true)
+    end
     UpdateTooltip()
 end
 marketSellButton.visible = false
 marketSellButton.OnMouseDown = function(self)
-    self:SetImage(marketSellButtonHoverImage) -- TODO DOWN BUTTON
+    self:SetImage(marketSellButtonHoverImage)
+    applyButtonDownTint(self)
 end
 marketSellButton.OnClick = function(self)
+    resetButtonTint(self)
     if not good or good == "" then
         return
     end

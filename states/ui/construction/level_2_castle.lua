@@ -80,6 +80,14 @@ stoneBuildings:setOnClick(function(self)
     ActionBar:showGroup("stoneBuildings")
 end)
 
+local defensesButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/boiling_oil_ab.png"),
+    states.STATE_INGAME_CONSTRUCTION, 9, false)
+defensesButton:setTooltip("Castle Defenses", "Moats, drawbridges, pitch ditches, boiling oil, and killing pits.")
+
+defensesButton:setOnClick(function()
+    ActionBar:showGroup("defenses")
+end)
+
 
 local buildings = {
     { button = castleButton,         id = "WoodenKeep",     name = SID.buildings.woodenKeep.name,     description = SID.buildings.woodenKeep.description,     tier = 1 },
@@ -100,6 +108,7 @@ local function displayTooltips()
         castle = castleButton,
         woodenBuildings = woodenBuildings,
         stoneBuildings = stoneBuildings,
+        defenses = defensesButton,
         woodenbarracks = barracksButton,
         stoneBarracks = stoneBarracksButton,
         engineersGuild = engineersGuildButton,
@@ -124,7 +133,8 @@ el.buttons.castleButton:setOnClick(
 local elements = {
     buttons = {
         stoneBuildings = stoneBuildings,
-        woodenBuildings = woodenBuildings
+        woodenBuildings = woodenBuildings,
+        defensesButton = defensesButton,
     },
 }
 
@@ -132,12 +142,14 @@ local elements = {
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
 ActionBar:registerGroup("castle",
     { castleButton, woodenBuildings, stoneBuildings, barracksButton, stoneBarracksButton, engineersGuildButton,
-        tunnelersGuildButton, stableButton, createBackButton(), createDestroyButton() })
+        tunnelersGuildButton, stableButton, defensesButton, createBackButton(), createDestroyButton() })
 
 package.loaded["states.ui.construction.level_3_castleWood"] = love.filesystem.load(
     "states/ui/construction/level_3_castleWood.lua")(elements, setBuildingsTooltips)
 package.loaded["states.ui.construction.level_3_castleStone"] = love.filesystem.load(
     "states/ui/construction/level_3_castleStone.lua")(elements, setBuildingsTooltips)
+package.loaded["states.ui.construction.level_3_defenses"] = love.filesystem.load(
+    "states/ui/construction/level_3_defenses.lua")(elements, setBuildingsTooltips)
 
 local keepImage = love.graphics.newImage("assets/ui/keep_ab.png")
 local fortressImage = love.graphics.newImage("assets/ui/fortress_ab.png")

@@ -5,6 +5,9 @@ local describe, it = b.describe, b.it
 
 local ANIMATION_MODULES = {
     "objects.Animations.Archer",
+    "objects.Animations.Ballista",
+    "objects.Animations.BatteringRam",
+    "objects.Animations.Catapult",
     "objects.Animations.Crossbowman",
     "objects.Animations.Digger",
     "objects.Animations.Engineer",
@@ -12,25 +15,36 @@ local ANIMATION_MODULES = {
     "objects.Animations.Ladderman",
     "objects.Animations.Lord",
     "objects.Animations.Maceman",
+    "objects.Animations.Mangonel",
     "objects.Animations.Monk",
     "objects.Animations.Peasant",
     "objects.Animations.Pikeman",
+    "objects.Animations.PortableShield",
+    "objects.Animations.SiegeTower",
     "objects.Animations.Spearman",
     "objects.Animations.Swordsman",
+    "objects.Animations.Trebuchet",
 }
 
 local SOLDIER_CLASSES = {
     "objects.Units.Archer",
+    "objects.Units.Ballista",
+    "objects.Units.BatteringRam",
+    "objects.Units.Catapult",
     "objects.Units.Crossbowman",
     "objects.Units.Digger",
     "objects.Units.Engineer",
     "objects.Units.Knight",
     "objects.Units.Ladderman",
     "objects.Units.Maceman",
+    "objects.Units.Mangonel",
     "objects.Units.Monk",
     "objects.Units.Pikeman",
+    "objects.Units.PortableShield",
+    "objects.Units.SiegeTower",
     "objects.Units.Spearman",
     "objects.Units.Swordsman",
+    "objects.Units.Trebuchet",
 }
 
 local COMPASS_8 = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
@@ -81,11 +95,50 @@ describe("animation and quad integrity", function()
         end
     end)
 
-    it("loads BirchTree, DairyFarmer, Pitcher, and Blacksmith without broken refs", function()
+    it("loads BirchTree, DairyFarmer, Pitcher, Blacksmith, Tanner, and TannerWorkshop without broken refs", function()
         assert.is_not_nil(require("objects.Environment.BirchTree"))
         assert.is_not_nil(require("objects.Units.DairyFarmer"))
         assert.is_not_nil(require("objects.Units.Pitcher"))
         assert.is_not_nil(require("objects.Structures.Blacksmith"))
+        assert.is_not_nil(require("objects.Units.Tanner"))
+        assert.is_not_nil(require("objects.Structures.TannerWorkshop"))
         assert.is_not_nil(_G.fx["bs_pour3"])
+        assert.is_not_nil(_G.fx["tan_cut4"])
+        assert.is_not_nil(_G.fx["tan_dnbrush1"])
+    end)
+
+    it("loads Phase 8 wildlife and ambient civilian animations with zero nil frames", function()
+        local classes = {
+            "objects.Units.Wolf",
+            "objects.Units.Dog",
+            "objects.Units.TownBoy",
+            "objects.Units.TownGirl",
+            "objects.Units.TownLady",
+            "objects.Units.TownMother",
+            "objects.Units.TownTrader",
+            "objects.Units.TownMan",
+        }
+        for _, modName in ipairs(classes) do
+            local cls = require(modName)
+            assert.is_table(cls.static.ANIMATIONS, modName .. " missing ANIMATIONS")
+            local count = 0
+            for key, frames in pairs(cls.static.ANIMATIONS) do
+                count = count + 1
+                assert.is_table(frames, modName .. "." .. key .. " must be array")
+                assert.is_true(#frames > 0, modName .. "." .. key .. " must have frames")
+                for i, quad in ipairs(frames) do
+                    assert.is_not_nil(quad, modName .. "." .. key .. "[" .. i .. "] must not be nil")
+                end
+            end
+            assert.is_true(count > 0, modName .. " must have animations")
+        end
+        local Seagull = require("objects.Units.Seagull")
+        local Crow = require("objects.Units.Crow")
+        for i = 1, 16 do
+            assert.is_true(#Seagull.static.FLY_ANIMS[i] == 8)
+            assert.is_not_nil(Seagull.static.SHADOW_QUADS[i])
+            assert.is_true(#Crow.static.FLY_ANIMS[i] == 12)
+        end
+        assert.is_true(#Crow.static.IDLE_ANIM == 16)
     end)
 end)

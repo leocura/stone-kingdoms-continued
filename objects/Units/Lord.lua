@@ -9,9 +9,67 @@ local an = require("objects.Animations.Lord")
 
 local Lord = _G.class("Lord", Unit)
 
-function Lord:initialize(gx, gy, faction)
+Lord.static.SELECTED_SOUNDS = {
+    _G.fx and _G.fx["Swordsman_Selected_1"],
+    _G.fx and _G.fx["Swordsman_Selected_2"],
+    _G.fx and _G.fx["Swordsman_Selected_3"],
+}
+Lord.static.MOVE_SOUNDS = {
+    _G.fx and _G.fx["Swordsman_Move_1"],
+    _G.fx and _G.fx["Swordsman_Move_2"],
+    _G.fx and _G.fx["Swordsman_Move_3"],
+}
+Lord.static.MOVE_INACCESSIBLE_SOUND = _G.fx and _G.fx["Swordsman_Move_Inaccessible"]
+Lord.static.ATTACK_SOUNDS = {
+    _G.fx and _G.fx["swclang4"],
+    _G.fx and _G.fx["swclang5"],
+    _G.fx and _G.fx["swhit8"],
+    _G.fx and _G.fx["swhit9"],
+    _G.fx and _G.fx["swhit11"],
+    _G.fx and _G.fx["swhit15"],
+}
+Lord.static.DEATH_SOUNDS = { _G.fx and _G.fx["lorddie_01"] }
+
+local function playLordSound(obj, pool, disallowMultiple, pitchNum)
+    if not pool or not _G.playSfx then
+        return false
+    end
+    local valid = {}
+    for _, sfx in ipairs(pool) do
+        if sfx then
+            valid[#valid + 1] = sfx
+        end
+    end
+    if #valid == 0 then
+        return false
+    end
+    local chosen = valid[math.random(1, #valid)]
+    _G.playSfx(obj, chosen, disallowMultiple, pitchNum)
+    return true
+end
+
+function Lord:onClick()
+    if self.faction ~= Factions.PLAYER then
+        return
+    end
+    _G.selectedUnit = self
+    playLordSound(self, self.class.SELECTED_SOUNDS, true, 1)
+end
+
+function Lord:applyFactionPalette(faction)
+    local palette = self.lordPalette or Factions.getDefaultPalette(faction)
+    if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][tostring(palette)] then
+        return self:usePallete(palette)
+    end
+    self.pallete = 0
+    return false
+end
+
+function Lord:initialize(gx, gy, faction, options)
     Unit.initialize(self, gx, gy, "Lord")
     self.faction = faction ~= nil and faction or Factions.PLAYER
+    self.lordProfileId = options and options.lordProfileId or nil
+    self.lordPalette = options and options.palette or nil
     local stats = UnitStats.get("Lord")
     self.maxHealth = stats.maxHealth
     self.health = stats.maxHealth
@@ -23,10 +81,7 @@ function Lord:initialize(gx, gy, faction)
     self.attackTimer = 0
     self.target = nil
     self.isDead = false
-    local palette = Factions.getDefaultPalette(self.faction)
-    if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][tostring(palette)] then
-        self:usePallete(palette)
-    end
+    self:applyFactionPalette(self.faction)
     self.state = "Going to keep"
     self.count = 1
     self.offsetY = -5 - 8
@@ -56,6 +111,8 @@ function Lord:load(data)
     Object.deserialize(self, data)
     Unit.load(self, data)
     self.faction = data.faction ~= nil and data.faction or Factions.PLAYER
+    self.lordProfileId = data.lordProfileId
+    self.lordPalette = data.lordPalette
     local stats = UnitStats.get("Lord")
     self.maxHealth = data.maxHealth or stats.maxHealth
     self.health = data.health ~= nil and data.health or self.maxHealth
@@ -70,6 +127,9 @@ function Lord:load(data)
     if self.isDead then
         self:finishDeath()
         return
+    end
+    if not data.palleteNumber then
+        self:applyFactionPalette(self.faction)
     end
     if _G.state and _G.state.combatants then
         table.insert(_G.state.combatants, self)
@@ -158,6 +218,7 @@ function Lord:performMeleeAttack(target)
         self.animation = attackAnim
     end
     target:takeDamage(self.meleeDamage, self)
+    playLordSound(self, self.class.ATTACK_SOUNDS)
     self.attackTimer = self.attackCooldown or 0.9
     return true
 end
@@ -213,29 +274,27 @@ function Lord:die(killer)
     return true
 end
 
+local DIRECTION_SUFFIX = {
+    west = "_w",
+    southwest = "_sw",
+    northwest = "_nw",
+    north = "_n",
+    south = "_s",
+    east = "_e",
+    southeast = "_se",
+    northeast = "_ne",
+}
+
 function Lord:getDirectionalAnimation(animation, durations, onLoop, direction)
-    --TODO: hardcode animations indexes so we don't concatenate strings in game
     if direction == "none" then
         direction = getRandomDirection()
     end
-    if direction == "west" then
-        return anim.newAnimation(an[animation .. "_w"], durations, onLoop, animation .. "_w")
-    elseif direction == "southwest" then
-        return anim.newAnimation(an[animation .. "_sw"], durations, onLoop, animation .. "_sw")
-    elseif direction == "northwest" then
-        return anim.newAnimation(an[animation .. "_nw"], durations, onLoop, animation .. "_nw")
-    elseif direction == "north" then
-        return anim.newAnimation(an[animation .. "_n"], durations, onLoop, animation .. "_n")
-    elseif direction == "south" then
-        return anim.newAnimation(an[animation .. "_s"], durations, onLoop, animation .. "_s")
-    elseif direction == "east" then
-        return anim.newAnimation(an[animation .. "_e"], durations, onLoop, animation .. "_e")
-    elseif direction == "southeast" then
-        return anim.newAnimation(an[animation .. "_se"], durations, onLoop, animation .. "_se")
-    elseif direction == "northeast" then
-        return anim.newAnimation(an[animation .. "_ne"], durations, onLoop, animation .. "_ne")
+    local suffix = DIRECTION_SUFFIX[direction]
+    if not suffix then
+        error("Invalid animation direction!")
     end
-    error("Invalid animation direction!")
+    local key = animation .. suffix
+    return anim.newAnimation(an[key], durations, onLoop, key)
 end
 
 function Lord:dirSubUpdate()
@@ -257,26 +316,157 @@ function Lord:getRandomWaypoint(radius, anchor)
         targetY = anchor.gy or targetY
     end
 
-    -- TODO: this below two lines prevent lord from going behind buildings
-    targetX = targetX + math.random(spreadRadius, spreadRadius * 2)
-    targetY = targetY + math.random(spreadRadius, spreadRadius * 2)
+    local dx = math.random(-spreadRadius, spreadRadius)
+    local dy = math.random(-spreadRadius, spreadRadius)
+    if dx == 0 and dy == 0 then
+        dx = 1
+    end
+    targetX = targetX + dx
+    targetY = targetY + dy
 
-    if _G.state.map:getWalkable(targetX, targetY) == 1 then return -1, -1 end
+    if not _G.state or not _G.state.map or not _G.state.map:isWalkable(targetX, targetY) then
+        return -1, -1
+    end
 
     return targetX, targetY
 end
 
-local tasks = { "Wander", "Wander", "Wander", "Wander", "Wander", "Wander", "Wander", "Wander", "Going to keep" }
+local FORTIFICATION_CLASSES = {
+    "RoundTower",
+    "SquareTower",
+    "PerimeterTower",
+    "DefenseTower",
+    "WoodenTower",
+    "WoodenPerimeterTower",
+    "WoodenDefenseTower",
+    "StoneGate",
+    "StoneGateBig",
+    "WoodenGate",
+    "WoodenGateBig",
+}
+
+function Lord:findUnorderedRecruit()
+    if not _G.state or not _G.state.combatants then
+        return nil
+    end
+    for _, unit in ipairs(_G.state.combatants) do
+        if unit ~= self
+            and unit.faction == self.faction
+            and not unit.isDead
+            and not unit.toBeDeleted
+            and not unit.orderedByLord
+            and unit.class
+            and unit.class.name ~= "Lord"
+        then
+            return unit
+        end
+    end
+    return nil
+end
+
+function Lord:findRandomFortification()
+    if not _G.BuildingManager then
+        return nil
+    end
+    local candidates = {}
+    for _, className in ipairs(FORTIFICATION_CLASSES) do
+        local list = _G.BuildingManager:getPlayerBuildings(className)
+        if list then
+            for _, b in ipairs(list) do
+                candidates[#candidates + 1] = b
+            end
+        end
+    end
+    if #candidates == 0 then
+        return nil
+    end
+    return candidates[math.random(1, #candidates)]
+end
+
+function Lord:findWalkableTileNear(gx, gy, width, length)
+    width = width or 1
+    length = length or 1
+    if not _G.state or not _G.state.map then
+        return -1, -1
+    end
+    if _G.state.map:isWalkable(gx, gy) then
+        return gx, gy
+    end
+    for xx = -1, width do
+        local botY, topY = gy + length, gy - 1
+        if _G.state.map:isWalkable(gx + xx, botY) then
+            return gx + xx, botY
+        end
+        if _G.state.map:isWalkable(gx + xx, topY) then
+            return gx + xx, topY
+        end
+    end
+    for yy = 0, length - 1 do
+        local leftX, rightX = gx - 1, gx + width
+        if _G.state.map:isWalkable(leftX, gy + yy) then
+            return leftX, gy + yy
+        end
+        if _G.state.map:isWalkable(rightX, gy + yy) then
+            return rightX, gy + yy
+        end
+    end
+    return -1, -1
+end
+
+local tasks = {
+    "Wander", "Wander", "Wander", "Wander", "Wander",
+    "Going to keep",
+    "Find recruit", "Find recruit",
+    "Visit fortification", "Visit fortification",
+}
 function Lord:chooseNewTask()
     self.pathState = "No path"
     self.swordOut = math.random(4) == 1
     local chosenTask = tasks[math.random(#tasks)]
     if self.previousTask == "Going to keep" then chosenTask = "Wander" end
+
+    if chosenTask == "Find recruit" then
+        local recruit = self:findUnorderedRecruit()
+        if recruit then
+            local targetX, targetY = self:findWalkableTileNear(recruit.gx, recruit.gy + 1, 1, 1)
+            if targetX ~= -1 then
+                recruit.orderedByLord = true
+                self.previousTask = "Find recruit"
+                self:clearPath()
+                self:requestPath(targetX, targetY)
+                self.state = "Find recruit"
+                return
+            end
+        end
+        chosenTask = "Wander"
+    elseif chosenTask == "Visit fortification" then
+        local fort = self:findRandomFortification()
+        if fort then
+            local w = (fort.class and fort.class.WIDTH) or 1
+            local l = (fort.class and fort.class.LENGTH) or 1
+            local targetX, targetY = self:findWalkableTileNear(fort.gx, fort.gy, w, l)
+            if targetX ~= -1 then
+                self.previousTask = "Visit fortification"
+                self:clearPath()
+                self:requestPath(targetX, targetY)
+                self.state = "Visit fortification"
+                return
+            end
+        end
+        chosenTask = "Wander"
+    end
+
     self.previousTask = chosenTask
 
     if chosenTask == "Wander" then
-        -- TODO: this should really only choose the keep, and the lord should choose a location withion a large radius, perhaps 10
-        -- since there are no soldiers, for now this walks to a random building to produce the 'wandering' effect
+        local keepAnchor
+        if _G.state and _G.state.keepX and _G.state.keepY and (_G.state.keepX ~= 0 or _G.state.keepY ~= 0) then
+            keepAnchor = { gx = _G.state.keepX + 3, gy = _G.state.keepY + 8 }
+        elseif _G.spawnPointX and _G.spawnPointY then
+            keepAnchor = { gx = _G.spawnPointX, gy = _G.spawnPointY }
+        else
+            keepAnchor = _G.BuildingManager and _G.BuildingManager:getRandomBuilding() or nil
+        end
         local targetX, targetY
         local circuitBreaker = 0
         repeat
@@ -288,23 +478,25 @@ function Lord:chooseNewTask()
                 self:doIdle(0, d)
                 return
             end
-            targetX, targetY = self:getRandomWaypoint(10, _G.BuildingManager:getRandomBuilding())
+            targetX, targetY = self:getRandomWaypoint(10, keepAnchor)
         until (targetX ~= -1)
         self:clearPath()
         self:requestPath(targetX, targetY)
         self.state = "Wander"
     elseif chosenTask == "Going to keep" then
-        -- TODO: go to keep's door and idle there for a few seconds
-        -- (if using a keep-tower with a roof, stand on top)
+        local doorX, doorY = _G.spawnPointX, _G.spawnPointY
+        if doorX and doorY then
+            local targetX, targetY = self:findWalkableTileNear(doorX, doorY, 1, 1)
+            if targetX ~= -1 then
+                self:clearPath()
+                self:requestPath(targetX, targetY)
+                self.state = "Going to keep"
+                return
+            end
+        end
         self:clearPath()
-        self:requestPath(_G.spawnPointX, _G.spawnPointY)
-        self.state = "Wander"
-    elseif chosenTask == "Find recruit" then
-        -- TODO: add "Giving orders" task where the lord will go to a newly recruited soldier and idle in front of them for a couple seconds
-        -- he does this once for every soldier when they are recruited and then never again
-        -- therefore, this task is only relevant so long as there are soldiers remaining on the map that have not yet been 'ordered'
-    elseif chosenTask == "Visit fortification" then
-        -- TODO: add "Visit fortification" task where the lord goes and stands on top of a random tower/gatehouse for a couple seconds
+        self.state = "Idle"
+        self:doIdle(0, getRandomDirection())
     end
 end
 
@@ -420,6 +612,8 @@ function Lord:serialize()
     data.offsetX = self.offsetX
     data.animated = self.animated
     data.faction = self.faction
+    data.lordProfileId = self.lordProfileId
+    data.lordPalette = self.lordPalette
     data.health = self.health
     data.maxHealth = self.maxHealth
     data.armor = self.armor

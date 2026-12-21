@@ -189,6 +189,31 @@ function Healer:dirSubUpdate()
     end
 end
 
+function Healer:findWalkableTileAround(structure)
+    local width = structure.class and structure.class.WIDTH or 1
+    local length = structure.class and structure.class.LENGTH or 1
+    local frontX = structure.gx + math.floor(width / 2)
+    local frontY = structure.gy + length + 1
+    if _G.state and _G.state.map and _G.state.map:isWalkable(frontX, frontY) then
+        return frontX, frontY
+    end
+    local candidates = {}
+    for xx = -1, width do
+        candidates[#candidates + 1] = { structure.gx + xx, structure.gy + length }
+        candidates[#candidates + 1] = { structure.gx + xx, structure.gy - 1 }
+    end
+    for yy = 0, length - 1 do
+        candidates[#candidates + 1] = { structure.gx - 1, structure.gy + yy }
+        candidates[#candidates + 1] = { structure.gx + width, structure.gy + yy }
+    end
+    for _, pos in ipairs(candidates) do
+        if _G.state and _G.state.map and _G.state.map:isWalkable(pos[1], pos[2]) then
+            return pos[1], pos[2]
+        end
+    end
+    return nil, nil
+end
+
 function Healer:findStructures()
     if #self.buildingsInArea < 1 then
         self:getRandomBuildingInArea()
@@ -203,8 +228,17 @@ function Healer:findStructures()
         return
     end
 
-    self.endx = objt.gx + math.floor(objt.class.WIDTH / 2) --healer goes in front of the building
-    self.endy = objt.gy + objt.class.LENGTH + 1
+    local targetX, targetY = self:findWalkableTileAround(objt)
+    if not targetX then
+        table.remove(self.buildingsInArea, 1)
+        self.animation = _G.anim.newAnimation(an[IDLE], 0.11, nil, IDLE)
+        self.state = "No structures"
+        self:onNoPathToWorkplace()
+        return
+    end
+
+    self.endx = targetX
+    self.endy = targetY
     if self.endx == self.gx and self.endy == self.gy then
         self.state = "healing"
         self.animation = anim.newAnimation(an[WALKING_healer_NORTHEAST], 0.08, function() self:healCallback() end, WALKING_healer_NORTHEAST)
@@ -213,7 +247,6 @@ function Healer:findStructures()
     else
         self.state = "Going to heal"
         self.moveDir = "none"
-        -- TODO see if thats walkable
         self:requestPath(self.endx, self.endy, function() self:onNoPathToheal() end)
         return
     end

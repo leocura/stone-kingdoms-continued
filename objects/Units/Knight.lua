@@ -9,7 +9,18 @@ Knight.static.SELECTED_SOUNDS = {
 }
 Knight.static.MOVE_SOUNDS = { _G.fx["Swordsman_Move_1"], _G.fx["Swordsman_Move_2"], _G.fx["Swordsman_Move_3"] }
 Knight.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Swordsman_Move_Inaccessible"]
-Knight.static.ATTACK_SOUNDS = { _G.fx["swordbasic_01"], _G.fx["swordbasic_02"] }
+Knight.static.ATTACK_SOUNDS = {
+    _G.fx["swordbasic_01"], _G.fx["swordbasic_02"],
+    _G.fx["swclang1"], _G.fx["swclang2"], _G.fx["swclang3"],
+    _G.fx["swhit1"], _G.fx["swhit3"],
+}
+Knight.static.CHARGE_SOUNDS = {
+    _G.fx["armycharge1"], _G.fx["armycharge2"],
+    _G.fx["whinny_m_01"], _G.fx["whinny_s_02"],
+}
+Knight.static.MOUNT_MOVE_SFX = {
+    _G.fx["trot_mult_01"], _G.fx["trot_mult_02"], _G.fx["trot_sing_01"],
+}
 Knight.static.DEATH_SOUNDS = {
     _G.fx["horsedie_01"], _G.fx["horsedie_02"], _G.fx["horsedie_03"],
     _G.fx["swdth_01"], _G.fx["swdth_02"], _G.fx["swdth_03"],

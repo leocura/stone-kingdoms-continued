@@ -67,21 +67,37 @@ local callback = function(element)
         end
     end
 end
+local function buildMapEntry(fallback)
+    local meta = SaveManager:getMapMetadata(fallback.id)
+    local previewPath = (meta and meta.preview) or fallback.previewPath
+    local previewImage = nil
+    if previewPath and love.filesystem.getInfo(previewPath) then
+        previewImage = love.graphics.newImage(previewPath)
+    end
+    return {
+        name = (meta and meta.displayName) or fallback.name,
+        description = (meta and meta.description) or fallback.description,
+        preview = previewImage,
+        id = fallback.id,
+        w = (meta and meta.w) or fallback.w,
+        h = (meta and meta.h) or fallback.h,
+    }
+end
+
 mapList[#mapList + 1] =
     MapListItem:new(
         #mapList + 1,
         callback,
         states.STATE_FREE_BUILD_WINDOW,
         frames.frListItem_1,
-        -- TODO: load the description and image from the map metadata
-        {
+        buildMapEntry({
             name = SID.freebuild.fernhaven.name,
             description = SID.freebuild.fernhaven.description,
-            preview = love.graphics.newImage("saves/fernhaven_preview.png"),
+            previewPath = "saves/fernhaven_preview.png",
             id = "map_Fernhaven",
             w = 8,
             h = 8,
-        },
+        }),
         buttonStart,
         titleText,
         descriptionText,
@@ -92,14 +108,14 @@ mapList[#mapList + 1] = MapListItem:new(
     callback,
     states.STATE_FREE_BUILD_WINDOW,
     frames.frListItem_2,
-    {
+    buildMapEntry({
         name = SID.freebuild.grasslands.name,
         description = SID.freebuild.grasslands.description,
-        preview = love.graphics.newImage("saves/grasslands_preview.png"),
+        previewPath = "saves/grasslands_preview.png",
         id = "map_Grasslands",
         w = 2,
         h = 2,
-    },
+    }),
     buttonStart,
     titleText,
     descriptionText,

@@ -2,12 +2,36 @@ local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local framesActionBar = require("states.ui.action_bar_frames")
 local actionBar = require("states.ui.ActionBar")
+local SiegeEngine = require("objects.Units.SiegeEngine")
+local UnitStats = require("objects.Combat.UnitStats")
 local scale = actionBar.element.scalex
 
 local group = {}
 local ladButtonEnable = false
 local engButtonEnable = false
 local tunButtonEnable = false
+local siegeButtons = {}
+
+local SIEGE_ENTRIES = {
+    { key = "Catapult", name = "Catapult", icon = "assets/ui/siege/siege_catapult_ab.png" },
+    { key = "Trebuchet", name = "Trebuchet", icon = "assets/ui/siege/siege_trebuchet_ab.png" },
+    { key = "Ballista", name = "Ballista", icon = "assets/ui/siege/siege_ballista_ab.png" },
+    { key = "Mangonel", name = "Mangonel", icon = "assets/ui/siege/siege_mangonel_ab.png" },
+    { key = "BatteringRam", name = "Battering Ram", icon = "assets/ui/siege/siege_ram_ab.png" },
+    { key = "SiegeTower", name = "Siege Tower", icon = "assets/ui/siege/siege_tower_ab.png" },
+    { key = "PortableShield", name = "Portable Shield", icon = "assets/ui/siege/siege_shield_ab.png" },
+}
+
+local SIEGE_COSTS = {}
+for _, entry in ipairs(SIEGE_ENTRIES) do
+    local st = UnitStats.get(entry.key)
+    SIEGE_COSTS[entry.key] = {
+        gold = st.goldCost or 0,
+        wood = st.woodCost or 0,
+        engineers = st.crewRequired or 1,
+    }
+end
+group.SIEGE_COSTS = SIEGE_COSTS
 
 local ActionBarButton = require("states.ui.ActionBarButton")
 local backButton = ActionBarButton:new(love.graphics.newImage("assets/ui/back_ab.png"), states.STATE_GUILDS, 12)
@@ -25,29 +49,37 @@ local tunIconHover = love.graphics.newImage("assets/ui/guilds/tun_icon_hover.png
 local ladIconDisable = love.graphics.newImage("assets/ui/guilds/lad_icon_disable.png")
 local engIconDisable = love.graphics.newImage("assets/ui/guilds/eng_icon_disable.png")
 local tunIconDisable = love.graphics.newImage("assets/ui/guilds/tun_icon_disable.png")
-local goldIconNormal = love.graphics.newImage("assets/ui/barracks/goldIcon.png")
-local goldIcon = loveframes.Create("image")
+
 local currentCost = loveframes.Create("text")
-local currentStockPeasants = loveframes.Create("text")
+currentCost:SetState(states.STATE_GUILDS)
+currentCost:SetPos(framesActionBar.frFull.x + 620 * scale, framesActionBar.frFull.y + 42 * scale)
+
 local currentName = loveframes.Create("text")
+currentName:SetState(states.STATE_GUILDS)
+currentName:SetPos(framesActionBar.frFull.x + 620 * scale, framesActionBar.frFull.y + 18 * scale)
+
+local function setTooltip(name, costText)
+    currentName:SetText({ { color = { 0.99, 0.96, 0.78, 1 } }, name or "" })
+    currentCost:SetText({ { color = { 0.99, 0.96, 0.78, 1 } }, costText or "" })
+end
 
 local frLadButton = {
-    x = framesActionBar.frFull.x + 350 * scale,
-    y = framesActionBar.frFull.y + 85 * scale,
-    width = ladIcon:getWidth() * scale,
-    height = ladIcon:getHeight() * scale
+    x = framesActionBar.frFull.x + 310 * scale,
+    y = framesActionBar.frFull.y + 14 * scale,
+    width = ladIcon:getWidth() * scale * 0.72,
+    height = ladIcon:getHeight() * scale * 0.72
 }
 local frEngButton = {
-    x = framesActionBar.frFull.x + 550 * scale,
-    y = framesActionBar.frFull.y + 95 * scale,
-    width = engIcon:getWidth() * scale,
-    height = engIcon:getHeight() * scale
+    x = framesActionBar.frFull.x + 410 * scale,
+    y = framesActionBar.frFull.y + 18 * scale,
+    width = engIcon:getWidth() * scale * 0.72,
+    height = engIcon:getHeight() * scale * 0.72
 }
 local frTunButton = {
-    x = framesActionBar.frFull.x + 750 * scale,
-    y = framesActionBar.frFull.y + 80 * scale,
-    width = tunIcon:getWidth() * scale,
-    height = tunIcon:getHeight() * scale
+    x = framesActionBar.frFull.x + 510 * scale,
+    y = framesActionBar.frFull.y + 12 * scale,
+    width = tunIcon:getWidth() * scale * 0.72,
+    height = tunIcon:getHeight() * scale * 0.72
 }
 
 local ladIconButton = loveframes.Create("image")
@@ -60,12 +92,7 @@ ladIconButton:SetPos(frLadButton.x, frLadButton.y)
 ladIconButton.OnMouseEnter = function(self)
     if ladButtonEnable then
         ladIconButton:SetImage(ladIconHover)
-        currentCost:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "12 gold" })
-        currentName:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "Ladderman" })
+        setTooltip("Ladderman", "12 gold")
     end
 end
 
@@ -76,12 +103,7 @@ end
 ladIconButton.OnMouseExit = function(self)
     if ladButtonEnable then
         ladIconButton:SetImage(ladIcon)
-        currentCost:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
-        currentName:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
+        setTooltip("", "")
     end
 end
 
@@ -95,12 +117,7 @@ engIconButton:SetPos(frEngButton.x, frEngButton.y)
 engIconButton.OnMouseEnter = function(self)
     if engButtonEnable then
         engIconButton:SetImage(engIconHover)
-        currentCost:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "12 gold" })
-        currentName:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "Engineer" })
+        setTooltip("Engineer", "12 gold")
     end
 end
 
@@ -111,12 +128,7 @@ end
 engIconButton.OnMouseExit = function(self)
     if engButtonEnable then
         engIconButton:SetImage(engIcon)
-        currentCost:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
-        currentName:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
+        setTooltip("", "")
     end
 end
 
@@ -129,15 +141,8 @@ tunIconButton:SetPos(frTunButton.x, frTunButton.y)
 
 tunIconButton.OnMouseEnter = function(self)
     if tunButtonEnable then
-        if tunButtonEnable then
-            tunIconButton:SetImage(tunIconHover)
-            currentCost:SetText({ {
-                color = { 0.99, 0.96, 0.78, 1 }
-            }, "12 gold" })
-            currentName:SetText({ {
-                color = { 0.99, 0.96, 0.78, 1 }
-            }, "Digger" })
-        end
+        tunIconButton:SetImage(tunIconHover)
+        setTooltip("Digger", "12 gold")
     end
 end
 
@@ -148,13 +153,60 @@ end
 tunIconButton.OnMouseExit = function(self)
     if tunButtonEnable then
         tunIconButton:SetImage(tunIcon)
-        currentCost:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
-        currentName:SetText({ {
-            color = { 0.99, 0.96, 0.78, 1 }
-        }, "" })
+        setTooltip("", "")
     end
+end
+
+function group.buildSiegeEngine(engineType, options)
+    local guild = _G.selectedRecruitLocation
+    local gx = (guild and guild.gx or _G.spawnPointX or 10) + 3
+    local gy = (guild and guild.gy or _G.spawnPointY or 10) + 6
+    if options and options.gx and options.gy then
+        gx, gy = options.gx, options.gy
+    end
+    return SiegeEngine.buildFromGuild(engineType, gx, gy, options)
+end
+
+local SIEGE_ROW_X = 258
+local SIEGE_ROW_Y = 74
+local SIEGE_SPACING = 96
+local SIEGE_MAX_SIZE = 50
+
+for idx, entry in ipairs(SIEGE_ENTRIES) do
+    local iconImg = love.graphics.newImage(entry.icon)
+    local btn = loveframes.Create("image")
+    btn:SetState(states.STATE_GUILDS)
+    btn:SetImage(iconImg)
+    local imgW, imgH = iconImg:getWidth(), iconImg:getHeight()
+    local fitScale = math.min((SIEGE_MAX_SIZE * scale) / imgW, (SIEGE_MAX_SIZE * scale) / imgH)
+    btn:SetScaleX(fitScale)
+    btn:SetScaleY(fitScale)
+    btn:SetPos(
+        framesActionBar.frFull.x + (SIEGE_ROW_X + (idx - 1) * SIEGE_SPACING) * scale,
+        framesActionBar.frFull.y + SIEGE_ROW_Y * scale
+    )
+    local cost = SIEGE_COSTS[entry.key]
+    local costText = string.format("%dg %dw %d eng", cost.gold, cost.wood, cost.engineers)
+    btn.enabled = false
+    btn.entryKey = entry.key
+    btn.OnMouseEnter = function()
+        if _G.playInterfaceSfx and _G.fx and _G.fx["shieldrollover"] then
+            _G.playInterfaceSfx(_G.fx["shieldrollover"], 1, true)
+        end
+        setTooltip(entry.name, costText)
+    end
+    btn.OnMouseExit = function()
+        setTooltip("", "")
+    end
+    btn.OnClick = function()
+        if btn.enabled then
+            if _G.playInterfaceSfx and _G.fx and _G.fx["clickglove"] then
+                _G.playInterfaceSfx(_G.fx["clickglove"], 1, true)
+            end
+            group.buildSiegeEngine(entry.key)
+        end
+    end
+    siegeButtons[#siegeButtons + 1] = btn
 end
 
 function group.DisplayButtons()
@@ -165,16 +217,28 @@ function group.DisplayButtons()
         tunIconButton:SetImage(tunIcon)
         tunButtonEnable = true
     end
-    if _G.BuildingManager:count("EngineersGuild") == 0 then
+    local hasEngineersGuild = _G.BuildingManager:count("EngineersGuild") ~= 0
+    if not hasEngineersGuild then
         engIconButton:SetImage(engIconDisable)
         ladIconButton:SetImage(ladIconDisable)
         ladButtonEnable = false
         engButtonEnable = false
-    elseif ladButtonEnable == false and _G.BuildingManager:count("EngineersGuild") ~= 0 then
+    elseif ladButtonEnable == false then
         engIconButton:SetImage(engIcon)
         ladIconButton:SetImage(ladIcon)
         ladButtonEnable = true
         engButtonEnable = true
+    end
+    for _, btn in ipairs(siegeButtons) do
+        local canBuild = hasEngineersGuild and SiegeEngine.canBuild(btn.entryKey)
+        btn.enabled = canBuild
+        if canBuild then
+            btn:SetColor(1, 1, 1, 1)
+        elseif hasEngineersGuild then
+            btn:SetColor(0.55, 0.55, 0.55, 0.8)
+        else
+            btn:SetColor(0.35, 0.35, 0.35, 0.5)
+        end
     end
 end
 

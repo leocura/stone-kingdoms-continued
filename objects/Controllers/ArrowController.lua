@@ -1,3 +1,6 @@
+local Factions = require("objects.Enums.Factions")
+local Structure = require("objects.Structure")
+
 local images = {}
 
 for group = 1, 16 do
@@ -8,12 +11,338 @@ for group = 1, 16 do
     end
 end
 
+local missileQuads = nil
+
+local function loadMissileQuads()
+    if missileQuads then
+        return missileQuads
+    end
+    if not _G.indexQuads or not _G.objectAtlas then
+        return nil
+    end
+    missileQuads = {
+        arrow = {
+            _G.indexQuads("body_missile_arrow_1", 9),
+            _G.indexQuads("body_missile_arrow_2", 9),
+            _G.indexQuads("body_missile_arrow_3", 9),
+            _G.indexQuads("body_missile_arrow_4", 9),
+            _G.indexQuads("body_missile_arrow_5", 9),
+            _G.indexQuads("body_missile_arrow_6", 9),
+            _G.indexQuads("body_missile_arrow_7", 9),
+            _G.indexQuads("body_missile_arrow_8", 9),
+            _G.indexQuads("body_missile_arrow_9", 9),
+            _G.indexQuads("body_missile_arrow_10", 9),
+            _G.indexQuads("body_missile_arrow_11", 9),
+            _G.indexQuads("body_missile_arrow_12", 9),
+            _G.indexQuads("body_missile_arrow_13", 9),
+            _G.indexQuads("body_missile_arrow_14", 9),
+            _G.indexQuads("body_missile_arrow_15", 9),
+            _G.indexQuads("body_missile_arrow_16", 9),
+        },
+        ballista_bolt = {
+            _G.indexQuads("body_missile_2_arrow_1", 9),
+            _G.indexQuads("body_missile_2_arrow_2", 9),
+            _G.indexQuads("body_missile_2_arrow_3", 9),
+            _G.indexQuads("body_missile_2_arrow_4", 9),
+            _G.indexQuads("body_missile_2_arrow_5", 9),
+            _G.indexQuads("body_missile_2_arrow_6", 9),
+            _G.indexQuads("body_missile_2_arrow_7", 9),
+            _G.indexQuads("body_missile_2_arrow_8", 9),
+            _G.indexQuads("body_missile_2_arrow_9", 9),
+            _G.indexQuads("body_missile_2_arrow_10", 9),
+            _G.indexQuads("body_missile_2_arrow_11", 9),
+            _G.indexQuads("body_missile_2_arrow_12", 9),
+            _G.indexQuads("body_missile_2_arrow_13", 9),
+            _G.indexQuads("body_missile_2_arrow_14", 9),
+            _G.indexQuads("body_missile_2_arrow_15", 9),
+            _G.indexQuads("body_missile_2_arrow_16", 9),
+        },
+        fire_arrow = {
+            _G.indexQuads("body_missile_fire_arrow_1", 9),
+            _G.indexQuads("body_missile_fire_arrow_2", 9),
+            _G.indexQuads("body_missile_fire_arrow_3", 9),
+            _G.indexQuads("body_missile_fire_arrow_4", 9),
+            _G.indexQuads("body_missile_fire_arrow_5", 9),
+            _G.indexQuads("body_missile_fire_arrow_6", 9),
+            _G.indexQuads("body_missile_fire_arrow_7", 9),
+            _G.indexQuads("body_missile_fire_arrow_8", 9),
+            _G.indexQuads("body_missile_fire_arrow_9", 9),
+            _G.indexQuads("body_missile_fire_arrow_10", 9),
+            _G.indexQuads("body_missile_fire_arrow_11", 9),
+            _G.indexQuads("body_missile_fire_arrow_12", 9),
+            _G.indexQuads("body_missile_fire_arrow_13", 9),
+            _G.indexQuads("body_missile_fire_arrow_14", 9),
+            _G.indexQuads("body_missile_fire_arrow_15", 9),
+            _G.indexQuads("body_missile_fire_arrow_16", 9),
+        },
+        stone_big = _G.indexQuads("body_missile_stone_big", 8),
+        stone_medium = _G.indexQuads("body_missile_stone_medium", 8),
+        stone_small = _G.indexQuads("body_missile_stone_small", 8),
+        stone_shadow = _G.indexQuads("body_missile_stone_shadow", 16),
+        cow_flying = _G.indexQuads("body_missile_cow_flying", 12),
+        cow_landing = _G.indexQuads("body_missile_cow_landing", 5),
+        cow_shadow = _G.indexQuads("body_missile_cow_shadow", 7),
+    }
+    return missileQuads
+end
+
+local PROJECTILE_TYPES = {
+    arrow = {
+        name = "arrow",
+        speed = 20.0,
+        gravity = 1.0,
+        lowArcModifier = 13,
+        highArcModifier = 20,
+        renderer = "arrow_images",
+        pivotX = 27,
+        pivotY = 27,
+        scale = 1.0,
+        extraScale = 0.2,
+        shadowScale = 1.0,
+        damage = 0,
+        splashRadius = 0,
+        structureDamageMultiplier = 1.0,
+        fire = false,
+        poison = false,
+        knockback = 0,
+        forceHighArc = false,
+        preferLowArc = false,
+    },
+    crossbow_bolt = {
+        name = "crossbow_bolt",
+        speed = 26.0,
+        gravity = 0.85,
+        lowArcModifier = 16,
+        highArcModifier = 22,
+        renderer = "atlas_directional",
+        spriteKey = "arrow",
+        shadowKey = "arrow",
+        pivotX = 27,
+        pivotY = 27,
+        scale = 1.0,
+        extraScale = 0.15,
+        shadowScale = 1.0,
+        damage = 0,
+        splashRadius = 0,
+        structureDamageMultiplier = 1.0,
+        fire = false,
+        poison = false,
+        knockback = 0,
+        forceHighArc = false,
+        preferLowArc = true,
+    },
+    flaming_arrow = {
+        name = "flaming_arrow",
+        speed = 19.0,
+        gravity = 1.0,
+        lowArcModifier = 13,
+        highArcModifier = 20,
+        renderer = "atlas_directional",
+        spriteKey = "fire_arrow",
+        shadowKey = "arrow",
+        pivotX = 27,
+        pivotY = 27,
+        scale = 1.0,
+        extraScale = 0.2,
+        shadowScale = 1.0,
+        damage = 0,
+        splashRadius = 0,
+        structureDamageMultiplier = 1.25,
+        fire = true,
+        poison = false,
+        knockback = 0,
+        forceHighArc = false,
+        preferLowArc = false,
+    },
+    ballista_bolt = {
+        name = "ballista_bolt",
+        speed = 28.0,
+        gravity = 0.7,
+        lowArcModifier = 18,
+        highArcModifier = 24,
+        renderer = "atlas_directional",
+        spriteKey = "ballista_bolt",
+        shadowKey = "ballista_bolt",
+        pivotX = 50,
+        pivotY = 50,
+        scale = 0.9,
+        extraScale = 0,
+        shadowScale = 0.85,
+        damage = 45,
+        splashRadius = 0.6,
+        structureDamageMultiplier = 1.5,
+        fire = false,
+        poison = false,
+        knockback = 1.0,
+        forceHighArc = false,
+        preferLowArc = true,
+    },
+    boulder = {
+        name = "boulder",
+        speed = 22.0,
+        gravity = 1.0,
+        lowArcModifier = 14,
+        highArcModifier = 18,
+        renderer = "atlas_spin",
+        spriteKey = "stone_big",
+        shadowKey = "stone_shadow",
+        pivotX = 28,
+        pivotY = 28,
+        shadowPivotX = 25,
+        shadowPivotY = 25,
+        scale = 1.0,
+        extraScale = 0,
+        shadowScale = 1.0,
+        spinSpeed = 12,
+        damage = 60,
+        splashRadius = 2.0,
+        structureDamageMultiplier = 3.0,
+        fire = false,
+        poison = false,
+        knockback = 2.0,
+        forceHighArc = true,
+        preferLowArc = false,
+    },
+    boulder_medium = {
+        name = "boulder_medium",
+        speed = 22.0,
+        gravity = 1.0,
+        lowArcModifier = 14,
+        highArcModifier = 18,
+        renderer = "atlas_spin",
+        spriteKey = "stone_medium",
+        shadowKey = "stone_shadow",
+        pivotX = 28,
+        pivotY = 28,
+        shadowPivotX = 25,
+        shadowPivotY = 25,
+        scale = 1.0,
+        extraScale = 0,
+        shadowScale = 0.85,
+        spinSpeed = 14,
+        damage = 40,
+        splashRadius = 1.5,
+        structureDamageMultiplier = 2.2,
+        fire = false,
+        poison = false,
+        knockback = 1.5,
+        forceHighArc = true,
+        preferLowArc = false,
+    },
+    boulder_small = {
+        name = "boulder_small",
+        speed = 23.0,
+        gravity = 1.0,
+        lowArcModifier = 14,
+        highArcModifier = 19,
+        renderer = "atlas_spin",
+        spriteKey = "stone_small",
+        shadowKey = "stone_shadow",
+        pivotX = 28,
+        pivotY = 28,
+        shadowPivotX = 25,
+        shadowPivotY = 25,
+        scale = 1.0,
+        extraScale = 0,
+        shadowScale = 0.65,
+        spinSpeed = 16,
+        damage = 25,
+        splashRadius = 1.0,
+        structureDamageMultiplier = 1.5,
+        fire = false,
+        poison = false,
+        knockback = 1.0,
+        forceHighArc = true,
+        preferLowArc = false,
+    },
+    diseased_cow = {
+        name = "diseased_cow",
+        speed = 21.0,
+        gravity = 1.0,
+        lowArcModifier = 13,
+        highArcModifier = 17,
+        renderer = "atlas_spin",
+        spriteKey = "cow_flying",
+        landingKey = "cow_landing",
+        shadowKey = "cow_shadow",
+        pivotX = 50,
+        pivotY = 50,
+        shadowPivotX = 50,
+        shadowPivotY = 50,
+        scale = 0.85,
+        extraScale = 0,
+        shadowScale = 0.85,
+        spinSpeed = 8,
+        damage = 30,
+        splashRadius = 2.5,
+        structureDamageMultiplier = 0.5,
+        fire = false,
+        poison = true,
+        poisonDuration = 10,
+        poisonDps = 4,
+        knockback = 1.0,
+        forceHighArc = true,
+        preferLowArc = false,
+    },
+}
+
 local ArrowController = _G.class("ArrowController")
+ArrowController.static.PROJECTILE_TYPES = PROJECTILE_TYPES
+
 function ArrowController:initialize()
+    self.PROJECTILE_TYPES = PROJECTILE_TYPES
+    self.fireImpactHooks = {}
+    self.poisonImpactHooks = {}
+    self.landingEffects = {}
 end
 
 local ARROW_CONSTANT = 490
 local CRENELLATION_DAMAGE_MULTIPLIER = 0.6
+local MAX_LANDING_EFFECTS = 32
+
+function ArrowController:getProjectileConfig(projectileType)
+    return PROJECTILE_TYPES[projectileType or "arrow"] or PROJECTILE_TYPES.arrow
+end
+
+function ArrowController:getMissileQuads()
+    return loadMissileQuads()
+end
+
+function ArrowController:registerFireImpactHook(fn)
+    if type(fn) == "function" then
+        self.fireImpactHooks[#self.fireImpactHooks + 1] = fn
+    end
+end
+
+function ArrowController:registerPoisonImpactHook(fn)
+    if type(fn) == "function" then
+        self.poisonImpactHooks[#self.poisonImpactHooks + 1] = fn
+    end
+end
+
+function ArrowController:clearImpactHooks()
+    self.fireImpactHooks = {}
+    self.poisonImpactHooks = {}
+end
+
+function ArrowController:spawnLandingEffect(landingKey, gx, gy, pivotX, pivotY, scale)
+    if not landingKey then
+        return
+    end
+    if #self.landingEffects >= MAX_LANDING_EFFECTS then
+        table.remove(self.landingEffects, 1)
+    end
+    self.landingEffects[#self.landingEffects + 1] = {
+        landingKey = landingKey,
+        gx = gx,
+        gy = gy,
+        pivotX = pivotX or 50,
+        pivotY = pivotY or 50,
+        scale = scale or 1,
+        elapsed = 0,
+        duration = 0.5,
+    }
+end
 
 function ArrowController:getRangedDamageMultiplier(gx, gy)
     if _G.objectFromClassAtGlobal then
@@ -33,33 +362,144 @@ function ArrowController:modifyDamageForTile(damage, gx, gy)
     return damage
 end
 
-local Arrow = _G.class("Arrow")
-function Arrow:initialize(originx, originy, hsp, vsp, direction, lowArc, originh, onhit)
+local function sign(x)
+    return x > 0 and 1 or x < 0 and -1 or 0
+end
+
+local function distanceFrom(x1, y1, x2, y2)
+    return math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+end
+
+local function anglerad(x1, y1, x2, y2)
+    return math.atan2(y2 - y1, x2 - x1)
+end
+
+local function getTileElevation(gx, gy)
+    if not (_G.state and _G.state.map and _G.state.map.heightmap) then
+        return 0
+    end
+    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(gx, gy)
+    local h = 0
+    if _G.state.map.heightmap[cx] and _G.state.map.heightmap[cx][cy] and _G.state.map.heightmap[cx][cy][xx] then
+        h = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+    end
+    local wh = 0
+    if _G.state.map.getWalkingHeight then
+        wh = _G.state.map:getWalkingHeight(gx, gy) or 0
+    end
+    return h + wh
+end
+
+local function dereferenceParent(obj)
+    local target = obj and obj.parent or obj
+    if target and target["_ref"] and _G.state and _G.state.dereferenceObject then
+        target = _G.state:dereferenceObject(target)
+    end
+    return target
+end
+
+local function isHostileFaction(projFaction, targetFaction, friendlyFire)
+    if friendlyFire then
+        return true
+    end
+    if projFaction == nil or targetFaction == nil then
+        return true
+    end
+    return projFaction ~= targetFaction and targetFaction ~= Factions.NEUTRAL
+end
+
+local function applyDefaultKnockback(unit, impactGX, impactGY, knockback)
+    if not unit or knockback <= 0 or unit.isDead or unit.toBeDeleted then
+        return
+    end
+    local map = _G.state and _G.state.map
+    if not map then
+        return
+    end
+    local dx = (unit.gx or impactGX) - impactGX
+    local dy = (unit.gy or impactGY) - impactGY
+    local dist = math.sqrt(dx * dx + dy * dy)
+    if dist < 0.001 then
+        dx, dy = 1, 0
+    else
+        dx, dy = dx / dist, dy / dist
+    end
+    local steps = math.max(1, math.floor(knockback + 0.5))
+    for step = steps, 1, -1 do
+        local nx = math.floor((unit.gx or impactGX) + dx * step + 0.5)
+        local ny = math.floor((unit.gy or impactGY) + dy * step + 0.5)
+        if nx >= 0 and ny >= 0 and (not map.getWalkable or map:getWalkable(nx, ny) == 0) then
+            unit.gx = nx
+            unit.gy = ny
+            unit.fx = nx * 1000
+            unit.fy = ny * 1000
+            return
+        end
+    end
+end
+
+local Projectile = _G.class("Arrow")
+
+function Projectile:initialize(
+    originx, originy, hsp, vsp, direction, lowArc, originh, onhit, config, options, controller
+)
+    config = config or PROJECTILE_TYPES.arrow
+    options = options or {}
+
+    self.controller = controller
+    self.config = config
+    self.projectileType = config.name or "arrow"
+    self.renderer = config.renderer or "arrow_images"
     self.flying = true
     self.hsp = hsp
     self.vsp = vsp
     self.direction = direction
     self.arrowAngle = 0
     self.lowArc = lowArc
+    self.gravity = options.gravity or config.gravity or 1.0
+    self.lowArcModifier = config.lowArcModifier or 13
+    self.highArcModifier = config.highArcModifier or 20
+    self.spinSpeed = config.spinSpeed or 0
+    self.elapsed = 0
+
     local startHeight = originh or 0
     self.altitude = 40 + startHeight
     self.fx, self.fy = originx, originy
     self._x, self._y = 0, ARROW_CONSTANT - 40 - startHeight
+
+    self.damage = options.damage ~= nil and options.damage or (config.damage or 0)
+    self.splashRadius = options.splashRadius ~= nil and options.splashRadius or (config.splashRadius or 0)
+    self.structureDamageMultiplier = options.structureDamageMultiplier ~= nil
+        and options.structureDamageMultiplier or (config.structureDamageMultiplier or 1.0)
+    self.fire = options.fire ~= nil and options.fire or (config.fire or false)
+    self.poison = options.poison ~= nil and options.poison or (config.poison or false)
+    self.poisonDuration = options.poisonDuration ~= nil and options.poisonDuration or (config.poisonDuration or 0)
+    self.poisonDps = options.poisonDps ~= nil and options.poisonDps or (config.poisonDps or 0)
+    self.knockback = options.knockback ~= nil and options.knockback or (config.knockback or 0)
+    self.applySplash = options.applySplash ~= false
+    self.friendlyFire = options.friendlyFire == true
+    self.attacker = options.attacker
+    self.faction = options.faction
+    self.onFireImpact = options.onFireImpact
+    self.onPoisonImpact = options.onPoisonImpact
+    self.onKnockback = options.onKnockback
+    self.hitTargets = {}
+
     self.onHit = onhit or function()
     end
     self:registerAsProjectile()
 end
 
-function Arrow:registerAsProjectile()
+function Projectile:registerAsProjectile()
     table.insert(_G.state.projectiles, self)
 end
 
-function Arrow:getHorizontalSpriteIndex()
+function Projectile:getHorizontalSpriteIndex()
     local val = math.floor((math.deg(self.direction) / 22.5) + 0.5) - 12
     return (val % 16) + 1
 end
 
-function Arrow:getVerticalSpriteIndex(reverse)
+function Projectile:getVerticalSpriteIndex(reverse)
     -- we have 9 sprites, so that leaves us at about 20 degrees per sprite
     -- vertical angle is from -90 to +90
     local verticalAngle = math.deg(self.arrowAngle)
@@ -75,13 +515,161 @@ function Arrow:getVerticalSpriteIndex(reverse)
     return math.floor(10 - (verticalAngle + 90) / 20)
 end
 
-function Arrow:update(dt)
+function Projectile:applyImpactEffects(impactGX, impactGY)
+    if self.fire then
+        if type(self.onFireImpact) == "function" then
+            self.onFireImpact(self, impactGX, impactGY)
+        end
+        if self.controller and self.controller.fireImpactHooks then
+            for _, hook in ipairs(self.controller.fireImpactHooks) do
+                hook(impactGX, impactGY, self)
+            end
+        end
+    end
+
+    if self.poison then
+        if type(self.onPoisonImpact) == "function" then
+            self.onPoisonImpact(self, impactGX, impactGY)
+        end
+        if self.controller and self.controller.poisonImpactHooks then
+            for _, hook in ipairs(self.controller.poisonImpactHooks) do
+                hook(impactGX, impactGY, self)
+            end
+        end
+    end
+
+    if self.applySplash and self.splashRadius > 0 and (self.damage > 0 or self.poison or self.knockback > 0) then
+        self:applySplashDamage(impactGX, impactGY)
+    end
+
+    if self.config and self.config.landingKey and self.controller then
+        self.controller:spawnLandingEffect(
+            self.config.landingKey, impactGX, impactGY,
+            self.config.pivotX, self.config.pivotY, self.config.scale
+        )
+    end
+
+    if _G.playSfx and _G.fx then
+        if self.projectileType == "diseased_cow" then
+            local cowFx = {}
+            if _G.fx["cowhitsdust"] then cowFx[#cowFx + 1] = _G.fx["cowhitsdust"] end
+            if _G.fx["cowsplat_01"] then cowFx[#cowFx + 1] = _G.fx["cowsplat_01"] end
+            if #cowFx > 0 then
+                _G.playSfx({ x = 0, y = 0, cx = 0, cy = 0 }, cowFx[math.random(1, #cowFx)])
+            end
+        end
+    end
+end
+
+function Projectile:applySplashDamage(impactGX, impactGY)
+    local r = self.splashRadius
+    local r2 = r * r
+    local baseDamage = self.damage or 0
+
+    -- Units in splash radius
+    local combatants = _G.state and _G.state.combatants
+    if combatants then
+        local visitedUnits = {}
+        for _, unit in ipairs(combatants) do
+            if unit and not visitedUnits[unit] and not unit.toBeDeleted and not unit.isDead then
+                visitedUnits[unit] = true
+                if isHostileFaction(self.faction, unit.faction, self.friendlyFire) then
+                    local dx = (unit.gx or 0) - impactGX
+                    local dy = (unit.gy or 0) - impactGY
+                    local d2 = dx * dx + dy * dy
+                    if d2 <= r2 then
+                        local dist = math.sqrt(d2)
+                        local falloff = 1 - 0.5 * (dist / math.max(r, 0.001))
+                        local dealt = 0
+                        if baseDamage > 0 and unit.takeDamage then
+                            local dmg = math.max(1, math.floor(baseDamage * falloff + 0.5))
+                            dealt = unit:takeDamage(dmg, self.attacker) or dmg
+                        end
+                        if self.poison then
+                            unit.poisoned = true
+                            unit.poisonTimer = math.max(unit.poisonTimer or 0, self.poisonDuration)
+                            unit.poisonDps = math.max(unit.poisonDps or 0, self.poisonDps)
+                        end
+                        if self.knockback > 0 then
+                            if type(self.onKnockback) == "function" then
+                                self.onKnockback(unit, self, impactGX, impactGY)
+                            else
+                                applyDefaultKnockback(unit, impactGX, impactGY, self.knockback)
+                            end
+                        end
+                        self.hitTargets[#self.hitTargets + 1] = {
+                            target = unit,
+                            kind = "unit",
+                            damage = dealt,
+                            distance = dist,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    -- Destructible structures in splash radius (never refund)
+    if baseDamage > 0 and _G.allObjectsFromSubclassAtGlobal then
+        local visitedStructures = {}
+        local minX = math.floor(impactGX - r)
+        local maxX = math.ceil(impactGX + r)
+        local minY = math.floor(impactGY - r)
+        local maxY = math.ceil(impactGY + r)
+        for tx = minX, maxX do
+            for ty = minY, maxY do
+                local dx = tx - impactGX
+                local dy = ty - impactGY
+                local d2 = dx * dx + dy * dy
+                if d2 <= r2 then
+                    local found = _G.allObjectsFromSubclassAtGlobal(tx, ty, Structure)
+                    if found then
+                        for _, obj in ipairs(found) do
+                            local target = dereferenceParent(obj)
+                            if target and not visitedStructures[target] and not target.toBeDeleted
+                                and target.class and target.class.DESTRUCTIBLE
+                                and isHostileFaction(self.faction, target.faction, self.friendlyFire) then
+                                visitedStructures[target] = true
+                                local dist = math.sqrt(d2)
+                                local falloff = 1 - 0.5 * (dist / math.max(r, 0.001))
+                                local dmg = math.max(
+                                    1, math.floor(baseDamage * self.structureDamageMultiplier * falloff + 0.5)
+                                )
+                                local dealt = 0
+                                if target.takeDamage then
+                                    dealt = target:takeDamage(dmg, self.attacker) or 0
+                                elseif target.health then
+                                    target.health = math.max(0, target.health - dmg)
+                                    dealt = dmg
+                                    if target.health <= 0 and _G.DestructionController then
+                                        _G.DestructionController:destroyAtLocation(
+                                            target.gx, target.gy, false, false, true
+                                        )
+                                    end
+                                end
+                                self.hitTargets[#self.hitTargets + 1] = {
+                                    target = target,
+                                    kind = "structure",
+                                    damage = dealt,
+                                    distance = dist,
+                                }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+function Projectile:update(dt)
     if not self.flying then return end
     dt = dt or _G.dt
-    local SPEED_MODIFIER = self.lowArc and 13 or 20
-    self.vsp = self.vsp + (dt * SPEED_MODIFIER)
-    local newy = self._y + (self.vsp * dt * SPEED_MODIFIER)
-    local newx = self._x + (self.hsp * dt * SPEED_MODIFIER)
+    self.elapsed = self.elapsed + dt
+    local speedMod = self.lowArc and self.lowArcModifier or self.highArcModifier
+    self.vsp = self.vsp + (dt * speedMod * self.gravity)
+    local newy = self._y + (self.vsp * dt * speedMod)
+    local newx = self._x + (self.hsp * dt * speedMod)
     if self._hsp ~= 0 then
         self.arrowAngle = math.atan2(newy - self._y, newx - self._x)
     end
@@ -89,111 +677,282 @@ function Arrow:update(dt)
     self._y = newy
     self.altitude = ARROW_CONSTANT - newy
 
-
     local tileGX, tileGY = math.floor(self.fx / 10), math.floor(self.fy / 10)
-    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
-    local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
-        + _G.state.map:getWalkingHeight(tileGX, tileGY)
+    local elevationOffsetY = getTileElevation(tileGX, tileGY)
     if self.altitude <= elevationOffsetY then
         self._hsp = 0
         self.flying = false
-        self:onHit()
+        self:applyImpactEffects(tileGX, tileGY)
+        self:onHit(tileGX, tileGY)
         self.toBeDeleted = true
     end
 
-
-    self.fx = self.fx + (self.hsp * dt * SPEED_MODIFIER * math.cos(self.direction));
-    self.fy = self.fy + (self.hsp * dt * SPEED_MODIFIER * math.sin(self.direction));
+    self.fx = self.fx + (self.hsp * dt * speedMod * math.cos(self.direction))
+    self.fy = self.fy + (self.hsp * dt * speedMod * math.sin(self.direction))
 end
 
-local function sign(x)
-    return x > 0 and 1 or x < 0 and -1 or 0
-end
-local function distanceFrom(x1, y1, x2, y2) return math.abs(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)) end
-local function anglerad(x1, y1, x2, y2)
-    return math.atan2(y2 - y1, x2 - x1)
+function ArrowController:shootProjectile(projectileType, originUnit, targetGX, targetGY, optionsOrOnHit)
+    local config = self:getProjectileConfig(projectileType)
+    local options = {}
+    local onHit = nil
+    if type(optionsOrOnHit) == "function" then
+        onHit = optionsOrOnHit
+    elseif type(optionsOrOnHit) == "table" then
+        options = optionsOrOnHit
+        onHit = options.onHit
+    end
+    if options.attacker == nil then
+        options.attacker = originUnit
+    end
+    if options.faction == nil and originUnit then
+        options.faction = originUnit.faction
+    end
+
+    local x = 0
+    local ox, oy = (originUnit.fx / 1000), (originUnit.fy / 1000)
+    local distance = distanceFrom(ox * 10, oy * 10, targetGX * 10, targetGY * 10)
+    if distance <= 0 then
+        return nil, "too_close"
+    end
+    local angle = anglerad(targetGX * 10, targetGY * 10, ox * 10, oy * 10) - math.pi
+    local _x = distance - x
+    local originGX, originGY = math.floor(originUnit.gx), math.floor(originUnit.gy)
+    local elevationOffsetY = getTileElevation(originGX, originGY)
+    local targetTileGX, targetTileGY = math.floor(targetGX), math.floor(targetGY)
+    local targetElevationOffsetY = getTileElevation(targetTileGX, targetTileGY)
+    local _y = elevationOffsetY - targetElevationOffsetY + 40
+
+    local speed = options.speed or config.speed or 20.0
+    local _v = speed * sign(_x)
+    local _v2 = _v * _v
+    local _g = options.gravity or config.gravity or 1.0
+    local _a = _v2 * _v2 - _g * (_g * _x * _x - 2 * _y * _v2)
+    if _a < 0 then
+        return nil, "out_of_range"
+    end
+
+    local lowArc = false
+    if not config.forceHighArc then
+        local bresenham = require("libraries.bresenham")
+        local directLOS = bresenham.los(math.floor(ox), math.floor(oy), targetGX, targetGY, function(gx, gy)
+            if gx == math.floor(ox) and gy == math.floor(oy) then return true end
+            local tileGX, tileGY = math.floor(gx), math.floor(gy)
+            local elevationOffsetAtTile = getTileElevation(tileGX, tileGY)
+            if elevationOffsetY > targetElevationOffsetY then
+                if elevationOffsetY >= elevationOffsetAtTile - 10
+                    and elevationOffsetAtTile + 10 >= targetElevationOffsetY then
+                    return true
+                end
+            else
+                if targetElevationOffsetY >= elevationOffsetAtTile - 10
+                    and elevationOffsetAtTile + 10 >= elevationOffsetY then
+                    return true
+                end
+            end
+            return false
+        end)
+        lowArc = directLOS or false
+    end
+
+    local _b
+    if lowArc then
+        _b = -(_v2 - math.sqrt(_a)) / (_g * _x)
+    else
+        _b = -(_v2 + math.sqrt(_a)) / (_g * _x)
+    end
+    local _an = math.atan(_b)
+    local _hsp = math.cos(_an) * _v
+    local _vsp = math.sin(_an) * _v
+
+    local proj = Projectile:new(
+        ox * 10, oy * 10, _hsp, _vsp, angle, lowArc, elevationOffsetY, onHit, config, options, self
+    )
+    if _G.playSfx and _G.fx and originUnit then
+        local launchFx = nil
+        local pType = config.name or projectileType
+        if pType == "arrow" then
+            launchFx = { _G.fx["bowtwang 22k"], _G.fx["arrowswish1 22k"], _G.fx["arrowswish2 22k"] }
+        elseif pType == "flaming_arrow" then
+            launchFx = {
+                _G.fx["flamearrow_01"], _G.fx["flamearrow_02"],
+                _G.fx["flamearrow_03"], _G.fx["flamearrow_04"],
+            }
+        elseif pType == "boulder" then
+            launchFx = { _G.fx["tr_fire1"], _G.fx["tr_fire2"], _G.fx["tr_fire3"] }
+        elseif pType == "boulder_medium" then
+            launchFx = { _G.fx["ca_fire1"], _G.fx["ca_fire2"], _G.fx["ca_fire3"] }
+        elseif pType == "boulder_small" then
+            launchFx = { _G.fx["ma_fire1"], _G.fx["ma_fire2"], _G.fx["ma_fire3"] }
+        elseif pType == "crossbow_bolt" then
+            launchFx = { _G.fx["cbow_04"], _G.fx["cbow_05"] }
+        end
+        if launchFx then
+            local valid = {}
+            for _, s in ipairs(launchFx) do
+                if s then valid[#valid + 1] = s end
+            end
+            if #valid > 0 then
+                _G.playSfx(originUnit, valid[math.random(1, #valid)])
+            end
+        end
+    end
+    return proj
 end
 
 function ArrowController:shootArrow(originUnit, targetGX, targetGY, onHit)
-    local x = 0
-    local low_arc = true
-    local ox, oy = (originUnit.fx / 1000), (originUnit.fy / 1000)
-    local distance = distanceFrom(ox * 10, oy * 10, targetGX * 10, targetGY * 10)
-    if distance < 0 then
-        print("too close to shoot")
-        return
-    end
-    local angle = anglerad(targetGX * 10, targetGY * 10, ox * 10, oy * 10) - math.pi
-    local _x = distance - x;
-    local originGX, originGY = math.floor(originUnit.gx), math.floor(originUnit.gy)
-    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(originGX, originGY)
-    local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
-        + _G.state.map:getWalkingHeight(originGX, originGY)
-    local targetTileGX, targetTileGY = math.floor(targetGX), math.floor(targetGY)
-    local tcx, tcy, txx, tyy = _G.getLocalCoordinatesFromGlobal(targetTileGX, targetTileGY)
-    local targetElevationOffsetY = (_G.state.map.heightmap[tcx][tcy][txx][tyy] or 0) * 2
-        + _G.state.map:getWalkingHeight(targetTileGX, targetTileGY)
-    local _y = elevationOffsetY - targetElevationOffsetY + 40;
-    local _v = 20.0 * sign(_x); --pr speed is 20.0
-    local _v2 = _v * _v;
-    local _g = 1.0;             --gravitational acceleration (1.0 pixels per step per step)
-    ----------------------------------------------------------
-    local _a = _v2 * _v2 - _g * (_g * _x * _x - 2 * _y * _v2);
-    local _b = 0
-    if _a < 0 then
-        print("not in range") -- TODO: handle this better
-        return
-    end
-    local bresenham = require('libraries.bresenham')
-    local directLOS = bresenham.los(math.floor(ox), math.floor(oy), targetGX, targetGY, function(gx, gy)
-        if gx == math.floor(ox) and gy == math.floor(oy) then return true end
-        local tileGX, tileGY = math.floor(gx), math.floor(gy)
-        local lcx, lcy, lxx, lyy = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
-        local elevationOffsetAtTile = (_G.state.map.heightmap[lcx][lcy][lxx][lyy] or 0) * 2
-            + _G.state.map:getWalkingHeight(tileGX, tileGY)
-        if elevationOffsetY > targetElevationOffsetY then
-            if elevationOffsetY >= elevationOffsetAtTile - 10 and elevationOffsetAtTile + 10 >= targetElevationOffsetY then
-                return true
-            end
-        else
-            if targetElevationOffsetY >= elevationOffsetAtTile - 10 and elevationOffsetAtTile + 10 >= elevationOffsetY then
-                return true
-            end
-        end
-        return false
-    end)
+    return self:shootProjectile("arrow", originUnit, targetGX, targetGY, onHit)
+end
 
-    low_arc = directLOS
-    if low_arc then
-        _b = -(_v2 - math.sqrt(_a)) / (_g * _x) --low arc trajectory
-    else
-        _b = -(_v2 + math.sqrt(_a)) / (_g * _x)
-    end --high arc
-    local _an = math.atan(_b);
-    local _hsp = math.cos(_an) * _v;
-    local _vsp = math.sin(_an) * _v;
-    return Arrow:new(ox * 10, oy * 10, _hsp, _vsp, angle, low_arc, elevationOffsetY, onHit)
+local function drawAtlasQuad(atlas, quad, baseX, baseY, scale)
+    if not atlas or not quad then
+        return
+    end
+    local qOff = _G.quadOffset and _G.quadOffset[quad]
+    local qx = (qOff and qOff[1]) or 0
+    local qy = (qOff and qOff[2]) or 0
+    love.graphics.draw(atlas, quad, baseX + qx * scale, baseY + qy * scale, 0, scale, scale)
+end
+
+local function worldToScreenXY(gx, gy, scaleX)
+    local isoX = _G.IsoToScreenX(gx, gy)
+    local isoY = _G.IsoToScreenY(gx, gy)
+    local vx, vy = _G.state.viewXview, _G.state.viewYview
+    local fx = isoX - vx - (isoX - vx) * (1 - scaleX)
+    local fy = isoY - vy - (isoY - vy) * (1 - scaleX)
+    return fx, fy
 end
 
 function ArrowController:draw()
+    local quads = nil
+    local atlas = _G.objectAtlas
+    local scaleX = _G.state.scaleX
+
     for _, proj in ipairs(_G.state.projectiles) do
         local gx, gy = proj.fx / 10, proj.fy / 10
         local sx, sy = gx + proj.altitude / 50, gy
-        local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-        local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
-        local sfx = IsoToScreenX(sx, sy) - _G.state.viewXview - ((IsoToScreenX(sx, sy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-        local sfy = IsoToScreenY(sx, sy) - _G.state.viewYview - ((IsoToScreenY(sx, sy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+        local fx, fy = worldToScreenXY(gx, gy, scaleX)
+        local sfx, sfy = worldToScreenXY(sx, sy, scaleX)
 
         local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(gx), math.floor(gy))
         local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
-        -- render arrow itself
+        local cfg = proj.config or PROJECTILE_TYPES.arrow
+        local pivotX = cfg.pivotX or 27
+        local pivotY = cfg.pivotY or 27
+        local projScale = scaleX * (cfg.scale or 1) + (cfg.extraScale or 0)
+        local shadowScale = scaleX * (cfg.shadowScale or 1)
+
+        if proj.renderer == "atlas_directional" and atlas then
+            quads = quads or loadMissileQuads()
+            local hIdx = proj:getHorizontalSpriteIndex()
+            local vIdx = proj:getVerticalSpriteIndex()
+            local svIdx = proj:getVerticalSpriteIndex(true)
+            local spriteSet = quads and quads[cfg.spriteKey]
+            local shadowSet = quads and quads[cfg.shadowKey or cfg.spriteKey]
+            local quad = spriteSet and spriteSet[hIdx] and spriteSet[hIdx][vIdx]
+            local sQuad = shadowSet and shadowSet[hIdx] and shadowSet[hIdx][svIdx]
+            if quad then
+                love.graphics.setColor(1, 1, 1, 1)
+                drawAtlasQuad(
+                    atlas, quad,
+                    fx - pivotX * projScale,
+                    fy - pivotY * projScale + (-proj.altitude) * scaleX,
+                    projScale
+                )
+                if sQuad then
+                    love.graphics.setColor(0, 0, 0, 0.7)
+                    drawAtlasQuad(
+                        atlas, sQuad,
+                        sfx - pivotX * shadowScale,
+                        sfy - pivotY * shadowScale + elevationOffsetY * scaleX,
+                        shadowScale
+                    )
+                end
+            else
+                love.graphics.setColor(1, 1, 1, 1)
+                love.graphics.draw(
+                    images[hIdx][vIdx],
+                    fx - 27 * scaleX,
+                    fy - 27 * scaleX + (-proj.altitude) * scaleX,
+                    nil, scaleX + 0.2
+                )
+            end
+        elseif proj.renderer == "atlas_spin" and atlas then
+            quads = quads or loadMissileQuads()
+            local frames = quads and quads[cfg.spriteKey]
+            local shadowFrames = quads and quads[cfg.shadowKey]
+            if frames and #frames > 0 then
+                local fIdx = (math.floor((proj.elapsed or 0) * (proj.spinSpeed or 10)) % #frames) + 1
+                local quad = frames[fIdx]
+                love.graphics.setColor(1, 1, 1, 1)
+                drawAtlasQuad(
+                    atlas, quad,
+                    fx - pivotX * projScale,
+                    fy - pivotY * projScale + (-proj.altitude) * scaleX,
+                    projScale
+                )
+                if shadowFrames and #shadowFrames > 0 then
+                    local altNorm = math.max(0, math.min(1, proj.altitude / 220))
+                    local sIdx = math.min(#shadowFrames, math.floor(altNorm * (#shadowFrames - 1)) + 1)
+                    local sPivotX = cfg.shadowPivotX or pivotX
+                    local sPivotY = cfg.shadowPivotY or pivotY
+                    love.graphics.setColor(0, 0, 0, 0.6)
+                    drawAtlasQuad(
+                        atlas, shadowFrames[sIdx],
+                        sfx - sPivotX * shadowScale,
+                        sfy - sPivotY * shadowScale + elevationOffsetY * scaleX,
+                        shadowScale
+                    )
+                end
+            end
+        else
+            -- Default standalone arrow sprite renderer
+            local hIdx = proj:getHorizontalSpriteIndex()
+            local vIdx = proj:getVerticalSpriteIndex()
+            local svIdx = proj:getVerticalSpriteIndex(true)
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(
+                images[hIdx][vIdx],
+                fx - 27 * scaleX,
+                fy - 27 * scaleX + (-proj.altitude) * scaleX,
+                nil, scaleX + 0.2
+            )
+            love.graphics.setColor(0, 0, 0, 0.7)
+            love.graphics.draw(
+                images[hIdx][svIdx],
+                sfx - 27 * scaleX,
+                sfy - 27 * scaleX + elevationOffsetY * scaleX,
+                nil, scaleX
+            )
+        end
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(images[proj:getHorizontalSpriteIndex()][proj:getVerticalSpriteIndex()], fx - 27 * _G.state.scaleX, fy - 27 * _G.state.scaleX + (-proj.altitude) * _G.state.scaleX, nil,
-            _G.state.scaleX + 0.2)
-        -- render arrow shadow
-        love.graphics.setColor(0, 0, 0, 0.7)
-        love.graphics.draw(images[proj:getHorizontalSpriteIndex()][proj:getVerticalSpriteIndex(true)], sfx - 27 * _G.state.scaleX, sfy - 27 * _G.state.scaleX + elevationOffsetY * _G.state.scaleX, nil,
-            _G.state.scaleX)
+    end
+
+    -- Draw brief impact/landing overlays (e.g., diseased cow splash)
+    if #self.landingEffects > 0 and atlas then
+        quads = quads or loadMissileQuads()
+        local dt = _G.dt or 0
+        for i = #self.landingEffects, 1, -1 do
+            local eff = self.landingEffects[i]
+            eff.elapsed = eff.elapsed + dt
+            if eff.elapsed >= eff.duration then
+                table.remove(self.landingEffects, i)
+            else
+                local frames = quads and quads[eff.landingKey]
+                if frames and #frames > 0 then
+                    local idx = math.min(#frames, math.floor((eff.elapsed / eff.duration) * #frames) + 1)
+                    local fx, fy = worldToScreenXY(eff.gx, eff.gy, scaleX)
+                    local eScale = scaleX * (eff.scale or 1)
+                    local elev = getTileElevation(math.floor(eff.gx), math.floor(eff.gy))
+                    love.graphics.setColor(1, 1, 1, 1)
+                    drawAtlasQuad(
+                        atlas, frames[idx],
+                        fx - eff.pivotX * eScale,
+                        fy - eff.pivotY * eScale - elev * scaleX,
+                        eScale
+                    )
+                end
+            end
+        end
         love.graphics.setColor(1, 1, 1, 1)
     end
 end

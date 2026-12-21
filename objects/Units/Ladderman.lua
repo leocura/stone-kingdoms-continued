@@ -3,8 +3,19 @@ local an = require("objects.Animations.Ladderman")
 
 local Ladderman = _G.class("Ladderman", Soldier)
 
+Ladderman.static.SELECTED_SOUNDS = {
+    _G.fx["Spearman_Selected_1"], _G.fx["Spearman_Selected_2"], _G.fx["Spearman_Selected_3"],
+}
+Ladderman.static.MOVE_SOUNDS = {
+    _G.fx["Spearman_Move_1"], _G.fx["Spearman_Move_2"], _G.fx["Spearman_Move_3"],
+}
+Ladderman.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Spearman_Move_Inaccessible"]
+Ladderman.static.LADDER_SOUNDS = { _G.fx["ladder_01"], _G.fx["ladder_02"], _G.fx["ladder_03"] }
 Ladderman.static.ATTACK_SOUNDS = { _G.fx["hit_01"] }
-Ladderman.static.DEATH_SOUNDS = { _G.fx["swdth_06"], _G.fx["swdth_07"] }
+Ladderman.static.DEATH_SOUNDS = {
+    _G.fx["swdth_06"], _G.fx["swdth_07"],
+    _G.fx["ladderbreak_01"], _G.fx["ladderbreak_02"],
+}
 Ladderman.static.ANIMATIONS = an
 Ladderman.static.WALK_ANIM = "body_ladder_bearer_walk"
 Ladderman.static.IDLE_ANIM = "body_ladder_bearer_idle_stand"

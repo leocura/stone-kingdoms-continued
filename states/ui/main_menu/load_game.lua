@@ -97,6 +97,38 @@ for i = 1, LIST_ITEM_COUNT_PER_PAGE do
         frColumnDate, frColumnVersion, frColumnDelete)
     SaveManager:registerListItem(item, i)
 end
+
+local pageControlY = frList.y + frList.height + 6 * scale
+local prevPageButton = loveframes.Create("button", windowBg)
+prevPageButton:SetState(states.STATE_MAIN_MENU_LOAD_SAVE)
+prevPageButton:SetSize(70 * scale, 28 * scale)
+prevPageButton:SetPos(frList.x + 200 * scale, pageControlY)
+prevPageButton:SetText("<")
+prevPageButton:SetSkin("StoneKingdoms")
+prevPageButton:SetVisible(false)
+prevPageButton.OnClick = function()
+    SaveManager:prevPage()
+end
+
+local pageText = loveframes.Create("text", windowBg)
+pageText:SetState(states.STATE_MAIN_MENU_LOAD_SAVE)
+pageText:SetFont(loveframes.font_vera_bold)
+pageText:SetPos(frList.x + 305 * scale, pageControlY + 4 * scale)
+pageText:SetText("1 / 1")
+pageText:SetVisible(false)
+
+local nextPageButton = loveframes.Create("button", windowBg)
+nextPageButton:SetState(states.STATE_MAIN_MENU_LOAD_SAVE)
+nextPageButton:SetSize(70 * scale, 28 * scale)
+nextPageButton:SetPos(frList.x + 378 * scale, pageControlY)
+nextPageButton:SetText(">")
+nextPageButton:SetSkin("StoneKingdoms")
+nextPageButton:SetVisible(false)
+nextPageButton.OnClick = function()
+    SaveManager:nextPage()
+end
+SaveManager:registerPaginationControls(prevPageButton, nextPageButton, pageText)
+
 local closeWindowButtonImage = love.graphics.newImage("assets/ui/close_window_normal.png")
 local closeWindowButtonImageHover = love.graphics.newImage("assets/ui/close_window_hover.png")
 local closeWindowButtonImageDown = love.graphics.newImage("assets/ui/close_window_down.png")

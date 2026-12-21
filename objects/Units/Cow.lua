@@ -148,6 +148,18 @@ function Cow:update()
     end
 end
 
+function Cow:die()
+    -- Cows are livestock, not villagers; do not decrement human population.
+    if _G.playSfx and _G.fx and _G.fx["cow_slaughter"] then
+        _G.playSfx(self, _G.fx["cow_slaughter"])
+    end
+    self.toBeDeleted = true
+    _G.freeVertexFromTile(self.cx, self.cy, self.previousVertId)
+    self.animation = nil
+    _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
+    _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
+end
+
 function Cow:animate()
     self:update()
     Unit.animate(self)

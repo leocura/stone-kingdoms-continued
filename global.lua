@@ -249,9 +249,13 @@ end
 function _G.playSpeech(speech)
     local speechFx = require("sounds.speech")
     local sfx = speechFx[speech]
+    if not sfx then
+        return false
+    end
     local _, volumeLimit = sfx:getVolumeLimits()
     sfx:setVolume((_G.OPTIONS.SPEECH_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
     sfx:play()
+    return true
 end
 
 function _G.manualGc(timeBudget, safetynetMegabytes, disableOtherwise)

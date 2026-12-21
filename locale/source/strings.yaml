@@ -165,6 +165,9 @@ buildings:
     armorer:
         name: Armorer
         description: Makes armor from iron.
+    tanner:
+        name: Tanner Workshop
+        description: Produces leather armor from dairy farm hides.
     windmill:
         name: Windmill
         description: Processes wheat into flour.
@@ -180,6 +183,24 @@ buildings:
     pitchRig:
         name: Pitch Rig
         description: Small platform to collect pitch from the swamp.
+    moat:
+        name: Moat Trench
+        description: Deep trench that blocks enemy movement.
+    drawbridgeEast:
+        name: Drawbridge (East)
+        description: A toggleable wooden bridge crossing moats.
+    drawbridgeSouth:
+        name: Drawbridge (South)
+        description: A toggleable wooden bridge crossing moats.
+    pitchDitch:
+        name: Pitch Ditch
+        description: Flammable pitch trap ignited by flaming arrows or boiling oil.
+    boilingOilPot:
+        name: Boiling Oil Pot
+        description: Manned by an Engineer to pour scalding oil on attackers below.
+    killingPits:
+        name: Killing Pits
+        description: Concealed spike trap that pierces hostile ground units.
     perimeterTower:
         name: Perimeter Tower
         description: A small perimeter tower - good for the observation.
@@ -267,6 +288,45 @@ buildings:
     gibbet:
         name: Gibbet
         description: An iron cage for criminals. Lowers popularity (-1 Fear Factor) but boosts worker productivity.
+    dungeon:
+        name: Dungeon
+        description: A grim stone dungeon. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    rack:
+        name: Torture Rack
+        description: A brutal wooden rack. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    stake:
+        name: Burning Stake
+        description: A blazing stake. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    stocks:
+        name: Stocks
+        description: Wooden village stocks. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    duckingStool:
+        name: Ducking Stool
+        description: A punishment stool over water. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    choppingBlock:
+        name: Chopping Block
+        description: An executioner's block. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    stretchingRack:
+        name: Stretching Rack
+        description: A heavy stretching frame. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    headOnStick:
+        name: Head on a Stick
+        description: A grim warning pike. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    graveyard:
+        name: Graveyard
+        description: A somber burial ground. Lowers popularity (-1 Fear Factor) and boosts worker productivity.
+    statueNordic:
+        name: Nordic Statue
+        description: A carved northern monument. Raises popularity (+1 Good Factor).
+    statue:
+        name: Statue
+        description: A fine stone statue. Raises popularity (+1 Good Factor).
+    shrine:
+        name: Shrine
+        description: A peaceful roadside shrine. Raises popularity (+1 Good Factor).
+    well:
+        name: Village Well
+        description: A stone village well. Raises popularity (+1 Good Factor).
     stable:
         name: Stable
         descriptin: Produces horses

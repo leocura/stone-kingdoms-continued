@@ -101,10 +101,13 @@ end
 
 function Soldier:applyFactionPalette(faction)
     local palette = Factions.getDefaultPalette(faction)
-    local key = tostring(palette)
-    if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][key] then
-        self:usePallete(palette)
+    local paletteClass = (self.class and self.class.PALETTE_CLASS) or self.class.name
+    local override = self.class and self.class.PALETTE_CLASS or nil
+    if _G.colortables and _G.colortables[paletteClass] and _G.colortables[paletteClass][tostring(palette)] then
+        return self:usePallete(palette, override)
     end
+    self.pallete = 0
+    return false
 end
 
 function Soldier:initialize(gx, gy, type, faction)
@@ -497,7 +500,7 @@ function Soldier:performRangedAttack(target)
     local damage = self:getEffectiveDamage(self.rangedDamage)
     local hitSounds = self.class.HIT_SOUNDS
     local attacker = self
-    if _G.ArrowController and _G.ArrowController.shootArrow then
+    if _G.ArrowController then
         local tx, ty
         if target.class and target.class.WIDTH and target.class.LENGTH then
             tx = math.floor(math.max(target.gx, math.min(self.gx, target.gx + target.class.WIDTH - 1)) + 0.5)
@@ -506,16 +509,31 @@ function Soldier:performRangedAttack(target)
             tx = math.floor(target.gx + 0.5)
             ty = math.floor(target.gy + 0.5)
         end
-        _G.ArrowController:shootArrow(self, tx, ty, function()
+        local onHit = function()
             if Factions.isAlive(target) then
                 local finalDamage = damage
                 if _G.ArrowController and _G.ArrowController.modifyDamageForTile then
                     finalDamage = _G.ArrowController:modifyDamageForTile(damage, tx, ty)
                 end
+                if target.faction and not target.isSiege then
+                    local ok, SiegeEngine = pcall(require, "objects.Units.SiegeEngine")
+                    if ok and SiegeEngine and SiegeEngine.static and SiegeEngine.static.getRangedProtectionAt then
+                        local mult = SiegeEngine.static.getRangedProtectionAt(target.gx, target.gy, target.faction)
+                        if mult < 1 then
+                            finalDamage = math.max(1, math.floor(finalDamage * mult + 0.5))
+                        end
+                    end
+                end
                 target:takeDamage(finalDamage, attacker)
                 playSoundList(target, hitSounds)
             end
-        end)
+        end
+        local projectileType = self.projectileType or (self.class and self.class.PROJECTILE_TYPE) or "arrow"
+        if projectileType ~= "arrow" and _G.ArrowController.shootProjectile then
+            _G.ArrowController:shootProjectile(projectileType, self, tx, ty, onHit)
+        elseif _G.ArrowController.shootArrow then
+            _G.ArrowController:shootArrow(self, tx, ty, onHit)
+        end
     end
     self.attackTimer = self.attackCooldown
     return true

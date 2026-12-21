@@ -100,6 +100,9 @@ function MapListItem:onClick()
     self.background:SetImage(listImageSelected)
     self.startButton:SetVisible(true)
     self.startButton.missionNumber = self.missionNumber
+    self.startButton.mapId = self.missionData.map or "map_Fernhaven"
+    self.startButton.chunksWide = self.missionData.chunksWide or 8
+    self.startButton.chunksHigh = self.missionData.chunksHigh or 8
     self.titleText:SetText(self.missionData.name)
     self.descriptionText:SetText(self.missionData.description)
 end

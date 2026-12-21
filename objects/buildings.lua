@@ -43,6 +43,7 @@ local ArcheryTarget = require("objects.Structures.ArcheryTarget")
 local MeleeTarget = require("objects.Structures.MeleeTarget")
 local WoodPole = require("objects.Structures.WoodPole")
 local Armorer = require("objects.Structures.Armorer")
+local TannerWorkshop = require("objects.Structures.TannerWorkshop")
 local Brewery = require("objects.Structures.Brewery")
 local Armoury = require("objects.Structures.Armoury")
 local FletcherWorkshop = require("objects.Structures.Fletcher")
@@ -59,6 +60,19 @@ local MediumGarden = require("objects.Structures.MediumGarden")
 local LargeGarden = require("objects.Structures.LargeGarden")
 local Gallows = require("objects.Structures.Gallows")
 local Gibbet = require("objects.Structures.Gibbet")
+local Dungeon = require("objects.Structures.Dungeon")
+local Rack = require("objects.Structures.Rack")
+local Stake = require("objects.Structures.Stake")
+local Stocks = require("objects.Structures.Stocks")
+local DuckingStool = require("objects.Structures.DuckingStool")
+local ChoppingBlock = require("objects.Structures.ChoppingBlock")
+local StretchingRack = require("objects.Structures.StretchingRack")
+local HeadOnStick = require("objects.Structures.HeadOnStick")
+local Graveyard = require("objects.Structures.Graveyard")
+local StatueNordic = require("objects.Structures.StatueNordic")
+local Statue = require("objects.Structures.Statue")
+local Shrine = require("objects.Structures.Shrine")
+local Well = require("objects.Structures.Well")
 local EngineersGuild = require("objects.Structures.EngineersGuild")
 local TunnelersGuild = require("objects.Structures.TunnelersGuild")
 local PerimeterTower = require("objects.Structures.PerimeterTower")
@@ -70,6 +84,12 @@ local StoneGateSouth = require("objects.Structures.StoneGateSouth")
 local StoneGateEastBig = require("objects.Structures.StoneGateEastBig")
 local StoneGateSouthBig = require("objects.Structures.StoneGateSouthBig")
 local PitchRig = require("objects.Structures.PitchRig")
+local Moat = require("objects.Structures.Moat")
+local DrawbridgeEast = require("objects.Structures.DrawbridgeEast")
+local DrawbridgeSouth = require("objects.Structures.DrawbridgeSouth")
+local PitchDitch = require("objects.Structures.PitchDitch")
+local BoilingOilPot = require("objects.Structures.BoilingOilPot")
+local KillingPits = require("objects.Structures.KillingPits")
 local Stable = require("objects.Structures.Stable")
 
 local Lord = require("objects.Units.Lord")
@@ -1089,6 +1109,27 @@ local buildings = {
             end
         end
     },
+    [TannerWorkshop.name] = {
+        quad = tileQuads["tanner_workshop (9)"],
+        offsetX = 48,
+        offsetY = 52,
+        w = 4,
+        h = 4,
+        cost = {
+            ["wood"] = 10,
+            ["gold"] = 100
+        },
+        build = function(self, gx, gy)
+            TannerWorkshop:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            if _G.BuildingManager:count("Armoury") >= 1 then
+                return true
+            else
+                warningTooltip:ShowTooltip(SID.tips.warning.needArmoury)
+            end
+        end
+    },
     [FletcherWorkshop.name] = {
         quad = tileQuads["fletcher_workshop (18)"],
         offsetX = 49 - 1,
@@ -1425,6 +1466,345 @@ local buildings = {
         },
         build = function(self, gx, gy)
             Gibbet:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Dungeon"] = {
+        quad = tileQuads["anim_dungeon (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 8,
+        offsetY = 44,
+        cost = {
+            ["stone"] = 10,
+            ["gold"] = 100
+        },
+        build = function(self, gx, gy)
+            Dungeon:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Rack"] = {
+        quad = tileQuads["anim_rack (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 6,
+        offsetY = 24,
+        cost = {
+            ["wood"] = 8,
+            ["gold"] = 60
+        },
+        build = function(self, gx, gy)
+            Rack:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Stake"] = {
+        quad = tileQuads["anim_stake (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 12,
+        offsetY = 56,
+        cost = {
+            ["wood"] = 4,
+            ["gold"] = 30
+        },
+        build = function(self, gx, gy)
+            Stake:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Stocks"] = {
+        quad = tileQuads["anim_stocks (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 6,
+        offsetY = 6,
+        cost = {
+            ["wood"] = 3,
+            ["gold"] = 25
+        },
+        build = function(self, gx, gy)
+            Stocks:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["DuckingStool"] = {
+        quad = tileQuads["anim_ducking_stool (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 16,
+        offsetY = 48,
+        cost = {
+            ["wood"] = 6,
+            ["gold"] = 50
+        },
+        build = function(self, gx, gy)
+            DuckingStool:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["ChoppingBlock"] = {
+        quad = tileQuads["chopping_block_anim (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 14,
+        offsetY = 44,
+        cost = {
+            ["wood"] = 4,
+            ["gold"] = 40
+        },
+        build = function(self, gx, gy)
+            ChoppingBlock:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["StretchingRack"] = {
+        quad = tileQuads["stretching_rack"],
+        w = 2,
+        h = 2,
+        offsetX = 16,
+        offsetY = 36,
+        cost = {
+            ["wood"] = 6,
+            ["gold"] = 55
+        },
+        build = function(self, gx, gy)
+            StretchingRack:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["HeadOnStick"] = {
+        quad = tileQuads["head_on_stick (1)"],
+        w = 1,
+        h = 1,
+        offsetX = -8,
+        offsetY = 20,
+        cost = {
+            ["gold"] = 15
+        },
+        build = function(self, gx, gy)
+            HeadOnStick:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Graveyard"] = {
+        quad = tileQuads["graveyard (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 32,
+        cost = {
+            ["stone"] = 4,
+            ["gold"] = 40
+        },
+        build = function(self, gx, gy)
+            Graveyard:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["StatueNordic"] = {
+        quad = tileQuads["statue_nordic (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 44,
+        cost = {
+            ["stone"] = 6,
+            ["gold"] = 50
+        },
+        build = function(self, gx, gy)
+            StatueNordic:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Statue"] = {
+        quad = tileQuads["statues (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 44,
+        cost = {
+            ["stone"] = 5,
+            ["gold"] = 45
+        },
+        build = function(self, gx, gy)
+            Statue:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Shrine"] = {
+        quad = tileQuads["shrines (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 28,
+        cost = {
+            ["stone"] = 4,
+            ["gold"] = 35
+        },
+        build = function(self, gx, gy)
+            Shrine:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Well"] = {
+        quad = tileQuads["well"],
+        w = 2,
+        h = 2,
+        offsetX = 16,
+        offsetY = 44,
+        cost = {
+            ["stone"] = 5,
+            ["gold"] = 30
+        },
+        build = function(self, gx, gy)
+            Well:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    [Moat.name] = {
+        quad = tileQuads["drawbridge_moats (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 0,
+        offsetY = 0,
+        cost = {
+            ["gold"] = 5
+        },
+        build = function(self, gx, gy)
+            Moat:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    [DrawbridgeEast.name] = {
+        quad = tileQuads["drawbridge_east (1)"],
+        w = 3,
+        h = 3,
+        offsetX = 16,
+        offsetY = 48,
+        cost = {
+            ["wood"] = 10
+        },
+        build = function(self, gx, gy)
+            for x = 0, 2 do
+                for y = 0, 2 do
+                    local existingMoat = _G.objectFromClassAtGlobal(gx + x, gy + y, "Moat")
+                    if existingMoat then
+                        _G.DestructionController:destroyAtLocation(gx + x, gy + y, true, false, true)
+                    end
+                end
+            end
+            DrawbridgeEast:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end,
+        allowedObstacleClasses = { "Moat" }
+    },
+    [DrawbridgeSouth.name] = {
+        quad = tileQuads["drawbridge_south (1)"],
+        w = 3,
+        h = 3,
+        offsetX = 16,
+        offsetY = 48,
+        cost = {
+            ["wood"] = 10
+        },
+        build = function(self, gx, gy)
+            for x = 0, 2 do
+                for y = 0, 2 do
+                    local existingMoat = _G.objectFromClassAtGlobal(gx + x, gy + y, "Moat")
+                    if existingMoat then
+                        _G.DestructionController:destroyAtLocation(gx + x, gy + y, true, false, true)
+                    end
+                end
+            end
+            DrawbridgeSouth:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end,
+        allowedObstacleClasses = { "Moat" }
+    },
+    [PitchDitch.name] = {
+        quad = tileQuads["pitch_grass_1x1_low (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 0,
+        offsetY = 0,
+        cost = {
+            ["tar"] = 1
+        },
+        build = function(self, gx, gy)
+            PitchDitch:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    [BoilingOilPot.name] = {
+        quad = tileQuads["anim_boiled_oil_pot (1)"],
+        w = 1,
+        h = 1,
+        offsetX = 12,
+        offsetY = 36,
+        cost = {
+            ["tar"] = 2,
+            ["gold"] = 50
+        },
+        build = function(self, gx, gy)
+            BoilingOilPot:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end,
+        allowedObstacleClasses = {
+            "StoneWall", "DefenseTower", "PerimeterTower", "SquareTower", "RoundTower",
+            "StoneGate", "StoneGateEast", "StoneGateSouth", "StoneGateBig", "StoneGateEastBig", "StoneGateSouthBig"
+        }
+    },
+    [KillingPits.name] = {
+        quad = tileQuads["anim_killing_pits (16)"],
+        w = 1,
+        h = 1,
+        offsetX = 0,
+        offsetY = 4,
+        cost = {
+            ["wood"] = 6
+        },
+        build = function(self, gx, gy)
+            KillingPits:new(gx, gy)
         end,
         specialRequirements = function(self, _, _)
             return true

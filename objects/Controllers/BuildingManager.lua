@@ -72,6 +72,10 @@ function BuildingManager:getCountOfPositiveBuildings()
     count = count + #self:getPlayerBuildings("SmallPond")
     count = count + #self:getPlayerBuildings("LargePond")
     count = count + #self:getPlayerBuildings("Maypole")
+    count = count + #self:getPlayerBuildings("StatueNordic")
+    count = count + #self:getPlayerBuildings("Statue")
+    count = count + #self:getPlayerBuildings("Shrine")
+    count = count + #self:getPlayerBuildings("Well")
     return count
 end
 
@@ -80,6 +84,15 @@ function BuildingManager:getCountOfNegativeBuildings()
     local count = 0
     count = count + #self:getPlayerBuildings("Gallows")
     count = count + #self:getPlayerBuildings("Gibbet")
+    count = count + #self:getPlayerBuildings("Dungeon")
+    count = count + #self:getPlayerBuildings("Rack")
+    count = count + #self:getPlayerBuildings("Stake")
+    count = count + #self:getPlayerBuildings("Stocks")
+    count = count + #self:getPlayerBuildings("DuckingStool")
+    count = count + #self:getPlayerBuildings("ChoppingBlock")
+    count = count + #self:getPlayerBuildings("StretchingRack")
+    count = count + #self:getPlayerBuildings("HeadOnStick")
+    count = count + #self:getPlayerBuildings("Graveyard")
     return count
 end
 

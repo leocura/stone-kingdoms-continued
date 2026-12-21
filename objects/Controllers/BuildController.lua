@@ -328,26 +328,21 @@ function BuildController:removeResourceNodes()
 end
 
 local function resourceRequestSound(resource)
+    if _G.ScribeController and _G.ScribeController.onResourceNeeded then
+        _G.ScribeController:onResourceNeeded(resource)
+        return
+    end
     local randomNumber = math.random(1, 5)
     if resource == "wood" then
-        local filename = "Resource_Need_Wood_" .. randomNumber
-        _G.playSpeech(filename)
-    end
-    if resource == "stone" then
-        local filename = "Resource_Need_Stone_" .. randomNumber
-        _G.playSpeech(filename)
-    end
-    if resource == "gold" then
-        local filename = "Resource_Need_Gold_" .. randomNumber
-        _G.playSpeech(filename)
-    end
-    if resource == "iron" then
-        local filename = "Resource_Need_Iron_" .. randomNumber
-        _G.playSpeech(filename)
-    end
-    if resource == "tar" then
-        local filename = "Resource_Need_Pitch_" .. randomNumber
-        _G.playSpeech(filename)
+        _G.playSpeech("Resource_Need_Wood_" .. randomNumber)
+    elseif resource == "stone" then
+        _G.playSpeech("Resource_Need_Stone_" .. randomNumber)
+    elseif resource == "gold" then
+        _G.playSpeech("Resource_Need_Gold_" .. randomNumber)
+    elseif resource == "iron" then
+        _G.playSpeech("Resource_Need_Iron_" .. randomNumber)
+    elseif resource == "tar" then
+        _G.playSpeech("Resource_Need_Pitch_" .. randomNumber)
     end
 end
 

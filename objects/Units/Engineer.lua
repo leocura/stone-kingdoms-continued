@@ -3,6 +3,13 @@ local an = require("objects.Animations.Engineer")
 
 local Engineer = _G.class("Engineer", Soldier)
 
+Engineer.static.SELECTED_SOUNDS = {
+    _G.fx["Crossbowman_Selected_1"], _G.fx["Crossbowman_Selected_2"], _G.fx["Archer_Selected_1"],
+}
+Engineer.static.MOVE_SOUNDS = {
+    _G.fx["Crossbowman_Move_1"], _G.fx["Crossbowman_Move_2"], _G.fx["Crossbowman_Move_3"],
+}
+Engineer.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Crossbowman_Move_Inaccessible"]
 Engineer.static.ATTACK_SOUNDS = { _G.fx["hit_01"] }
 Engineer.static.DEATH_SOUNDS = { _G.fx["swdth_04"], _G.fx["swdth_05"] }
 Engineer.static.ANIMATIONS = an

@@ -1,0 +1,366 @@
+local tileQuads = require("objects.object_quads")
+
+local MOAT_TILE_ASSET = "assets/tiles/generated/moat_trench_tile.png"
+local PITCH_TILE_ASSET = "assets/tiles/generated/pitch_ditch_tile.png"
+local FIRE_LOOP_ASSETS = {
+    "assets/tiles/generated/building_fire_loop_1.png",
+    "assets/tiles/generated/building_fire_loop_2.png",
+}
+
+local MAX_OIL_DROP_VFX = 32
+
+local OIL_DROP_QUADS = nil
+local function getOilDropQuads()
+    if OIL_DROP_QUADS then
+        return OIL_DROP_QUADS
+    end
+    if not _G.indexQuads or not _G.objectAtlas then
+        return nil
+    end
+    OIL_DROP_QUADS = {
+        oil_drop_type_1 = _G.indexQuads("oil_drop_type_1", 16),
+        oil_drop_type_2 = _G.indexQuads("oil_drop_type_2", 16),
+    }
+    return OIL_DROP_QUADS
+end
+
+local cachedImages = {}
+local function getImage(path)
+    if cachedImages[path] ~= nil then
+        return cachedImages[path] or nil
+    end
+    if love and love.graphics and love.graphics.newImage then
+        local ok, img = pcall(love.graphics.newImage, path)
+        if ok and img then
+            cachedImages[path] = img
+            return img
+        end
+    end
+    cachedImages[path] = false
+    return nil
+end
+
+local function worldToScreen(gx, gy)
+    local tileGX, tileGY = math.floor(gx + 0.5), math.floor(gy + 0.5)
+    local elevationOffsetY = 0
+    if _G.state and _G.state.map and _G.state.map.heightmap then
+        local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
+        if _G.state.map.heightmap[cx] and _G.state.map.heightmap[cx][cy] and _G.state.map.heightmap[cx][cy][x] then
+            elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+        end
+    end
+    local sx = _G.IsoToScreenX(gx, gy)
+    local sy = _G.IsoToScreenY(gx, gy)
+    local scale = (_G.state and _G.state.scaleX) or 1
+    local vx = (_G.state and _G.state.viewXview) or 0
+    local vy = (_G.state and _G.state.viewYview) or 0
+    local fx = sx - vx - (sx - vx) * (1 - scale)
+    local fy = sy - vy - (sy - vy) * (1 - scale) - elevationOffsetY * scale
+    return fx, fy, scale
+end
+
+local function coordKey(gx, gy)
+    return gx .. "," .. gy
+end
+
+local DefenseController = _G.class("DefenseController")
+DefenseController.static.MOAT_TILE_ASSET = MOAT_TILE_ASSET
+DefenseController.static.PITCH_TILE_ASSET = PITCH_TILE_ASSET
+DefenseController.static.FIRE_LOOP_ASSETS = FIRE_LOOP_ASSETS
+
+function DefenseController:initialize()
+    self.moats = {}
+    self.pitchDitches = {}
+    self.boilingOilPots = {}
+    self.killingPits = {}
+    self.drawbridges = {}
+    self.oilDropVfx = {}
+    self.clock = 0
+    self.fireHookRegistered = false
+    self:registerFireHook()
+end
+
+function DefenseController:registerFireHook()
+    if self.fireHookRegistered then
+        return
+    end
+    local arrowCtrl = _G.ArrowController
+    if not arrowCtrl or not arrowCtrl.registerFireImpactHook then
+        return
+    end
+    self.fireHookRegistered = true
+    local controller = self
+    arrowCtrl:registerFireImpactHook(function(impactGX, impactGY, proj)
+        controller:handleFireImpact(impactGX, impactGY, proj)
+    end)
+end
+
+function DefenseController:registerMoat(moat)
+    if moat and moat.gx ~= nil and moat.gy ~= nil then
+        self.moats[coordKey(moat.gx, moat.gy)] = moat
+    end
+end
+
+function DefenseController:unregisterMoat(moat)
+    if moat and moat.gx ~= nil and moat.gy ~= nil then
+        local k = coordKey(moat.gx, moat.gy)
+        if self.moats[k] == moat then
+            self.moats[k] = nil
+        end
+    end
+end
+
+function DefenseController:getMoatAt(gx, gy)
+    local m = self.moats[coordKey(math.floor(gx), math.floor(gy))]
+    if m and not m.toBeDeleted and (m.health or 1) > 0 then
+        return m
+    end
+    return nil
+end
+
+function DefenseController:registerPitchDitch(ditch)
+    if ditch and ditch.gx ~= nil and ditch.gy ~= nil then
+        self.pitchDitches[coordKey(ditch.gx, ditch.gy)] = ditch
+    end
+    self:registerFireHook()
+end
+
+function DefenseController:unregisterPitchDitch(ditch)
+    if ditch and ditch.gx ~= nil and ditch.gy ~= nil then
+        local k = coordKey(ditch.gx, ditch.gy)
+        if self.pitchDitches[k] == ditch then
+            self.pitchDitches[k] = nil
+        end
+    end
+end
+
+function DefenseController:getPitchDitchAt(gx, gy)
+    local d = self.pitchDitches[coordKey(math.floor(gx), math.floor(gy))]
+    if d and not d.toBeDeleted and (d.health or 1) > 0 then
+        return d
+    end
+    return nil
+end
+
+function DefenseController:registerBoilingOilPot(pot)
+    if pot then
+        self.boilingOilPots[pot] = true
+    end
+end
+
+function DefenseController:unregisterBoilingOilPot(pot)
+    if pot then
+        self.boilingOilPots[pot] = nil
+    end
+end
+
+function DefenseController:registerKillingPit(pit)
+    if pit and pit.gx ~= nil and pit.gy ~= nil then
+        self.killingPits[coordKey(pit.gx, pit.gy)] = pit
+    end
+end
+
+function DefenseController:unregisterKillingPit(pit)
+    if pit and pit.gx ~= nil and pit.gy ~= nil then
+        local k = coordKey(pit.gx, pit.gy)
+        if self.killingPits[k] == pit then
+            self.killingPits[k] = nil
+        end
+    end
+end
+
+function DefenseController:registerDrawbridge(bridge)
+    if bridge then
+        self.drawbridges[bridge] = true
+    end
+end
+
+function DefenseController:unregisterDrawbridge(bridge)
+    if bridge then
+        self.drawbridges[bridge] = nil
+    end
+end
+
+---Spawns falling oil drop VFX for a pouring boiling oil pot.
+---@param originGX number
+---@param originGY number
+---@param targetGX number
+---@param targetGY number
+---@param variant? number 1 or 2
+function DefenseController:spawnOilDropVfx(originGX, originGY, targetGX, targetGY, variant)
+    if #self.oilDropVfx >= MAX_OIL_DROP_VFX then
+        table.remove(self.oilDropVfx, 1)
+    end
+    local family = (variant == 2) and "oil_drop_type_2" or "oil_drop_type_1"
+    self.oilDropVfx[#self.oilDropVfx + 1] = {
+        family = family,
+        originGX = originGX,
+        originGY = originGY,
+        targetGX = targetGX,
+        targetGY = targetGY,
+        age = 0,
+        duration = 0.75,
+    }
+end
+
+---Ignites any unignited pitch ditches within radius of a fire impact (e.g. flaming arrow).
+---@param impactGX number
+---@param impactGY number
+---@param source? table
+---@param radius? number
+---@return number ignitedCount
+function DefenseController:handleFireImpact(impactGX, impactGY, source, radius)
+    local r = radius or 1
+    local count = 0
+    local cx, cy = math.floor(impactGX + 0.5), math.floor(impactGY + 0.5)
+    for dx = -r, r do
+        for dy = -r, r do
+            local ditch = self:getPitchDitchAt(cx + dx, cy + dy)
+            if ditch and not ditch.ignited and not ditch.spent and ditch.ignite then
+                if ditch:ignite(nil, source) then
+                    count = count + 1
+                end
+            end
+        end
+    end
+    return count
+end
+
+function DefenseController:update(dt)
+    local delta = dt or _G.dt or 0
+    if delta <= 0 then
+        return
+    end
+    self.clock = (self.clock or 0) + delta
+    self:registerFireHook()
+
+    for key, ditch in pairs(self.pitchDitches) do
+        if not ditch or ditch.toBeDeleted then
+            self.pitchDitches[key] = nil
+        elseif ditch.update then
+            ditch:update(delta)
+        end
+    end
+
+    for pot in pairs(self.boilingOilPots) do
+        if not pot or pot.toBeDeleted then
+            self.boilingOilPots[pot] = nil
+        elseif pot.update then
+            pot:update(delta)
+        end
+    end
+
+    for key, pit in pairs(self.killingPits) do
+        if not pit or pit.toBeDeleted then
+            self.killingPits[key] = nil
+        elseif pit.update then
+            pit:update(delta)
+        end
+    end
+
+    if #self.oilDropVfx > 0 then
+        local alive = {}
+        for _, vfx in ipairs(self.oilDropVfx) do
+            vfx.age = vfx.age + delta
+            if vfx.age < vfx.duration then
+                alive[#alive + 1] = vfx
+            end
+        end
+        self.oilDropVfx = alive
+    end
+end
+
+function DefenseController:draw()
+    if _G.testMode or not _G.state or not love or not love.graphics then
+        return
+    end
+    local prevR, prevG, prevB, prevA = love.graphics.getColor()
+    love.graphics.setColor(1, 1, 1, 1)
+
+    local moatImg = getImage(MOAT_TILE_ASSET)
+    if moatImg then
+        local mw, mh = moatImg:getWidth(), moatImg:getHeight()
+        for key, moat in pairs(self.moats) do
+            if moat and not moat.toBeDeleted and (moat.health or 1) > 0 then
+                local fx, fy, scale = worldToScreen(moat.gx, moat.gy)
+                local drawScale = (32 / mw) * scale * 1.1
+                love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
+            else
+                self.moats[key] = nil
+            end
+        end
+    end
+
+    local pitchImg = getImage(PITCH_TILE_ASSET)
+    local fireImg1 = getImage(FIRE_LOOP_ASSETS[1])
+    local fireImg2 = getImage(FIRE_LOOP_ASSETS[2])
+    local fireFrame = (math.floor((self.clock or 0) * 6) % 2 == 0) and fireImg1 or fireImg2
+    for key, ditch in pairs(self.pitchDitches) do
+        if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
+            local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
+            if pitchImg then
+                local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
+                local drawScale = (32 / pw) * scale * 1.1
+                if ditch.spent then
+                    love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
+                else
+                    love.graphics.setColor(1, 1, 1, 1)
+                end
+                love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
+            end
+            if ditch.ignited and fireFrame then
+                love.graphics.setColor(1, 1, 1, 0.95)
+                local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
+                local fScale = 0.5 * scale
+                love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+            end
+        else
+            self.pitchDitches[key] = nil
+        end
+    end
+
+    love.graphics.setColor(1, 1, 1, 1)
+    if #self.oilDropVfx > 0 and _G.objectAtlas then
+        local dropQuads = getOilDropQuads()
+        if dropQuads then
+            for _, vfx in ipairs(self.oilDropVfx) do
+                local frames = dropQuads[vfx.family]
+                if frames and #frames > 0 then
+                    local t = math.min(1, vfx.age / math.max(0.01, vfx.duration))
+                    local gx = vfx.originGX + (vfx.targetGX - vfx.originGX) * t
+                    local gy = vfx.originGY + (vfx.targetGY - vfx.originGY) * t
+                    local fx, fy, scale = worldToScreen(gx, gy)
+                    local dropLift = (1 - t) * 48 * scale
+                    local idx = math.min(#frames, math.floor(t * #frames) + 1)
+                    local quad = frames[idx] or tileQuads["empty"]
+                    if quad then
+                        local _, _, qw, qh = quad:getViewport()
+                        love.graphics.draw(
+                            _G.objectAtlas,
+                            quad,
+                            fx - qw * 0.5 * scale,
+                            fy - dropLift - qh * 0.5 * scale,
+                            0, scale, scale
+                        )
+                    end
+                end
+            end
+        end
+    end
+
+    love.graphics.setColor(prevR, prevG, prevB, prevA)
+end
+
+function DefenseController:clear()
+    self.moats = {}
+    self.pitchDitches = {}
+    self.boilingOilPots = {}
+    self.killingPits = {}
+    self.drawbridges = {}
+    self.oilDropVfx = {}
+    self.clock = 0
+    self.fireHookRegistered = false
+end
+
+local instance = DefenseController:new()
+return instance

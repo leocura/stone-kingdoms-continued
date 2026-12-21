@@ -6,10 +6,14 @@ local Events = require("objects.Enums.Events")
 local SaveManager = _G.class("SaveManager")
 
 SaveManager.static.AUTOSAVE_INTERVAL = config.general.autosaveInterval or -1
+SaveManager.static.ITEMS_PER_PAGE = 8
 
 function SaveManager:initialize()
     self.savefiles = {}
+    self.maps = {}
     self.userInterface = {}
+    self.paginationControls = nil
+    self.currentPage = 1
     self.lastNameIndex = 1
     self.defaultMap = {}
     self.fromPauseMenu = false
@@ -33,7 +37,30 @@ function SaveManager:getMapSizeInChunks(name)
     return 8, 8
 end
 
+function SaveManager:getMaps()
+    return self.maps
+end
+
+function SaveManager:getMapMetadata(name)
+    return self.maps and self.maps[name] or nil
+end
+
+function SaveManager:registerMapMetadata(metadata)
+    if not metadata or not metadata.name then
+        return
+    end
+    self.maps[metadata.name] = metadata
+    if not self.defaultMap or not self.defaultMap.name then
+        self.defaultMap = metadata
+    elseif metadata.name == "map_Fernhaven" then
+        self.defaultMap = metadata
+    end
+end
+
 function SaveManager:getSaveFiles()
+    self.savefiles = {}
+    self.maps = {}
+    self.defaultMap = {}
     local files = love.filesystem.getDirectoryItems(_G.SAVEGAME_DIR)
     for _, file in ipairs(files) do
         if string.find(file, "_metadata.bin") then
@@ -41,9 +68,7 @@ function SaveManager:getSaveFiles()
             self.savefiles[#self.savefiles + 1] = metadataSave
             self.savefileChunkSize[metadataSave.name] = { w = metadataSave.w or 8, h = metadataSave.h or 8 }
             if metadataSave.isMap then
-                -- TODO: fix, won't work with more than one map
-                -- it works now because we only have fernhaven
-                self.defaultMap = metadataSave
+                self:registerMapMetadata(metadataSave)
             end
         end
     end
@@ -194,23 +219,78 @@ function SaveManager:registerListItem(item, i)
     self.userInterface[i] = item
 end
 
+function SaveManager:registerPaginationControls(prevButton, nextButton, pageText)
+    self.paginationControls = {
+        prevButton = prevButton,
+        nextButton = nextButton,
+        pageText = pageText,
+    }
+end
+
+function SaveManager:getSaveEntries()
+    local entries = {}
+    for _, savegame in ipairs(self.savefiles) do
+        if not savegame.isMap then
+            entries[#entries + 1] = savegame
+        end
+    end
+    return entries
+end
+
+function SaveManager:getPageCount()
+    local total = #self:getSaveEntries()
+    return math.max(1, math.ceil(total / SaveManager.static.ITEMS_PER_PAGE))
+end
+
+function SaveManager:setPage(page)
+    local pageCount = self:getPageCount()
+    self.currentPage = math.max(1, math.min(pageCount, page or 1))
+    self:updateInterface(self.fromPauseMenu)
+    return self.currentPage
+end
+
+function SaveManager:nextPage()
+    return self:setPage((self.currentPage or 1) + 1)
+end
+
+function SaveManager:prevPage()
+    return self:setPage((self.currentPage or 1) - 1)
+end
+
 function SaveManager:updateInterface(fromPauseMenu)
-    self.fromPauseMenu = fromPauseMenu
-    for i = 1, 8 do
+    if fromPauseMenu ~= nil then
+        self.fromPauseMenu = fromPauseMenu
+    end
+    local perPage = SaveManager.static.ITEMS_PER_PAGE
+    for i = 1, perPage do
         if self.userInterface[i] then
             self.userInterface[i]:hide()
         end
     end
-    for index, savegame in ipairs(self.savefiles) do
-        if index > 8 then
-            -- TODO: add pagination
-            return
+    local entries = self:getSaveEntries()
+    local pageCount = math.max(1, math.ceil(#entries / perPage))
+    self.currentPage = math.max(1, math.min(pageCount, self.currentPage or 1))
+    local startIndex = (self.currentPage - 1) * perPage + 1
+    for slot = 1, perPage do
+        local savegame = entries[startIndex + slot - 1]
+        local item = self.userInterface[slot]
+        if savegame and item then
+            item:setValues(savegame.name, savegame.mapName, savegame.dateModified, savegame.version)
+            item:show()
         end
-        if savegame.isMap then
-            return
+    end
+    if self.paginationControls then
+        local showControls = pageCount > 1
+        if self.paginationControls.prevButton then
+            self.paginationControls.prevButton:SetVisible(showControls and self.currentPage > 1)
         end
-        self.userInterface[index]:setValues(savegame.name, savegame.mapName, savegame.dateModified, savegame.version)
-        self.userInterface[index]:show()
+        if self.paginationControls.nextButton then
+            self.paginationControls.nextButton:SetVisible(showControls and self.currentPage < pageCount)
+        end
+        if self.paginationControls.pageText then
+            self.paginationControls.pageText:SetVisible(showControls)
+            self.paginationControls.pageText:SetText(string.format("%d / %d", self.currentPage, pageCount))
+        end
     end
 end
 

@@ -60,6 +60,16 @@ apothecaryButton:setOnClick(function(self)
     ActionBar:selectButton(apothecaryButton)
 end)
 
+-- Fear Buildings submenu
+local fearBuildingsButton = ActionBarButton:new(love.graphics.newImage('assets/ui/decor/fear_buildings_ab.png'),
+    states.STATE_INGAME_CONSTRUCTION, 7, true)
+fearBuildingsButton:setTooltip("Fear Buildings", "Dungeons, racks, stakes, stocks, and grim monuments (-Fear Factor).")
+
+-- Good Monuments submenu
+local goodBuildingsButton = ActionBarButton:new(love.graphics.newImage('assets/ui/decor/good_buildings_ab.png'),
+    states.STATE_INGAME_CONSTRUCTION, 8, true)
+goodBuildingsButton:setTooltip("Monuments & Civic", "Statues, shrines, and village wells (+Good Factor).")
+
 local buildings = {
     { button = chapelButton,     id = "Chapel",     name = SID.buildings.chapel.name,     description = SID.buildings.chapel.description,     tier = 2 },
     { button = churchButton,     id = "Church",     name = SID.buildings.church.name,     description = SID.buildings.church.description,     tier = 3 },
@@ -75,6 +85,8 @@ local function displayTooltips()
     local buttonList = {
         houses = hovelButton,
         positiveBuildings = positiveBuildingButton,
+        fearBuildings = fearBuildingsButton,
+        goodBuildings = goodBuildingsButton,
         chapel = chapelButton,
         church = churchButton,
         cathedral = cathedralButton,
@@ -101,20 +113,34 @@ positiveBuildingButton:setOnClick(function(self)
     ActionBar:showGroup("positiveBuildings")
 end)
 
+fearBuildingsButton:setOnClick(function(self)
+    ActionBar:showGroup("fearBuildings")
+end)
+
+goodBuildingsButton:setOnClick(function(self)
+    ActionBar:showGroup("goodBuildings")
+end)
+
 local elements = {
     buttons = {
         hovelButton = hovelButton,
-        positiveBuildingButton = positiveBuildingButton
+        positiveBuildingButton = positiveBuildingButton,
+        fearBuildingsButton = fearBuildingsButton,
+        goodBuildingsButton = goodBuildingsButton,
     },
 }
 
 local createBackButton = require("states.ui.construction.back_button_factory")
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
 ActionBar:registerGroup("house",
-    { hovelButton, positiveBuildingButton, chapelButton, churchButton, cathedralButton, apothecaryButton, createBackButton(),
-        createDestroyButton() })
+    { hovelButton, positiveBuildingButton, chapelButton, churchButton, cathedralButton, apothecaryButton,
+        fearBuildingsButton, goodBuildingsButton, createBackButton(), createDestroyButton() })
 
 package.loaded["states.ui.construction.level_3_positive_buildings"] = love.filesystem.load(
     "states/ui/construction/level_3_positive_buildings.lua")(elements, setBuildingsTooltips)
+package.loaded["states.ui.construction.level_3_fear_buildings"] = love.filesystem.load(
+    "states/ui/construction/level_3_fear_buildings.lua")(elements, setBuildingsTooltips)
+package.loaded["states.ui.construction.level_3_good_buildings"] = love.filesystem.load(
+    "states/ui/construction/level_3_good_buildings.lua")(elements, setBuildingsTooltips)
 package.loaded["states.ui.construction.level_3_house"] = love.filesystem.load(
     "states/ui/construction/level_3_house.lua")(elements, setBuildingsTooltips)

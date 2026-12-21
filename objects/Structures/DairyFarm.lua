@@ -667,6 +667,41 @@ function DairyFarm:work(worker)
     end
 end
 
+function DairyFarm:hasAvailableCow()
+    return (self.cowCounter or 0) > 0
+end
+
+function DairyFarm:takeCow()
+    if (self.cowCounter or 0) < 1 then
+        return false
+    end
+    local slotName
+    if self.cowCounter >= 3 then
+        slotName = "cowThree"
+    elseif self.cowCounter == 2 then
+        slotName = "cowTwo"
+    else
+        slotName = "cowOne"
+    end
+    local cow = self.cowBreed and self.cowBreed[slotName]
+    if cow then
+        self.cowBreed[slotName] = nil
+        if not cow.toBeDeleted then
+            cow:die()
+        end
+    end
+    self.cowCounter = self.cowCounter - 1
+    if self.cowCounter < 3 and (self.cowMilking.animated or self.cowMilkingFarmer.animated) then
+        self.cowMilking:deactivate()
+        self.cowMilkingFarmer:deactivate()
+        if self.worker and self.worker.state == "Working" then
+            self.worker.state = "Waiting"
+            self.cowBreed:activate()
+        end
+    end
+    return true
+end
+
 function DairyFarm:sendToGranary()
     self:respawnWorker(self.worker, "Go to granary")
     self.working = false

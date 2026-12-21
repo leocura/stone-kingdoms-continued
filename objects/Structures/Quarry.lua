@@ -748,27 +748,65 @@ function Quarry:destroy()
     end
 end
 
+function Quarry:findWalkableExitTile()
+    local map = _G.state and _G.state.map
+    if self.spawnpointGX and self.spawnpointGY and map and map:isWalkable(self.spawnpointGX, self.spawnpointGY) then
+        return self.spawnpointGX, self.spawnpointGY
+    end
+    local w = (self.class and self.class.WIDTH) or 6
+    local l = (self.class and self.class.LENGTH) or 6
+    for xx = -1, w do
+        local topY, botY = self.gy - 1, self.gy + l
+        if _G.state and _G.state.map and _G.state.map:isWalkable(self.gx + xx, botY) then
+            return self.gx + xx, botY
+        end
+        if _G.state and _G.state.map and _G.state.map:isWalkable(self.gx + xx, topY) then
+            return self.gx + xx, topY
+        end
+    end
+    for yy = 0, l - 1 do
+        local leftX, rightX = self.gx - 1, self.gx + w
+        if _G.state and _G.state.map and _G.state.map:isWalkable(leftX, self.gy + yy) then
+            return leftX, self.gy + yy
+        end
+        if _G.state and _G.state.map and _G.state.map:isWalkable(rightX, self.gy + yy) then
+            return rightX, self.gy + yy
+        end
+    end
+    return _G.spawnPointX or self.gx, _G.spawnPointY or self.gy
+end
+
 function Quarry:leave(sleepInsteadOfLeaving)
-    -- TODO: sleeping will get rid of three peasants
-    -- the peasants can't walk back because they spawn in an unwalkable place
-    -- kind of unfortunate
+    local worker
+    local slotDeactivator
     if self.liftWorker then
-        self.lifter:deactivate()
-        _G.JobController:add("Stonemason", self)
-        self.liftWorker:leaveVillage(true)
+        worker = self.liftWorker
+        slotDeactivator = self.lifter
         self.liftWorker = nil
     elseif self.pullWorker then
-        self.puller:deactivate()
-        _G.JobController:add("Stonemason", self)
-        self.pullWorker:leaveVillage(true)
+        worker = self.pullWorker
+        slotDeactivator = self.puller
         self.pullWorker = nil
     elseif self.shapeWorker then
-        self.shaper:deactivate()
-        _G.JobController:add("Stonemason", self)
-        self.shapeWorker:leaveVillage(true)
+        worker = self.shapeWorker
+        slotDeactivator = self.shaper
         self.shapeWorker = nil
     else
         return
+    end
+    if slotDeactivator then
+        slotDeactivator:deactivate()
+    end
+    _G.JobController:add("Stonemason", self)
+    if sleepInsteadOfLeaving then
+        local exitGX, exitGY = self:findWalkableExitTile()
+        worker.gx = exitGX
+        worker.gy = exitGY
+        worker.fx = exitGX * 1000 + 500
+        worker.fy = exitGY * 1000 + 500
+        worker:quitJob()
+    else
+        worker:leaveVillage(true)
     end
     self.lifter:stop()
     self.puller:stop()

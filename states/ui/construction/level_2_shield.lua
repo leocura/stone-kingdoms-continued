@@ -59,12 +59,22 @@ armorerButton:setOnClick(function(self)
     ActionBar:selectButton(armorerButton)
 end)
 
+local tannerButton = ActionBarButton:new(love.graphics.newImage("assets/ui/tanner_ab.png"),
+    states.STATE_INGAME_CONSTRUCTION, 6, true)
+tannerButton:setOnClick(function(self)
+    _G.BuildController:set("TannerWorkshop", function()
+        tannerButton:unselect()
+    end)
+    ActionBar:selectButton(tannerButton)
+end)
+
 local buildings = {
     { button = armouryButton,    id = "Armoury",            name = SID.buildings.armoury.name,    description = SID.buildings.armoury.description,    tier = 2 },
     { button = fletcherButton,   id = "FletcherWorkshop",   name = SID.buildings.fletcher.name,   description = SID.buildings.fletcher.description,   tier = 2 },
     { button = poleturnerButton, id = "PoleturnerWorkshop", name = SID.buildings.poleturner.name, description = SID.buildings.poleturner.description, tier = 2 },
     { button = blacksmithButton, id = "BlacksmithWorkshop", name = SID.buildings.blacksmith.name, description = SID.buildings.blacksmith.description, tier = 3 },
-    { button = armorerButton,    id = "Armorer",            name = SID.buildings.armorer.name,    description = SID.buildings.armorer.description,    tier = 3 }
+    { button = armorerButton,    id = "Armorer",            name = SID.buildings.armorer.name,    description = SID.buildings.armorer.description,    tier = 3 },
+    { button = tannerButton,     id = "TannerWorkshop",     name = SID.buildings.tanner.name,     description = SID.buildings.tanner.description,     tier = 2 }
 }
 
 local function displayTooltips()
@@ -78,6 +88,7 @@ local function displayTooltips()
         poleturnerWorkshop = poleturnerButton,
         blacksmithWorkshop = blacksmithButton,
         armorerWorkshop = armorerButton,
+        tannerWorkshop = tannerButton,
     }
 
     disableUnavailableButtons(buttonList)
@@ -97,4 +108,4 @@ end)
 local createBackButton = require("states.ui.construction.back_button_factory")
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
 ActionBar:registerGroup("shield",
-    { armouryButton, fletcherButton, poleturnerButton, blacksmithButton, armorerButton, createBackButton(), createDestroyButton() })
+    { armouryButton, fletcherButton, poleturnerButton, blacksmithButton, armorerButton, tannerButton, createBackButton(), createDestroyButton() })

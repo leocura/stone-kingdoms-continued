@@ -23,6 +23,7 @@ function JobController:initializeWorkplaces()
         ["Fletcher"] = {},
         ["Poleturner"] = {},
         ["Armourer"] = {},
+        ["Tanner"] = {},
         ["Blacksmith"] = {},
         ["Brewer"] = {},
         ["OxHandler"] = {},

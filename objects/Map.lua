@@ -11,9 +11,37 @@ function Map:initialize()
     self.terrain = newAutotable(2)
     self.water = newAutotable(2)
     self.animatedTerrain = newAutotable(2)
-    self.collisionMap = _G.ffi.new("unsigned char[" .. self:getMapWidthInTiles() .. "][" .. self:getMapHeightInTiles() .. "]", {})
-    -- TODO: Make it dynamic
-    self.walkingHeightmap = _G.ffi.new("unsigned short[" .. self:getMapWidthInTiles() .. "][" .. self:getMapHeightInTiles() .. "]", {})
+    self.mapWidthInTiles = self:getMapWidthInTiles()
+    self.mapHeightInTiles = self:getMapHeightInTiles()
+    self.collisionMap = _G.ffi.new(
+        "unsigned char[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
+    )
+    self.walkingHeightmap = _G.ffi.new(
+        "unsigned short[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
+    )
+end
+
+function Map:resize(widthInTiles, heightInTiles)
+    local newW = widthInTiles or self:getMapWidthInTiles()
+    local newH = heightInTiles or self:getMapHeightInTiles()
+    if newW == self.mapWidthInTiles and newH == self.mapHeightInTiles then
+        return false
+    end
+    local newCollision = _G.ffi.new("unsigned char[" .. newW .. "][" .. newH .. "]", {})
+    local newWalkingHeight = _G.ffi.new("unsigned short[" .. newW .. "][" .. newH .. "]", {})
+    local copyW = math.min(self.mapWidthInTiles or 0, newW)
+    local copyH = math.min(self.mapHeightInTiles or 0, newH)
+    for x = 0, copyW - 1 do
+        for y = 0, copyH - 1 do
+            newCollision[x][y] = self.collisionMap[x][y]
+            newWalkingHeight[x][y] = self.walkingHeightmap[x][y]
+        end
+    end
+    self.mapWidthInTiles = newW
+    self.mapHeightInTiles = newH
+    self.collisionMap = newCollision
+    self.walkingHeightmap = newWalkingHeight
+    return true
 end
 
 function Map:getMapWidthInTiles()
@@ -21,7 +49,9 @@ function Map:getMapWidthInTiles()
 end
 
 function Map:getMapHeightInTiles()
-    return _G.chunksWide * _G.chunkWidth
+    local chunksH = _G.chunksHigh or _G.chunksWide
+    local chunkH = _G.chunkHeight or _G.chunkWidth
+    return chunksH * chunkH
 end
 
 ---@param gx number
@@ -101,20 +131,70 @@ function Map:setWater(gx, gy)
     end
 end
 
+function Map:getTerrainHeightAt(gx, gy)
+    local chunkW = _G.chunkWidth or 64
+    local chunkH = _G.chunkHeight or chunkW
+    local cx = math.floor(gx / chunkW)
+    local cy = math.floor(gy / chunkH)
+    local i = gx % chunkW
+    local o = gy % chunkH
+    local col = rawget(self.heightmap, cx)
+    local chunk = col and rawget(col, cy)
+    local row = chunk and rawget(chunk, i)
+    return (row and rawget(row, o)) or 0
+end
+
+local CLIFF_HEIGHT_CUTOFF = 8
+
+function Map:isCliffAt(gx, gy)
+    if gx < 0 or gx >= self:getMapWidthInTiles() or gy < 0 or gy >= self:getMapHeightInTiles() then
+        return true
+    end
+    local myHeight = self:getTerrainHeightAt(gx, gy)
+    local neighbors = {
+        { gx + 1, gy },
+        { gx, gy + 1 },
+        { gx - 1, gy },
+        { gx, gy - 1 },
+        { gx - 1, gy - 1 },
+    }
+    for _, n in ipairs(neighbors) do
+        local nx, ny = n[1], n[2]
+        if nx >= 0 and nx < self:getMapWidthInTiles() and ny >= 0 and ny < self:getMapHeightInTiles() then
+            if (myHeight - self:getTerrainHeightAt(nx, ny)) > CLIFF_HEIGHT_CUTOFF then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 function Map:setWalkableWater(gx, gy)
-    -- TODO: check if it's water first
+    if not self:isWaterAt(gx, gy) then
+        return false
+    end
     _G.state.map:setWalkable(gx, gy, 0)
-    _G.state.Terrain:terrainSetTileAt(gx, gy, _G.terrainBiome.seaWalkable, _G.terrainBiome.sea)
+    if _G.state.Terrain and _G.terrainBiome then
+        _G.state.Terrain:terrainSetTileAt(gx, gy, _G.terrainBiome.seaWalkable, _G.terrainBiome.sea)
+    end
+    return true
 end
 
 function Map:removeWater(gx, gy)
     for i = -1, 1 do
         for o = -1, 1 do
-            _G.state.Terrain:terrainSetTileAt(gx + i, gy + o, _G.terrainBiome.abundantGrass, _G.terrainBiome.seaBeach)
-            _G.state.Terrain:terrainSetTileAt(gx + i, gy + o, _G.terrainBiome.abundantGrass, _G.terrainBiome.sea)
-            self.water[gx][gy] = false
-            -- TODO: Set tile as walkable only if it's not on a cliff
-            _G.state.map:setWalkable(gx + i, gy + o, 0)
+            local tx, ty = gx + i, gy + o
+            if _G.state.Terrain and _G.terrainBiome then
+                _G.state.Terrain:terrainSetTileAt(tx, ty, _G.terrainBiome.abundantGrass, _G.terrainBiome.seaBeach)
+                _G.state.Terrain:terrainSetTileAt(tx, ty, _G.terrainBiome.abundantGrass, _G.terrainBiome.sea)
+            end
+            local waterRow = rawget(self.water, tx)
+            if waterRow and rawget(waterRow, ty) then
+                waterRow[ty] = false
+            end
+            if not self:isCliffAt(tx, ty) then
+                _G.state.map:setWalkable(tx, ty, 0)
+            end
         end
     end
 end

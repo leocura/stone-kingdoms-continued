@@ -273,14 +273,24 @@ function Stockpile:initialize(gx, gy, type)
     self.stockpile[2].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 4, self, 32 - 4, -16)
     self.stockpile[3].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 1, self, 32 - 4, -16)
     self.stockpile[4].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4, self, 32 - 4, -16)
-    table.insert(
-        _G.stockpile.nodeList, {
-            gx = self.gx + 2,
-            gy = self.gy + 2
-        })
+    self:registerNode()
 
     _G.stockpile.list[(#_G.stockpile.list or 0) + 1] = self
     Structure.render(self)
+end
+
+function Stockpile:registerNode()
+    local nodeGX, nodeGY = self.gx + 2, self.gy + 2
+    for _, node in ipairs(_G.stockpile.nodeList) do
+        if node.gx == nodeGX and node.gy == nodeGY then
+            return false
+        end
+    end
+    table.insert(_G.stockpile.nodeList, {
+        gx = nodeGX,
+        gy = nodeGY
+    })
+    return true
 end
 
 function Stockpile:onClick()
@@ -380,12 +390,7 @@ end
 function Stockpile:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
-    -- TODO: Check if node list is free before assigning it
-    table.insert(
-        _G.stockpile.nodeList, {
-            gx = self.gx + 2,
-            gy = self.gy + 2
-        })
+    self:registerNode()
     self.stockpile = {}
     self.stockpile[1] = {
         id = nil,

@@ -417,8 +417,37 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
 
                 self:spawnDestructionVfx(structure)
 
-                if _G.playSfx and _G.fx and _G.fx["buildingwreck_01"] then
-                    _G.playSfx(structure, _G.fx["buildingwreck_01"])
+                if noRefund and _G.bus and _G.bus.emit then
+                    local DiplomacyController = require("objects.Controllers.DiplomacyController")
+                    local Events = require("objects.Enums.Events")
+                    local className = structure.class and structure.class.name
+                    if className and DiplomacyController.class.static.BREACH_CLASS_NAMES[className] then
+                        _G.bus.emit(Events.OnWallBreached, structure)
+                    end
+                end
+
+                if _G.playSfx and _G.fx then
+                    local className = structure.class and structure.class.name or ""
+                    local sfxPool = nil
+                    if className:find("Tower") then
+                        sfxPool = { _G.fx["towersmash_01"], _G.fx["towersmash_02"], _G.fx["towersmash_03"] }
+                    elseif className:find("Wall") then
+                        sfxPool = {
+                            _G.fx["walldrop_01"], _G.fx["walldrop_02"],
+                            _G.fx["walldrop_03"], _G.fx["walldrop_04"],
+                        }
+                    elseif _G.fx["buildingwreck_01"] then
+                        sfxPool = { _G.fx["buildingwreck_01"] }
+                    end
+                    if sfxPool then
+                        local valid = {}
+                        for _, s in ipairs(sfxPool) do
+                            if s then valid[#valid + 1] = s end
+                        end
+                        if #valid > 0 then
+                            _G.playSfx(structure, valid[math.random(1, #valid)])
+                        end
+                    end
                 end
             end
         end

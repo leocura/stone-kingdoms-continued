@@ -57,6 +57,14 @@ local function delayedInit()
     _G.BuildingManager = require("objects.Controllers.BuildingManager")
     _G.Commander = require("objects.Controllers.Commander")
     _G.ArrowController = require("objects.Controllers.ArrowController")
+    _G.DefenseController = require("objects.Controllers.DefenseController")
+    _G.DefenseController:registerFireHook()
+    _G.BannerController = require("objects.Controllers.BannerController")
+    _G.DiplomacyController = require("objects.Controllers.DiplomacyController")
+    _G.DiplomacyController:subscribe()
+    _G.AmbienceController = require("objects.Controllers.AmbienceController")
+    _G.AmbienceController:subscribe()
+    _G.AmbienceController:spawnAmbientBirds(0, 0)
     _G.DebugView = require("objects.Controllers.DebugView")
     updateProgress(35)
     ----Pathfinding setup
@@ -164,6 +172,18 @@ function game:update(dt)
                 _G.ScribeController:update()
                 _G.DestructionController:update()
                 _G.DestructionController:updateVfx(dt)
+                if _G.DefenseController and _G.DefenseController.update then
+                    _G.DefenseController:update(dt)
+                end
+                if _G.BannerController and _G.BannerController.update then
+                    _G.BannerController:update(dt)
+                end
+                if _G.DiplomacyController and _G.DiplomacyController.update then
+                    _G.DiplomacyController:update(dt)
+                end
+                if _G.AmbienceController and _G.AmbienceController.update then
+                    _G.AmbienceController:update(dt)
+                end
                 _G.SleepController:update()
                 _G.WaveController:update(dt)
                 _G.MissionStart = true
@@ -229,11 +249,20 @@ function game:draw()
             end
             love.graphics.push()
             love.graphics.translate((love.graphics.getWidth() / 2), (love.graphics.getHeight() / 2))
+            if _G.DefenseController and _G.DefenseController.draw then
+                _G.DefenseController:draw()
+            end
             objects.draw()
             local StoneGateBig = require("objects.Structures.StoneGateBig")
             StoneGateBig.drawClosedOverlays()
+            if _G.BannerController and _G.BannerController.draw then
+                _G.BannerController:draw()
+            end
             if _G.DestructionController and _G.DestructionController.drawVfx then
                 _G.DestructionController:drawVfx()
+            end
+            if _G.AmbienceController and _G.AmbienceController.drawWorld then
+                _G.AmbienceController:drawWorld()
             end
             if not _G.paused then
                 HighlightView:draw()
@@ -256,6 +285,12 @@ function game:draw()
             prof.pop("ui_draw")
             if not _G.paused then
                 _G.ScribeController:draw()
+            end
+            if _G.DiplomacyController and _G.DiplomacyController.draw then
+                _G.DiplomacyController:draw()
+            end
+            if _G.AmbienceController and _G.AmbienceController.drawOverlay then
+                _G.AmbienceController:drawOverlay()
             end
             if _G.state.scaleX >= 2.1 or _G.paused then
                 love.postshader.draw()
@@ -451,5 +486,20 @@ console.addCommand("startRaidMission", function()
         _G.MissionController:setMissionState("mission_raid_test")
     end
 end, "Start the raid test mission.")
+
+console.addCommand("setWeather", function(mode)
+    if _G.AmbienceController then
+        local ok = _G.AmbienceController:setWeather(mode or "clear")
+        if not ok then
+            print("Valid weather modes: clear, rain, snow, fog, autumn")
+        end
+    end
+end, "Set weather overlay (clear, rain, snow, fog, autumn).")
+
+console.addCommand("toggleWeather", function()
+    if _G.AmbienceController then
+        _G.AmbienceController:setWeatherEnabled(not _G.AmbienceController:isWeatherEnabled())
+    end
+end, "Toggle weather ambience overlay on or off.")
 
 return game
