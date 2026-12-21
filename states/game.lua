@@ -44,6 +44,7 @@ local function delayedInit()
     RationController = require("objects.Controllers.RationController")
     _G.AleController = require("objects.Controllers.AleController")
     _G.LedgerController = require("objects.Controllers.LedgerController")
+    _G.LedgerOverlay = require("states.ui.ledger.ledger_overlay")
     _G.ReligionController = require("objects.Controllers.ReligionController")
     _G.HerdController = require("objects.Controllers.HerdController")
     _G.TaxController = require("objects.Controllers.TaxController")
@@ -303,6 +304,9 @@ function game:draw()
             if _G.AmbienceController and _G.AmbienceController.drawOverlay then
                 _G.AmbienceController:drawOverlay()
             end
+            if _G.LedgerOverlay and _G.LedgerOverlay.draw then
+                _G.LedgerOverlay.draw()
+            end
             if _G.state.scaleX >= 2.1 or _G.paused then
                 love.postshader.draw()
             end
@@ -365,6 +369,10 @@ function game:keypressed(key, scancode, isRepeat)
     end
     if console.isEnabled() then
         console.keypressed(key, scancode, isRepeat)
+        return
+    end
+    if key == "l" and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
+        _G.LedgerOverlay.toggle()
         return
     end
     ActionBar:keypressed(key, scancode)

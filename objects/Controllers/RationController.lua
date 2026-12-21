@@ -44,6 +44,9 @@ function RationController:initialize()
     self.previousConsumedFoods = 1
     self.consumedFoodsMood = 0
     self.recentConsumedFoods = {}
+    self.recentVariantMorale = 0
+    self.recentVariantProductivity = 0
+    self.recentVariantEntries = {}
 end
 
 function RationController:serialize()
@@ -59,10 +62,24 @@ function RationController:serialize()
         recent[i] = foodType
     end
     data.recentConsumedFoods = recent
+    data.recentVariantMorale = self.recentVariantMorale or 0
+    data.recentVariantProductivity = self.recentVariantProductivity or 0
+    local variantEntries = {}
+    for i, entry in ipairs(self.recentVariantEntries or {}) do
+        variantEntries[i] = {
+            morale = entry.morale or 0,
+            productivity = entry.productivity or 0,
+        }
+    end
+    data.recentVariantEntries = variantEntries
     return data
 end
 
 function RationController:deserialize(data)
+    if type(data) ~= "table" then
+        self:initialize()
+        return
+    end
     for k, v in pairs(data) do
         self[k] = v
     end
@@ -71,6 +88,68 @@ function RationController:deserialize(data)
     if type(self.recentConsumedFoods) ~= "table" then
         self.recentConsumedFoods = {}
     end
+    self.recentVariantMorale = data.recentVariantMorale or 0
+    self.recentVariantProductivity = data.recentVariantProductivity or 0
+    if type(data.recentVariantEntries) == "table" then
+        self.recentVariantEntries = data.recentVariantEntries
+    else
+        self.recentVariantEntries = {}
+    end
+end
+
+function RationController:recordConsumedFoodVariant(foodType, amount)
+    local qty = amount or 1
+    if foodType ~= FOOD.bread or not _G.LedgerController then
+        return nil
+    end
+    if _G.LedgerController:getCategoryTotal("bread") < qty then
+        return nil
+    end
+    local ok, consumed, mods = _G.LedgerController:consumeCategory("bread", qty, "highest_spoilage")
+    if not ok or not mods then
+        return nil
+    end
+    if type(self.recentVariantEntries) ~= "table" then
+        self.recentVariantEntries = {}
+    end
+    table.insert(self.recentVariantEntries, {
+        morale = mods.weightedMorale or 0,
+        productivity = mods.weightedProductivity or 0,
+    })
+    local windowSize = self.class.RECENT_FOOD_WINDOW or gameFoodsCount
+    while #self.recentVariantEntries > windowSize do
+        table.remove(self.recentVariantEntries, 1)
+    end
+    local moraleSum = 0
+    local prodSum = 0
+    for _, entry in ipairs(self.recentVariantEntries) do
+        moraleSum = moraleSum + (entry.morale or 0)
+        prodSum = prodSum + (entry.productivity or 0)
+    end
+    local n = #self.recentVariantEntries
+    self.recentVariantMorale = n > 0 and (moraleSum / n) or 0
+    self.recentVariantProductivity = n > 0 and (prodSum / n) or 0
+    return consumed, mods
+end
+
+function RationController:getVariantMoodBonus()
+    if (self.previousConsumedFoods == 0 and (_G.state and _G.state.population or 0) > 0)
+        or self.rationLevel == self.class.RATION_LEVELS.NoRations then
+        return 0
+    end
+    local raw = self.recentVariantMorale or 0
+    if raw >= 0 then
+        return math.floor(raw + 0.5)
+    end
+    return math.ceil(raw - 0.5)
+end
+
+function RationController:getVariantProductivityBonus()
+    if (self.previousConsumedFoods == 0 and (_G.state and _G.state.population or 0) > 0)
+        or self.rationLevel == self.class.RATION_LEVELS.NoRations then
+        return 0
+    end
+    return self.recentVariantProductivity or 0
 end
 
 function RationController:getConsumedFoodVarietyCount()
@@ -92,6 +171,9 @@ function RationController:setRationLevel(level)
         self.recentConsumedFoods = {}
         self.consumedFoodsMood = 0
         self.previousConsumedFoods = 0
+        self.recentVariantEntries = {}
+        self.recentVariantMorale = 0
+        self.recentVariantProductivity = 0
     end
     self:updateUI()
     if level == "NoRations" then
@@ -109,7 +191,7 @@ function RationController:getMoodLevel()
     if (self.previousConsumedFoods == 0 and _G.state.population > 0) or self.rationLevel == self.class.RATION_LEVELS.NoRations then
         return self.class.MOOD_LEVELS.NoRations
     end
-    return self.moodFoodFactor + self.consumedFoodsMood
+    return self.moodFoodFactor + self.consumedFoodsMood + self:getVariantMoodBonus()
 end
 
 -- Returns how much food will be taken at next ration handout
@@ -198,6 +280,7 @@ function RationController:update()
             while #self.recentConsumedFoods > windowSize do
                 table.remove(self.recentConsumedFoods, 1)
             end
+            self:recordConsumedFoodVariant(eatenFoodType, 1)
             local uniqueCount = self:getConsumedFoodVarietyCount()
             local diversityIndex = math.min(uniqueCount + 1, #self.class.FOOD_DIVERSITY)
             self.consumedFoodsMood = self.class.FOOD_DIVERSITY[diversityIndex] or 0
@@ -206,6 +289,9 @@ function RationController:update()
             self.recentConsumedFoods = {}
             self.consumedFoodsMood = 0
             self.previousConsumedFoods = 0
+            self.recentVariantEntries = {}
+            self.recentVariantMorale = 0
+            self.recentVariantProductivity = 0
         end
 
         self.timer = 0

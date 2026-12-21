@@ -106,7 +106,45 @@ def resize_sprite(img: Image.Image, rule: tuple[str, int]) -> Image.Image:
     return img.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
 
+VARIANT_OVERLAY_SPECS = [
+    ("rye", "assets/ui/market/wheatIcon.png", (0.76, 0.65, 0.45)),
+    ("barley", "assets/ui/market/wheatIcon.png", (0.88, 0.78, 0.48)),
+    ("fine_wheat", "assets/ui/market/wheatIcon.png", (0.98, 0.88, 0.56)),
+    ("rye_flour", "assets/ui/market/flourIcon.png", (0.78, 0.70, 0.56)),
+    ("fine_flour", "assets/ui/market/flourIcon.png", (0.98, 0.96, 0.88)),
+    ("rye_bread", "assets/ui/market/breadIcon.png", (0.72, 0.55, 0.36)),
+    ("white_bread", "assets/ui/market/breadIcon.png", (0.98, 0.89, 0.68)),
+    ("small_ale", "assets/ui/market/aleIcon.png", (0.85, 0.72, 0.38)),
+    ("strong_ale", "assets/ui/market/aleIcon.png", (0.74, 0.46, 0.18)),
+]
+
+
+def generate_variant_overlays() -> int:
+    out_dir = REPO_ROOT / "assets" / "ui" / "ledger"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    generated = 0
+    for variant_id, base_rel, (tr, tg, tb) in VARIANT_OVERLAY_SPECS:
+        src_path = REPO_ROOT / base_rel
+        if not src_path.exists():
+            print(f"Warning: base icon missing at {src_path}", file=sys.stderr)
+            continue
+        img = Image.open(src_path).convert("RGBA")
+        arr = np.array(img, dtype=np.float32)
+        arr[:, :, 0] = np.clip(arr[:, :, 0] * tr, 0, 255)
+        arr[:, :, 1] = np.clip(arr[:, :, 1] * tg, 0, 255)
+        arr[:, :, 2] = np.clip(arr[:, :, 2] * tb, 0, 255)
+        tinted = Image.fromarray(arr.astype(np.uint8), mode="RGBA")
+        out_path = out_dir / f"{variant_id}_icon.png"
+        tinted.save(out_path, format="PNG", optimize=True)
+        generated += 1
+        print(f"  [variant] {out_path.relative_to(REPO_ROOT)} ({tinted.width}x{tinted.height})")
+    print(f"Done: generated {generated} variant overlay icons.")
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--variant-overlays":
+        return generate_variant_overlays()
     sheet_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SHEET
     if not sheet_path.exists():
         print(f"Error: sprite sheet not found at {sheet_path}", file=sys.stderr)

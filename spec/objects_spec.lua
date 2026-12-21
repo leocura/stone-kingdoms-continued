@@ -29,6 +29,7 @@ require("spec.factions_and_diplomacy_spec")
 require("spec.audio_spec")
 require("spec.phase7_debt_spec")
 require("spec.variant_ledger_spec")
+require("spec.vertical_slice_economy_spec")
 require("spec.phase8_content_spec")
 -- =======================================================================--
 describe("addObjectAt", function()

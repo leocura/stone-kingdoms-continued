@@ -475,6 +475,9 @@ function State:serialize()
     if _G.LedgerController and _G.LedgerController.serialize then
         data.ledgerController = _G.LedgerController:serialize()
     end
+    if _G.AleController and _G.AleController.serialize then
+        data.aleController = _G.AleController:serialize()
+    end
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -584,6 +587,9 @@ function State:deserialize(load)
     end
     if not self.newGame and _G.LedgerController and _G.LedgerController.deserialize then
         _G.LedgerController:deserialize(load.ledgerController)
+    end
+    if not self.newGame and _G.AleController and _G.AleController.deserialize then
+        _G.AleController:deserialize(load.aleController)
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

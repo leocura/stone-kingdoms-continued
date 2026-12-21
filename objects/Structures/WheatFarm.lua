@@ -1,5 +1,6 @@
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
+local VariantRegistry = require("objects.Economy.VariantRegistry")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
@@ -221,6 +222,7 @@ function WheatFarm:initialize(gx, gy, type)
     self.offsetY = -40 - 6 - 8
 
     self.state = 0
+    self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
 
     for xx = -1, 12 do
         for yy = -1, 12 do
@@ -356,11 +358,28 @@ function WheatFarm:load(data)
             end
         end
     end
+    if data.cropVariant and VariantRegistry.getCategory(data.cropVariant) == "grain" then
+        self.cropVariant = data.cropVariant
+    else
+        self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
+    end
     if data.wheatWorker then
         self.wheatWorker = _G.state:dereferenceObject(data.wheatWorker)
         self.wheatWorker.workplace = self
     end
     Structure.render(self)
+end
+
+function WheatFarm:setCropVariant(variantId)
+    if VariantRegistry.getCategory(variantId) ~= "grain" then
+        return false
+    end
+    self.cropVariant = variantId
+    return true
+end
+
+function WheatFarm:getCropVariant()
+    return self.cropVariant or VariantRegistry.getDefaultVariant("grain") or "rye"
 end
 
 function WheatFarm:serialize()
@@ -381,6 +400,7 @@ function WheatFarm:serialize()
     data.tilesFullyGrown = self.tilesFullyGrown
     data.freeSpots = self.freeSpots
     data.state = self.state
+    data.cropVariant = self.cropVariant
     if self.wheatWorker then
         data.wheatWorker = _G.state:serializeObject(self.wheatWorker)
     end

@@ -1,5 +1,6 @@
 local _, _ = ...
 local Worker = require("objects.Units.Worker")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 
@@ -249,7 +250,9 @@ function Brewer:update()
             elseif self.state == "Going to stockpile for hops" or self.state == "Going to stockpile" then
                 if self:reachedPathEnd() then
                     if self.state == "Going to stockpile" then
-                        _G.stockpile:store('ale')
+                        if _G.stockpile:store('ale') and _G.LedgerController then
+                            ProductionChains.brewAle(1, false)
+                        end
                     end
                     local gotResource = _G.stockpile:take('hop')
                     if not gotResource then

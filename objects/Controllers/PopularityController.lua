@@ -81,12 +81,17 @@ end
 
 function PopularityController:getProductivityMultiplier()
     local fear = self:getFearFactor()
+    local base = 1.0
     if fear > 0 then
-        return 1.0 - (0.05 * fear)
+        base = 1.0 - (0.05 * fear)
     elseif fear < 0 then
-        return 1.0 - (0.10 * fear)
+        base = 1.0 - (0.10 * fear)
     end
-    return 1.0
+    local rationProd = RationController.getVariantProductivityBonus
+        and RationController:getVariantProductivityBonus() or 0
+    local aleProd = (_G.AleController and _G.AleController.getVariantProductivityBonus)
+        and _G.AleController:getVariantProductivityBonus() or 0
+    return clamp(base + rationProd + aleProd, 0.5, 1.75)
 end
 
 function PopularityController:getCombatStrengthMultiplier()

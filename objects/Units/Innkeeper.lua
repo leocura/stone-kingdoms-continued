@@ -1,4 +1,5 @@
 local Worker = require("objects.Units.Worker")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local anim = require("libraries.anim8")
 local Object = require("objects.Object")
 
@@ -187,6 +188,12 @@ function Innkeeper:update()
             self.count = self.count + 1
         elseif self.state == "Going to workplace with ale" then
             if self:reachedPathEnd() then
+                if _G.LedgerController then
+                    local ok, _, mods = ProductionChains.serveAle(1)
+                    if ok and mods and _G.AleController and _G.AleController.recordServedAleModifiers then
+                        _G.AleController:recordServedAleModifiers(mods)
+                    end
+                end
                 self.workplace.jugsOfAle = self.workplace.jugsOfAle + JUGS_PER_BARREL
                 if self.workplace.jugsOfAle < MINIMUM_JUGS_IN_INN then
                     self.state = "Go to stockpile"

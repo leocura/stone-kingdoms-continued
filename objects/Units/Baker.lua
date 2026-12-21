@@ -2,6 +2,7 @@ local Worker = require("objects.Units.Worker")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local FOOD = require("objects.Enums.Food")
+local ProductionChains = require("objects.Economy.ProductionChains")
 
 local ANIM_WALKING_EAST = "walking_east"
 local ANIM_WALKING_NORTH = "walking_north"
@@ -252,10 +253,15 @@ function Baker:update()
                 self.count = self.count + 1
             elseif self.state == "Going to granary" then
                 if self:reachedPathEnd() then
-                    _G.foodpile:store(FOOD.bread)
-                    _G.foodpile:store(FOOD.bread)
-                    _G.foodpile:store(FOOD.bread)
-                    _G.foodpile:store(FOOD.bread)
+                    local storedLoaves = 0
+                    for _ = 1, ProductionChains.BREAD_LOAVES_PER_FLOUR do
+                        if _G.foodpile:store(FOOD.bread) then
+                            storedLoaves = storedLoaves + 1
+                        end
+                    end
+                    if storedLoaves > 0 and _G.LedgerController then
+                        ProductionChains.bakeBread(nil, 1, true)
+                    end
                     self.state = "Go to stockpile for flour"
                     self:clearPath()
                     return

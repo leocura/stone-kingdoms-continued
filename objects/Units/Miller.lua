@@ -1,5 +1,6 @@
 local _, _ = ...
 local Worker = require("objects.Units.Worker")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 
@@ -280,7 +281,9 @@ function Miller:update()
             elseif self.state == "Going to stockpile for wheat" or self.state == "Going to stockpile" then
                 if self:reachedPathEnd() then
                     if self.state == "Going to stockpile" then
-                        _G.stockpile:store('flour')
+                        if _G.stockpile:store('flour') and _G.LedgerController then
+                            ProductionChains.millGrain(nil, 1)
+                        end
                     end
                     local gotResource = _G.stockpile:take('wheat')
                     if not gotResource then

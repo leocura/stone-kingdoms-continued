@@ -6,8 +6,23 @@ local function isFinitePositive(n)
     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
 end
 
+local FLOAT_EPSILON = 1e-9
+
+local VALID_CONSUME_STRATEGIES = {
+    highest_spoilage = true,
+    lowest_value = true,
+    highest_morale = true,
+}
+
 local function isFiniteNonNegative(n)
     return type(n) == "number" and n == n and n >= 0 and n ~= math.huge
+end
+
+local function cleanBalance(n)
+    if n <= FLOAT_EPSILON then
+        return nil
+    end
+    return n
 end
 
 local function normalizeEntries(entries)
@@ -17,9 +32,24 @@ local function normalizeEntries(entries)
     local aggregated = {}
     local order = {}
     local count = 0
+    local hasNumericKeys = false
+    local hasStringKeys = false
+
+    for k in pairs(entries) do
+        if type(k) == "number" then
+            hasNumericKeys = true
+        elseif type(k) == "string" then
+            hasStringKeys = true
+        else
+            return nil, "invalid_entry"
+        end
+    end
+    if hasNumericKeys and hasStringKeys then
+        return nil, "mixed_entries"
+    end
 
     -- Support either array of { variant = id, amount = n } or map { [id] = n }
-    if #entries > 0 then
+    if hasNumericKeys then
         for i = 1, #entries do
             local entry = entries[i]
             if type(entry) ~= "table" or type(entry.variant) ~= "string" then
@@ -35,7 +65,11 @@ local function normalizeEntries(entries)
                 order[#order + 1] = entry.variant
                 aggregated[entry.variant] = 0
             end
-            aggregated[entry.variant] = aggregated[entry.variant] + entry.amount
+            local nextSum = aggregated[entry.variant] + entry.amount
+            if not isFinitePositive(nextSum) then
+                return nil, "amount_overflow"
+            end
+            aggregated[entry.variant] = nextSum
             count = count + 1
         end
     else
@@ -152,13 +186,17 @@ function LedgerController:deposit(variantId, amount)
     if not isFinitePositive(amount) then
         return false, "invalid_amount"
     end
+    local nextBalance = (self.balances[variantId] or 0) + amount
+    if not isFinitePositive(nextBalance) then
+        return false, "amount_overflow"
+    end
     local category = VariantRegistry.getCategory(variantId)
     local cap = self.capacities[category]
-    if cap ~= nil and (self:getCategoryTotal(category) + amount) > cap then
+    if cap ~= nil and (self:getCategoryTotal(category) + amount) > (cap + FLOAT_EPSILON) then
         return false, "capacity_exceeded"
     end
 
-    self.balances[variantId] = (self.balances[variantId] or 0) + amount
+    self.balances[variantId] = nextBalance
     self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
     return true
 end
@@ -179,12 +217,7 @@ function LedgerController:withdraw(variantId, amount)
         return false, "insufficient_balance"
     end
 
-    local nextBalance = current - amount
-    if nextBalance <= 0 then
-        self.balances[variantId] = nil
-    else
-        self.balances[variantId] = nextBalance
-    end
+    self.balances[variantId] = cleanBalance(current - amount)
     self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
     return true
 end
@@ -343,6 +376,9 @@ function LedgerController:consumeCategory(category, amount, strategy)
     end
 
     local mode = strategy or "highest_spoilage"
+    if not VALID_CONSUME_STRATEGIES[mode] then
+        return false, "invalid_strategy"
+    end
     table.sort(candidates, function(a, b)
         if mode == "lowest_value" then
             if a.baseValue ~= b.baseValue then

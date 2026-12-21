@@ -7,6 +7,51 @@ local AleController = _G.class("AleController")
 function AleController:initialize()
     self.registeredInns = {}
     self.updateTimer = UPDATE_PERIOD
+    self.servedAleMorale = 0
+    self.servedAleProductivity = 0
+end
+
+function AleController:serialize()
+    return {
+        servedAleMorale = self.servedAleMorale or 0,
+        servedAleProductivity = self.servedAleProductivity or 0,
+    }
+end
+
+function AleController:deserialize(data)
+    if type(data) ~= "table" then
+        self.servedAleMorale = 0
+        self.servedAleProductivity = 0
+        return
+    end
+    self.servedAleMorale = data.servedAleMorale or 0
+    self.servedAleProductivity = data.servedAleProductivity or 0
+end
+
+function AleController:recordServedAleModifiers(mods)
+    if type(mods) ~= "table" then
+        return
+    end
+    self.servedAleMorale = mods.weightedMorale or 0
+    self.servedAleProductivity = mods.weightedProductivity or 0
+end
+
+function AleController:getVariantMoodBonus()
+    if self:getActiveInnCount() <= 0 then
+        return 0
+    end
+    local raw = self.servedAleMorale or 0
+    if raw <= 0 then
+        return 0
+    end
+    return math.floor(raw + 0.5)
+end
+
+function AleController:getVariantProductivityBonus()
+    if self:getActiveInnCount() <= 0 then
+        return 0
+    end
+    return self.servedAleProductivity or 0
 end
 
 function AleController:registerInn(inn)
@@ -54,6 +99,9 @@ function AleController:getAleCoverageStats()
         bonus = 2
     elseif coverage >= 25 then
         bonus = 1
+    end
+    if bonus > 0 then
+        bonus = bonus + self:getVariantMoodBonus()
     end
     return coverage, bonus
 end

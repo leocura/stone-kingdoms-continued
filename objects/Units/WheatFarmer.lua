@@ -1,4 +1,5 @@
 local Worker = require("objects.Units.Worker")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local Object = require("objects.Object")
 local indexQuads = _G.indexQuads
 local anim = _G.anim
@@ -1149,14 +1150,20 @@ function WheatFarmer:update()
                 self.count = self.count + 1
             elseif self.state == "Going to stockpile" then
                 if self:reachedPathEnd() then
-                    if self.wheat > 0 then
-                        _G.stockpile:store("wheat")
+                    local storedCount = 0
+                    if self.wheat > 0 and _G.stockpile:store("wheat") then
+                        storedCount = storedCount + 1
                     end
-                    if self.wheat > 1 then
-                        _G.stockpile:store("wheat")
+                    if self.wheat > 1 and _G.stockpile:store("wheat") then
+                        storedCount = storedCount + 1
                     end
-                    if self.wheat > 2 then
-                        _G.stockpile:store("wheat")
+                    if self.wheat > 2 and _G.stockpile:store("wheat") then
+                        storedCount = storedCount + 1
+                    end
+                    if storedCount > 0 and _G.LedgerController then
+                        local cropVariant = self.workplace and self.workplace.getCropVariant
+                            and self.workplace:getCropVariant() or "rye"
+                        ProductionChains.recordHarvest(cropVariant, storedCount)
                     end
                     self.wheat = 0
                     self.state = "Go to workplace"
