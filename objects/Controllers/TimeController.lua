@@ -4,6 +4,7 @@ local SID = require("objects.Controllers.LanguageController").lines
 local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
 local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+local AgronomySystem = require("objects.Economy.AgronomySystem")
 TimeController.static.TIME_MONTHS = {
     SID.months.jan,
     SID.months.feb,
@@ -19,6 +20,7 @@ TimeController.static.TIME_MONTHS = {
     SID.months.dec,
 }
 TimeController.static.TIME_INTERVAL = 30
+local LEVY_VARIANTS = { "rye", "rye_bread", "small_ale" }
 function TimeController:initialize()
     self.timer = 0
     self.currentMonth = self.class.TIME_MONTHS[1]
@@ -119,6 +121,27 @@ function TimeController:setCurrentDate(month, year)
     return self.year
 end
 
+function TimeController:maybeScheduleLevy()
+    if self.month ~= 6 and self.month ~= 12 then
+        return nil
+    end
+    if #FeudalLevyController.getActiveLevies() > 0 then
+        return nil
+    end
+    local year = self.year or 1000
+    local elapsedYears = math.max(0, year - 1000)
+    local halfYearIndex = (elapsedYears * 2) + (self.month == 12 and 2 or 1)
+    local variantId = LEVY_VARIANTS[((halfYearIndex - 1) % #LEVY_VARIANTS) + 1]
+    return FeudalLevyController.scheduleLevy({
+        label = string.format("Royal Levy (Year %d)", year),
+        gold = math.min(200, 20 + elapsedYears * 15),
+        variantId = variantId,
+        amount = math.min(30, 5 + elapsedYears * 3),
+        monthsDue = 4,
+        penalty = 2,
+    })
+end
+
 function TimeController:update()
     self.timer = self.timer + _G.dt
     if self.timer >= self.class.TIME_INTERVAL then
@@ -140,6 +163,22 @@ function TimeController:update()
         end
         FiefTradeNetwork.tickMonth()
         FeudalLevyController.tickMonth()
+        self:maybeScheduleLevy()
+
+        if _G.BuildingManager and _G.BuildingManager.getPlayerBuildings then
+            local wheatFarms = _G.BuildingManager.buildings and _G.BuildingManager.buildings["WheatFarm"]
+                and _G.BuildingManager:getPlayerBuildings("WheatFarm") or nil
+            if not wheatFarms and not _G.BuildingManager.buildings then
+                wheatFarms = _G.BuildingManager:getPlayerBuildings("WheatFarm")
+            end
+            if type(wheatFarms) == "table" then
+                for _, farm in ipairs(wheatFarms) do
+                    if farm and (farm.isFallow or farm.wheatWorker == nil) and farm.getPlotId then
+                        AgronomySystem.restPlot(farm:getPlotId())
+                    end
+                end
+            end
+        end
 
         -- Dispatch in-game time changed event
         local Events = require "objects.Enums.Events"

@@ -1,5 +1,6 @@
 local Worker = require("objects.Units.Worker")
 local ProductionChains = require("objects.Economy.ProductionChains")
+local AgronomySystem = require("objects.Economy.AgronomySystem")
 local Object = require("objects.Object")
 local indexQuads = _G.indexQuads
 local anim = _G.anim
@@ -1163,7 +1164,13 @@ function WheatFarmer:update()
                     if storedCount > 0 and _G.LedgerController then
                         local cropVariant = self.workplace and self.workplace.getCropVariant
                             and self.workplace:getCropVariant() or "rye"
-                        ProductionChains.recordHarvest(cropVariant, storedCount)
+                        local plotId = self.workplace and self.workplace.getPlotId
+                            and self.workplace:getPlotId() or "default"
+                        local agronomyMult = AgronomySystem.recordHarvest(plotId, cropVariant)
+                        local seasonMult = (_G.TimeController and _G.TimeController.getSeasonYieldMultiplier)
+                            and _G.TimeController:getSeasonYieldMultiplier() or 1.0
+                        local effectiveCount = math.max(1, math.floor(storedCount * agronomyMult * seasonMult + 0.5))
+                        ProductionChains.recordHarvest(cropVariant, effectiveCount)
                     end
                     self.wheat = 0
                     self.state = "Go to workplace"

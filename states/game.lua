@@ -326,6 +326,9 @@ end
 
 function game:mousepressed(x, y, button, istouch)
     if not _G.loaded then return end
+    if _G.LedgerOverlay and _G.LedgerOverlay.mousepressed and _G.LedgerOverlay.mousepressed(x, y, button) then
+        return
+    end
     if loveframes.mousepressed(x, y, button) then
         return
     end
@@ -374,6 +377,21 @@ function game:keypressed(key, scancode, isRepeat)
     if key == "l" and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
         _G.LedgerOverlay.toggle()
         return
+    end
+    if not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
+        if key == "tab" and _G.LedgerOverlay.cycleTab then
+            _G.LedgerOverlay.cycleTab()
+            return
+        elseif key == "1" and _G.LedgerOverlay.setTab then
+            _G.LedgerOverlay.setTab("ledger")
+            return
+        elseif key == "2" and _G.LedgerOverlay.setTab then
+            _G.LedgerOverlay.setTab("trade")
+            return
+        elseif key == "3" and _G.LedgerOverlay.setTab then
+            _G.LedgerOverlay.setTab("levies")
+            return
+        end
     end
     ActionBar:keypressed(key, scancode)
 

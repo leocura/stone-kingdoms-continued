@@ -223,6 +223,7 @@ function WheatFarm:initialize(gx, gy, type)
 
     self.state = 0
     self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
+    self.isFallow = false
 
     for xx = -1, 12 do
         for yy = -1, 12 do
@@ -363,6 +364,7 @@ function WheatFarm:load(data)
     else
         self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
     end
+    self.isFallow = data.isFallow == true
     if data.wheatWorker then
         self.wheatWorker = _G.state:dereferenceObject(data.wheatWorker)
         self.wheatWorker.workplace = self
@@ -380,6 +382,50 @@ end
 
 function WheatFarm:getCropVariant()
     return self.cropVariant or VariantRegistry.getDefaultVariant("grain") or "rye"
+end
+
+function WheatFarm:getPlotId()
+    return string.format("wheat_%d_%d", self.gx or 0, self.gy or 0)
+end
+
+function WheatFarm:setFallow(flag)
+    self.isFallow = flag == true
+    return self.isFallow
+end
+
+function WheatFarm:isFallowPlot()
+    return self.isFallow == true
+end
+
+function WheatFarm:cycleCropVariant()
+    local variants = VariantRegistry.getVariantsByCategory("grain")
+    if #variants == 0 then
+        return nil
+    end
+    if self.isFallow then
+        self.isFallow = false
+        self.cropVariant = variants[1].id
+        return self.cropVariant
+    end
+    local current = self:getCropVariant()
+    local currentIdx = nil
+    for i, def in ipairs(variants) do
+        if def.id == current then
+            currentIdx = i
+            break
+        end
+    end
+    if currentIdx and currentIdx >= #variants then
+        self.isFallow = true
+        return "fallow"
+    end
+    self.isFallow = false
+    self.cropVariant = variants[(currentIdx or 0) + 1].id
+    return self.cropVariant
+end
+
+function WheatFarm:onClick()
+    return self:cycleCropVariant()
 end
 
 function WheatFarm:serialize()
@@ -401,6 +447,7 @@ function WheatFarm:serialize()
     data.freeSpots = self.freeSpots
     data.state = self.state
     data.cropVariant = self.cropVariant
+    data.isFallow = self.isFallow == true
     if self.wheatWorker then
         data.wheatWorker = _G.state:serializeObject(self.wheatWorker)
     end
@@ -515,6 +562,12 @@ end
 
 function WheatFarm:work(worker)
     if self.wheatWorker == worker then
+        if self.isFallow and (self.state == 0 or self.state == 1) then
+            if self.wheatWorker.state ~= "Resting" then
+                self.wheatWorker.state = "Go to rest"
+            end
+            return
+        end
         if self.wheatWorker.state ~= "Resting" then
             self.wheatWorker.state = "Working"
         end

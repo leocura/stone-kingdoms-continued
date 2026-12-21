@@ -1,0 +1,672 @@
+diff --git a/objects/Controllers/TimeController.lua b/objects/Controllers/TimeController.lua
+index 3b7b2f2..16cbbc1 100644
+--- a/objects/Controllers/TimeController.lua
++++ b/objects/Controllers/TimeController.lua
+@@ -20,6 +20,7 @@ TimeController.static.TIME_MONTHS = {
+     SID.months.dec,
+ }
+ TimeController.static.TIME_INTERVAL = 30
++local LEVY_VARIANTS = { "rye", "rye_bread", "small_ale" }
+ function TimeController:initialize()
+     self.timer = 0
+     self.currentMonth = self.class.TIME_MONTHS[1]
+@@ -120,6 +121,27 @@ function TimeController:setCurrentDate(month, year)
+     return self.year
+ end
+ 
++function TimeController:maybeScheduleLevy()
++    if self.month ~= 6 and self.month ~= 12 then
++        return nil
++    end
++    if #FeudalLevyController.getActiveLevies() > 0 then
++        return nil
++    end
++    local year = self.year or 1000
++    local elapsedYears = math.max(0, year - 1000)
++    local halfYearIndex = (elapsedYears * 2) + (self.month == 12 and 2 or 1)
++    local variantId = LEVY_VARIANTS[((halfYearIndex - 1) % #LEVY_VARIANTS) + 1]
++    return FeudalLevyController.scheduleLevy({
++        label = string.format("Royal Levy (Year %d)", year),
++        gold = math.min(200, 20 + elapsedYears * 15),
++        variantId = variantId,
++        amount = math.min(30, 5 + elapsedYears * 3),
++        monthsDue = 4,
++        penalty = 2,
++    })
++end
++
+ function TimeController:update()
+     self.timer = self.timer + _G.dt
+     if self.timer >= self.class.TIME_INTERVAL then
+@@ -141,6 +163,7 @@ function TimeController:update()
+         end
+         FiefTradeNetwork.tickMonth()
+         FeudalLevyController.tickMonth()
++        self:maybeScheduleLevy()
+ 
+         if _G.BuildingManager and _G.BuildingManager.getPlayerBuildings then
+             local wheatFarms = _G.BuildingManager.buildings and _G.BuildingManager.buildings["WheatFarm"]
+diff --git a/spec/economy_wiring_levies_spec.lua b/spec/economy_wiring_levies_spec.lua
+new file mode 100644
+index 0000000..d54e8eb
+--- /dev/null
++++ b/spec/economy_wiring_levies_spec.lua
+@@ -0,0 +1,188 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local FeudalLevyController = require("objects.Economy.FeudalLevyController")
++local LedgerController = require("objects.Controllers.LedgerController")
++local PopularityController = require("objects.Controllers.PopularityController")
++local TimeController = require("objects.Controllers.TimeController")
++local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
++
++describe("Phase 2: FeudalLevyController Cadence, Alert & Fulfillment UI", function()
++    local savedDt
++    local savedState
++
++    before_each(function()
++        savedDt = _G.dt
++        savedState = _G.state
++
++        VariantRegistry.reset()
++        FeudalLevyController.reset()
++        LedgerController:initialize()
++        _G.LedgerController = LedgerController
++        PopularityController:initialize()
++        TimeController:initialize()
++        _G.dt = TimeController.class.TIME_INTERVAL
++        LedgerOverlay.setVisible(false)
++        LedgerOverlay.setTab("ledger")
++        LedgerOverlay.hitboxes = {}
++        LedgerOverlay.panelBounds = nil
++        LedgerOverlay.alertBounds = nil
++    end)
++
++    after_each(function()
++        _G.dt = savedDt
++        _G.state = savedState
++
++        VariantRegistry.reset()
++        FeudalLevyController.reset()
++        LedgerController:initialize()
++        PopularityController:initialize()
++        TimeController:initialize()
++        LedgerOverlay.setVisible(false)
++        LedgerOverlay.setTab("ledger")
++        LedgerOverlay.hitboxes = {}
++        LedgerOverlay.panelBounds = nil
++        LedgerOverlay.alertBounds = nil
++    end)
++
++    it("schedules a deterministic royal levy automatically at month 6 and month 12 when none are active", function()
++        -- Advance from month 1 to month 5: no levy yet
++        for _ = 1, 4 do
++            TimeController:update()
++        end
++        assert.are.equal(5, TimeController.month)
++        assert.are.equal(0, #FeudalLevyController.getActiveLevies())
++
++        -- Advance to month 6: schedules first royal levy
++        TimeController:update()
++        assert.are.equal(6, TimeController.month)
++        local active = FeudalLevyController.getActiveLevies()
++        assert.are.equal(1, #active)
++        assert.are.equal("Royal Levy (Year 1000)", active[1].label)
++        assert.are.equal(20, active[1].gold)
++        assert.are.equal("rye", active[1].variantId)
++        assert.are.equal(5, active[1].amount)
++        assert.are.equal(4, active[1].monthsRemaining)
++        assert.are.equal(2, active[1].penalty)
++
++        -- Fulfill it, then advance to month 12: schedules second levy with rotated variant
++        local simState = { gold = 100 }
++        assert.is_true(LedgerController:deposit("rye", 5))
++        assert.is_true(FeudalLevyController.fulfillLevy(active[1].id, simState, LedgerController))
++
++        for _ = 1, 6 do
++            TimeController:update()
++        end
++        assert.are.equal(12, TimeController.month)
++        local active2 = FeudalLevyController.getActiveLevies()
++        assert.are.equal(1, #active2)
++        assert.are.equal("rye_bread", active2[1].variantId)
++    end)
++
++    it("applies overdue popularity penalty when a scheduled levy expires", function()
++        -- Advance to month 6 to schedule a levy (4 months due)
++        for _ = 1, 5 do
++            TimeController:update()
++        end
++        assert.are.equal(1, #FeudalLevyController.getActiveLevies())
++        assert.are.equal(0, FeudalLevyController.getOverduePenalty())
++
++        -- Advance 4 more months -> levy becomes overdue
++        for _ = 1, 4 do
++            TimeController:update()
++        end
++        assert.are.equal(2, FeudalLevyController.getOverduePenalty())
++
++        -- Verify PopularityController applies the overdue penalty
++        local savedCampfire = _G.campfireFloatPop
++        local savedTax = _G.TaxController
++        local savedAle = _G.AleController
++        local savedRel = _G.ReligionController
++        local savedFear = PopularityController.calculateFearFactor
++        local RationController = require("objects.Controllers.RationController")
++        local savedRationMood = RationController.getMoodLevel
++        local actionBar = require("states.ui.ActionBar")
++        local savedUpdatePop = actionBar.updatePopularityCount
++
++        _G.state = { popularity = 60 }
++        _G.campfireFloatPop = { updateSpeed = function() end }
++        _G.TaxController = { getMoodFactor = function() return 0 end }
++        _G.AleController = { getAleCoverageStats = function() return 0, 0 end }
++        _G.ReligionController = { getCoverageStats = function() return 0, 0 end }
++        PopularityController.calculateFearFactor = function() return 0 end
++        RationController.getMoodLevel = function() return 0 end
++        actionBar.updatePopularityCount = function() end
++        PopularityController.timer = PopularityController.class.POPULARITY_INTERVAL
++
++        PopularityController:update()
++
++        assert.are.equal(-2, PopularityController.effects["levyPenalty"])
++        assert.are.equal(58, _G.state.popularity)
++
++        _G.campfireFloatPop = savedCampfire
++        _G.TaxController = savedTax
++        _G.AleController = savedAle
++        _G.ReligionController = savedRel
++        PopularityController.calculateFearFactor = savedFear
++        RationController.getMoodLevel = savedRationMood
++        actionBar.updatePopularityCount = savedUpdatePop
++    end)
++
++    it("builds accurate levies snapshot, fulfills via handleAction, and consumes overlay clicks", function()
++        local levy = FeudalLevyController.scheduleLevy({
++            label = "Crown Grain Levy",
++            gold = 25,
++            variantId = "rye",
++            amount = 6,
++            monthsDue = 1,
++            penalty = 3,
++        })
++        FeudalLevyController.tickMonth()
++        assert.are.equal(3, FeudalLevyController.getOverduePenalty())
++
++        local simState = { gold = 10 }
++        assert.is_true(LedgerController:deposit("rye", 6))
++
++        -- Insufficient gold reflected in snapshot and handleAction feedback
++        local snap1 = LedgerOverlay.buildLeviesSnapshot(simState, LedgerController)
++        assert.are.equal(1, #snap1.levies)
++        assert.are.equal(3, snap1.overduePenalty)
++        assert.is_false(snap1.canFulfillById[levy.id])
++
++        local okFail, errFail = LedgerOverlay.handleAction(
++            { type = "fulfill_levy", levyId = levy.id }, simState, LedgerController
++        )
++        assert.is_false(okFail)
++        assert.are.equal("insufficient_gold", errFail)
++        assert.are.equal("Insufficient gold", LedgerOverlay.statusMessage)
++        assert.are.equal(6, LedgerController:getBalance("rye"))
++
++        -- Provide enough gold and fulfill via handleAction
++        simState.gold = 40
++        local snap2 = LedgerOverlay.buildLeviesSnapshot(simState, LedgerController)
++        assert.is_true(snap2.canFulfillById[levy.id])
++
++        local okPass = LedgerOverlay.handleAction(
++            { type = "fulfill_levy", levyId = levy.id }, simState, LedgerController
++        )
++        assert.is_true(okPass)
++        assert.are.equal("Levy fulfilled", LedgerOverlay.statusMessage)
++        assert.are.equal(15, simState.gold)
++        assert.are.equal(0, LedgerController:getBalance("rye"))
++        assert.are.equal(0, FeudalLevyController.getOverduePenalty())
++        assert.are.equal(0, #FeudalLevyController.getActiveLevies())
++
++        -- Overlay mousepressed consumes clicks inside panel bounds and opens levies on alert pill click
++        LedgerOverlay.setVisible(false)
++        LedgerOverlay.alertBounds = { x = 16, y = 90, w = 178, h = 28 }
++        assert.is_true(LedgerOverlay.mousepressed(40, 100, 1))
++        assert.is_true(LedgerOverlay.isVisible())
++        assert.are.equal("levies", LedgerOverlay.getTab())
++
++        LedgerOverlay.panelBounds = { x = 16, y = 90, w = 340, h = 200 }
++        assert.is_true(LedgerOverlay.mousepressed(50, 150, 1))
++        assert.is_false(LedgerOverlay.mousepressed(500, 500, 1))
++    end)
++end)
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 81a0a6c..8bd8a07 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -37,6 +37,7 @@ require("spec.biomes_agronomy_chains_spec")
+ require("spec.stage7_hardening_spec")
+ require("spec.phase8_content_spec")
+ require("spec.economy_wiring_agronomy_spec")
++require("spec.economy_wiring_levies_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+     setup(function()
+diff --git a/states/game.lua b/states/game.lua
+index f1a5664..2ba050c 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -326,6 +326,9 @@ end
+ 
+ function game:mousepressed(x, y, button, istouch)
+     if not _G.loaded then return end
++    if _G.LedgerOverlay and _G.LedgerOverlay.mousepressed and _G.LedgerOverlay.mousepressed(x, y, button) then
++        return
++    end
+     if loveframes.mousepressed(x, y, button) then
+         return
+     end
+@@ -375,6 +378,18 @@ function game:keypressed(key, scancode, isRepeat)
+         _G.LedgerOverlay.toggle()
+         return
+     end
++    if not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
++        if key == "tab" and _G.LedgerOverlay.cycleTab then
++            _G.LedgerOverlay.cycleTab()
++            return
++        elseif key == "1" and _G.LedgerOverlay.setTab then
++            _G.LedgerOverlay.setTab("ledger")
++            return
++        elseif key == "2" and _G.LedgerOverlay.setTab then
++            _G.LedgerOverlay.setTab("levies")
++            return
++        end
++    end
+     ActionBar:keypressed(key, scancode)
+ 
+     local event = keybindManager:getEventForKeypress(key)
+diff --git a/states/ui/ledger/ledger_overlay.lua b/states/ui/ledger/ledger_overlay.lua
+index c343ee5..8d384fd 100644
+--- a/states/ui/ledger/ledger_overlay.lua
++++ b/states/ui/ledger/ledger_overlay.lua
+@@ -1,9 +1,29 @@
+ local VariantRegistry = require("objects.Economy.VariantRegistry")
+ local AgronomySystem = require("objects.Economy.AgronomySystem")
+ local BiomeRegistry = require("objects.Economy.BiomeRegistry")
++local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+ 
+ local LedgerOverlay = {}
+ LedgerOverlay.visible = false
++LedgerOverlay.activeTab = "ledger"
++LedgerOverlay.statusMessage = nil
++LedgerOverlay.hitboxes = {}
++LedgerOverlay.panelBounds = nil
++LedgerOverlay.alertBounds = nil
++
++local TABS = { "ledger", "levies" }
++local TAB_LABELS = {
++    ledger = "1:Ledger",
++    levies = "2:Levies",
++}
++
++local LEVY_ERROR_MESSAGES = {
++    insufficient_gold = "Insufficient gold",
++    insufficient_balance = "Insufficient goods",
++    unknown_levy = "Levy not found",
++    already_fulfilled = "Levy already fulfilled",
++    missing_context = "Missing game state",
++}
+ 
+ local ICON_PATHS_BY_CATEGORY = {
+     grain = "assets/ui/market/wheatIcon.png",
+@@ -18,6 +38,22 @@ local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "ale" }
+ 
+ local iconCache = {}
+ 
++local function pointInRect(px, py, rect)
++    if not rect then
++        return false
++    end
++    return px >= rect.x and px <= (rect.x + rect.w) and py >= rect.y and py <= (rect.y + rect.h)
++end
++
++local function isValidTab(tab)
++    for _, t in ipairs(TABS) do
++        if t == tab then
++            return true
++        end
++    end
++    return false
++end
++
+ local function loadIconSafe(path)
+     if not path or _G.testMode or not love or not love.graphics or not love.filesystem then
+         return nil
+@@ -64,6 +100,31 @@ function LedgerOverlay.isVisible()
+     return LedgerOverlay.visible == true
+ end
+ 
++function LedgerOverlay.setTab(tab)
++    if not isValidTab(tab) then
++        return false
++    end
++    LedgerOverlay.activeTab = tab
++    LedgerOverlay.statusMessage = nil
++    return true
++end
++
++function LedgerOverlay.getTab()
++    return LedgerOverlay.activeTab
++end
++
++function LedgerOverlay.cycleTab()
++    for i, t in ipairs(TABS) do
++        if t == LedgerOverlay.activeTab then
++            local nextTab = TABS[(i % #TABS) + 1]
++            LedgerOverlay.setTab(nextTab)
++            return nextTab
++        end
++    end
++    LedgerOverlay.setTab(TABS[1])
++    return TABS[1]
++end
++
+ ---Builds a pure-data snapshot of rows for rendering and headless UI testing.
+ ---@param ledger? table
+ ---@return table
+@@ -126,34 +187,132 @@ function LedgerOverlay.buildAgronomySummary()
+     }
+ end
+ 
+-function LedgerOverlay.draw()
+-    if _G.testMode or not LedgerOverlay.visible or not love or not love.graphics then
+-        return
++---Builds a pure-data snapshot of active feudal levies and fulfillment readiness.
++---@param state? table
++---@param ledger? table
++---@return table
++function LedgerOverlay.buildLeviesSnapshot(state, ledger)
++    local targetState = state or _G.state
++    local targetLedger = ledger or _G.LedgerController
++    local levies = FeudalLevyController.getActiveLevies()
++    local overduePenalty = FeudalLevyController.getOverduePenalty()
++    local canFulfillById = {}
++    local gold = (targetState and targetState.gold) or 0
++
++    for _, levy in ipairs(levies) do
++        local hasGold = gold >= (levy.gold or 0)
++        local hasGoods = true
++        if levy.variantId and (levy.amount or 0) > 0 then
++            local bal = targetLedger and targetLedger:getBalance(levy.variantId) or 0
++            hasGoods = bal >= levy.amount
++        end
++        canFulfillById[levy.id] = (targetState ~= nil) and hasGold and hasGoods
+     end
+-    local ledger = _G.LedgerController
+-    if not ledger then
++
++    return {
++        levies = levies,
++        overduePenalty = overduePenalty,
++        canFulfillById = canFulfillById,
++    }
++end
++
++---Pure headless-testable action dispatcher for overlay buttons.
++---@param action table
++---@param state? table
++---@param ledger? table
++---@return boolean, string?
++function LedgerOverlay.handleAction(action, state, ledger)
++    if type(action) ~= "table" then
++        return false, "invalid_action"
++    end
++    if action.type == "select_tab" then
++        local ok = LedgerOverlay.setTab(action.tab)
++        return ok, ok and nil or "invalid_tab"
++    elseif action.type == "open_levies" then
++        LedgerOverlay.setVisible(true)
++        LedgerOverlay.setTab("levies")
++        return true
++    elseif action.type == "fulfill_levy" then
++        local ok, err = FeudalLevyController.fulfillLevy(action.levyId, state, ledger)
++        if ok then
++            LedgerOverlay.statusMessage = "Levy fulfilled"
++            return true
++        end
++        LedgerOverlay.statusMessage = LEVY_ERROR_MESSAGES[err] or tostring(err)
++        return false, err
++    end
++    return false, "unknown_action"
++end
++
++---Handles mouse clicks against cached overlay hitboxes and consumes clicks inside bounds.
++---@param x number
++---@param y number
++---@param button number
++---@return boolean
++function LedgerOverlay.mousepressed(x, y, button)
++    if LedgerOverlay.visible then
++        if button == 1 then
++            for _, hb in ipairs(LedgerOverlay.hitboxes) do
++                if pointInRect(x, y, hb) then
++                    LedgerOverlay.handleAction(hb.action)
++                    return true
++                end
++            end
++        end
++        if pointInRect(x, y, LedgerOverlay.panelBounds) then
++            return true
++        end
++        return false
++    end
++
++    if button == 1 and pointInRect(x, y, LedgerOverlay.alertBounds) then
++        LedgerOverlay.handleAction({ type = "open_levies" })
++        return true
++    end
++    return false
++end
++
++local function registerHitbox(x, y, w, h, action)
++    LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
++        x = x,
++        y = y,
++        w = w,
++        h = h,
++        action = action,
++    }
++end
++
++local function drawAlertPill()
++    local activeLevies = FeudalLevyController.getActiveLevies()
++    if #activeLevies == 0 then
+         return
+     end
+-    local rows = LedgerOverlay.buildSnapshot(ledger)
+-    local panelW = 280
+-    local rowH = 24
+-    local headerH = 34
+-    local footerH = 44
+-    local panelH = headerH + (#rows * rowH) + footerH + 12
+-    local x = 16
+-    local y = 90
++    local overduePenalty = FeudalLevyController.getOverduePenalty()
++    local ax, ay, aw, ah = 16, 90, 178, 28
++    LedgerOverlay.alertBounds = { x = ax, y = ay, w = aw, h = ah }
+ 
+     love.graphics.push("all")
+-    love.graphics.setColor(0.11, 0.09, 0.07, 0.88)
+-    love.graphics.rectangle("fill", x, y, panelW, panelH, 6, 6)
+-    love.graphics.setColor(0.72, 0.58, 0.34, 0.95)
++    if overduePenalty > 0 then
++        love.graphics.setColor(0.55, 0.12, 0.12, 0.92)
++    else
++        love.graphics.setColor(0.36, 0.25, 0.08, 0.90)
++    end
++    love.graphics.rectangle("fill", ax, ay, aw, ah, 6, 6)
++    love.graphics.setColor(0.90, 0.76, 0.42, 0.95)
+     love.graphics.setLineWidth(1.5)
+-    love.graphics.rectangle("line", x, y, panelW, panelH, 6, 6)
++    love.graphics.rectangle("line", ax, ay, aw, ah, 6, 6)
+ 
+-    love.graphics.setColor(0.98, 0.93, 0.78, 1)
+-    love.graphics.print("Economic Ledger (L)", x + 12, y + 10)
++    love.graphics.setColor(0.98, 0.95, 0.86, 1)
++    local label = overduePenalty > 0
++        and string.format("Levy Overdue (%d)!", #activeLevies)
++        or string.format("Royal Levy Due (%d)", #activeLevies)
++    love.graphics.print(label, ax + 10, ay + 7)
++    love.graphics.pop()
++end
+ 
+-    local cy = y + headerH
++local function drawLedgerBody(x, startY, panelW, rows)
++    local cy = startY
++    local rowH = 24
+     for _, row in ipairs(rows) do
+         local img = loadIconSafe(row.iconPath)
+         local tint = row.tint or { 1, 1, 1, 1 }
+@@ -173,7 +332,7 @@ function LedgerOverlay.draw()
+         end
+         love.graphics.setColor(0.94, 0.92, 0.86, row.quantity > 0 and 1 or 0.55)
+         love.graphics.print(row.name, x + 36, cy + 4)
+-        love.graphics.printf(tostring(row.quantity), x + 190, cy + 4, 76, "right")
++        love.graphics.printf(tostring(row.quantity), x + panelW - 92, cy + 4, 80, "right")
+         cy = cy + rowH
+     end
+ 
+@@ -190,6 +349,133 @@ function LedgerOverlay.draw()
+         x + 12,
+         cy + 24
+     )
++end
++
++local function drawLeviesBody(x, startY, panelW, snap)
++    local cy = startY
++    if #snap.levies == 0 then
++        love.graphics.setColor(0.82, 0.80, 0.74, 0.9)
++        love.graphics.print("No active royal levies.", x + 12, cy + 8)
++        cy = cy + 36
++    else
++        for _, levy in ipairs(snap.levies) do
++            local variantDef = levy.variantId and VariantRegistry.getVariant(levy.variantId) or nil
++            local variantName = variantDef and variantDef.name or (levy.variantId or "")
++            local isOverdue = levy.status == "overdue"
++            love.graphics.setColor(isOverdue and 1.0 or 0.96, isOverdue and 0.45 or 0.92, isOverdue and 0.45 or 0.78, 1)
++            local dueText = isOverdue and "OVERDUE" or string.format("%dm left", levy.monthsRemaining)
++            love.graphics.print(string.format("%s (%s)", levy.label, dueText), x + 12, cy + 2)
++
++            local reqParts = {}
++            if (levy.gold or 0) > 0 then
++                reqParts[#reqParts + 1] = string.format("%dg", levy.gold)
++            end
++            if levy.variantId and (levy.amount or 0) > 0 then
++                reqParts[#reqParts + 1] = string.format("%d %s", levy.amount, variantName)
++            end
++            love.graphics.setColor(0.86, 0.84, 0.76, 1)
++            love.graphics.print(table.concat(reqParts, " + "), x + 12, cy + 20)
++
++            local canFulfill = snap.canFulfillById[levy.id] == true
++            local bx, by, bw, bh = x + panelW - 78, cy + 8, 66, 22
++            if canFulfill then
++                love.graphics.setColor(0.24, 0.46, 0.24, 0.95)
++            else
++                love.graphics.setColor(0.28, 0.24, 0.20, 0.75)
++            end
++            love.graphics.rectangle("fill", bx, by, bw, bh, 4, 4)
++            love.graphics.setColor(0.82, 0.74, 0.52, canFulfill and 0.95 or 0.45)
++            love.graphics.rectangle("line", bx, by, bw, bh, 4, 4)
++            love.graphics.setColor(0.96, 0.95, 0.90, canFulfill and 1 or 0.5)
++            love.graphics.printf("Fulfill", bx, by + 4, bw, "center")
++            registerHitbox(bx, by, bw, bh, { type = "fulfill_levy", levyId = levy.id })
++
++            cy = cy + 44
++        end
++    end
++
++    local penaltyColor = snap.overduePenalty > 0 and { 0.95, 0.42, 0.42, 1 } or { 0.82, 0.86, 0.72, 1 }
++    love.graphics.setColor(penaltyColor[1], penaltyColor[2], penaltyColor[3], penaltyColor[4])
++    love.graphics.print(string.format("Overdue Penalty: -%d popularity", snap.overduePenalty), x + 12, cy + 4)
++    if LedgerOverlay.statusMessage then
++        love.graphics.setColor(0.96, 0.86, 0.54, 1)
++        love.graphics.print(LedgerOverlay.statusMessage, x + 12, cy + 22)
++    end
++end
++
++function LedgerOverlay.draw()
++    if _G.testMode or not love or not love.graphics then
++        return
++    end
++    LedgerOverlay.hitboxes = {}
++    LedgerOverlay.panelBounds = nil
++    LedgerOverlay.alertBounds = nil
++
++    if not LedgerOverlay.visible then
++        drawAlertPill()
++        return
++    end
++
++    local ledger = _G.LedgerController
++    if not ledger then
++        return
++    end
++
++    local panelW = 340
++    local headerH = 30
++    local tabBarH = 28
++    local x = 16
++    local y = 90
++
++    local bodyH
++    local ledgerRows
++    local leviesSnap
++    if LedgerOverlay.activeTab == "levies" then
++        leviesSnap = LedgerOverlay.buildLeviesSnapshot(_G.state, ledger)
++        local itemsH = math.max(36, #leviesSnap.levies * 44)
++        bodyH = itemsH + 44
++    else
++        ledgerRows = LedgerOverlay.buildSnapshot(ledger)
++        bodyH = (#ledgerRows * 24) + 44
++    end
++
++    local panelH = headerH + tabBarH + bodyH + 10
++    LedgerOverlay.panelBounds = { x = x, y = y, w = panelW, h = panelH }
++
++    love.graphics.push("all")
++    love.graphics.setColor(0.11, 0.09, 0.07, 0.90)
++    love.graphics.rectangle("fill", x, y, panelW, panelH, 6, 6)
++    love.graphics.setColor(0.72, 0.58, 0.34, 0.95)
++    love.graphics.setLineWidth(1.5)
++    love.graphics.rectangle("line", x, y, panelW, panelH, 6, 6)
++
++    love.graphics.setColor(0.98, 0.93, 0.78, 1)
++    love.graphics.print("Economic Ledger (L)", x + 12, y + 8)
++
++    local tabW = math.floor((panelW - 24 - (#TABS - 1) * 6) / #TABS)
++    local tabY = y + headerH
++    for i, tabId in ipairs(TABS) do
++        local tx = x + 12 + (i - 1) * (tabW + 6)
++        local isActive = LedgerOverlay.activeTab == tabId
++        if isActive then
++            love.graphics.setColor(0.32, 0.25, 0.14, 0.95)
++        else
++            love.graphics.setColor(0.17, 0.14, 0.10, 0.85)
++        end
++        love.graphics.rectangle("fill", tx, tabY, tabW, 22, 4, 4)
++        love.graphics.setColor(0.76, 0.62, 0.36, isActive and 1 or 0.55)
++        love.graphics.rectangle("line", tx, tabY, tabW, 22, 4, 4)
++        love.graphics.setColor(0.96, 0.92, 0.80, isActive and 1 or 0.72)
++        love.graphics.printf(TAB_LABELS[tabId] or tabId, tx, tabY + 4, tabW, "center")
++        registerHitbox(tx, tabY, tabW, 22, { type = "select_tab", tab = tabId })
++    end
++
++    local bodyY = tabY + tabBarH
++    if LedgerOverlay.activeTab == "levies" then
++        drawLeviesBody(x, bodyY, panelW, leviesSnap)
++    else
++        drawLedgerBody(x, bodyY, panelW, ledgerRows)
++    end
+     love.graphics.pop()
+ end
+ 
