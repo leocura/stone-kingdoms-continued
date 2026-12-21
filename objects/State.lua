@@ -482,6 +482,8 @@ function State:serialize()
     data.fiefTradeNetwork = FiefTradeNetwork.serialize()
     local FeudalLevyController = require("objects.Economy.FeudalLevyController")
     data.feudalLevies = FeudalLevyController.serialize()
+    local AgronomySystem = require("objects.Economy.AgronomySystem")
+    data.agronomySystem = AgronomySystem.serialize()
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -600,6 +602,8 @@ function State:deserialize(load)
         FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
         local FeudalLevyController = require("objects.Economy.FeudalLevyController")
         FeudalLevyController.deserialize(load.feudalLevies)
+        local AgronomySystem = require("objects.Economy.AgronomySystem")
+        AgronomySystem.deserialize(load.agronomySystem)
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

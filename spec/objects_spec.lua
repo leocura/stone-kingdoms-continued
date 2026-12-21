@@ -33,6 +33,7 @@ require("spec.vertical_slice_economy_spec")
 require("spec.seasons_spoilage_spec")
 require("spec.stratified_rations_spec")
 require("spec.fief_trade_levies_spec")
+require("spec.biomes_agronomy_chains_spec")
 require("spec.phase8_content_spec")
 -- =======================================================================--
 describe("addObjectAt", function()

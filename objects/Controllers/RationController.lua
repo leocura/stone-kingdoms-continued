@@ -169,6 +169,11 @@ function RationController:deserialize(data)
         end
     end
     self.tiers = restoredTiers
+    local commonerKey = self.tiers.commoners
+    if commonerKey and self.class.RATION_LEVELS[commonerKey] ~= nil then
+        self.rationLevel = self.class.RATION_LEVELS[commonerKey]
+        self.moodFoodFactor = self.class.MOOD_LEVELS[commonerKey]
+    end
 end
 
 function RationController:setTierRationLevel(tier, level)
@@ -188,6 +193,8 @@ function RationController:setTierRationLevel(tier, level)
     self.tiers[tier] = level
     if tier == "commoners" then
         self:setRationLevel(level)
+    elseif tier == "elite" then
+        self:updateUI()
     end
     return true
 end

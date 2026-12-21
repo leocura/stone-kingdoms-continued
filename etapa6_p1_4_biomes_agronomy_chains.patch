@@ -1,0 +1,648 @@
+diff --git a/objects/Controllers/RationController.lua b/objects/Controllers/RationController.lua
+index 3b02d09..819c778 100644
+--- a/objects/Controllers/RationController.lua
++++ b/objects/Controllers/RationController.lua
+@@ -169,6 +169,11 @@ function RationController:deserialize(data)
+         end
+     end
+     self.tiers = restoredTiers
++    local commonerKey = self.tiers.commoners
++    if commonerKey and self.class.RATION_LEVELS[commonerKey] ~= nil then
++        self.rationLevel = self.class.RATION_LEVELS[commonerKey]
++        self.moodFoodFactor = self.class.MOOD_LEVELS[commonerKey]
++    end
+ end
+ 
+ function RationController:setTierRationLevel(tier, level)
+@@ -188,6 +193,8 @@ function RationController:setTierRationLevel(tier, level)
+     self.tiers[tier] = level
+     if tier == "commoners" then
+         self:setRationLevel(level)
++    elseif tier == "elite" then
++        self:updateUI()
+     end
+     return true
+ end
+diff --git a/objects/Economy/AgronomySystem.lua b/objects/Economy/AgronomySystem.lua
+new file mode 100644
+index 0000000..630a286
+--- /dev/null
++++ b/objects/Economy/AgronomySystem.lua
+@@ -0,0 +1,183 @@
++local BiomeRegistry = require("objects.Economy.BiomeRegistry")
++
++local AgronomySystem = {}
++
++local plots = {}
++local activeBiome = "grasslands"
++
++local CROP_FAMILIES = {
++    rye = "grain",
++    barley = "grain",
++    fine_wheat = "grain",
++    flax_fiber = "flax",
++    turnips = "roots",
++    carrots = "roots",
++}
++
++local function clamp(x, lo, hi)
++    if x < lo then return lo end
++    if x > hi then return hi end
++    return x
++end
++
++function AgronomySystem.reset(biomeId)
++    plots = {}
++    activeBiome = BiomeRegistry.resolveBiomeId(biomeId)
++end
++
++---@param biomeId string
++---@return boolean
++function AgronomySystem.setActiveBiome(biomeId)
++    if not BiomeRegistry.getBiome(biomeId) then
++        return false
++    end
++    activeBiome = biomeId
++    return true
++end
++
++---@return string
++function AgronomySystem.getActiveBiome()
++    return activeBiome
++end
++
++local function ensurePlot(plotId)
++    local id = tostring(plotId or "default")
++    local existing = plots[id]
++    if existing then
++        return existing
++    end
++    local biome = BiomeRegistry.getBiome(activeBiome)
++    existing = {
++        fertility = biome and biome.baseFertility or 1.0,
++        lastCrop = nil,
++        lastFamily = nil,
++        consecutiveSameFamily = 0,
++    }
++    plots[id] = existing
++    return existing
++end
++
++---@param plotId string|number
++---@return table
++function AgronomySystem.getPlotState(plotId)
++    local p = ensurePlot(plotId)
++    return {
++        fertility = p.fertility,
++        lastCrop = p.lastCrop,
++        lastFamily = p.lastFamily,
++        consecutiveSameFamily = p.consecutiveSameFamily,
++    }
++end
++
++---Computes the expected yield multiplier for planting `cropVariant` on `plotId`
++---combining biome base fertility, current soil fertility, favored crop bonus, and rotation bonus/penalty.
++---@param plotId string|number
++---@param cropVariant string
++---@return number
++function AgronomySystem.getYieldMultiplier(plotId, cropVariant)
++    local p = ensurePlot(plotId)
++    local family = CROP_FAMILIES[cropVariant] or "grain"
++    local rotationMult = 1.0
++    if p.lastFamily ~= nil then
++        if p.lastFamily == family then
++            rotationMult = math.max(0.65, 1.0 - (0.12 * math.max(1, p.consecutiveSameFamily)))
++        else
++            rotationMult = 1.15
++        end
++    end
++    local favoredMult = BiomeRegistry.isCategoryFavored(activeBiome, family) and 1.10 or 1.0
++    return clamp(p.fertility * rotationMult * favoredMult, 0.35, 2.0)
++end
++
++---Records a completed harvest on `plotId`, updating crop rotation state and soil fertility.
++---@param plotId string|number
++---@param cropVariant string
++---@return number effectiveYieldMultiplier used for this harvest
++function AgronomySystem.recordHarvest(plotId, cropVariant)
++    local mult = AgronomySystem.getYieldMultiplier(plotId, cropVariant)
++    local p = ensurePlot(plotId)
++    local family = CROP_FAMILIES[cropVariant] or "grain"
++
++    if p.lastFamily == family then
++        p.consecutiveSameFamily = p.consecutiveSameFamily + 1
++        p.fertility = clamp(p.fertility - 0.08, 0.35, 1.5)
++    else
++        p.consecutiveSameFamily = 1
++        if p.lastFamily ~= nil then
++            p.fertility = clamp(p.fertility + 0.05, 0.35, 1.5)
++        end
++    end
++    p.lastCrop = cropVariant
++    p.lastFamily = family
++    return mult
++end
++
++---Rests a plot fallow for one cycle, recovering fertility toward biome baseline.
++---@param plotId string|number
++---@param recoveryAmount number|nil defaults to 0.12
++---@return number newFertility
++function AgronomySystem.restPlot(plotId, recoveryAmount)
++    local p = ensurePlot(plotId)
++    local biome = BiomeRegistry.getBiome(activeBiome)
++    local cap = (biome and biome.baseFertility or 1.0) + 0.15
++    local add = (type(recoveryAmount) == "number" and recoveryAmount > 0) and recoveryAmount or 0.12
++    p.fertility = clamp(p.fertility + add, 0.35, math.min(1.5, cap))
++    p.lastFamily = nil
++    p.consecutiveSameFamily = 0
++    return p.fertility
++end
++
++---Computes effective worker output factoring biome resilience and seasonal hazard severity (0..1).
++---@param hazardSeverity number|nil 0 = calm, 1 = severe storm/heatwave
++---@return number
++function AgronomySystem.getWorkerResilienceMultiplier(hazardSeverity)
++    local biome = BiomeRegistry.getBiome(activeBiome)
++    local resilience = biome and biome.workerResilience or 1.0
++    local sev = clamp(tonumber(hazardSeverity) or 0, 0, 1)
++    local penalty = (1.0 - resilience * 0.5) * sev * 0.5
++    return clamp(resilience - penalty, 0.45, 1.25)
++end
++
++---@return table
++function AgronomySystem.serialize()
++    local plotsCopy = {}
++    for id, p in pairs(plots) do
++        plotsCopy[id] = {
++            fertility = p.fertility,
++            lastCrop = p.lastCrop,
++            lastFamily = p.lastFamily,
++            consecutiveSameFamily = p.consecutiveSameFamily,
++        }
++    end
++    return {
++        version = 1,
++        activeBiome = activeBiome,
++        plots = plotsCopy,
++    }
++end
++
++---@param data table|nil
++function AgronomySystem.deserialize(data)
++    AgronomySystem.reset("grasslands")
++    if type(data) ~= "table" then
++        return
++    end
++    activeBiome = BiomeRegistry.resolveBiomeId(data.activeBiome)
++    if type(data.plots) == "table" then
++        for id, p in pairs(data.plots) do
++            if type(p) == "table" and type(p.fertility) == "number" and p.fertility == p.fertility then
++                plots[tostring(id)] = {
++                    fertility = clamp(p.fertility, 0.35, 1.5),
++                    lastCrop = type(p.lastCrop) == "string" and p.lastCrop or nil,
++                    lastFamily = type(p.lastFamily) == "string" and p.lastFamily or nil,
++                    consecutiveSameFamily = type(p.consecutiveSameFamily) == "number"
++                        and math.max(0, math.floor(p.consecutiveSameFamily)) or 0,
++                }
++            end
++        end
++    end
++end
++
++AgronomySystem.reset("grasslands")
++
++return AgronomySystem
+diff --git a/objects/Economy/BiomeRegistry.lua b/objects/Economy/BiomeRegistry.lua
+new file mode 100644
+index 0000000..9ab4efd
+--- /dev/null
++++ b/objects/Economy/BiomeRegistry.lua
+@@ -0,0 +1,95 @@
++local BiomeRegistry = {}
++
++local BIOMES = {
++    grasslands = {
++        id = "grasslands",
++        name = "Temperate Grasslands",
++        baseFertility = 1.0,
++        workerResilience = 1.0,
++        droughtResistance = 0.85,
++        favoredCategories = { "grain", "flax", "sheep" },
++    },
++    river_valley = {
++        id = "river_valley",
++        name = "River Valley",
++        baseFertility = 1.25,
++        workerResilience = 0.95,
++        droughtResistance = 1.15,
++        favoredCategories = { "grain", "roots", "bees" },
++    },
++    highlands = {
++        id = "highlands",
++        name = "Rocky Highlands",
++        baseFertility = 0.78,
++        workerResilience = 1.15,
++        droughtResistance = 0.95,
++        favoredCategories = { "stone", "sheep", "timber" },
++    },
++    marshland = {
++        id = "marshland",
++        name = "Lowland Marsh",
++        baseFertility = 0.92,
++        workerResilience = 0.80,
++        droughtResistance = 1.25,
++        favoredCategories = { "flax", "roots", "bees" },
++    },
++}
++
++local ORDER = { "grasslands", "river_valley", "highlands", "marshland" }
++
++---@param biomeId string
++---@return table?
++function BiomeRegistry.getBiome(biomeId)
++    local b = BIOMES[biomeId]
++    if not b then
++        return nil
++    end
++    local favored = {}
++    for i, cat in ipairs(b.favoredCategories) do
++        favored[i] = cat
++    end
++    return {
++        id = b.id,
++        name = b.name,
++        baseFertility = b.baseFertility,
++        workerResilience = b.workerResilience,
++        droughtResistance = b.droughtResistance,
++        favoredCategories = favored,
++    }
++end
++
++---@return table[]
++function BiomeRegistry.getAllBiomes()
++    local result = {}
++    for _, id in ipairs(ORDER) do
++        result[#result + 1] = BiomeRegistry.getBiome(id)
++    end
++    return result
++end
++
++---@param biomeId string
++---@return string
++function BiomeRegistry.resolveBiomeId(biomeId)
++    if type(biomeId) == "string" and BIOMES[biomeId] then
++        return biomeId
++    end
++    return "grasslands"
++end
++
++---@param biomeId string
++---@param category string
++---@return boolean
++function BiomeRegistry.isCategoryFavored(biomeId, category)
++    local b = BIOMES[BiomeRegistry.resolveBiomeId(biomeId)]
++    if not b then
++        return false
++    end
++    for _, cat in ipairs(b.favoredCategories) do
++        if cat == category then
++            return true
++        end
++    end
++    return false
++end
++
++return BiomeRegistry
+diff --git a/objects/Economy/ExtendedChains.lua b/objects/Economy/ExtendedChains.lua
+new file mode 100644
+index 0000000..10164b4
+--- /dev/null
++++ b/objects/Economy/ExtendedChains.lua
+@@ -0,0 +1,165 @@
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local RESOURCES = require("objects.Enums.Resources")
++local FOOD = require("objects.Enums.Food")
++
++local ExtendedChains = {}
++
++local EXTENDED_VARIANTS = {
++    -- Flax chain
++    flax_fiber = {
++        name = "Flax Fiber",
++        category = "flax",
++        physicalResource = RESOURCES.wheat,
++        baseValue = 5,
++        nutrition = 0.0,
++        morale = 0.0,
++        productivity = 0.0,
++        spoilageRate = 0.005,
++        tint = { 0.72, 0.76, 0.52, 1 },
++    },
++    linen_cloth = {
++        name = "Linen Cloth",
++        category = "cloth",
++        physicalResource = RESOURCES.wood,
++        baseValue = 13,
++        nutrition = 0.0,
++        morale = 0.4,
++        productivity = 0.04,
++        spoilageRate = 0.0,
++        tint = { 0.90, 0.88, 0.78, 1 },
++    },
++
++    -- Roots chain
++    turnips = {
++        name = "Turnips",
++        category = "roots",
++        physicalResource = FOOD.apples,
++        baseValue = 3,
++        nutrition = 0.8,
++        morale = -0.1,
++        productivity = 0.0,
++        spoilageRate = 0.012,
++        tint = { 0.82, 0.72, 0.78, 1 },
++    },
++    carrots = {
++        name = "Carrots",
++        category = "roots",
++        physicalResource = FOOD.apples,
++        baseValue = 4,
++        nutrition = 0.95,
++        morale = 0.2,
++        productivity = 0.02,
++        spoilageRate = 0.015,
++        tint = { 0.92, 0.56, 0.22, 1 },
++    },
++
++    -- Sheep chain
++    raw_wool = {
++        name = "Raw Wool",
++        category = "sheep",
++        physicalResource = RESOURCES.wood,
++        baseValue = 6,
++        nutrition = 0.0,
++        morale = 0.0,
++        productivity = 0.0,
++        spoilageRate = 0.0,
++        tint = { 0.88, 0.86, 0.80, 1 },
++    },
++    wool_cloth = {
++        name = "Wool Cloth",
++        category = "cloth",
++        physicalResource = RESOURCES.wood,
++        baseValue = 16,
++        nutrition = 0.0,
++        morale = 0.6,
++        productivity = 0.05,
++        spoilageRate = 0.0,
++        tint = { 0.78, 0.74, 0.68, 1 },
++    },
++
++    -- Bees chain
++    honeycomb = {
++        name = "Honeycomb",
++        category = "bees",
++        physicalResource = FOOD.cheese,
++        baseValue = 8,
++        nutrition = 0.5,
++        morale = 0.4,
++        productivity = 0.02,
++        spoilageRate = 0.004,
++        tint = { 0.94, 0.78, 0.24, 1 },
++    },
++    honey = {
++        name = "Honey",
++        category = "bees",
++        physicalResource = FOOD.cheese,
++        baseValue = 15,
++        nutrition = 0.6,
++        morale = 1.2,
++        productivity = 0.04,
++        spoilageRate = 0.001,
++        tint = { 0.96, 0.68, 0.14, 1 },
++    },
++    beeswax = {
++        name = "Beeswax",
++        category = "wax",
++        physicalResource = RESOURCES.tar,
++        baseValue = 11,
++        nutrition = 0.0,
++        morale = 0.2,
++        productivity = 0.03,
++        spoilageRate = 0.0,
++        tint = { 0.88, 0.78, 0.40, 1 },
++    },
++}
++
++local function getLedger(ledger)
++    return ledger or _G.LedgerController
++end
++
++local function isValidBatch(n)
++    return type(n) == "number" and n == n and n > 0 and n ~= math.huge
++end
++
++---Idempotently registers all flax, roots, sheep, and bees variants.
++function ExtendedChains.registerVariants()
++    for id, def in pairs(EXTENDED_VARIANTS) do
++        if not VariantRegistry.hasVariant(id) then
++            VariantRegistry.registerVariant(id, def)
++        end
++    end
++end
++
++---Weaves `flax_fiber` into `linen_cloth` (1:1 atomic conversion).
++function ExtendedChains.weaveLinen(amount, ledger)
++    ExtendedChains.registerVariants()
++    local target = getLedger(ledger)
++    if not target then return false, "no_ledger" end
++    local qty = amount or 1
++    if not isValidBatch(qty) then return false, "invalid_amount" end
++    return target:convert({ flax_fiber = qty }, { linen_cloth = qty })
++end
++
++---Weaves `raw_wool` into `wool_cloth` (1:1 atomic conversion).
++function ExtendedChains.weaveWool(amount, ledger)
++    ExtendedChains.registerVariants()
++    local target = getLedger(ledger)
++    if not target then return false, "no_ledger" end
++    local qty = amount or 1
++    if not isValidBatch(qty) then return false, "invalid_amount" end
++    return target:convert({ raw_wool = qty }, { wool_cloth = qty })
++end
++
++---Refines `honeycomb` into `honey` and `beeswax` (1:1:1 atomic conversion).
++function ExtendedChains.extractHoneyAndWax(amount, ledger)
++    ExtendedChains.registerVariants()
++    local target = getLedger(ledger)
++    if not target then return false, "no_ledger" end
++    local qty = amount or 1
++    if not isValidBatch(qty) then return false, "invalid_amount" end
++    return target:convert({ honeycomb = qty }, { honey = qty, beeswax = qty })
++end
++
++ExtendedChains.registerVariants()
++
++return ExtendedChains
+diff --git a/objects/State.lua b/objects/State.lua
+index 14c9635..5c3fd87 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -482,6 +482,8 @@ function State:serialize()
+     data.fiefTradeNetwork = FiefTradeNetwork.serialize()
+     local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+     data.feudalLevies = FeudalLevyController.serialize()
++    local AgronomySystem = require("objects.Economy.AgronomySystem")
++    data.agronomySystem = AgronomySystem.serialize()
+     data.buildingManager = _G.BuildingManager:serialize()
+     local RationController = require("objects.Controllers.RationController")
+     data.rationController = RationController:serialize()
+@@ -600,6 +602,8 @@ function State:deserialize(load)
+         FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
+         local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+         FeudalLevyController.deserialize(load.feudalLevies)
++        local AgronomySystem = require("objects.Economy.AgronomySystem")
++        AgronomySystem.deserialize(load.agronomySystem)
+     end
+     self.scaleX = load.scaleX
+     self.viewXview = load.viewXview
+diff --git a/spec/biomes_agronomy_chains_spec.lua b/spec/biomes_agronomy_chains_spec.lua
+new file mode 100644
+index 0000000..67d7a19
+--- /dev/null
++++ b/spec/biomes_agronomy_chains_spec.lua
+@@ -0,0 +1,122 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local BiomeRegistry = require("objects.Economy.BiomeRegistry")
++local AgronomySystem = require("objects.Economy.AgronomySystem")
++local ExtendedChains = require("objects.Economy.ExtendedChains")
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local LedgerController = require("objects.Controllers.LedgerController")
++local RationController = require("objects.Controllers.RationController")
++
++describe("P1-4: Biomes, Soil Fertility, Crop Rotation & Extended Chains", function()
++    before_each(function()
++        VariantRegistry.reset()
++        ExtendedChains.registerVariants()
++        LedgerController:initialize()
++        AgronomySystem.reset("grasslands")
++        RationController:initialize()
++    end)
++
++    after_each(function()
++        VariantRegistry.reset()
++        ExtendedChains.registerVariants()
++        LedgerController:initialize()
++        AgronomySystem.reset("grasslands")
++        RationController:initialize()
++    end)
++
++    describe("BiomeRegistry & AgronomySystem", function()
++        it("defines four biomes with fertility, resilience, and favored categories", function()
++            local all = BiomeRegistry.getAllBiomes()
++            assert.are.equal(4, #all)
++            assert.is_true(
++                BiomeRegistry.getBiome("river_valley").baseFertility
++                    > BiomeRegistry.getBiome("highlands").baseFertility
++            )
++            assert.is_true(BiomeRegistry.isCategoryFavored("river_valley", "roots"))
++            assert.is_false(BiomeRegistry.isCategoryFavored("highlands", "roots"))
++            assert.are.equal("grasslands", BiomeRegistry.resolveBiomeId("unknown_biome"))
++        end)
++
++        it("penalizes monoculture, rewards crop rotation, and recovers fertility when fallow", function()
++            assert.is_true(AgronomySystem.setActiveBiome("river_valley"))
++            local firstYield = AgronomySystem.recordHarvest("field_1", "rye")
++            local secondMonoYield = AgronomySystem.recordHarvest("field_1", "rye")
++            assert.is_true(secondMonoYield < firstYield)
++
++            -- Switching to roots grants rotation bonus
++            local rotatedYield = AgronomySystem.getYieldMultiplier("field_1", "turnips")
++            assert.is_true(rotatedYield > secondMonoYield)
++
++            local depleted = AgronomySystem.getPlotState("field_1").fertility
++            local recovered = AgronomySystem.restPlot("field_1", 0.15)
++            assert.is_true(recovered > depleted)
++        end)
++
++        it("computes worker resilience multipliers across biomes under hazards", function()
++            AgronomySystem.setActiveBiome("highlands")
++            local highlandMult = AgronomySystem.getWorkerResilienceMultiplier(0.8)
++            AgronomySystem.setActiveBiome("marshland")
++            local marshMult = AgronomySystem.getWorkerResilienceMultiplier(0.8)
++            assert.is_true(highlandMult > marshMult)
++        end)
++
++        it("round-trips AgronomySystem state and handles nil legacy saves", function()
++            AgronomySystem.setActiveBiome("marshland")
++            AgronomySystem.recordHarvest("bog_plot", "flax_fiber")
++            local saved = AgronomySystem.serialize()
++
++            AgronomySystem.deserialize(nil)
++            assert.are.equal("grasslands", AgronomySystem.getActiveBiome())
++
++            AgronomySystem.deserialize(saved)
++            assert.are.equal("marshland", AgronomySystem.getActiveBiome())
++            assert.are.equal("flax_fiber", AgronomySystem.getPlotState("bog_plot").lastCrop)
++        end)
++    end)
++
++    describe("ExtendedChains (flax, roots, sheep, bees)", function()
++        it("registers and atomically converts flax, wool, and bees chains", function()
++            assert.is_true(VariantRegistry.hasVariant("turnips"))
++            assert.is_true(VariantRegistry.hasVariant("carrots"))
++
++            assert.is_true(LedgerController:depositBatch({
++                flax_fiber = 4,
++                raw_wool = 3,
++                honeycomb = 2,
++            }))
++
++            assert.is_true(ExtendedChains.weaveLinen(4))
++            assert.are.equal(0, LedgerController:getBalance("flax_fiber"))
++            assert.are.equal(4, LedgerController:getBalance("linen_cloth"))
++
++            assert.is_true(ExtendedChains.weaveWool(3))
++            assert.are.equal(0, LedgerController:getBalance("raw_wool"))
++            assert.are.equal(3, LedgerController:getBalance("wool_cloth"))
++
++            assert.is_true(ExtendedChains.extractHoneyAndWax(2))
++            assert.are.equal(0, LedgerController:getBalance("honeycomb"))
++            assert.are.equal(2, LedgerController:getBalance("honey"))
++            assert.are.equal(2, LedgerController:getBalance("beeswax"))
++        end)
++    end)
++
++    describe("Stage 4 review hardening", function()
++        it("resyncs legacy rationLevel when data.tiers.commoners diverges in deserialize", function()
++            RationController:deserialize({
++                rationLevel = RationController.class.RATION_LEVELS.NormalRations,
++                tiers = {
++                    commoners = "LargeRations",
++                    garrison = "NormalRations",
++                    elite = "NormalRations",
++                },
++            })
++            assert.are.equal(
++                RationController.class.RATION_LEVELS.LargeRations,
++                RationController:getRationLevel()
++            )
++            assert.are.equal("LargeRations", RationController:getTierRationLevel("commoners"))
++        end)
++    end)
++end)
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 61fe347..fbb9cee 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -33,6 +33,7 @@ require("spec.vertical_slice_economy_spec")
+ require("spec.seasons_spoilage_spec")
+ require("spec.stratified_rations_spec")
+ require("spec.fief_trade_levies_spec")
++require("spec.biomes_agronomy_chains_spec")
+ require("spec.phase8_content_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
