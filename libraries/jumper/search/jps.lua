@@ -6,13 +6,17 @@ if (...) then
     local _PATH = (...):match('(.+)%.search.jps$')
     local Heuristics = require(_PATH .. '.core.heuristics')
     local Heap = require(_PATH .. '.core.bheap')
+    local Grid = require(_PATH .. '.grid')
     -- Internalization
     local sNodex, sNodey
     local max, abs = math.max, math.abs
 
-    local function isWalkableAt(x, y, walkable, clearance)
-        if x >= _G.MAP_W or x < 0 or y >= _G.MAP_H or y < 0 or abs(sNodex - x) > _G.MAP_W or abs(sNodey - y) > _G.MAP_H then return false end
-        return (_G.nodes[x][y].walkable == 0)
+    local function canStep(fromX, fromY, toX, toY)
+        if toX >= _G.MAP_W or toX < 0 or toY >= _G.MAP_H or toY < 0
+            or abs(sNodex - toX) > _G.MAP_W or abs(sNodey - toY) > _G.MAP_H then
+            return false
+        end
+        return Grid.canStep(_G.nodes, fromX, fromY, toX, toY)
     end
 
     -- Local helpers, these routines will stay private
@@ -38,6 +42,12 @@ if (...) then
         --if
         --print("par",node._parent.declared)
         if node.init == true then
+            -- Elevation transition: return all valid neighbors so JPS does not prune
+            -- newly reachable or newly blocked tiles after stepping onto a stair/ramp.
+            if (node.walkingHeight or 0) ~= (node._parent.walkingHeight or 0) then
+                return finder._grid:getNeighbours(
+                    node, finder._walkable, finder._allowDiagonal, finder._tunnel, clearance)
+            end
             local neighbours = {}
             local x, y = node._x, node._y
             -- Node have a parent, we will prune some neighbours
@@ -50,69 +60,67 @@ if (...) then
                 local walkY, walkX
 
                 -- Natural neighbours
-                if isWalkableAt(x, y + dy, finder._walkable, clearance) then
+                if canStep(x, y, x, y + dy) then
                     neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + dy)
                     walkY = true
                 end
-                if isWalkableAt(x + dx, y, finder._walkable, clearance) then
+                if canStep(x, y, x + dx, y) then
                     neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y)
                     walkX = true
                 end
-                if walkX or walkY then
+                if (walkX or walkY) and canStep(x, y, x + dx, y + dy) then
                     neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y + dy)
                 end
 
                 -- Forced neighbours
-                if (not isWalkableAt(x - dx, y, finder._walkable, clearance)) and walkY then
+                if (not canStep(x, y, x - dx, y)) and walkY and canStep(x, y, x - dx, y + dy) then
                     neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - dx, y + dy)
                 end
-                if (not isWalkableAt(x, y - dy, finder._walkable, clearance)) and walkX then
+                if (not canStep(x, y, x, y - dy)) and walkX and canStep(x, y, x + dx, y - dy) then
                     neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y - dy)
                 end
             else
                 -- Move along Y-axis case
                 if dx == 0 then
-                    local walkY
-                    if isWalkableAt(x, y + dy, finder._walkable, clearance) then
+                    if canStep(x, y, x, y + dy) then
                         neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + dy)
 
                         -- Forced neighbours are left and right ahead along Y
-                        if (not isWalkableAt(x + 1, y, finder._walkable, clearance)) then
+                        if (not canStep(x, y, x + 1, y)) and canStep(x, y, x + 1, y + dy) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + 1, y + dy)
                         end
-                        if (not isWalkableAt(x - 1, y, finder._walkable, clearance)) then
+                        if (not canStep(x, y, x - 1, y)) and canStep(x, y, x - 1, y + dy) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - 1, y + dy)
                         end
                     end
                     -- In case diagonal moves are forbidden : Needs to be optimized
                     if not finder._allowDiagonal then
-                        if isWalkableAt(x + 1, y, finder._walkable, clearance) then
+                        if canStep(x, y, x + 1, y) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + 1, y)
                         end
-                        if isWalkableAt(x - 1, y, finder._walkable, clearance)
-                        then
+                        if canStep(x, y, x - 1, y) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - 1, y)
                         end
                     end
                 else
                     -- Move along X-axis case
-                    if isWalkableAt(x + dx, y, finder._walkable, clearance) then
+                    if canStep(x, y, x + dx, y) then
                         neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y)
 
                         -- Forced neighbours are up and down ahead along X
-                        if (not isWalkableAt(x, y + 1, finder._walkable, clearance)) then
+                        if (not canStep(x, y, x, y + 1)) and canStep(x, y, x + dx, y + 1) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y + 1)
                         end
-                        if (not isWalkableAt(x, y - 1, finder._walkable, clearance)) then
+                        if (not canStep(x, y, x, y - 1)) and canStep(x, y, x + dx, y - 1) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y - 1)
                         end
                     end
                     -- : In case diagonal moves are forbidden
                     if not finder._allowDiagonal then
-                        if isWalkableAt(x, y + 1, finder._walkable, clearance) then
+                        if canStep(x, y, x, y + 1) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + 1)
                         end
-                        if isWalkableAt(x, y - 1, finder._walkable, clearance) then
+                        if canStep(x, y, x, y - 1) then
                             neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y - 1)
                         end
                     end
@@ -139,8 +147,8 @@ if (...) then
         if not node then return end
         local x, y = node._x, node._y
         local dx, dy = x - parent._x, y - parent._y
-        -- If the node to be examined is unwalkable, return nil
-        if not isWalkableAt(x, y, finder._walkable, clearance) then return end
+        -- If the node to be examined cannot be stepped to from parent, return nil
+        if not canStep(parent._x, parent._y, x, y) then return end
         -- If the node to be examined is the endNode, return this node
         if multipleEndNodes then
             for _, nd in ipairs(endNodes) do
@@ -149,11 +157,13 @@ if (...) then
         else
             if node._x == endNodes._x and node._y == endNodes._y then return node end
         end
+        -- Stop jumping at elevation transitions so stairs/ramps act as jump points
+        if (node.walkingHeight or 0) ~= (parent.walkingHeight or 0) then return node end
         -- Diagonal search case
         if dx ~= 0 and dy ~= 0 then
             -- Current node is a jump point if one of his leftside/rightside neighbours ahead is forced
-            if (isWalkableAt(x - dx, y + dy, finder._walkable, clearance) and (not isWalkableAt(x - dx, y, finder._walkable, clearance))) or
-                (isWalkableAt(x + dx, y - dy, finder._walkable, clearance) and (not isWalkableAt(x, y - dy, finder._walkable, clearance))) then
+            if (canStep(x, y, x - dx, y + dy) and (not canStep(x, y, x - dx, y))) or
+                (canStep(x, y, x + dx, y - dy) and (not canStep(x, y, x, y - dy))) then
                 return node
             end
         else
@@ -161,25 +171,25 @@ if (...) then
             if dx ~= 0 then
                 if finder._allowDiagonal then
                     -- Current node is a jump point if one of his upside/downside neighbours is forced
-                    if (isWalkableAt(x + dx, y + 1, finder._walkable, clearance) and (not isWalkableAt(x, y + 1, finder._walkable, clearance))) or
-                        (isWalkableAt(x + dx, y - 1, finder._walkable, clearance) and (not isWalkableAt(x, y - 1, finder._walkable, clearance))) then
+                    if (canStep(x, y, x + dx, y + 1) and (not canStep(x, y, x, y + 1))) or
+                        (canStep(x, y, x + dx, y - 1) and (not canStep(x, y, x, y - 1))) then
                         return node
                     end
                 else
                     -- : in case diagonal moves are forbidden
-                    if isWalkableAt(x + 1, y, finder._walkable, clearance) or isWalkableAt(x - 1, y, finder._walkable, clearance) then return node end
+                    if canStep(x, y, x + 1, y) or canStep(x, y, x - 1, y) then return node end
                 end
             else
                 -- Search along Y-axis case
                 -- Current node is a jump point if one of his leftside/rightside neighbours is forced
                 if finder._allowDiagonal then
-                    if (isWalkableAt(x + 1, y + dy, finder._walkable, clearance) and (not isWalkableAt(x + 1, y, finder._walkable, clearance))) or
-                        (isWalkableAt(x - 1, y + dy, finder._walkable, clearance) and (not isWalkableAt(x - 1, y, finder._walkable, clearance))) then
+                    if (canStep(x, y, x + 1, y + dy) and (not canStep(x, y, x + 1, y))) or
+                        (canStep(x, y, x - 1, y + dy) and (not canStep(x, y, x - 1, y))) then
                         return node
                     end
                 else
                     -- : in case diagonal moves are forbidden
-                    if isWalkableAt(x, y + 1, finder._walkable, clearance) or isWalkableAt(x, y - 1, finder._walkable, clearance) then return node end
+                    if canStep(x, y, x, y + 1) or canStep(x, y, x, y - 1) then return node end
                 end
             end
         end
@@ -190,7 +200,7 @@ if (...) then
         end
         -- Recursive diagonal search
         if finder._allowDiagonal then
-            if isWalkableAt(x + dx, y, finder._walkable, clearance) or isWalkableAt(x, y + dy, finder._walkable, clearance) then
+            if canStep(x, y, x + dx, y) or canStep(x, y, x, y + dy) then
                 return jump(finder, finder._grid:getNodeAt(x + dx, y + dy), node, endNodes, clearance, multipleEndNodes)
             end
         end

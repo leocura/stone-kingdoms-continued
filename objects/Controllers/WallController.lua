@@ -1,31 +1,96 @@
 local bresenham = require('libraries.bresenham')
 local WoodenWall = require("objects.Structures.WoodenWall")
 local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
+local StoneWall = require("objects.Structures.StoneWall")
+local StoneStairs = require("objects.Structures.StoneStairs")
 local tileQuads = require("objects.object_quads")
 
 local woodIcon = love.graphics.newImage("assets/ui/goods/woodIcon.png")
+local stoneIcon = love.graphics.newImage("assets/ui/goods/stoneIcon.png")
+
+local WALL_TYPES = {
+    WoodenWall = {
+        class = WoodenWall,
+        resource = "wood",
+        icon = woodIcon,
+        quad = "tile_buildings_wood_wall (1)",
+        offsetY = 112,
+        isUpgrade = false
+    },
+    WalkableWoodenWall = {
+        class = WalkableWoodenWall,
+        resource = "wood",
+        icon = woodIcon,
+        quad = "wood_wall_walkable",
+        offsetY = 112 - 44,
+        isUpgrade = false
+    },
+    StoneWall = {
+        class = StoneWall,
+        resource = "stone",
+        icon = stoneIcon,
+        quad = "tile_buildings_stone_wall_full (1)",
+        offsetY = 81,
+        isUpgrade = false
+    },
+    StoneStairs = {
+        class = StoneStairs,
+        resource = "stone",
+        icon = stoneIcon,
+        quad = "tile_land3_stair_stone (1)",
+        offsetY = 12,
+        isUpgrade = false
+    },
+    Crenellation = {
+        class = StoneWall,
+        resource = "stone",
+        icon = stoneIcon,
+        quad = "tile_buildings_stone_wall_crenelated_empty (1)",
+        offsetY = 101,
+        redQuad = "tile_buildings_stone_wall_crenelated_red",
+        redOffsetY = 101,
+        isUpgrade = true
+    }
+}
+
+local function hasWallAt(gx, gy)
+    return _G.objectFromClassAtGlobal(gx, gy, WoodenWall)
+        or _G.objectFromClassAtGlobal(gx, gy, WalkableWoodenWall)
+        or _G.objectFromClassAtGlobal(gx, gy, StoneWall)
+        or _G.objectFromClassAtGlobal(gx, gy, StoneStairs)
+end
 
 local WallController = _G.class("WallController")
 function WallController:initialize()
     self.clicked = false
-    self.walkable = false
+    self.wallType = "WoodenWall"
     self.lastFinalGX = nil
     self.lastFinalGY = nil
     self.buildingCount = 0
-    self.offsetY = 112
-    self.quad = "tile_buildings_wood_wall (1)"
+    self.offsetY = WALL_TYPES.WoodenWall.offsetY
+    self.quad = WALL_TYPES.WoodenWall.quad
+end
+
+function WallController:isWallType(name)
+    return WALL_TYPES[name] ~= nil
+end
+
+function WallController:setWallType(name)
+    local config = WALL_TYPES[name]
+    if not config then
+        error("unknown wall type: " .. tostring(name))
+    end
+    self.wallType = name
+    self.quad = config.quad
+    self.offsetY = config.offsetY
 end
 
 function WallController:setWalkableWall()
-    self.walkable = true
-    self.quad = "wood_wall_walkable"
-    self.offsetY = 112 - 44
+    self:setWallType("WalkableWoodenWall")
 end
 
 function WallController:setWoodenWall()
-    self.walkable = false
-    self.quad = "tile_buildings_wood_wall (1)"
-    self.offsetY = 112
+    self:setWallType("WoodenWall")
 end
 
 function WallController:build()
@@ -37,45 +102,41 @@ function WallController:build()
         self.clicked = false
         local finalMX, finalMY = love.mouse.getPosition()
         local finalGX, finalGY = _G.getTerrainTileOnMouse(finalMX, finalMY)
+        local config = WALL_TYPES[self.wallType]
         bresenham.los(self.initialGX, self.initialGY, finalGX, finalGY, function(gx, gy)
-            local sameWallAtPosition = _G.objectFromClassAtGlobal(gx, gy, WoodenWall) or _G.objectFromClassAtGlobal(gx, gy, WalkableWoodenWall)
-            if sameWallAtPosition then return true end
+            if config.isUpgrade then
+                local wall = _G.objectFromClassAtGlobal(gx, gy, StoneWall)
+                if not wall or wall.crenelated then
+                    return true
+                end
+                if _G.BuildController:isBuildingAffordable(self.wallType) then
+                    _G.BuildController:purchaseBuilding(self.wallType)
+                    wall:setCrenelated(true)
+                    return true
+                end
+                return false
+            end
+
+            if hasWallAt(gx, gy) then return true end
             if _G.importantObjectAtGlobal(gx, gy) then
                 return false
             end
             if _G.state.map:isWaterAt(gx, gy) then
                 return false
             end
-            if self.walkable then
-                if _G.BuildController:isBuildingAffordable("WalkableWoodenWall") then
-                    _G.BuildController:purchaseBuilding("WalkableWoodenWall")
-                    local builtBuilding = WalkableWoodenWall:new(gx, gy)
-                    _G.BuildingManager:add(builtBuilding)
-                    for k, v in ipairs(_G.foodpile.nodeList) do
-                        if v.gx == gx and v.gy == gy then
-                            table.remove(_G.foodpile.nodeList, k)
-                            break
-                        end
+            if _G.BuildController:isBuildingAffordable(self.wallType) then
+                _G.BuildController:purchaseBuilding(self.wallType)
+                local builtBuilding = config.class:new(gx, gy)
+                _G.BuildingManager:add(builtBuilding)
+                for k, v in ipairs(_G.foodpile.nodeList) do
+                    if v.gx == gx and v.gy == gy then
+                        table.remove(_G.foodpile.nodeList, k)
+                        break
                     end
-                    return true
-                else
-                    return false
                 end
+                return true
             else
-                if _G.BuildController:isBuildingAffordable("WoodenWall") then
-                    _G.BuildController:purchaseBuilding("WoodenWall")
-                    local builtBuilding = WoodenWall:new(gx, gy)
-                    _G.BuildingManager:add(builtBuilding)
-                    for k, v in ipairs(_G.foodpile.nodeList) do
-                        if v.gx == gx and v.gy == gy then
-                            table.remove(_G.foodpile.nodeList, k)
-                            break
-                        end
-                    end
-                    return true
-                else
-                    return false
-                end
+                return false
             end
         end)
     end
@@ -83,12 +144,14 @@ end
 
 function WallController:drawMouse()
     if not self.clicked then return end
-    local totalCost = _G.BuildController:getWoodCost("WoodenWall", self.buildingCount)
+    local config = WALL_TYPES[self.wallType]
+    local totalCost = _G.BuildController:getResourceCost(self.wallType, config.resource, self.buildingCount)
+    local available = _G.state.resources[config.resource] or 0
     local mx, my = love.mouse.getPosition()
-    love.graphics.draw(woodIcon, mx + 30, my + 20, nil, 0.5)
-    if totalCost > _G.state.resources["wood"] then
+    love.graphics.draw(config.icon, mx + 30, my + 20, nil, 0.5)
+    if totalCost > available then
         love.graphics.setColor(1, 0.6, 0.6, 1)
-        love.graphics.print(totalCost .. " / " .. _G.state.resources["wood"], mx + 30 + 30, my + 20)
+        love.graphics.print(totalCost .. " / " .. available, mx + 30 + 30, my + 20)
     else
         love.graphics.print(totalCost, mx + 30 + 30, my + 20)
     end
@@ -99,37 +162,36 @@ function WallController:draw()
     if not self.clicked then
         return
     end
+    local config = WALL_TYPES[self.wallType]
     local mx, my = love.mouse.getPosition()
     local igx, igy = _G.getTerrainTileOnMouse(mx, my)
     self.buildingCount = 0
     self.canAfford = false
     bresenham.los(self.initialGX, self.initialGY, igx, igy, function(gx, gy)
-        self.buildingCount = self.buildingCount + 1
+        if config.isUpgrade then
+            local wall = _G.objectFromClassAtGlobal(gx, gy, StoneWall)
+            if not wall or wall.crenelated then
+                return true
+            end
+            self.buildingCount = self.buildingCount + 1
+        else
+            local sameWallAtPosition = hasWallAt(gx, gy)
+            if sameWallAtPosition then
+                return true
+            end
+            if _G.importantObjectAtGlobal(gx, gy) then
+                return false
+            end
+            if _G.state.map:isWaterAt(gx, gy) then
+                return false
+            end
+            self.buildingCount = self.buildingCount + 1
+        end
         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
         local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
         local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
         local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
-        local canAfford = true
-        local sameWallAtPosition = _G.objectFromClassAtGlobal(gx, gy, WoodenWall) or _G.objectFromClassAtGlobal(gx, gy, WalkableWoodenWall)
-        if sameWallAtPosition then
-            self.buildingCount = self.buildingCount - 1
-            return true
-        end
-        if self.walkable then
-            if not _G.BuildController:isBuildingAffordable("WalkableWoodenWall", self.buildingCount) then
-                canAfford = false
-            end
-        else
-            if not _G.BuildController:isBuildingAffordable("WoodenWall", self.buildingCount) then
-                canAfford = false
-            end
-        end
-        if _G.importantObjectAtGlobal(gx, gy) and not sameWallAtPosition then
-            return false
-        end
-        if _G.state.map:isWaterAt(gx, gy) then
-            return false
-        end
+        local canAfford = _G.BuildController:isBuildingAffordable(self.wallType, self.buildingCount)
         if canAfford then
             love.graphics.draw(
                 _G.objectAtlas,
@@ -141,9 +203,9 @@ function WallController:draw()
         else
             love.graphics.draw(
                 _G.objectAtlas,
-                tileQuads["tile_buildings_stone_wall_red"],
+                tileQuads[config.redQuad or "tile_buildings_stone_wall_red"],
                 fx,
-                fy + (-elevationOffsetY - 112 + 31) * _G.state.scaleX,
+                fy + (-elevationOffsetY - (config.redOffsetY or 81)) * _G.state.scaleX,
                 0, _G.state.scaleX
             )
         end

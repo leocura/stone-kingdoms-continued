@@ -48,6 +48,8 @@ WoodenDefenseTower.static.WIDTH = 5
 WoodenDefenseTower.static.LENGTH = 5
 WoodenDefenseTower.static.HEIGHT = 17
 WoodenDefenseTower.static.DESTRUCTIBLE = true
+WoodenDefenseTower.static.WALKABLE_HEIGHT = 36
+WoodenDefenseTower.static.ENTRY_HEIGHT = 18
 function WoodenDefenseTower:initialize(gx, gy, type)
     local mytype = "Wooden Defense Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -77,6 +79,20 @@ function WoodenDefenseTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function WoodenDefenseTower:applyWalkableDeck()
+    for xx = 1, WoodenDefenseTower.static.WIDTH - 2 do
+        for yy = 1, WoodenDefenseTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, WoodenDefenseTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(WoodenDefenseTower.static.WIDTH / 2)
+    local entryY = self.gy + WoodenDefenseTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, WoodenDefenseTower.static.ENTRY_HEIGHT)
 end
 
 function WoodenDefenseTower:load(data)

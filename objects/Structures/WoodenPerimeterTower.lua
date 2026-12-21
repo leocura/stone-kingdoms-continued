@@ -48,6 +48,8 @@ WoodenPerimeterTower.static.WIDTH = 4
 WoodenPerimeterTower.static.LENGTH = 4
 WoodenPerimeterTower.static.HEIGHT = 17
 WoodenPerimeterTower.static.DESTRUCTIBLE = true
+WoodenPerimeterTower.static.WALKABLE_HEIGHT = 36
+WoodenPerimeterTower.static.ENTRY_HEIGHT = 18
 WoodenPerimeterTower.static.NAMEINDEX = "woodenPermimeterTower"
 
 function WoodenPerimeterTower:initialize(gx, gy, type)
@@ -79,6 +81,20 @@ function WoodenPerimeterTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function WoodenPerimeterTower:applyWalkableDeck()
+    for xx = 1, WoodenPerimeterTower.static.WIDTH - 2 do
+        for yy = 1, WoodenPerimeterTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, WoodenPerimeterTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(WoodenPerimeterTower.static.WIDTH / 2)
+    local entryY = self.gy + WoodenPerimeterTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, WoodenPerimeterTower.static.ENTRY_HEIGHT)
 end
 
 function WoodenPerimeterTower:load(data)

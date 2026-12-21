@@ -145,7 +145,7 @@ end
 function BuildingManager:listAllActiveBuildings(withoutWalls)
     local buildingList = {}
     for type, typeBuildings in pairs(self.buildings) do
-        if not (withoutWalls and (type == "WalkableWoodenWall" or type == "WoodenWall")) then
+        if not (withoutWalls and (type == "WalkableWoodenWall" or type == "WoodenWall" or type == "StoneWall" or type == "StoneStairs")) then
             for key, building in pairs(typeBuildings) do
                 table.insert(buildingList, building)
             end

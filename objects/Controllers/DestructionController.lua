@@ -83,15 +83,16 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                 _G.state.Terrain:scheduleTerrainUpdate(cx, cy, x, y)
                 _G.state.map.buildingheightmap[cx][cy][x][y] = 0
                 _G.state.map.shadowmap[cx][cy][x][y] = 0
+                _G.state.map:setWalkingHeight(structure.gx, structure.gy, 0)
             else
                 for x = 0, structure.class.WIDTH - 1 do
                     for y = 0, structure.class.LENGTH - 1 do
                         -- Set the Terrain under the Structure to scarce grass and remove shadows
                         _G.state.Terrain:terrainSetTileAt(structure.gx + x, structure.gy + y, _G.terrainBiome.scarceGrass, nil, true)
                         local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(structure.gx + x, structure.gy + y)
-                        self:revertWalkability(structure.gx, structure.gy)
                         _G.state.map.buildingheightmap[cx][cy][xx][yy] = 0
                         _G.state.map.shadowmap[cx][cy][xx][yy] = 0
+                        _G.state.map:setWalkingHeight(structure.gx + x, structure.gy + y, 0)
                         -- Destroy all the Aliases of a Structure
                         local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx + x, structure.gy + y, Structure)
                         for _, target in ipairs(targets) do
@@ -117,6 +118,11 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                                 _G.BuildingManager:remove(structure)
                             end
                         end
+                    end
+                end
+                for x = 0, structure.class.WIDTH - 1 do
+                    for y = 0, structure.class.LENGTH - 1 do
+                        self:revertWalkability(structure.gx + x, structure.gy + y)
                     end
                 end
 

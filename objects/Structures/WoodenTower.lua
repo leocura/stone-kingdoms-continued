@@ -47,6 +47,8 @@ WoodenTower.static.WIDTH = 2
 WoodenTower.static.LENGTH = 2
 WoodenTower.static.HEIGHT = 17
 WoodenTower.static.DESTRUCTIBLE = true
+WoodenTower.static.WALKABLE_HEIGHT = 36
+WoodenTower.static.ENTRY_HEIGHT = 18
 function WoodenTower:initialize(gx, gy, type)
     local mytype = "Wooden Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -80,6 +82,19 @@ function WoodenTower:initialize(gx, gy, type)
     _G.terrainSetTileAt(self.gx + 1, self.gy, _G.terrainBiome.none)
     _G.terrainSetTileAt(self.gx + 1, self.gy + 1, _G.terrainBiome.none)
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function WoodenTower:applyWalkableDeck()
+    -- Top/back tiles at rampart height, one front tile at entry height
+    for xx = 0, WoodenTower.static.WIDTH - 1 do
+        _G.state.map:setWalkable(self.gx + xx, self.gy, 0)
+        _G.state.map:setWalkingHeight(self.gx + xx, self.gy, WoodenTower.static.WALKABLE_HEIGHT)
+    end
+    local entryX = self.gx + math.floor(WoodenTower.static.WIDTH / 2)
+    local entryY = self.gy + WoodenTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, WoodenTower.static.ENTRY_HEIGHT)
 end
 
 function WoodenTower:load(data)

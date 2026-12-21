@@ -48,6 +48,8 @@ RoundTower.static.WIDTH = 6
 RoundTower.static.LENGTH = 6
 RoundTower.static.HEIGHT = 17
 RoundTower.static.DESTRUCTIBLE = true
+RoundTower.static.WALKABLE_HEIGHT = 48
+RoundTower.static.ENTRY_HEIGHT = 24
 function RoundTower:initialize(gx, gy, type)
     local mytype = "Round Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -77,6 +79,20 @@ function RoundTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function RoundTower:applyWalkableDeck()
+    for xx = 1, RoundTower.static.WIDTH - 2 do
+        for yy = 1, RoundTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, RoundTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(RoundTower.static.WIDTH / 2)
+    local entryY = self.gy + RoundTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, RoundTower.static.ENTRY_HEIGHT)
 end
 
 function RoundTower:load(data)

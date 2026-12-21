@@ -113,10 +113,8 @@ function BuildController:set(type, callback)
     if not building[type] then
         error("want to build an unknown building: " .. tostring(type))
     end
-    if type == "WalkableWoodenWall" then
-        WallController:setWalkableWall()
-    elseif type == "WoodenWall" then
-        WallController:setWoodenWall()
+    if WallController:isWallType(type) then
+        WallController:setWallType(type)
     end
     self.onBuildCallback = callback
     self.building = type
@@ -367,7 +365,7 @@ function BuildController:mousepressed(x, y)
                 end
             end
             self.firstTerrainHeight = nil
-            if self.building == "WoodenWall" or self.building == "WalkableWoodenWall" then
+            if WallController:isWallType(self.building) then
                 return WallController:build()
             end
             local built = self:build(self.gx, self.gy)
@@ -392,8 +390,13 @@ function BuildController:mousepressed(x, y)
     end
 end
 
+function BuildController:getResourceCost(buildingKey, resource, amountOfBuildings)
+    local cost = building[buildingKey] and building[buildingKey].cost
+    return ((cost and cost[resource]) or 0) * (amountOfBuildings or 1)
+end
+
 function BuildController:getWoodCost(buildingKey, amountOfBuildings)
-    return building[buildingKey].cost["wood"] * amountOfBuildings
+    return self:getResourceCost(buildingKey, "wood", amountOfBuildings)
 end
 
 function BuildController:getBuildingCost(key)
@@ -566,7 +569,7 @@ end
 
 function BuildController:draw()
     if self.active then
-        if (self.building == "WoodenWall" or self.building == "WalkableWoodenWall") and WallController.clicked then
+        if WallController:isWallType(self.building) and WallController.clicked then
             WallController:draw()
         else
             love.graphics.setColor(1, 1, 1, 0.5)

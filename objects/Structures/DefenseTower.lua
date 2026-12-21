@@ -48,6 +48,8 @@ DefenseTower.static.WIDTH = 5
 DefenseTower.static.LENGTH = 5
 DefenseTower.static.HEIGHT = 17
 DefenseTower.static.DESTRUCTIBLE = true
+DefenseTower.static.WALKABLE_HEIGHT = 48
+DefenseTower.static.ENTRY_HEIGHT = 24
 function DefenseTower:initialize(gx, gy, type)
     local mytype = "Defense Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -77,6 +79,20 @@ function DefenseTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function DefenseTower:applyWalkableDeck()
+    for xx = 1, DefenseTower.static.WIDTH - 2 do
+        for yy = 1, DefenseTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, DefenseTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(DefenseTower.static.WIDTH / 2)
+    local entryY = self.gy + DefenseTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, DefenseTower.static.ENTRY_HEIGHT)
 end
 
 function DefenseTower:load(data)

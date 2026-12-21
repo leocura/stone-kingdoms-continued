@@ -58,8 +58,32 @@ function Map:isWalkable(gx, gy)
     return false
 end
 
+---@param gx number
+---@param gy number
+---@param height number
+---@return nil
+function Map:setWalkingHeight(gx, gy, height)
+    height = height or 0
+    if gx >= 0 and gx < self:getMapWidthInTiles() and gy >= 0 and gy < self:getMapHeightInTiles() then
+        if height == self.walkingHeightmap[gx][gy] then return end
+        _G.channel.mapUpdate:push({ "height", gx, gy, height })
+        _G.channel2.mapUpdate:push({ "height", gx, gy, height })
+        self.walkingHeightmap[gx][gy] = height
+    end
+end
+
+---@param gx number
+---@param gy number
+---@return number
+function Map:getWalkingHeight(gx, gy)
+    if gx >= 0 and gx < self:getMapWidthInTiles() and gy >= 0 and gy < self:getMapHeightInTiles() then
+        return self.walkingHeightmap[gx][gy]
+    end
+    return 0
+end
+
 function Map:setHeight(gx, gy, height)
-    self.walkingHeightmap[gx][gy] = height
+    self:setWalkingHeight(gx, gy, height)
 end
 
 function Map:setWater(gx, gy)
@@ -203,6 +227,44 @@ function Map:deserializeCollisionMap(data)
     return data
 end
 
+function Map:serializeWalkingHeightmap()
+    local data = {}
+    local width = self:getMapWidthInTiles()
+    local height = self:getMapHeightInTiles()
+    for x = 0, width - 1 do
+        for y = 0, height - 1 do
+            local h = self.walkingHeightmap[x][y]
+            if h and h ~= 0 then
+                data[#data + 1] = { x, y, h }
+            end
+        end
+    end
+    return data
+end
+
+function Map:deserializeWalkingHeightmap(data)
+    if not data then return end
+    local target = {}
+    for _, entry in ipairs(data) do
+        local x, y, h = entry[1], entry[2], entry[3]
+        if x and y and h then
+            if not target[x] then target[x] = {} end
+            target[x][y] = h
+            self:setWalkingHeight(x, y, h)
+        end
+    end
+    local width = self:getMapWidthInTiles()
+    local height = self:getMapHeightInTiles()
+    for x = 0, width - 1 do
+        for y = 0, height - 1 do
+            if self.walkingHeightmap[x][y] ~= 0 and not (target[x] and target[x][y]) then
+                self:setWalkingHeight(x, y, 0)
+            end
+        end
+    end
+    return data
+end
+
 function Map:forceRefresh()
     for cx = 0, _G.chunksWide - 1 do
         for cy = 0, _G.chunksHigh - 1 do
@@ -302,6 +364,7 @@ function Map:serialize()
     data.terrain = self:serializeTerrain()
     data.heightmap = self:serializeHeightmap()
     data.collision = self:serializeCollisionMap()
+    data.walkingHeightmap = self:serializeWalkingHeightmap()
     data.buildingheightmap = self:serializeBuildingHeightmap()
     data.water = self:serializeWater()
     data.shadowmap = self:serializeShadowmap()
@@ -312,6 +375,9 @@ function Map:deserialize(data)
     self:deserializeTerrain(data.terrain)
     self:deserializeHeightmap(data.heightmap)
     self:deserializeCollisionMap(data.collision)
+    if data.walkingHeightmap then
+        self:deserializeWalkingHeightmap(data.walkingHeightmap)
+    end
     self:deserializeBuildingHeightmap(data.buildingheightmap)
     self:deserializeWater(data.water)
     if data.shadowmap then

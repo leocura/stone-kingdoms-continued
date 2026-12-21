@@ -57,6 +57,47 @@ if (...) then
     -- @type Grid
     local Grid = {}
     Grid.__index = Grid
+    Grid.MAX_STEP_HEIGHT = 28
+
+    local abs = math.abs
+
+    --- Checks whether a unit can step from `[fromX, fromY]` to `[toX, toY]`
+    -- enforcing map bounds, destination walkability, and maximum elevation step height.
+    -- For diagonal moves, at least one flanking cardinal corner must also be passable
+    -- at compatible heights so units cannot bypass walls or elevation cliffs diagonally.
+    function Grid.canStep(nodes, fromX, fromY, toX, toY)
+        if toX >= _G.MAP_W or toX < 0 or toY >= _G.MAP_H or toY < 0 then
+            return false
+        end
+        if fromX >= _G.MAP_W or fromX < 0 or fromY >= _G.MAP_H or fromY < 0 then
+            return false
+        end
+        local fromNode = nodes[fromX][fromY]
+        local toNode = nodes[toX][toY]
+        if toNode.walkable ~= 0 then
+            return false
+        end
+        local maxStep = Grid.MAX_STEP_HEIGHT
+        local hFrom = fromNode.walkingHeight or 0
+        local hTo = toNode.walkingHeight or 0
+        if abs(hFrom - hTo) > maxStep then
+            return false
+        end
+        local dx = toX - fromX
+        local dy = toY - fromY
+        if dx ~= 0 and dy ~= 0 then
+            local c1 = nodes[fromX + dx][fromY]
+            local c2 = nodes[fromX][fromY + dy]
+            local hC1 = c1.walkingHeight or 0
+            local hC2 = c2.walkingHeight or 0
+            local c1Passable = c1.walkable == 0 and abs(hFrom - hC1) <= maxStep and abs(hC1 - hTo) <= maxStep
+            local c2Passable = c2.walkable == 0 and abs(hFrom - hC2) <= maxStep and abs(hC2 - hTo) <= maxStep
+            if not c1Passable and not c2Passable then
+                return false
+            end
+        end
+        return true
+    end
 
     -- Specialized grids
     local PreProcessGrid = setmetatable({}, Grid)
@@ -194,25 +235,18 @@ if (...) then
     -- local neighbours = myGrid:getNeighbours(aNode, 0, true)
     function Grid:getNeighbours(node, walkable, allowDiagonal, tunnel, clearance)
         local neighbours = {}
+        local x, y = node._x, node._y
         for i = 1, #straightOffsets do
-            local n = self:getNodeAt(node._x + straightOffsets[i].x, node._y + straightOffsets[i].y)
-            if (node._x + straightOffsets[i].x) < _G.MAP_W and (node._y + straightOffsets[i].y) < _G.MAP_H and
-                (node._x + straightOffsets[i].x) > 0 and (node._y + straightOffsets[i].y) > 0 and n.walkable == 0 then
-                neighbours[#neighbours + 1] = n
+            local nx, ny = x + straightOffsets[i].x, y + straightOffsets[i].y
+            if Grid.canStep(self._nodes, x, y, nx, ny) then
+                neighbours[#neighbours + 1] = self:getNodeAt(nx, ny)
             end
         end
-        for i = 1, #diagonalOffsets do
-            local n = self:getNodeAt(node._x + diagonalOffsets[i].x, node._y + diagonalOffsets[i].y)
-            if (node._x + diagonalOffsets[i].x) < _G.MAP_W and (node._y + diagonalOffsets[i].y) < _G.MAP_H and
-                (node._x + diagonalOffsets[i].x) > 0 and (node._y + diagonalOffsets[i].y) > 0 and node.walkable == 0 then
-                local skipThisNode = false
-                local n1 = self:getNodeAt(node._x + diagonalOffsets[i].x, node._y)
-                local n2 = self:getNodeAt(node._x, node._y + diagonalOffsets[i].y)
-                if (n1 and n2) and not n1.walkable == 0 and not n2.walkable == 0 then
-                    skipThisNode = true
-                end
-                if not skipThisNode then
-                    neighbours[#neighbours + 1] = n
+        if allowDiagonal ~= false then
+            for i = 1, #diagonalOffsets do
+                local nx, ny = x + diagonalOffsets[i].x, y + diagonalOffsets[i].y
+                if Grid.canStep(self._nodes, x, y, nx, ny) then
+                    neighbours[#neighbours + 1] = self:getNodeAt(nx, ny)
                 end
             end
         end

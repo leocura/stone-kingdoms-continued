@@ -48,6 +48,8 @@ PerimeterTower.static.WIDTH = 4
 PerimeterTower.static.LENGTH = 4
 PerimeterTower.static.HEIGHT = 17
 PerimeterTower.static.DESTRUCTIBLE = true
+PerimeterTower.static.WALKABLE_HEIGHT = 48
+PerimeterTower.static.ENTRY_HEIGHT = 24
 function PerimeterTower:initialize(gx, gy, type)
     local mytype = "Perimeter Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -77,6 +79,20 @@ function PerimeterTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function PerimeterTower:applyWalkableDeck()
+    for xx = 1, PerimeterTower.static.WIDTH - 2 do
+        for yy = 1, PerimeterTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, PerimeterTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(PerimeterTower.static.WIDTH / 2)
+    local entryY = self.gy + PerimeterTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, PerimeterTower.static.ENTRY_HEIGHT)
 end
 
 function PerimeterTower:load(data)

@@ -7,15 +7,17 @@ WalkableWoodenWall.static.WIDTH = 1
 WalkableWoodenWall.static.LENGTH = 1
 WalkableWoodenWall.static.HEIGHT = 15
 WalkableWoodenWall.static.DESTRUCTIBLE = true
+WalkableWoodenWall.static.WALKABLE_HEIGHT = 36
 function WalkableWoodenWall:initialize(gx, gy)
     Structure.initialize(self, gx, gy)
-    _G.state.map:setWalkable(self.gx, self.gy, 1)
+    _G.state.map:setWalkable(self.gx, self.gy, 0)
+    _G.state.map:setWalkingHeight(self.gx, self.gy, WalkableWoodenWall.static.WALKABLE_HEIGHT)
     self.health = 100
     self.tile = tileQuads["wood_wall_walkable"]
     self.offsetX = 0
     local _, _, _, sh = self.tile:getViewport()
     self.offsetY = -(sh - 16)
-    self:applyBuildingHeightMap(true)
+    self:applyBuildingHeightMap(true, true)
 end
 
 function WalkableWoodenWall:serialize()

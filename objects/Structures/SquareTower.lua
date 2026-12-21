@@ -48,6 +48,8 @@ SquareTower.static.WIDTH = 6
 SquareTower.static.LENGTH = 6
 SquareTower.static.HEIGHT = 17
 SquareTower.static.DESTRUCTIBLE = true
+SquareTower.static.WALKABLE_HEIGHT = 48
+SquareTower.static.ENTRY_HEIGHT = 24
 function SquareTower:initialize(gx, gy, type)
     local mytype = "Square Tower"
     Structure.initialize(self, gx, gy, mytype)
@@ -77,6 +79,20 @@ function SquareTower:initialize(gx, gy, type)
     end
 
     self:applyBuildingHeightMap()
+    self:applyWalkableDeck()
+end
+
+function SquareTower:applyWalkableDeck()
+    for xx = 1, SquareTower.static.WIDTH - 2 do
+        for yy = 1, SquareTower.static.LENGTH - 2 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, SquareTower.static.WALKABLE_HEIGHT)
+        end
+    end
+    local entryX = self.gx + math.floor(SquareTower.static.WIDTH / 2)
+    local entryY = self.gy + SquareTower.static.LENGTH - 1
+    _G.state.map:setWalkable(entryX, entryY, 0)
+    _G.state.map:setWalkingHeight(entryX, entryY, SquareTower.static.ENTRY_HEIGHT)
 end
 
 function SquareTower:load(data)

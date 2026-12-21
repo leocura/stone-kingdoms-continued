@@ -12,6 +12,7 @@ ffi.cdef [[
         struct node {
             short _x,_y,_h,_g,_f;
             unsigned char walkable;
+            unsigned short walkingHeight;
             bool _opened, _closed, init;
             node* _parent;
         };
@@ -27,6 +28,15 @@ channel.request = love.thread.getChannel("request")
 channel.receive = love.thread.getChannel("receive")
 channel.mapUpdate = love.thread.getChannel("mapUpdate" .. id)
 
+local function applyMapUpdate(msg)
+    if not msg or msg == "final" then return end
+    if msg[1] == "height" then
+        _G.nodes[msg[2]][msg[3]].walkingHeight = msg[4]
+    else
+        _G.nodes[msg[1]][msg[2]].walkable = msg[3]
+    end
+end
+
 local mapUpdate
 local count = 0
 while true do
@@ -36,7 +46,7 @@ while true do
     end
     if mapUpdate then
         count = count + 1
-        _G.nodes[mapUpdate[1]][mapUpdate[2]].walkable = mapUpdate[3]
+        applyMapUpdate(mapUpdate)
     end
 end
 local backupMapUpdates = {}
@@ -46,9 +56,7 @@ while true do
     repeat
         mapUpdate = channel.mapUpdate:pop()
         if mapUpdate then
-            if mapUpdate ~= "final" then
-                _G.nodes[mapUpdate[1]][mapUpdate[2]].walkable = mapUpdate[3]
-            end
+            applyMapUpdate(mapUpdate)
         else
             break
         end
@@ -125,7 +133,7 @@ while true do
                 repeat
                     mapUpdate = channel.mapUpdate:pop()
                     if mapUpdate then
-                        _G.nodes[mapUpdate[1]][mapUpdate[2]].walkable = mapUpdate[3]
+                        applyMapUpdate(mapUpdate)
                     else
                         break
                     end

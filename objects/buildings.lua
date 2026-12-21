@@ -2,6 +2,8 @@ local tileQuads = require("objects.object_quads")
 
 local WoodenWall = require("objects.Structures.WoodenWall")
 local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
+local StoneWall = require("objects.Structures.StoneWall")
+local StoneStairs = require("objects.Structures.StoneStairs")
 local WoodenTower = require("objects.Structures.WoodenTower")
 local WoodenPerimeterTower = require("objects.Structures.WoodenPerimeterTower")
 local WoodenDefenseTower = require("objects.Structures.WoodenDefenseTower")
@@ -378,6 +380,63 @@ local buildings = {
             return true
         end
     },
+    [StoneWall.name] = {
+        quad = tileQuads["tile_buildings_stone_wall_full (1)"],
+        offsetX = 0,
+        offsetY = 81,
+        w = 1,
+        h = 1,
+        cost = {
+            ["stone"] = 2
+        },
+        build = function(self, gx, gy)
+            StoneWall:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    [StoneStairs.name] = {
+        quad = tileQuads["tile_land3_stair_stone (1)"],
+        offsetX = 0,
+        offsetY = 12,
+        w = 1,
+        h = 1,
+        cost = {
+            ["stone"] = 1
+        },
+        build = function(self, gx, gy)
+            StoneStairs:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Crenellation"] = {
+        quad = tileQuads["tile_buildings_stone_wall_crenelated_empty (1)"],
+        offsetX = 0,
+        offsetY = 101,
+        w = 1,
+        h = 1,
+        cost = {
+            ["stone"] = 1
+        },
+        build = function(self, gx, gy)
+            local wall = _G.objectFromClassAtGlobal(gx, gy, "StoneWall")
+            if wall then
+                wall:setCrenelated(true)
+            end
+        end,
+        specialRequirements = function(self, gx, gy)
+            local wc = package.loaded["objects.Controllers.WallController"]
+            if wc and wc.clicked then
+                return true
+            end
+            local wall = _G.objectFromClassAtGlobal(gx, gy, "StoneWall")
+            return wall ~= nil and not wall.crenelated
+        end,
+        allowedObstacleClasses = { "StoneWall" }
+    },
     [WoodenTower.name] = {
         quad = tileQuads["wood_tower"],
         offsetX = 16,
@@ -632,8 +691,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end
-        -- TODO: set allowedObstacleClasses once stone wall classes are added
+        end,
+        allowedObstacleClasses = { "StoneWall", "StoneStairs" }
     },
     [StoneGateSouth.name] = {
         quad = tileQuads["small_stone_gate (2)"],
@@ -654,8 +713,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end
-        -- TODO: set allowedObstacleClasses once stone wall classes are added
+        end,
+        allowedObstacleClasses = { "StoneWall", "StoneStairs" }
     },
     [StoneGateEastBig.name] = {
         quad = tileQuads["large_stone_gate (1)"],
@@ -676,8 +735,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end
-        -- TODO: set allowedObstacleClasses once stone wall classes are added
+        end,
+        allowedObstacleClasses = { "StoneWall", "StoneStairs" }
     },
     [StoneGateSouthBig.name] = {
         quad = tileQuads["large_stone_gate (2)"],
@@ -698,8 +757,8 @@ local buildings = {
         end,
         specialRequirements = function(self, _, _)
             return true
-        end
-        -- TODO: set allowedObstacleClasses once stone wall classes are added
+        end,
+        allowedObstacleClasses = { "StoneWall", "StoneStairs" }
     },
     [WheatFarm.name] = {
         quad = tileQuads["farm (1)"],

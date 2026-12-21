@@ -22,9 +22,10 @@ function Arrow:initialize(originx, originy, hsp, vsp, direction, lowArc, originh
     self.direction = direction
     self.arrowAngle = 0
     self.lowArc = lowArc
-    self.altitude = 0 -- TODO: starting altitude needs to be a parameter
+    local startHeight = originh or 0
+    self.altitude = 40 + startHeight
     self.fx, self.fy = originx, originy
-    self._x, self._y = 0, ARROW_CONSTANT - 40 - originh
+    self._x, self._y = 0, ARROW_CONSTANT - 40 - startHeight
     self.onHit = onhit or function()
     end
     self:registerAsProjectile()
@@ -70,8 +71,10 @@ function Arrow:update(dt)
     self.altitude = ARROW_CONSTANT - newy
 
 
-    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(self.fx / 10), math.floor(self.fy / 10))
+    local tileGX, tileGY = math.floor(self.fx / 10), math.floor(self.fy / 10)
+    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+        + _G.state.map:getWalkingHeight(tileGX, tileGY)
     if self.altitude <= elevationOffsetY then
         self._hsp = 0
         self.flying = false
@@ -103,10 +106,14 @@ function ArrowController:shootArrow(originUnit, targetGX, targetGY, onHit)
     end
     local angle = anglerad(targetGX * 10, targetGY * 10, ox * 10, oy * 10) - math.pi
     local _x = distance - x;
-    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(originUnit.gx), math.floor(originUnit.gy))
+    local originGX, originGY = math.floor(originUnit.gx), math.floor(originUnit.gy)
+    local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(originGX, originGY)
     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
-    local tcx, tcy, txx, tyy = _G.getLocalCoordinatesFromGlobal(math.floor(targetGX), math.floor(targetGY))
+        + _G.state.map:getWalkingHeight(originGX, originGY)
+    local targetTileGX, targetTileGY = math.floor(targetGX), math.floor(targetGY)
+    local tcx, tcy, txx, tyy = _G.getLocalCoordinatesFromGlobal(targetTileGX, targetTileGY)
     local targetElevationOffsetY = (_G.state.map.heightmap[tcx][tcy][txx][tyy] or 0) * 2
+        + _G.state.map:getWalkingHeight(targetTileGX, targetTileGY)
     local _y = elevationOffsetY - targetElevationOffsetY + 40;
     local _v = 20.0 * sign(_x); --pr speed is 20.0
     local _v2 = _v * _v;
@@ -121,8 +128,10 @@ function ArrowController:shootArrow(originUnit, targetGX, targetGY, onHit)
     local bresenham = require('libraries.bresenham')
     local directLOS = bresenham.los(math.floor(ox), math.floor(oy), targetGX, targetGY, function(gx, gy)
         if gx == math.floor(ox) and gy == math.floor(oy) then return true end
-        local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(gx), math.floor(gy))
-        local elevationOffsetAtTile = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+        local tileGX, tileGY = math.floor(gx), math.floor(gy)
+        local lcx, lcy, lxx, lyy = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
+        local elevationOffsetAtTile = (_G.state.map.heightmap[lcx][lcy][lxx][lyy] or 0) * 2
+            + _G.state.map:getWalkingHeight(tileGX, tileGY)
         if elevationOffsetY > targetElevationOffsetY then
             if elevationOffsetY >= elevationOffsetAtTile - 10 and elevationOffsetAtTile + 10 >= targetElevationOffsetY then
                 return true

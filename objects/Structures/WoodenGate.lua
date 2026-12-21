@@ -54,9 +54,12 @@ WoodenGate.static.WIDTH = 3
 WoodenGate.static.LENGTH = 3
 WoodenGate.static.HEIGHT = 17
 WoodenGate.static.DESTRUCTIBLE = true
+WoodenGate.static.WALKABLE_HEIGHT = 36
+WoodenGate.static.ENTRY_HEIGHT = 18
 function WoodenGate:initialize(gx, gy, orientation)
     Structure.initialize(self, gx, gy)
     self.health = 100
+    self.isOpen = true
     local arr, tiles
     if orientation == "east" then
         arr, tiles = quadArrayEast, tilesEast
@@ -69,18 +72,7 @@ function WoodenGate:initialize(gx, gy, orientation)
     local _, _, _, sh = self.tile:getViewport()
     self.offsetY = -sh + 32 + 16
 
-
-    for x = 0, 2 do
-        for y = 0, 2 do
-            _G.state.map:setWalkable(gx + x, gy + y, 1)
-            if self.orientation == "east" and y == 1 then
-                _G.state.map:setWalkable(gx + x, gy + y, 0)
-            end
-            if self.orientation == "south" and x == 1 then
-                _G.state.map:setWalkable(gx + x, gy + y, 0)
-            end
-        end
-    end
+    self:applyGateState()
 
     for tile = 1, tiles do
         local wg = WoodenGateAlias:new(arr[tile], self.gx, self.gy + (tiles - tile + 1), self,
@@ -118,9 +110,76 @@ function WoodenGate:initialize(gx, gy, orientation)
     self:applyBuildingHeightMap(nil, true)
 end
 
+function WoodenGate:getPassageTiles()
+    local tilesList = {}
+    for x = 0, WoodenGate.static.WIDTH - 1 do
+        for y = 0, WoodenGate.static.LENGTH - 1 do
+            if (self.orientation == "east" and y == 1) or (self.orientation ~= "east" and x == 1) then
+                tilesList[#tilesList + 1] = { self.gx + x, self.gy + y }
+            end
+        end
+    end
+    return tilesList
+end
+
+function WoodenGate:applyGateState()
+    local passageWalkable = self.isOpen and 0 or 1
+    for x = 0, WoodenGate.static.WIDTH - 1 do
+        for y = 0, WoodenGate.static.LENGTH - 1 do
+            local tx, ty = self.gx + x, self.gy + y
+            if self.orientation == "east" then
+                if y == 1 then
+                    _G.state.map:setWalkable(tx, ty, passageWalkable)
+                    _G.state.map:setWalkingHeight(tx, ty, 0)
+                elseif x == 0 and y == 0 then
+                    _G.state.map:setWalkable(tx, ty, 0)
+                    _G.state.map:setWalkingHeight(tx, ty, WoodenGate.static.ENTRY_HEIGHT)
+                else
+                    _G.state.map:setWalkable(tx, ty, 0)
+                    _G.state.map:setWalkingHeight(tx, ty, WoodenGate.static.WALKABLE_HEIGHT)
+                end
+            else
+                if x == 1 then
+                    _G.state.map:setWalkable(tx, ty, passageWalkable)
+                    _G.state.map:setWalkingHeight(tx, ty, 0)
+                elseif x == 0 and y == 0 then
+                    _G.state.map:setWalkable(tx, ty, 0)
+                    _G.state.map:setWalkingHeight(tx, ty, WoodenGate.static.ENTRY_HEIGHT)
+                else
+                    _G.state.map:setWalkable(tx, ty, 0)
+                    _G.state.map:setWalkingHeight(tx, ty, WoodenGate.static.WALKABLE_HEIGHT)
+                end
+            end
+        end
+    end
+end
+
+function WoodenGate:toggleGate()
+    self.isOpen = not self.isOpen
+    local passageWalkable = self.isOpen and 0 or 1
+    for _, tile in ipairs(self:getPassageTiles()) do
+        _G.state.map:setWalkable(tile[1], tile[2], passageWalkable)
+    end
+    if _G.playSfx and _G.fx then
+        local sfx = self.isOpen and _G.fx["portlift1"] or _G.fx["portdrop1"]
+        if sfx then
+            _G.playSfx(self, sfx)
+        end
+    end
+    return self.isOpen
+end
+
+function WoodenGate:onClick()
+    self:toggleGate()
+end
+
 function WoodenGate:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    self.isOpen = data.isOpen
+    if self.isOpen == nil then
+        self.isOpen = true
+    end
     local arr, tiles
     if self.orientation == "east" then
         arr, tiles = quadArrayEast, tilesEast
@@ -128,6 +187,7 @@ function WoodenGate:load(data)
         arr, tiles = quadArraySouth, tilesSouth
     end
     self.tile = arr[tiles + 1]
+    self:applyGateState()
     self:render()
 end
 
@@ -143,6 +203,7 @@ function WoodenGate:serialize()
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
     data.orientation = self.orientation
+    data.isOpen = self.isOpen
     return data
 end
 

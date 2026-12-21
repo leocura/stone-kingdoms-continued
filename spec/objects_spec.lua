@@ -19,6 +19,7 @@ require("spec.buildings_serialization_spec")
 require("spec.storage_controllers_spec")
 require("spec.market_trade_spec")
 require("spec.combat_spec")
+require("spec.fortifications_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()
