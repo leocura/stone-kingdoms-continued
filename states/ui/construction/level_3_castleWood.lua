@@ -115,7 +115,7 @@ woodenGateSouthBigButton:setOnClick(
         ActionBar:selectButton(woodenGateSouthBigButton)
     end)
 
-local woodenStairsButton = ActionBarButton:new(love.graphics.newImage("assets/ui/fortifications/stone/stone_stairs_ab.png"),
+local woodenStairsButton = ActionBarButton:new(love.graphics.newImage("assets/ui/fortifications/wooden/wooden_stairs_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 10, false, nil)
 woodenStairsButton:setOnClick(
     function(self)

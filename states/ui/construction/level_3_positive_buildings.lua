@@ -4,26 +4,6 @@ local states = require('states.ui.states')
 local ActionBarButton = require('states.ui.ActionBarButton')
 local ActionBar = require('states.ui.ActionBar')
 local SID = require("objects.Controllers.LanguageController").lines
-local tileQuads = require("objects.object_quads")
-
-local function createQuadIcon(quadName, fallbackPath)
-    local quad = tileQuads[quadName]
-    if _G.objectAtlas and quad and love.graphics.newCanvas then
-        local _, _, qw, qh = quad:getViewport()
-        local size = math.max(qw, qh)
-        local canvas = love.graphics.newCanvas(size, size)
-        local prevCanvas = love.graphics.getCanvas()
-        love.graphics.setCanvas(canvas)
-        love.graphics.clear(0, 0, 0, 0)
-        love.graphics.draw(_G.objectAtlas, quad, math.floor((size - qw) / 2), math.floor((size - qh) / 2))
-        love.graphics.setCanvas(prevCanvas)
-        return canvas, true
-    end
-    if fallbackPath then
-        return love.graphics.newImage(fallbackPath), false
-    end
-    return nil, false
-end
 
 local maypoleButton = ActionBarButton:new(love.graphics.newImage("assets/ui/maypole_ab.png"), states.STATE_INGAME_CONSTRUCTION, 1, false, nil)
 maypoleButton:disable()
@@ -98,8 +78,7 @@ largeGardenButton:setOnClick(
     end
 )
 
-local gallowsIcon, gallowsIconReady = createQuadIcon("anim_gallows (1)", "assets/ui/maypole_ab.png")
-local gallowsButton = ActionBarButton:new(gallowsIcon, states.STATE_INGAME_CONSTRUCTION, 7, false, nil)
+local gallowsButton = ActionBarButton:new(love.graphics.newImage("assets/ui/gallows_ab.png"), states.STATE_INGAME_CONSTRUCTION, 7, false, nil)
 gallowsButton:setOnClick(
     function(self)
         _G.BuildController:set(
@@ -111,8 +90,7 @@ gallowsButton:setOnClick(
     end
 )
 
-local gibbetIcon, gibbetIconReady = createQuadIcon("anim_gibbet (1)", "assets/ui/maypole_ab.png")
-local gibbetButton = ActionBarButton:new(gibbetIcon, states.STATE_INGAME_CONSTRUCTION, 8, false, nil)
+local gibbetButton = ActionBarButton:new(love.graphics.newImage("assets/ui/gibbet_ab.png"), states.STATE_INGAME_CONSTRUCTION, 8, false, nil)
 gibbetButton:setOnClick(
     function(self)
         _G.BuildController:set(
@@ -135,27 +113,9 @@ local buildings = {
     { button = gibbetButton,       id = "Gibbet",       name = SID.buildings.gibbet.name,       description = SID.buildings.gibbet.description,       tier = 1 }
 }
 
-local function refreshFearIcons()
-    if not gallowsIconReady then
-        local icon, ready = createQuadIcon("anim_gallows (1)")
-        if ready then
-            gallowsButton:setImage(icon)
-            gallowsIconReady = true
-        end
-    end
-    if not gibbetIconReady then
-        local icon, ready = createQuadIcon("anim_gibbet (1)")
-        if ready then
-            gibbetButton:setImage(icon)
-            gibbetIconReady = true
-        end
-    end
-end
-
 local function displayTooltips()
     if ActionBar:getCurrentGroup() ~= "positiveBuildings" then return end
 
-    refreshFearIcons()
     setBuildingsTooltips(buildings)
 end
 

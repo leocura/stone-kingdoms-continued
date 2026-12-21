@@ -1,0 +1,8 @@
+Option A — Apply exact git commit (recommended):
+  cd /path/to/stone-kingdoms-continued
+  git pull /path/to/stone-kingdoms-471a8e2.bundle main
+  git push origin main
+
+Option B — Copy files directly:
+  Copy the contents of files/ into the root of your stone-kingdoms-continued repo,
+  then git add, commit, and push.
