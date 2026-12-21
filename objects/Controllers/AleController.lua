@@ -74,13 +74,11 @@ end
 
 function AleController:getActiveInnCount()
     local activeInns = 0
-    
-    for _,registeredInn in pairs(self.registeredInns) do
-        if registeredInn.partyObj.animated then
+    for _, registeredInn in pairs(self.registeredInns) do
+        if registeredInn and registeredInn.partyObj and registeredInn.partyObj.animated then
             activeInns = activeInns + 1
         end
     end
-    
     return activeInns
 end
 

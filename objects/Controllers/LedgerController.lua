@@ -238,9 +238,15 @@ function LedgerController:depositBatch(entries)
         local cat = VariantRegistry.getCategory(variantId)
         categoryDeltas[cat] = (categoryDeltas[cat] or 0) + aggregated[variantId]
     end
+    for _, variantId in ipairs(order) do
+        local nextBal = (self.balances[variantId] or 0) + aggregated[variantId]
+        if not isFinitePositive(nextBal) then
+            return false, "amount_overflow"
+        end
+    end
     for cat, delta in pairs(categoryDeltas) do
         local cap = self.capacities[cat]
-        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > cap then
+        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > (cap + FLOAT_EPSILON) then
             return false, "capacity_exceeded"
         end
     end
@@ -273,12 +279,7 @@ function LedgerController:withdrawBatch(entries)
     -- Commit
     for _, variantId in ipairs(order) do
         local amount = aggregated[variantId]
-        local nextBalance = (self.balances[variantId] or 0) - amount
-        if nextBalance <= 0 then
-            self.balances[variantId] = nil
-        else
-            self.balances[variantId] = nextBalance
-        end
+        self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - amount)
         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
     end
     return true
@@ -316,9 +317,15 @@ function LedgerController:convert(inputs, outputs)
         local cat = VariantRegistry.getCategory(variantId)
         categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) + qty
     end
+    for _, variantId in ipairs(outOrder) do
+        local nextBal = (self.balances[variantId] or 0) + outAgg[variantId]
+        if not isFinitePositive(nextBal) then
+            return false, "amount_overflow"
+        end
+    end
     for cat, netDelta in pairs(categoryNetDelta) do
         local cap = self.capacities[cat]
-        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > cap then
+        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > (cap + FLOAT_EPSILON) then
             return false, "capacity_exceeded"
         end
     end
@@ -326,12 +333,7 @@ function LedgerController:convert(inputs, outputs)
     -- Commit deductions then additions
     for _, variantId in ipairs(inOrder) do
         local qty = inAgg[variantId]
-        local nextBalance = (self.balances[variantId] or 0) - qty
-        if nextBalance <= 0 then
-            self.balances[variantId] = nil
-        else
-            self.balances[variantId] = nextBalance
-        end
+        self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - qty)
         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
     end
     for _, variantId in ipairs(outOrder) do

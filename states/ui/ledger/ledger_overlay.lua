@@ -122,7 +122,12 @@ function LedgerOverlay.draw()
         local img = loadIconSafe(row.iconPath)
         local tint = row.tint or { 1, 1, 1, 1 }
         if img then
-            love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
+            local isPreTinted = row.iconPath and string.find(row.iconPath, "_icon.png", 1, true) ~= nil
+            if isPreTinted then
+                love.graphics.setColor(1, 1, 1, 1)
+            else
+                love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
+            end
             local iw, ih = img:getWidth(), img:getHeight()
             local scale = (iw > 0 and ih > 0) and math.min(18 / iw, 18 / ih) or 1
             love.graphics.draw(img, x + 12, cy + 2, 0, scale, scale)

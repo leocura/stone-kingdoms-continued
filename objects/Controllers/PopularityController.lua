@@ -89,14 +89,18 @@ function PopularityController:getProductivityMultiplier()
     end
     local rationProd = RationController.getVariantProductivityBonus
         and RationController:getVariantProductivityBonus() or 0
+    local tierProd = RationController.getTierProductivityDelta
+        and RationController:getTierProductivityDelta() or 0
     local aleProd = (_G.AleController and _G.AleController.getVariantProductivityBonus)
         and _G.AleController:getVariantProductivityBonus() or 0
-    return clamp(base + rationProd + aleProd, 0.5, 1.75)
+    return clamp(base + rationProd + tierProd + aleProd, 0.5, 1.75)
 end
 
 function PopularityController:getCombatStrengthMultiplier()
     local fear = self:getFearFactor()
-    return 1.0 + (0.05 * fear)
+    local garrisonMult = RationController.getGarrisonMoraleMultiplier
+        and RationController:getGarrisonMoraleMultiplier() or 1.0
+    return (1.0 + (0.05 * fear)) * garrisonMult
 end
 
 function PopularityController:update()

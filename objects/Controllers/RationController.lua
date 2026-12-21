@@ -36,6 +36,48 @@ RationController.static.FOOD_DIVERSITY = {
 }
 RationController.static.RATION_INTERVAL = 30
 RationController.static.RECENT_FOOD_WINDOW = gameFoodsCount
+RationController.static.RATION_TIERS = {
+    "commoners",
+    "garrison",
+    "elite",
+}
+RationController.static.TIER_MORALE_MULTIPLIERS = {
+    NoRations = 0.75,
+    SmallRations = 0.90,
+    NormalRations = 1.00,
+    ExtraRations = 1.08,
+    LargeRations = 1.15,
+}
+RationController.static.TIER_PRODUCTIVITY_DELTAS = {
+    NoRations = -0.15,
+    SmallRations = -0.05,
+    NormalRations = 0.00,
+    ExtraRations = 0.05,
+    LargeRations = 0.10,
+}
+RationController.static.TIER_POLITICS_DELTAS = {
+    NoRations = -2,
+    SmallRations = -1,
+    NormalRations = 0,
+    ExtraRations = 1,
+    LargeRations = 2,
+}
+
+local VALID_TIERS = {
+    commoners = true,
+    garrison = true,
+    elite = true,
+}
+
+local function levelKeyFromValue(val)
+    for k, v in pairs(RationController.RATION_LEVELS) do
+        if v == val then
+            return k
+        end
+    end
+    return "NormalRations"
+end
+
 function RationController:initialize()
     self.rationLevel = self.class.RATION_LEVELS.NormalRations
     self.timer = 0
@@ -47,6 +89,11 @@ function RationController:initialize()
     self.recentVariantMorale = 0
     self.recentVariantProductivity = 0
     self.recentVariantEntries = {}
+    self.tiers = {
+        commoners = "NormalRations",
+        garrison = "NormalRations",
+        elite = "NormalRations",
+    }
 end
 
 function RationController:serialize()
@@ -72,6 +119,12 @@ function RationController:serialize()
         }
     end
     data.recentVariantEntries = variantEntries
+    local tiersCopy = {}
+    for _, tier in ipairs(self.class.RATION_TIERS) do
+        local levelKey = self.tiers and self.tiers[tier] or "NormalRations"
+        tiersCopy[tier] = self.class.RATION_LEVELS[levelKey] ~= nil and levelKey or "NormalRations"
+    end
+    data.tiers = tiersCopy
     return data
 end
 
@@ -88,13 +141,91 @@ function RationController:deserialize(data)
     if type(self.recentConsumedFoods) ~= "table" then
         self.recentConsumedFoods = {}
     end
-    self.recentVariantMorale = data.recentVariantMorale or 0
-    self.recentVariantProductivity = data.recentVariantProductivity or 0
+    self.recentVariantMorale = type(data.recentVariantMorale) == "number" and data.recentVariantMorale or 0
+    self.recentVariantProductivity = type(data.recentVariantProductivity) == "number"
+        and data.recentVariantProductivity or 0
+    local cleanEntries = {}
     if type(data.recentVariantEntries) == "table" then
-        self.recentVariantEntries = data.recentVariantEntries
-    else
-        self.recentVariantEntries = {}
+        for _, entry in ipairs(data.recentVariantEntries) do
+            if type(entry) == "table" then
+                cleanEntries[#cleanEntries + 1] = {
+                    morale = type(entry.morale) == "number" and entry.morale or 0,
+                    productivity = type(entry.productivity) == "number" and entry.productivity or 0,
+                }
+            end
+        end
     end
+    self.recentVariantEntries = cleanEntries
+    local fallbackKey = levelKeyFromValue(self.rationLevel)
+    local restoredTiers = {}
+    for _, tier in ipairs(self.class.RATION_TIERS) do
+        local raw = type(data.tiers) == "table" and data.tiers[tier] or nil
+        if type(raw) == "string" and self.class.RATION_LEVELS[raw] ~= nil then
+            restoredTiers[tier] = raw
+        elseif tier == "commoners" then
+            restoredTiers[tier] = fallbackKey
+        else
+            restoredTiers[tier] = "NormalRations"
+        end
+    end
+    self.tiers = restoredTiers
+end
+
+function RationController:setTierRationLevel(tier, level)
+    if not VALID_TIERS[tier] then
+        return false, "invalid_tier"
+    end
+    if self.class.RATION_LEVELS[level] == nil then
+        return false, "invalid_level"
+    end
+    if type(self.tiers) ~= "table" then
+        self.tiers = {
+            commoners = "NormalRations",
+            garrison = "NormalRations",
+            elite = "NormalRations",
+        }
+    end
+    self.tiers[tier] = level
+    if tier == "commoners" then
+        self:setRationLevel(level)
+    end
+    return true
+end
+
+function RationController:getTierRationLevel(tier)
+    if not VALID_TIERS[tier] then
+        return nil
+    end
+    if type(self.tiers) ~= "table" then
+        return tier == "commoners" and levelKeyFromValue(self.rationLevel) or "NormalRations"
+    end
+    return self.tiers[tier] or "NormalRations"
+end
+
+function RationController:getAllTiers()
+    local copy = {}
+    for _, tier in ipairs(self.class.RATION_TIERS) do
+        copy[tier] = self:getTierRationLevel(tier)
+    end
+    return copy
+end
+
+function RationController:getGarrisonMoraleMultiplier()
+    local level = self:getTierRationLevel("garrison")
+    return self.class.TIER_MORALE_MULTIPLIERS[level] or 1.0
+end
+
+function RationController:getElitePoliticalBonus()
+    local level = self:getTierRationLevel("elite")
+    return self.class.TIER_POLITICS_DELTAS[level] or 0
+end
+
+function RationController:getTierProductivityDelta()
+    local commonerLevel = self:getTierRationLevel("commoners")
+    local eliteLevel = self:getTierRationLevel("elite")
+    local cDelta = self.class.TIER_PRODUCTIVITY_DELTAS[commonerLevel] or 0
+    local eDelta = (self.class.TIER_PRODUCTIVITY_DELTAS[eliteLevel] or 0) * 0.5
+    return cDelta + eDelta
 end
 
 function RationController:recordConsumedFoodVariant(foodType, amount)
@@ -167,6 +298,11 @@ end
 function RationController:setRationLevel(level)
     self.rationLevel = self.class.RATION_LEVELS[level]
     self.moodFoodFactor = self.class.MOOD_LEVELS[level]
+    if type(self.tiers) ~= "table" then
+        self.tiers = { commoners = level, garrison = "NormalRations", elite = "NormalRations" }
+    else
+        self.tiers.commoners = level
+    end
     if level == "NoRations" then
         self.recentConsumedFoods = {}
         self.consumedFoodsMood = 0
@@ -188,10 +324,13 @@ function RationController:getRationLevel()
 end
 
 function RationController:getMoodLevel()
-    if (self.previousConsumedFoods == 0 and _G.state.population > 0) or self.rationLevel == self.class.RATION_LEVELS.NoRations then
-        return self.class.MOOD_LEVELS.NoRations
+    local pop = (_G.state and _G.state.population) or 0
+    if (self.previousConsumedFoods == 0 and pop > 0)
+        or self.rationLevel == self.class.RATION_LEVELS.NoRations then
+        return self.class.MOOD_LEVELS.NoRations + self:getElitePoliticalBonus()
     end
-    return self.moodFoodFactor + self.consumedFoodsMood + self:getVariantMoodBonus()
+    return self.moodFoodFactor + self.consumedFoodsMood
+        + self:getVariantMoodBonus() + self:getElitePoliticalBonus()
 end
 
 -- Returns how much food will be taken at next ration handout

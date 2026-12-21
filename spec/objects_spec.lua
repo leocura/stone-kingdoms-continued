@@ -31,6 +31,7 @@ require("spec.phase7_debt_spec")
 require("spec.variant_ledger_spec")
 require("spec.vertical_slice_economy_spec")
 require("spec.seasons_spoilage_spec")
+require("spec.stratified_rations_spec")
 require("spec.phase8_content_spec")
 -- =======================================================================--
 describe("addObjectAt", function()

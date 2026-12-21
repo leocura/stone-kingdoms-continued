@@ -1,0 +1,496 @@
+diff --git a/objects/Controllers/AleController.lua b/objects/Controllers/AleController.lua
+index cf7e962..69fc414 100644
+--- a/objects/Controllers/AleController.lua
++++ b/objects/Controllers/AleController.lua
+@@ -74,13 +74,11 @@ end
+ 
+ function AleController:getActiveInnCount()
+     local activeInns = 0
+-    
+-    for _,registeredInn in pairs(self.registeredInns) do
+-        if registeredInn.partyObj.animated then
++    for _, registeredInn in pairs(self.registeredInns) do
++        if registeredInn and registeredInn.partyObj and registeredInn.partyObj.animated then
+             activeInns = activeInns + 1
+         end
+     end
+-    
+     return activeInns
+ end
+ 
+diff --git a/objects/Controllers/LedgerController.lua b/objects/Controllers/LedgerController.lua
+index 987e161..12664c1 100644
+--- a/objects/Controllers/LedgerController.lua
++++ b/objects/Controllers/LedgerController.lua
+@@ -238,9 +238,15 @@ function LedgerController:depositBatch(entries)
+         local cat = VariantRegistry.getCategory(variantId)
+         categoryDeltas[cat] = (categoryDeltas[cat] or 0) + aggregated[variantId]
+     end
++    for _, variantId in ipairs(order) do
++        local nextBal = (self.balances[variantId] or 0) + aggregated[variantId]
++        if not isFinitePositive(nextBal) then
++            return false, "amount_overflow"
++        end
++    end
+     for cat, delta in pairs(categoryDeltas) do
+         local cap = self.capacities[cat]
+-        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > cap then
++        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > (cap + FLOAT_EPSILON) then
+             return false, "capacity_exceeded"
+         end
+     end
+@@ -273,12 +279,7 @@ function LedgerController:withdrawBatch(entries)
+     -- Commit
+     for _, variantId in ipairs(order) do
+         local amount = aggregated[variantId]
+-        local nextBalance = (self.balances[variantId] or 0) - amount
+-        if nextBalance <= 0 then
+-            self.balances[variantId] = nil
+-        else
+-            self.balances[variantId] = nextBalance
+-        end
++        self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - amount)
+         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
+     end
+     return true
+@@ -316,9 +317,15 @@ function LedgerController:convert(inputs, outputs)
+         local cat = VariantRegistry.getCategory(variantId)
+         categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) + qty
+     end
++    for _, variantId in ipairs(outOrder) do
++        local nextBal = (self.balances[variantId] or 0) + outAgg[variantId]
++        if not isFinitePositive(nextBal) then
++            return false, "amount_overflow"
++        end
++    end
+     for cat, netDelta in pairs(categoryNetDelta) do
+         local cap = self.capacities[cat]
+-        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > cap then
++        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > (cap + FLOAT_EPSILON) then
+             return false, "capacity_exceeded"
+         end
+     end
+@@ -326,12 +333,7 @@ function LedgerController:convert(inputs, outputs)
+     -- Commit deductions then additions
+     for _, variantId in ipairs(inOrder) do
+         local qty = inAgg[variantId]
+-        local nextBalance = (self.balances[variantId] or 0) - qty
+-        if nextBalance <= 0 then
+-            self.balances[variantId] = nil
+-        else
+-            self.balances[variantId] = nextBalance
+-        end
++        self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - qty)
+         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
+     end
+     for _, variantId in ipairs(outOrder) do
+diff --git a/objects/Controllers/PopularityController.lua b/objects/Controllers/PopularityController.lua
+index 4f5c6f1..3defda1 100644
+--- a/objects/Controllers/PopularityController.lua
++++ b/objects/Controllers/PopularityController.lua
+@@ -89,14 +89,18 @@ function PopularityController:getProductivityMultiplier()
+     end
+     local rationProd = RationController.getVariantProductivityBonus
+         and RationController:getVariantProductivityBonus() or 0
++    local tierProd = RationController.getTierProductivityDelta
++        and RationController:getTierProductivityDelta() or 0
+     local aleProd = (_G.AleController and _G.AleController.getVariantProductivityBonus)
+         and _G.AleController:getVariantProductivityBonus() or 0
+-    return clamp(base + rationProd + aleProd, 0.5, 1.75)
++    return clamp(base + rationProd + tierProd + aleProd, 0.5, 1.75)
+ end
+ 
+ function PopularityController:getCombatStrengthMultiplier()
+     local fear = self:getFearFactor()
+-    return 1.0 + (0.05 * fear)
++    local garrisonMult = RationController.getGarrisonMoraleMultiplier
++        and RationController:getGarrisonMoraleMultiplier() or 1.0
++    return (1.0 + (0.05 * fear)) * garrisonMult
+ end
+ 
+ function PopularityController:update()
+diff --git a/objects/Controllers/RationController.lua b/objects/Controllers/RationController.lua
+index ca5894f..3b02d09 100644
+--- a/objects/Controllers/RationController.lua
++++ b/objects/Controllers/RationController.lua
+@@ -36,6 +36,48 @@ RationController.static.FOOD_DIVERSITY = {
+ }
+ RationController.static.RATION_INTERVAL = 30
+ RationController.static.RECENT_FOOD_WINDOW = gameFoodsCount
++RationController.static.RATION_TIERS = {
++    "commoners",
++    "garrison",
++    "elite",
++}
++RationController.static.TIER_MORALE_MULTIPLIERS = {
++    NoRations = 0.75,
++    SmallRations = 0.90,
++    NormalRations = 1.00,
++    ExtraRations = 1.08,
++    LargeRations = 1.15,
++}
++RationController.static.TIER_PRODUCTIVITY_DELTAS = {
++    NoRations = -0.15,
++    SmallRations = -0.05,
++    NormalRations = 0.00,
++    ExtraRations = 0.05,
++    LargeRations = 0.10,
++}
++RationController.static.TIER_POLITICS_DELTAS = {
++    NoRations = -2,
++    SmallRations = -1,
++    NormalRations = 0,
++    ExtraRations = 1,
++    LargeRations = 2,
++}
++
++local VALID_TIERS = {
++    commoners = true,
++    garrison = true,
++    elite = true,
++}
++
++local function levelKeyFromValue(val)
++    for k, v in pairs(RationController.RATION_LEVELS) do
++        if v == val then
++            return k
++        end
++    end
++    return "NormalRations"
++end
++
+ function RationController:initialize()
+     self.rationLevel = self.class.RATION_LEVELS.NormalRations
+     self.timer = 0
+@@ -47,6 +89,11 @@ function RationController:initialize()
+     self.recentVariantMorale = 0
+     self.recentVariantProductivity = 0
+     self.recentVariantEntries = {}
++    self.tiers = {
++        commoners = "NormalRations",
++        garrison = "NormalRations",
++        elite = "NormalRations",
++    }
+ end
+ 
+ function RationController:serialize()
+@@ -72,6 +119,12 @@ function RationController:serialize()
+         }
+     end
+     data.recentVariantEntries = variantEntries
++    local tiersCopy = {}
++    for _, tier in ipairs(self.class.RATION_TIERS) do
++        local levelKey = self.tiers and self.tiers[tier] or "NormalRations"
++        tiersCopy[tier] = self.class.RATION_LEVELS[levelKey] ~= nil and levelKey or "NormalRations"
++    end
++    data.tiers = tiersCopy
+     return data
+ end
+ 
+@@ -88,13 +141,91 @@ function RationController:deserialize(data)
+     if type(self.recentConsumedFoods) ~= "table" then
+         self.recentConsumedFoods = {}
+     end
+-    self.recentVariantMorale = data.recentVariantMorale or 0
+-    self.recentVariantProductivity = data.recentVariantProductivity or 0
++    self.recentVariantMorale = type(data.recentVariantMorale) == "number" and data.recentVariantMorale or 0
++    self.recentVariantProductivity = type(data.recentVariantProductivity) == "number"
++        and data.recentVariantProductivity or 0
++    local cleanEntries = {}
+     if type(data.recentVariantEntries) == "table" then
+-        self.recentVariantEntries = data.recentVariantEntries
+-    else
+-        self.recentVariantEntries = {}
++        for _, entry in ipairs(data.recentVariantEntries) do
++            if type(entry) == "table" then
++                cleanEntries[#cleanEntries + 1] = {
++                    morale = type(entry.morale) == "number" and entry.morale or 0,
++                    productivity = type(entry.productivity) == "number" and entry.productivity or 0,
++                }
++            end
++        end
++    end
++    self.recentVariantEntries = cleanEntries
++    local fallbackKey = levelKeyFromValue(self.rationLevel)
++    local restoredTiers = {}
++    for _, tier in ipairs(self.class.RATION_TIERS) do
++        local raw = type(data.tiers) == "table" and data.tiers[tier] or nil
++        if type(raw) == "string" and self.class.RATION_LEVELS[raw] ~= nil then
++            restoredTiers[tier] = raw
++        elseif tier == "commoners" then
++            restoredTiers[tier] = fallbackKey
++        else
++            restoredTiers[tier] = "NormalRations"
++        end
++    end
++    self.tiers = restoredTiers
++end
++
++function RationController:setTierRationLevel(tier, level)
++    if not VALID_TIERS[tier] then
++        return false, "invalid_tier"
++    end
++    if self.class.RATION_LEVELS[level] == nil then
++        return false, "invalid_level"
++    end
++    if type(self.tiers) ~= "table" then
++        self.tiers = {
++            commoners = "NormalRations",
++            garrison = "NormalRations",
++            elite = "NormalRations",
++        }
++    end
++    self.tiers[tier] = level
++    if tier == "commoners" then
++        self:setRationLevel(level)
++    end
++    return true
++end
++
++function RationController:getTierRationLevel(tier)
++    if not VALID_TIERS[tier] then
++        return nil
++    end
++    if type(self.tiers) ~= "table" then
++        return tier == "commoners" and levelKeyFromValue(self.rationLevel) or "NormalRations"
++    end
++    return self.tiers[tier] or "NormalRations"
++end
++
++function RationController:getAllTiers()
++    local copy = {}
++    for _, tier in ipairs(self.class.RATION_TIERS) do
++        copy[tier] = self:getTierRationLevel(tier)
+     end
++    return copy
++end
++
++function RationController:getGarrisonMoraleMultiplier()
++    local level = self:getTierRationLevel("garrison")
++    return self.class.TIER_MORALE_MULTIPLIERS[level] or 1.0
++end
++
++function RationController:getElitePoliticalBonus()
++    local level = self:getTierRationLevel("elite")
++    return self.class.TIER_POLITICS_DELTAS[level] or 0
++end
++
++function RationController:getTierProductivityDelta()
++    local commonerLevel = self:getTierRationLevel("commoners")
++    local eliteLevel = self:getTierRationLevel("elite")
++    local cDelta = self.class.TIER_PRODUCTIVITY_DELTAS[commonerLevel] or 0
++    local eDelta = (self.class.TIER_PRODUCTIVITY_DELTAS[eliteLevel] or 0) * 0.5
++    return cDelta + eDelta
+ end
+ 
+ function RationController:recordConsumedFoodVariant(foodType, amount)
+@@ -167,6 +298,11 @@ end
+ function RationController:setRationLevel(level)
+     self.rationLevel = self.class.RATION_LEVELS[level]
+     self.moodFoodFactor = self.class.MOOD_LEVELS[level]
++    if type(self.tiers) ~= "table" then
++        self.tiers = { commoners = level, garrison = "NormalRations", elite = "NormalRations" }
++    else
++        self.tiers.commoners = level
++    end
+     if level == "NoRations" then
+         self.recentConsumedFoods = {}
+         self.consumedFoodsMood = 0
+@@ -188,10 +324,13 @@ function RationController:getRationLevel()
+ end
+ 
+ function RationController:getMoodLevel()
+-    if (self.previousConsumedFoods == 0 and _G.state.population > 0) or self.rationLevel == self.class.RATION_LEVELS.NoRations then
+-        return self.class.MOOD_LEVELS.NoRations
++    local pop = (_G.state and _G.state.population) or 0
++    if (self.previousConsumedFoods == 0 and pop > 0)
++        or self.rationLevel == self.class.RATION_LEVELS.NoRations then
++        return self.class.MOOD_LEVELS.NoRations + self:getElitePoliticalBonus()
+     end
+-    return self.moodFoodFactor + self.consumedFoodsMood + self:getVariantMoodBonus()
++    return self.moodFoodFactor + self.consumedFoodsMood
++        + self:getVariantMoodBonus() + self:getElitePoliticalBonus()
+ end
+ 
+ -- Returns how much food will be taken at next ration handout
+diff --git a/objects/Units/Baker.lua b/objects/Units/Baker.lua
+index 2c3b8c0..3718b30 100644
+--- a/objects/Units/Baker.lua
++++ b/objects/Units/Baker.lua
+@@ -260,7 +260,11 @@ function Baker:update()
+                         end
+                     end
+                     if storedLoaves > 0 and _G.LedgerController then
+-                        ProductionChains.bakeBread(nil, 1, true)
++                        local ok = ProductionChains.bakeBread(nil, 1, true)
++                        local excess = ProductionChains.BREAD_LOAVES_PER_FLOUR - storedLoaves
++                        if ok and excess > 0 then
++                            _G.LedgerController:consumeCategory("bread", excess, "lowest_value")
++                        end
+                     end
+                     self.state = "Go to stockpile for flour"
+                     self:clearPath()
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index caa4cf6..af8900a 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -31,6 +31,7 @@ require("spec.phase7_debt_spec")
+ require("spec.variant_ledger_spec")
+ require("spec.vertical_slice_economy_spec")
+ require("spec.seasons_spoilage_spec")
++require("spec.stratified_rations_spec")
+ require("spec.phase8_content_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+diff --git a/spec/stratified_rations_spec.lua b/spec/stratified_rations_spec.lua
+new file mode 100644
+index 0000000..1ca7c33
+--- /dev/null
++++ b/spec/stratified_rations_spec.lua
+@@ -0,0 +1,128 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local RationController = require("objects.Controllers.RationController")
++local PopularityController = require("objects.Controllers.PopularityController")
++local LedgerController = require("objects.Controllers.LedgerController")
++local AleController = require("objects.Controllers.AleController")
++
++describe("P1-2: Stratified Food Access & Politics (+ Stage 2 review fixes)", function()
++    before_each(function()
++        RationController:initialize()
++        PopularityController:initialize()
++        LedgerController:initialize()
++        AleController:initialize()
++        _G.LedgerController = LedgerController
++        _G.AleController = AleController
++        _G.PopularityController = PopularityController
++    end)
++
++    after_each(function()
++        RationController:initialize()
++        PopularityController:initialize()
++        LedgerController:initialize()
++        AleController:initialize()
++    end)
++
++    describe("Stratified ration tiers (commoners / garrison / elite)", function()
++        it("defaults all tiers to NormalRations and validates tier/level inputs", function()
++            local tiers = RationController:getAllTiers()
++            assert.are.equal("NormalRations", tiers.commoners)
++            assert.are.equal("NormalRations", tiers.garrison)
++            assert.are.equal("NormalRations", tiers.elite)
++
++            local okTier, errTier = RationController:setTierRationLevel("nobles", "LargeRations")
++            assert.is_false(okTier)
++            assert.are.equal("invalid_tier", errTier)
++
++            local okLevel, errLevel = RationController:setTierRationLevel("garrison", "RoyalFeast")
++            assert.is_false(okLevel)
++            assert.are.equal("invalid_level", errLevel)
++        end)
++
++        it("keeps commoners tier synchronized with legacy setRationLevel()", function()
++            RationController:setRationLevel("ExtraRations")
++            assert.are.equal("ExtraRations", RationController:getTierRationLevel("commoners"))
++
++            assert.is_true(RationController:setTierRationLevel("commoners", "SmallRations"))
++            assert.are.equal(
++                RationController.class.RATION_LEVELS.SmallRations,
++                RationController:getRationLevel()
++            )
++        end)
++
++        it("propagates garrison morale to combat strength and elite politics to mood", function()
++            local baseCombat = PopularityController:getCombatStrengthMultiplier()
++            local baseMood = RationController:getMoodLevel()
++            local baseProd = PopularityController:getProductivityMultiplier()
++
++            assert.is_true(RationController:setTierRationLevel("garrison", "LargeRations"))
++            assert.is_true(RationController:getGarrisonMoraleMultiplier() > 1.0)
++            assert.is_true(PopularityController:getCombatStrengthMultiplier() > baseCombat)
++
++            assert.is_true(RationController:setTierRationLevel("garrison", "NoRations"))
++            assert.is_true(RationController:getGarrisonMoraleMultiplier() < 1.0)
++            assert.is_true(PopularityController:getCombatStrengthMultiplier() < baseCombat)
++
++            assert.is_true(RationController:setTierRationLevel("elite", "LargeRations"))
++            assert.are.equal(2, RationController:getElitePoliticalBonus())
++            assert.are.equal(baseMood + 2, RationController:getMoodLevel())
++            assert.is_true(PopularityController:getProductivityMultiplier() > baseProd)
++
++            assert.is_true(RationController:setTierRationLevel("elite", "NoRations"))
++            assert.are.equal(-2, RationController:getElitePoliticalBonus())
++            assert.are.equal(baseMood - 2, RationController:getMoodLevel())
++        end)
++
++        it("round-trips tiers cleanly and defaults safely on legacy saves", function()
++            assert.is_true(RationController:setTierRationLevel("commoners", "ExtraRations"))
++            assert.is_true(RationController:setTierRationLevel("garrison", "LargeRations"))
++            assert.is_true(RationController:setTierRationLevel("elite", "SmallRations"))
++
++            local saved = RationController:serialize()
++            RationController:initialize()
++            assert.are.equal("NormalRations", RationController:getTierRationLevel("garrison"))
++
++            RationController:deserialize(saved)
++            assert.are.equal("ExtraRations", RationController:getTierRationLevel("commoners"))
++            assert.are.equal("LargeRations", RationController:getTierRationLevel("garrison"))
++            assert.are.equal("SmallRations", RationController:getTierRationLevel("elite"))
++
++            -- Legacy flat save without tiers or valid recentVariantEntries
++            RationController:deserialize({
++                rationLevel = RationController.class.RATION_LEVELS.SmallRations,
++                recentVariantEntries = { "bad_entry", { morale = 1.0, productivity = 0.05 } },
++            })
++            assert.are.equal("SmallRations", RationController:getTierRationLevel("commoners"))
++            assert.are.equal("NormalRations", RationController:getTierRationLevel("garrison"))
++            assert.are.equal("NormalRations", RationController:getTierRationLevel("elite"))
++            assert.are.equal(1, #RationController.recentVariantEntries)
++        end)
++    end)
++
++    describe("Stage 2 review hardening regressions", function()
++        it("rejects overflow in depositBatch and convert atomically", function()
++            assert.is_true(LedgerController:deposit("rye", 1e308))
++            local okDep, errDep = LedgerController:depositBatch({ rye = 1e308 })
++            assert.is_false(okDep)
++            assert.are.equal("amount_overflow", errDep)
++
++            assert.is_true(LedgerController:deposit("fine_flour", 1))
++            assert.is_true(LedgerController:deposit("white_bread", 1e308))
++            local okConv, errConv = LedgerController:convert(
++                { fine_flour = 1 },
++                { white_bread = 1e308 }
++            )
++            assert.is_false(okConv)
++            assert.are.equal("amount_overflow", errConv)
++            assert.are.equal(1, LedgerController:getBalance("fine_flour"))
++        end)
++
++        it("safely ignores registered inns missing partyObj in AleController", function()
++            AleController:registerInn({ partyObj = nil })
++            AleController:registerInn({ partyObj = { animated = true } })
++            assert.are.equal(1, AleController:getActiveInnCount())
++        end)
++    end)
++end)
+diff --git a/states/ui/ledger/ledger_overlay.lua b/states/ui/ledger/ledger_overlay.lua
+index 2a73e3f..d18f7b1 100644
+--- a/states/ui/ledger/ledger_overlay.lua
++++ b/states/ui/ledger/ledger_overlay.lua
+@@ -122,7 +122,12 @@ function LedgerOverlay.draw()
+         local img = loadIconSafe(row.iconPath)
+         local tint = row.tint or { 1, 1, 1, 1 }
+         if img then
+-            love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
++            local isPreTinted = row.iconPath and string.find(row.iconPath, "_icon.png", 1, true) ~= nil
++            if isPreTinted then
++                love.graphics.setColor(1, 1, 1, 1)
++            else
++                love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
++            end
+             local iw, ih = img:getWidth(), img:getHeight()
+             local scale = (iw > 0 and ih > 0) and math.min(18 / iw, 18 / ih) or 1
+             love.graphics.draw(img, x + 12, cy + 2, 0, scale, scale)

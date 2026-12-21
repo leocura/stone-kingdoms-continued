@@ -260,7 +260,11 @@ function Baker:update()
                         end
                     end
                     if storedLoaves > 0 and _G.LedgerController then
-                        ProductionChains.bakeBread(nil, 1, true)
+                        local ok = ProductionChains.bakeBread(nil, 1, true)
+                        local excess = ProductionChains.BREAD_LOAVES_PER_FLOUR - storedLoaves
+                        if ok and excess > 0 then
+                            _G.LedgerController:consumeCategory("bread", excess, "lowest_value")
+                        end
                     end
                     self.state = "Go to stockpile for flour"
                     self:clearPath()
