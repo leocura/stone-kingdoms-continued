@@ -97,6 +97,7 @@ function LedgerController:initialize()
     self.capacities = {}
     self.totalDeposited = {}
     self.totalWithdrawn = {}
+    self.totalSpoiled = {}
 end
 
 function LedgerController:clear()
@@ -416,6 +417,48 @@ function LedgerController:consumeCategory(category, amount, strategy)
     return true, consumed, VariantRegistry.aggregateModifiers(consumed)
 end
 
+---Applies deterministic spoilage across all perishable variants in the ledger.
+---@param elapsedFraction number|nil defaults to 1.0 (one spoilage cycle, e.g. one month)
+---@param spoilageMultiplier number|nil seasonal/environmental multiplier (defaults to 1.0)
+---@return table<string, number>, number map of { [variantId] = lostAmount }, totalLost
+function LedgerController:applySpoilage(elapsedFraction, spoilageMultiplier)
+    local fraction = elapsedFraction ~= nil and elapsedFraction or 1.0
+    local mult = spoilageMultiplier ~= nil and spoilageMultiplier or 1.0
+    if not isFinitePositive(fraction) or not isFinitePositive(mult) then
+        return {}, 0
+    end
+
+    local losses = {}
+    local totalLost = 0
+    local toUpdate = {}
+    for variantId, qty in pairs(self.balances) do
+        local def = VariantRegistry.getVariant(variantId)
+        local rate = def and def.spoilageRate or 0
+        if qty > 0 and rate > 0 then
+            local effectiveRate = rate * fraction * mult
+            if effectiveRate > 1.0 then
+                effectiveRate = 1.0
+            end
+            local lost = qty * effectiveRate
+            if lost > FLOAT_EPSILON then
+                if lost >= qty then
+                    lost = qty
+                end
+                toUpdate[variantId] = lost
+            end
+        end
+    end
+
+    for variantId, lost in pairs(toUpdate) do
+        local current = self.balances[variantId] or 0
+        self.balances[variantId] = cleanBalance(current - lost)
+        self.totalSpoiled[variantId] = (self.totalSpoiled[variantId] or 0) + lost
+        losses[variantId] = lost
+        totalLost = totalLost + lost
+    end
+    return losses, totalLost
+end
+
 ---@param category string
 ---@return table
 function LedgerController:getCategoryModifiers(category)
@@ -453,12 +496,19 @@ function LedgerController:serialize()
             withdrawnCopy[k] = v
         end
     end
+    local spoiledCopy = {}
+    for k, v in pairs(self.totalSpoiled or {}) do
+        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+            spoiledCopy[k] = v
+        end
+    end
     return {
         version = 1,
         balances = balancesCopy,
         capacities = capacitiesCopy,
         totalDeposited = depositedCopy,
         totalWithdrawn = withdrawnCopy,
+        totalSpoiled = spoiledCopy,
     }
 end
 
@@ -494,6 +544,13 @@ function LedgerController:deserialize(data)
         for k, v in pairs(data.totalWithdrawn) do
             if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
                 self.totalWithdrawn[k] = v
+            end
+        end
+    end
+    if type(data.totalSpoiled) == "table" then
+        for k, v in pairs(data.totalSpoiled) do
+            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+                self.totalSpoiled[k] = v
             end
         end
     end

@@ -1,6 +1,7 @@
 local TimeController = _G.class("TimeController")
 local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
+local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 TimeController.static.TIME_MONTHS = {
     SID.months.jan,
     SID.months.feb,
@@ -21,6 +22,7 @@ function TimeController:initialize()
     self.currentMonth = self.class.TIME_MONTHS[1]
     self.month = 1
     self.year = 1000
+    self.activeShock = "none"
 end
 
 function TimeController:serialize()
@@ -30,14 +32,57 @@ function TimeController:serialize()
     data.currentMonth = self.currentMonth
     data.month = self.month
     data.year = self.year
+    data.activeShock = self.activeShock or "none"
 
     return data
 end
 
 function TimeController:deserialize(data)
+    if type(data) ~= "table" then
+        self:initialize()
+        return
+    end
     for k, v in pairs(data) do
         self[k] = v
     end
+    self.month = self.month or 1
+    self.year = self.year or 1000
+    self.timer = self.timer or 0
+    self.currentMonth = self.currentMonth or self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
+    if type(data.activeShock) == "string" and SeasonCalendar.getShockDefinition(data.activeShock) then
+        self.activeShock = data.activeShock
+    else
+        self.activeShock = "none"
+    end
+end
+
+function TimeController:getSeason()
+    return SeasonCalendar.getSeasonForMonth(self.month)
+end
+
+function TimeController:getSeasonYieldMultiplier()
+    return SeasonCalendar.getYieldMultiplier(self.month, self.activeShock)
+end
+
+function TimeController:getSeasonSpoilageMultiplier()
+    return SeasonCalendar.getSpoilageMultiplier(self.month, self.activeShock)
+end
+
+function TimeController:setSeasonalShock(shockId)
+    local resolved = shockId or "none"
+    if not SeasonCalendar.getShockDefinition(resolved) then
+        return false, "unknown_shock"
+    end
+    local season = self:getSeason()
+    if resolved ~= "none" and not SeasonCalendar.isShockValidForSeason(resolved, season) then
+        return false, "shock_season_mismatch"
+    end
+    self.activeShock = resolved
+    return true
+end
+
+function TimeController:clearSeasonalShock()
+    self.activeShock = "none"
 end
 
 function TimeController:setMonth(month)
@@ -75,6 +120,15 @@ function TimeController:update()
             self:setCurrentMonth(1)
             self:setMonth(1)
             self:setCurrentYear(self.year + 1)
+        end
+
+        if self.activeShock and self.activeShock ~= "none"
+            and not SeasonCalendar.isShockValidForSeason(self.activeShock, self:getSeason()) then
+            self.activeShock = "none"
+        end
+
+        if _G.LedgerController and _G.LedgerController.applySpoilage then
+            _G.LedgerController:applySpoilage(1.0, self:getSeasonSpoilageMultiplier())
         end
 
         -- Dispatch in-game time changed event
