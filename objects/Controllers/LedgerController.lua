@@ -1,0 +1,466 @@
+local VariantRegistry = require("objects.Economy.VariantRegistry")
+
+local LedgerController = _G.class("LedgerController")
+
+local function isFinitePositive(n)
+    return type(n) == "number" and n == n and n > 0 and n ~= math.huge
+end
+
+local function isFiniteNonNegative(n)
+    return type(n) == "number" and n == n and n >= 0 and n ~= math.huge
+end
+
+local function normalizeEntries(entries)
+    if type(entries) ~= "table" then
+        return nil, "invalid_entries"
+    end
+    local aggregated = {}
+    local order = {}
+    local count = 0
+
+    -- Support either array of { variant = id, amount = n } or map { [id] = n }
+    if #entries > 0 then
+        for i = 1, #entries do
+            local entry = entries[i]
+            if type(entry) ~= "table" or type(entry.variant) ~= "string" then
+                return nil, "invalid_entry"
+            end
+            if not VariantRegistry.hasVariant(entry.variant) then
+                return nil, "unknown_variant"
+            end
+            if not isFinitePositive(entry.amount) then
+                return nil, "invalid_amount"
+            end
+            if not aggregated[entry.variant] then
+                order[#order + 1] = entry.variant
+                aggregated[entry.variant] = 0
+            end
+            aggregated[entry.variant] = aggregated[entry.variant] + entry.amount
+            count = count + 1
+        end
+    else
+        for variantId, amount in pairs(entries) do
+            if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
+                return nil, "unknown_variant"
+            end
+            if not isFinitePositive(amount) then
+                return nil, "invalid_amount"
+            end
+            order[#order + 1] = variantId
+            aggregated[variantId] = amount
+            count = count + 1
+        end
+    end
+
+    if count == 0 then
+        return nil, "empty_entries"
+    end
+    return aggregated, nil, order
+end
+
+function LedgerController:initialize()
+    self.balances = {}
+    self.capacities = {}
+    self.totalDeposited = {}
+    self.totalWithdrawn = {}
+end
+
+function LedgerController:clear()
+    self:initialize()
+end
+
+---@param variantId string
+---@return number
+function LedgerController:getBalance(variantId)
+    if type(variantId) ~= "string" then
+        return 0
+    end
+    return self.balances[variantId] or 0
+end
+
+---@param category string
+---@return number
+function LedgerController:getCategoryTotal(category)
+    local total = 0
+    local list = VariantRegistry.getVariantsByCategory(category)
+    for _, def in ipairs(list) do
+        total = total + (self.balances[def.id] or 0)
+    end
+    return total
+end
+
+---@param category string
+---@return table<string, number>
+function LedgerController:getCategoryBreakdown(category)
+    local breakdown = {}
+    local list = VariantRegistry.getVariantsByCategory(category)
+    for _, def in ipairs(list) do
+        local qty = self.balances[def.id] or 0
+        if qty > 0 then
+            breakdown[def.id] = qty
+        end
+    end
+    return breakdown
+end
+
+---@param category string
+---@param limit number|nil nil removes the capacity cap
+---@return boolean, string?
+function LedgerController:setCategoryCapacity(category, limit)
+    if type(category) ~= "string" or category == "" then
+        return false, "invalid_category"
+    end
+    if limit == nil then
+        self.capacities[category] = nil
+        return true
+    end
+    if not isFiniteNonNegative(limit) then
+        return false, "invalid_capacity"
+    end
+    self.capacities[category] = limit
+    return true
+end
+
+---@param category string
+---@return number|nil
+function LedgerController:getCategoryCapacity(category)
+    return self.capacities[category]
+end
+
+---@param category string
+---@return number
+function LedgerController:getRemainingCapacity(category)
+    local cap = self.capacities[category]
+    if cap == nil then
+        return math.huge
+    end
+    local remaining = cap - self:getCategoryTotal(category)
+    if remaining < 0 then
+        return 0
+    end
+    return remaining
+end
+
+---Atomically validates and deposits a single variant quantity.
+---@param variantId string
+---@param amount number
+---@return boolean, string?
+function LedgerController:deposit(variantId, amount)
+    if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
+        return false, "unknown_variant"
+    end
+    if not isFinitePositive(amount) then
+        return false, "invalid_amount"
+    end
+    local category = VariantRegistry.getCategory(variantId)
+    local cap = self.capacities[category]
+    if cap ~= nil and (self:getCategoryTotal(category) + amount) > cap then
+        return false, "capacity_exceeded"
+    end
+
+    self.balances[variantId] = (self.balances[variantId] or 0) + amount
+    self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
+    return true
+end
+
+---Atomically validates and withdraws a single variant quantity.
+---@param variantId string
+---@param amount number
+---@return boolean, string?
+function LedgerController:withdraw(variantId, amount)
+    if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
+        return false, "unknown_variant"
+    end
+    if not isFinitePositive(amount) then
+        return false, "invalid_amount"
+    end
+    local current = self.balances[variantId] or 0
+    if current < amount then
+        return false, "insufficient_balance"
+    end
+
+    local nextBalance = current - amount
+    if nextBalance <= 0 then
+        self.balances[variantId] = nil
+    else
+        self.balances[variantId] = nextBalance
+    end
+    self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
+    return true
+end
+
+---Atomically deposits multiple variants. All entries and category caps are validated before mutation.
+---@param entries table
+---@return boolean, string?
+function LedgerController:depositBatch(entries)
+    local aggregated, err, order = normalizeEntries(entries)
+    if not aggregated then
+        return false, err
+    end
+
+    -- Pre-validate aggregate category capacities
+    local categoryDeltas = {}
+    for _, variantId in ipairs(order) do
+        local cat = VariantRegistry.getCategory(variantId)
+        categoryDeltas[cat] = (categoryDeltas[cat] or 0) + aggregated[variantId]
+    end
+    for cat, delta in pairs(categoryDeltas) do
+        local cap = self.capacities[cat]
+        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > cap then
+            return false, "capacity_exceeded"
+        end
+    end
+
+    -- Commit
+    for _, variantId in ipairs(order) do
+        local amount = aggregated[variantId]
+        self.balances[variantId] = (self.balances[variantId] or 0) + amount
+        self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
+    end
+    return true
+end
+
+---Atomically withdraws multiple variants. All balances are validated before mutation.
+---@param entries table
+---@return boolean, string?
+function LedgerController:withdrawBatch(entries)
+    local aggregated, err, order = normalizeEntries(entries)
+    if not aggregated then
+        return false, err
+    end
+
+    -- Pre-validate balances
+    for _, variantId in ipairs(order) do
+        if (self.balances[variantId] or 0) < aggregated[variantId] then
+            return false, "insufficient_balance"
+        end
+    end
+
+    -- Commit
+    for _, variantId in ipairs(order) do
+        local amount = aggregated[variantId]
+        local nextBalance = (self.balances[variantId] or 0) - amount
+        if nextBalance <= 0 then
+            self.balances[variantId] = nil
+        else
+            self.balances[variantId] = nextBalance
+        end
+        self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
+    end
+    return true
+end
+
+---Atomically converts input variants into output variants (e.g., grain -> flour -> bread).
+---Validates all input balances and net output category capacities before mutating any state.
+---@param inputs table
+---@param outputs table
+---@return boolean, string?
+function LedgerController:convert(inputs, outputs)
+    local inAgg, inErr, inOrder = normalizeEntries(inputs)
+    if not inAgg then
+        return false, inErr
+    end
+    local outAgg, outErr, outOrder = normalizeEntries(outputs)
+    if not outAgg then
+        return false, outErr
+    end
+
+    -- Validate all input balances
+    local categoryNetDelta = {}
+    for _, variantId in ipairs(inOrder) do
+        local qty = inAgg[variantId]
+        if (self.balances[variantId] or 0) < qty then
+            return false, "insufficient_balance"
+        end
+        local cat = VariantRegistry.getCategory(variantId)
+        categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) - qty
+    end
+
+    -- Validate net output category capacities
+    for _, variantId in ipairs(outOrder) do
+        local qty = outAgg[variantId]
+        local cat = VariantRegistry.getCategory(variantId)
+        categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) + qty
+    end
+    for cat, netDelta in pairs(categoryNetDelta) do
+        local cap = self.capacities[cat]
+        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > cap then
+            return false, "capacity_exceeded"
+        end
+    end
+
+    -- Commit deductions then additions
+    for _, variantId in ipairs(inOrder) do
+        local qty = inAgg[variantId]
+        local nextBalance = (self.balances[variantId] or 0) - qty
+        if nextBalance <= 0 then
+            self.balances[variantId] = nil
+        else
+            self.balances[variantId] = nextBalance
+        end
+        self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
+    end
+    for _, variantId in ipairs(outOrder) do
+        local qty = outAgg[variantId]
+        self.balances[variantId] = (self.balances[variantId] or 0) + qty
+        self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + qty
+    end
+    return true
+end
+
+---Atomically consumes `amount` units across variants in `category` according to `strategy`.
+---Strategies: "highest_spoilage" (default), "lowest_value", "highest_morale".
+---@param category string
+---@param amount number
+---@param strategy? string
+---@return boolean, table|string, table?
+function LedgerController:consumeCategory(category, amount, strategy)
+    if type(category) ~= "string" or category == "" then
+        return false, "invalid_category"
+    end
+    if not isFinitePositive(amount) then
+        return false, "invalid_amount"
+    end
+
+    local candidates = {}
+    local totalAvailable = 0
+    for _, def in ipairs(VariantRegistry.getVariantsByCategory(category)) do
+        local qty = self.balances[def.id] or 0
+        if qty > 0 then
+            candidates[#candidates + 1] = {
+                id = def.id,
+                qty = qty,
+                spoilageRate = def.spoilageRate or 0,
+                baseValue = def.baseValue or 0,
+                morale = def.morale or 0,
+            }
+            totalAvailable = totalAvailable + qty
+        end
+    end
+
+    if totalAvailable < amount then
+        return false, "insufficient_balance"
+    end
+
+    local mode = strategy or "highest_spoilage"
+    table.sort(candidates, function(a, b)
+        if mode == "lowest_value" then
+            if a.baseValue ~= b.baseValue then
+                return a.baseValue < b.baseValue
+            end
+        elseif mode == "highest_morale" then
+            if a.morale ~= b.morale then
+                return a.morale > b.morale
+            end
+        else
+            if a.spoilageRate ~= b.spoilageRate then
+                return a.spoilageRate > b.spoilageRate
+            end
+        end
+        return a.id < b.id
+    end)
+
+    local remaining = amount
+    local consumed = {}
+    for _, item in ipairs(candidates) do
+        if remaining <= 0 then
+            break
+        end
+        local take = math.min(item.qty, remaining)
+        if take > 0 then
+            consumed[item.id] = take
+            remaining = remaining - take
+        end
+    end
+
+    local ok, err = self:withdrawBatch(consumed)
+    if not ok then
+        return false, err
+    end
+    return true, consumed, VariantRegistry.aggregateModifiers(consumed)
+end
+
+---@param category string
+---@return table
+function LedgerController:getCategoryModifiers(category)
+    return VariantRegistry.aggregateModifiers(self:getCategoryBreakdown(category))
+end
+
+---@return table
+function LedgerController:getAllModifiers()
+    return VariantRegistry.aggregateModifiers(self.balances)
+end
+
+---@return table
+function LedgerController:serialize()
+    local balancesCopy = {}
+    for k, v in pairs(self.balances) do
+        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+            balancesCopy[k] = v
+        end
+    end
+    local capacitiesCopy = {}
+    for k, v in pairs(self.capacities) do
+        if type(k) == "string" and isFiniteNonNegative(v) then
+            capacitiesCopy[k] = v
+        end
+    end
+    local depositedCopy = {}
+    for k, v in pairs(self.totalDeposited) do
+        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+            depositedCopy[k] = v
+        end
+    end
+    local withdrawnCopy = {}
+    for k, v in pairs(self.totalWithdrawn) do
+        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+            withdrawnCopy[k] = v
+        end
+    end
+    return {
+        version = 1,
+        balances = balancesCopy,
+        capacities = capacitiesCopy,
+        totalDeposited = depositedCopy,
+        totalWithdrawn = withdrawnCopy,
+    }
+end
+
+---Safely restores ledger state; defaults cleanly to empty ledger for legacy saves (data == nil).
+---@param data table|nil
+function LedgerController:deserialize(data)
+    self:initialize()
+    if type(data) ~= "table" then
+        return
+    end
+    if type(data.balances) == "table" then
+        for k, v in pairs(data.balances) do
+            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+                self.balances[k] = v
+            end
+        end
+    end
+    if type(data.capacities) == "table" then
+        for k, v in pairs(data.capacities) do
+            if type(k) == "string" and k ~= "" and isFiniteNonNegative(v) then
+                self.capacities[k] = v
+            end
+        end
+    end
+    if type(data.totalDeposited) == "table" then
+        for k, v in pairs(data.totalDeposited) do
+            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+                self.totalDeposited[k] = v
+            end
+        end
+    end
+    if type(data.totalWithdrawn) == "table" then
+        for k, v in pairs(data.totalWithdrawn) do
+            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
+                self.totalWithdrawn[k] = v
+            end
+        end
+    end
+end
+
+return LedgerController:new()

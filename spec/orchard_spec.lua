@@ -124,7 +124,7 @@ describe("orchard", function()
             -- simulate game loop
             _G.finder:update()
             worker:animate()
-        until worker.state ~= "Going to workplace"
+        until worker.state ~= "Go to workplace" and worker.state ~= "Going to workplace"
         assert.are.same("Going to apple tree", worker.state)
         assert.are.same(1, farm.state)
     end)

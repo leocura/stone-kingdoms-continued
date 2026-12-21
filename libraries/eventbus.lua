@@ -13,6 +13,7 @@ bus.on = function(event, handler)
     if type(handler) ~= 'function' then error('Invalid event handler') end
     if not handlers[event] then handlers[event] = {} end
     handlers[event][handler] = handler
+    return handler
 end
 
 --- Unsubscribe from an event.

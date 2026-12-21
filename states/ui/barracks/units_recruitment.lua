@@ -791,119 +791,121 @@ knightIconButton.OnMouseExit = function(self)
 end
 
 
-function group.DisplayCurrentStock()
-    if _G.state.weapons[WEAPON.leatherArmor] > 0 then
-        leatherIconButton:SetImage(leatherIconAvailable)
-    else
-        leatherIconButton:SetImage(leatherIconNormal)
-    end
-    if _G.state.weapons[WEAPON.shield] > 0 then
-        armorIconButton:SetImage(armorIconAvailable)
-    else
-        armorIconButton:SetImage(armorIconNormal)
-    end
-    if _G.state.weapons[WEAPON.sword] > 0 then
-        swordIconButton:SetImage(swordIconAvailable)
-    else
-        swordIconButton:SetImage(swordIconNormal)
-    end
-    if _G.state.weapons[WEAPON.mace] > 0 then
-        maceIconButton:SetImage(maceIconAvailable)
-    else
-        maceIconButton:SetImage(maceIconNormal)
-    end
-    if _G.state.weapons[WEAPON.crossbow] > 0 then
-        crossbowIconButton:SetImage(crossbowIconAvailable)
-    else
-        crossbowIconButton:SetImage(crossbowIconNormal)
-    end
-    if _G.state.weapons[WEAPON.pike] > 0 then
-        pikeIconButton:SetImage(pikeIconAvailable)
-    else
-        pikeIconButton:SetImage(pikeIconNormal)
-    end
+local stockDisplayConfig = {
+    weaponButtons = {
+        {
+            weapon = WEAPON.leatherArmor,
+            button = leatherIconButton,
+            available = leatherIconAvailable,
+            normal = leatherIconNormal,
+        },
+        { weapon = WEAPON.shield, button = armorIconButton, available = armorIconAvailable, normal = armorIconNormal },
+        { weapon = WEAPON.sword, button = swordIconButton, available = swordIconAvailable, normal = swordIconNormal },
+        { weapon = WEAPON.mace, button = maceIconButton, available = maceIconAvailable, normal = maceIconNormal },
+        {
+            weapon = WEAPON.crossbow,
+            button = crossbowIconButton,
+            available = crossbowIconAvailable,
+            normal = crossbowIconNormal,
+        },
+        { weapon = WEAPON.pike, button = pikeIconButton, available = pikeIconAvailable, normal = pikeIconNormal },
+        { weapon = WEAPON.bow, button = bowIconButton, available = bowIconAvailable, normal = bowIconNormal },
+        { weapon = WEAPON.spear, button = spearIconButton, available = spearIconAvailable, normal = spearIconNormal },
+    },
+    unitButtons = {
+        {
+            unit = "Archer",
+            button = archerIconButton,
+            available = archerIconAvailable,
+            unavailable = archerIconNotAvailable,
+        },
+        {
+            unit = "Spearman",
+            button = spearmanIconButton,
+            available = spearmanIconAvailable,
+            unavailable = spearmanIconNotAvailable,
+        },
+        {
+            unit = "Maceman",
+            button = macemanIconButton,
+            available = macemanIconAvailable,
+            unavailable = macemanIconNotAvailable,
+        },
+        {
+            unit = "Crossbowman",
+            button = crossbowmanIconButton,
+            available = crossbowmanIconAvailable,
+            unavailable = crossbowmanIconNotAvailable,
+        },
+        {
+            unit = "Pikeman",
+            button = pikemanIconButton,
+            available = pikemanIconAvailable,
+            unavailable = pikemanIconNotAvailable,
+        },
+        {
+            unit = "Swordsman",
+            button = swordsmanIconButton,
+            available = swordsmanIconAvailable,
+            unavailable = swordsmanIconNotAvailable,
+        },
+        {
+            unit = "Knight",
+            button = knightIconButton,
+            available = knightIconAvailable,
+            unavailable = knightIconNotAvailable,
+        },
+    },
+    weaponLabels = {
+        { weapon = WEAPON.bow, label = currentStockBow },
+        { weapon = WEAPON.spear, label = currentStockSpear },
+        { weapon = WEAPON.sword, label = currentStockSword },
+        { weapon = WEAPON.crossbow, label = currentStockCrossbow },
+        { weapon = WEAPON.pike, label = currentStockPike },
+        { weapon = WEAPON.mace, label = currentStockMace },
+        { weapon = WEAPON.leatherArmor, label = currentStockLeather },
+        { weapon = WEAPON.shield, label = currentStockArmor },
+    },
+    horseButton = horseIconButton,
+    horseAvailable = horseIconAvailable,
+    horseNormal = horseIconNormal,
+    horseLabel = currentStockHorse,
+    peasantsLabel = currentStockPeasants,
+}
 
-    if _G.state.weapons[WEAPON.bow] > 0 then
-        bowIconButton:SetImage(bowIconAvailable)
-    else
-        bowIconButton:SetImage(bowIconNormal)
-    end
-    if group.canRecruit("Archer") then
-        archerIconButton:SetImage(archerIconAvailable)
-    else
-        archerIconButton:SetImage(archerIconNotAvailable)
-    end
-    if _G.state.weapons[WEAPON.spear] > 0 then
-        spearIconButton:SetImage(spearIconAvailable)
-    else
-        spearIconButton:SetImage(spearIconNormal)
-    end
-    if group.canRecruit("Spearman") then
-        spearmanIconButton:SetImage(spearmanIconAvailable)
-    else
-        spearmanIconButton:SetImage(spearmanIconNotAvailable)
-    end
-    if group.canRecruit("Maceman") then
-        macemanIconButton:SetImage(macemanIconAvailable)
-    else
-        macemanIconButton:SetImage(macemanIconNotAvailable)
-    end
-    if group.canRecruit("Crossbowman") then
-        crossbowmanIconButton:SetImage(crossbowmanIconAvailable)
-    else
-        crossbowmanIconButton:SetImage(crossbowmanIconNotAvailable)
-    end
-    if group.canRecruit("Pikeman") then
-        pikemanIconButton:SetImage(pikemanIconAvailable)
-    else
-        pikemanIconButton:SetImage(pikemanIconNotAvailable)
-    end
-    if group.canRecruit("Swordsman") then
-        swordsmanIconButton:SetImage(swordsmanIconAvailable)
-    else
-        swordsmanIconButton:SetImage(swordsmanIconNotAvailable)
+function group.DisplayCurrentStock()
+    for _, entry in ipairs(stockDisplayConfig.weaponButtons) do
+        if _G.state.weapons[entry.weapon] > 0 then
+            entry.button:SetImage(entry.available)
+        else
+            entry.button:SetImage(entry.normal)
+        end
     end
 
     local totalHorses = _G.objectAtlas and getStable().getTotalHorses() or 0
     if totalHorses > 0 then
-        horseIconButton:SetImage(horseIconAvailable)
+        stockDisplayConfig.horseButton:SetImage(stockDisplayConfig.horseAvailable)
     else
-        horseIconButton:SetImage(horseIconNormal)
-    end
-    if group.canRecruit("Knight") then
-        knightIconButton:SetImage(knightIconAvailable)
-    else
-        knightIconButton:SetImage(knightIconNotAvailable)
+        stockDisplayConfig.horseButton:SetImage(stockDisplayConfig.horseNormal)
     end
 
-    currentStockPeasants:SetText({ {
+    for _, entry in ipairs(stockDisplayConfig.unitButtons) do
+        if group.canRecruit(entry.unit) then
+            entry.button:SetImage(entry.available)
+        else
+            entry.button:SetImage(entry.unavailable)
+        end
+    end
+
+    stockDisplayConfig.peasantsLabel:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.availablePeasants .. ": " .. _G.campfire.peasants })
-    currentStockBow:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.bow] })
-    currentStockSpear:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.spear] })
-    currentStockSword:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.sword] })
-    currentStockCrossbow:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.crossbow] })
-    currentStockPike:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.pike] })
-    currentStockMace:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.mace] })
-    currentStockLeather:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.leatherArmor] })
-    currentStockArmor:SetText({ {
-        color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.shield] })
-    currentStockHorse:SetText({ {
+    for _, entry in ipairs(stockDisplayConfig.weaponLabels) do
+        entry.label:SetText({ {
+            color = { 0, 0, 0, 1 }
+        }, _G.state.weapons[entry.weapon] })
+    end
+    stockDisplayConfig.horseLabel:SetText({ {
         color = { 0, 0, 0, 1 }
     }, totalHorses })
 end

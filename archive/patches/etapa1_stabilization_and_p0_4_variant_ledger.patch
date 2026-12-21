@@ -1,0 +1,1667 @@
+diff --git a/libraries/eventbus.lua b/libraries/eventbus.lua
+index 4a6094e..363f7cd 100644
+--- a/libraries/eventbus.lua
++++ b/libraries/eventbus.lua
+@@ -13,6 +13,7 @@ bus.on = function(event, handler)
+     if type(handler) ~= 'function' then error('Invalid event handler') end
+     if not handlers[event] then handlers[event] = {} end
+     handlers[event][handler] = handler
++    return handler
+ end
+ 
+ --- Unsubscribe from an event.
+diff --git a/objects/Controllers/DiplomacyController.lua b/objects/Controllers/DiplomacyController.lua
+index 9fb0c8b..939b60a 100644
+--- a/objects/Controllers/DiplomacyController.lua
++++ b/objects/Controllers/DiplomacyController.lua
+@@ -87,7 +87,7 @@ function DiplomacyController:nextLine(profileId, eventKind)
+     return AILordProfiles.getLine(profileId, eventKind, idx)
+ end
+ 
+-function DiplomacyController:showMessage(profileId, eventKind, customText, duration)
++function DiplomacyController:showMessage(profileId, eventKind, customText, duration, replace)
+     local profile = AILordProfiles.getProfile(profileId) or self:getActiveLord()
+     if not profile then
+         return nil
+@@ -109,7 +109,7 @@ function DiplomacyController:showMessage(profileId, eventKind, customText, durat
+         remaining = duration or DEFAULT_DISPLAY_DURATION,
+         duration = duration or DEFAULT_DISPLAY_DURATION,
+     }
+-    if self.currentNotification then
++    if self.currentNotification and not replace then
+         if #self.notificationQueue < (self.maxQueue or 6) then
+             self.notificationQueue[#self.notificationQueue + 1] = notification
+         end
+@@ -166,16 +166,16 @@ function DiplomacyController:subscribe()
+     end)
+     local onVictory = _G.bus.on(Events.OnMissionCompleted, function()
+         local profile = selfRef:getActiveLord()
+-        selfRef:showMessage(profile.id, "defeat", nil, 8.0)
++        selfRef:showMessage(profile.id, "defeat", nil, 8.0, true)
+     end)
+     local onDefeat = _G.bus.on(Events.OnMissionFailed, function()
+         local profile = selfRef:getActiveLord()
+-        selfRef:showMessage(profile.id, "victory", nil, 8.0)
++        selfRef:showMessage(profile.id, "victory", nil, 8.0, true)
+     end)
+     local onLordDied = _G.bus.on(Events.OnLordDied, function(lord)
+         if lord and lord.faction == Factions.ENEMY then
+             local lid = lord.lordProfileId or selfRef.activeLordId
+-            selfRef:showMessage(lid, "defeat", nil, 8.0)
++            selfRef:showMessage(lid, "defeat", nil, 8.0, true)
+         end
+     end)
+     self.eventHandles = {
+diff --git a/objects/Controllers/LedgerController.lua b/objects/Controllers/LedgerController.lua
+new file mode 100644
+index 0000000..2851874
+--- /dev/null
++++ b/objects/Controllers/LedgerController.lua
+@@ -0,0 +1,466 @@
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++
++local LedgerController = _G.class("LedgerController")
++
++local function isFinitePositive(n)
++    return type(n) == "number" and n == n and n > 0 and n ~= math.huge
++end
++
++local function isFiniteNonNegative(n)
++    return type(n) == "number" and n == n and n >= 0 and n ~= math.huge
++end
++
++local function normalizeEntries(entries)
++    if type(entries) ~= "table" then
++        return nil, "invalid_entries"
++    end
++    local aggregated = {}
++    local order = {}
++    local count = 0
++
++    -- Support either array of { variant = id, amount = n } or map { [id] = n }
++    if #entries > 0 then
++        for i = 1, #entries do
++            local entry = entries[i]
++            if type(entry) ~= "table" or type(entry.variant) ~= "string" then
++                return nil, "invalid_entry"
++            end
++            if not VariantRegistry.hasVariant(entry.variant) then
++                return nil, "unknown_variant"
++            end
++            if not isFinitePositive(entry.amount) then
++                return nil, "invalid_amount"
++            end
++            if not aggregated[entry.variant] then
++                order[#order + 1] = entry.variant
++                aggregated[entry.variant] = 0
++            end
++            aggregated[entry.variant] = aggregated[entry.variant] + entry.amount
++            count = count + 1
++        end
++    else
++        for variantId, amount in pairs(entries) do
++            if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
++                return nil, "unknown_variant"
++            end
++            if not isFinitePositive(amount) then
++                return nil, "invalid_amount"
++            end
++            order[#order + 1] = variantId
++            aggregated[variantId] = amount
++            count = count + 1
++        end
++    end
++
++    if count == 0 then
++        return nil, "empty_entries"
++    end
++    return aggregated, nil, order
++end
++
++function LedgerController:initialize()
++    self.balances = {}
++    self.capacities = {}
++    self.totalDeposited = {}
++    self.totalWithdrawn = {}
++end
++
++function LedgerController:clear()
++    self:initialize()
++end
++
++---@param variantId string
++---@return number
++function LedgerController:getBalance(variantId)
++    if type(variantId) ~= "string" then
++        return 0
++    end
++    return self.balances[variantId] or 0
++end
++
++---@param category string
++---@return number
++function LedgerController:getCategoryTotal(category)
++    local total = 0
++    local list = VariantRegistry.getVariantsByCategory(category)
++    for _, def in ipairs(list) do
++        total = total + (self.balances[def.id] or 0)
++    end
++    return total
++end
++
++---@param category string
++---@return table<string, number>
++function LedgerController:getCategoryBreakdown(category)
++    local breakdown = {}
++    local list = VariantRegistry.getVariantsByCategory(category)
++    for _, def in ipairs(list) do
++        local qty = self.balances[def.id] or 0
++        if qty > 0 then
++            breakdown[def.id] = qty
++        end
++    end
++    return breakdown
++end
++
++---@param category string
++---@param limit number|nil nil removes the capacity cap
++---@return boolean, string?
++function LedgerController:setCategoryCapacity(category, limit)
++    if type(category) ~= "string" or category == "" then
++        return false, "invalid_category"
++    end
++    if limit == nil then
++        self.capacities[category] = nil
++        return true
++    end
++    if not isFiniteNonNegative(limit) then
++        return false, "invalid_capacity"
++    end
++    self.capacities[category] = limit
++    return true
++end
++
++---@param category string
++---@return number|nil
++function LedgerController:getCategoryCapacity(category)
++    return self.capacities[category]
++end
++
++---@param category string
++---@return number
++function LedgerController:getRemainingCapacity(category)
++    local cap = self.capacities[category]
++    if cap == nil then
++        return math.huge
++    end
++    local remaining = cap - self:getCategoryTotal(category)
++    if remaining < 0 then
++        return 0
++    end
++    return remaining
++end
++
++---Atomically validates and deposits a single variant quantity.
++---@param variantId string
++---@param amount number
++---@return boolean, string?
++function LedgerController:deposit(variantId, amount)
++    if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
++        return false, "unknown_variant"
++    end
++    if not isFinitePositive(amount) then
++        return false, "invalid_amount"
++    end
++    local category = VariantRegistry.getCategory(variantId)
++    local cap = self.capacities[category]
++    if cap ~= nil and (self:getCategoryTotal(category) + amount) > cap then
++        return false, "capacity_exceeded"
++    end
++
++    self.balances[variantId] = (self.balances[variantId] or 0) + amount
++    self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
++    return true
++end
++
++---Atomically validates and withdraws a single variant quantity.
++---@param variantId string
++---@param amount number
++---@return boolean, string?
++function LedgerController:withdraw(variantId, amount)
++    if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
++        return false, "unknown_variant"
++    end
++    if not isFinitePositive(amount) then
++        return false, "invalid_amount"
++    end
++    local current = self.balances[variantId] or 0
++    if current < amount then
++        return false, "insufficient_balance"
++    end
++
++    local nextBalance = current - amount
++    if nextBalance <= 0 then
++        self.balances[variantId] = nil
++    else
++        self.balances[variantId] = nextBalance
++    end
++    self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
++    return true
++end
++
++---Atomically deposits multiple variants. All entries and category caps are validated before mutation.
++---@param entries table
++---@return boolean, string?
++function LedgerController:depositBatch(entries)
++    local aggregated, err, order = normalizeEntries(entries)
++    if not aggregated then
++        return false, err
++    end
++
++    -- Pre-validate aggregate category capacities
++    local categoryDeltas = {}
++    for _, variantId in ipairs(order) do
++        local cat = VariantRegistry.getCategory(variantId)
++        categoryDeltas[cat] = (categoryDeltas[cat] or 0) + aggregated[variantId]
++    end
++    for cat, delta in pairs(categoryDeltas) do
++        local cap = self.capacities[cat]
++        if cap ~= nil and (self:getCategoryTotal(cat) + delta) > cap then
++            return false, "capacity_exceeded"
++        end
++    end
++
++    -- Commit
++    for _, variantId in ipairs(order) do
++        local amount = aggregated[variantId]
++        self.balances[variantId] = (self.balances[variantId] or 0) + amount
++        self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
++    end
++    return true
++end
++
++---Atomically withdraws multiple variants. All balances are validated before mutation.
++---@param entries table
++---@return boolean, string?
++function LedgerController:withdrawBatch(entries)
++    local aggregated, err, order = normalizeEntries(entries)
++    if not aggregated then
++        return false, err
++    end
++
++    -- Pre-validate balances
++    for _, variantId in ipairs(order) do
++        if (self.balances[variantId] or 0) < aggregated[variantId] then
++            return false, "insufficient_balance"
++        end
++    end
++
++    -- Commit
++    for _, variantId in ipairs(order) do
++        local amount = aggregated[variantId]
++        local nextBalance = (self.balances[variantId] or 0) - amount
++        if nextBalance <= 0 then
++            self.balances[variantId] = nil
++        else
++            self.balances[variantId] = nextBalance
++        end
++        self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
++    end
++    return true
++end
++
++---Atomically converts input variants into output variants (e.g., grain -> flour -> bread).
++---Validates all input balances and net output category capacities before mutating any state.
++---@param inputs table
++---@param outputs table
++---@return boolean, string?
++function LedgerController:convert(inputs, outputs)
++    local inAgg, inErr, inOrder = normalizeEntries(inputs)
++    if not inAgg then
++        return false, inErr
++    end
++    local outAgg, outErr, outOrder = normalizeEntries(outputs)
++    if not outAgg then
++        return false, outErr
++    end
++
++    -- Validate all input balances
++    local categoryNetDelta = {}
++    for _, variantId in ipairs(inOrder) do
++        local qty = inAgg[variantId]
++        if (self.balances[variantId] or 0) < qty then
++            return false, "insufficient_balance"
++        end
++        local cat = VariantRegistry.getCategory(variantId)
++        categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) - qty
++    end
++
++    -- Validate net output category capacities
++    for _, variantId in ipairs(outOrder) do
++        local qty = outAgg[variantId]
++        local cat = VariantRegistry.getCategory(variantId)
++        categoryNetDelta[cat] = (categoryNetDelta[cat] or 0) + qty
++    end
++    for cat, netDelta in pairs(categoryNetDelta) do
++        local cap = self.capacities[cat]
++        if cap ~= nil and netDelta > 0 and (self:getCategoryTotal(cat) + netDelta) > cap then
++            return false, "capacity_exceeded"
++        end
++    end
++
++    -- Commit deductions then additions
++    for _, variantId in ipairs(inOrder) do
++        local qty = inAgg[variantId]
++        local nextBalance = (self.balances[variantId] or 0) - qty
++        if nextBalance <= 0 then
++            self.balances[variantId] = nil
++        else
++            self.balances[variantId] = nextBalance
++        end
++        self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
++    end
++    for _, variantId in ipairs(outOrder) do
++        local qty = outAgg[variantId]
++        self.balances[variantId] = (self.balances[variantId] or 0) + qty
++        self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + qty
++    end
++    return true
++end
++
++---Atomically consumes `amount` units across variants in `category` according to `strategy`.
++---Strategies: "highest_spoilage" (default), "lowest_value", "highest_morale".
++---@param category string
++---@param amount number
++---@param strategy? string
++---@return boolean, table|string, table?
++function LedgerController:consumeCategory(category, amount, strategy)
++    if type(category) ~= "string" or category == "" then
++        return false, "invalid_category"
++    end
++    if not isFinitePositive(amount) then
++        return false, "invalid_amount"
++    end
++
++    local candidates = {}
++    local totalAvailable = 0
++    for _, def in ipairs(VariantRegistry.getVariantsByCategory(category)) do
++        local qty = self.balances[def.id] or 0
++        if qty > 0 then
++            candidates[#candidates + 1] = {
++                id = def.id,
++                qty = qty,
++                spoilageRate = def.spoilageRate or 0,
++                baseValue = def.baseValue or 0,
++                morale = def.morale or 0,
++            }
++            totalAvailable = totalAvailable + qty
++        end
++    end
++
++    if totalAvailable < amount then
++        return false, "insufficient_balance"
++    end
++
++    local mode = strategy or "highest_spoilage"
++    table.sort(candidates, function(a, b)
++        if mode == "lowest_value" then
++            if a.baseValue ~= b.baseValue then
++                return a.baseValue < b.baseValue
++            end
++        elseif mode == "highest_morale" then
++            if a.morale ~= b.morale then
++                return a.morale > b.morale
++            end
++        else
++            if a.spoilageRate ~= b.spoilageRate then
++                return a.spoilageRate > b.spoilageRate
++            end
++        end
++        return a.id < b.id
++    end)
++
++    local remaining = amount
++    local consumed = {}
++    for _, item in ipairs(candidates) do
++        if remaining <= 0 then
++            break
++        end
++        local take = math.min(item.qty, remaining)
++        if take > 0 then
++            consumed[item.id] = take
++            remaining = remaining - take
++        end
++    end
++
++    local ok, err = self:withdrawBatch(consumed)
++    if not ok then
++        return false, err
++    end
++    return true, consumed, VariantRegistry.aggregateModifiers(consumed)
++end
++
++---@param category string
++---@return table
++function LedgerController:getCategoryModifiers(category)
++    return VariantRegistry.aggregateModifiers(self:getCategoryBreakdown(category))
++end
++
++---@return table
++function LedgerController:getAllModifiers()
++    return VariantRegistry.aggregateModifiers(self.balances)
++end
++
++---@return table
++function LedgerController:serialize()
++    local balancesCopy = {}
++    for k, v in pairs(self.balances) do
++        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++            balancesCopy[k] = v
++        end
++    end
++    local capacitiesCopy = {}
++    for k, v in pairs(self.capacities) do
++        if type(k) == "string" and isFiniteNonNegative(v) then
++            capacitiesCopy[k] = v
++        end
++    end
++    local depositedCopy = {}
++    for k, v in pairs(self.totalDeposited) do
++        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++            depositedCopy[k] = v
++        end
++    end
++    local withdrawnCopy = {}
++    for k, v in pairs(self.totalWithdrawn) do
++        if VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++            withdrawnCopy[k] = v
++        end
++    end
++    return {
++        version = 1,
++        balances = balancesCopy,
++        capacities = capacitiesCopy,
++        totalDeposited = depositedCopy,
++        totalWithdrawn = withdrawnCopy,
++    }
++end
++
++---Safely restores ledger state; defaults cleanly to empty ledger for legacy saves (data == nil).
++---@param data table|nil
++function LedgerController:deserialize(data)
++    self:initialize()
++    if type(data) ~= "table" then
++        return
++    end
++    if type(data.balances) == "table" then
++        for k, v in pairs(data.balances) do
++            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++                self.balances[k] = v
++            end
++        end
++    end
++    if type(data.capacities) == "table" then
++        for k, v in pairs(data.capacities) do
++            if type(k) == "string" and k ~= "" and isFiniteNonNegative(v) then
++                self.capacities[k] = v
++            end
++        end
++    end
++    if type(data.totalDeposited) == "table" then
++        for k, v in pairs(data.totalDeposited) do
++            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++                self.totalDeposited[k] = v
++            end
++        end
++    end
++    if type(data.totalWithdrawn) == "table" then
++        for k, v in pairs(data.totalWithdrawn) do
++            if type(k) == "string" and VariantRegistry.hasVariant(k) and isFinitePositive(v) then
++                self.totalWithdrawn[k] = v
++            end
++        end
++    end
++end
++
++return LedgerController:new()
+diff --git a/objects/Controllers/SaveManager.lua b/objects/Controllers/SaveManager.lua
+index 1a08bfb..cbc420a 100644
+--- a/objects/Controllers/SaveManager.lua
++++ b/objects/Controllers/SaveManager.lua
+@@ -50,7 +50,11 @@ function SaveManager:registerMapMetadata(metadata)
+         return
+     end
+     self.maps[metadata.name] = metadata
+-    if metadata.isDefault or not self.defaultMap or not self.defaultMap.name then
++    local hasExplicitDefault = self.defaultMap and self.defaultMap.isDefault
++    if metadata.isDefault
++        or (metadata.name == "map_Fernhaven" and not hasExplicitDefault)
++        or not self.defaultMap
++        or not self.defaultMap.name then
+         self.defaultMap = metadata
+     end
+ end
+diff --git a/objects/Economy/VariantRegistry.lua b/objects/Economy/VariantRegistry.lua
+new file mode 100644
+index 0000000..7099429
+--- /dev/null
++++ b/objects/Economy/VariantRegistry.lua
+@@ -0,0 +1,483 @@
++local RESOURCES = require("objects.Enums.Resources")
++local FOOD = require("objects.Enums.Food")
++
++local VariantRegistry = {}
++
++local BUILTIN_CATEGORIES = {
++    "grain",
++    "flour",
++    "bread",
++    "ale",
++    "timber",
++    "stone",
++}
++
++local BUILTIN_DEFAULT_VARIANTS = {
++    grain = "rye",
++    flour = "rye_flour",
++    bread = "rye_bread",
++    ale = "small_ale",
++    timber = "pine_timber",
++    stone = "fieldstone",
++}
++
++local BUILTIN_VARIANTS = {
++    -- Grain variants (virtualized over physical RESOURCES.wheat)
++    rye = {
++        id = "rye",
++        name = "Rye",
++        category = "grain",
++        physicalResource = RESOURCES.wheat,
++        baseValue = 3,
++        nutrition = 0.85,
++        morale = -0.2,
++        productivity = 0.0,
++        spoilageRate = 0.015,
++        tint = { 0.76, 0.65, 0.45, 1 },
++    },
++    barley = {
++        id = "barley",
++        name = "Barley",
++        category = "grain",
++        physicalResource = RESOURCES.wheat,
++        baseValue = 4,
++        nutrition = 0.9,
++        morale = 0.0,
++        productivity = 0.0,
++        spoilageRate = 0.018,
++        tint = { 0.88, 0.78, 0.48, 1 },
++    },
++    fine_wheat = {
++        id = "fine_wheat",
++        name = "Fine Wheat",
++        category = "grain",
++        physicalResource = RESOURCES.wheat,
++        baseValue = 6,
++        nutrition = 1.15,
++        morale = 0.4,
++        productivity = 0.05,
++        spoilageRate = 0.025,
++        tint = { 0.98, 0.88, 0.56, 1 },
++    },
++
++    -- Flour variants (virtualized over physical RESOURCES.flour)
++    rye_flour = {
++        id = "rye_flour",
++        name = "Rye Flour",
++        category = "flour",
++        physicalResource = RESOURCES.flour,
++        baseValue = 5,
++        nutrition = 0.9,
++        morale = -0.1,
++        productivity = 0.0,
++        spoilageRate = 0.02,
++        tint = { 0.78, 0.70, 0.56, 1 },
++    },
++    fine_flour = {
++        id = "fine_flour",
++        name = "Fine Flour",
++        category = "flour",
++        physicalResource = RESOURCES.flour,
++        baseValue = 9,
++        nutrition = 1.2,
++        morale = 0.5,
++        productivity = 0.05,
++        spoilageRate = 0.03,
++        tint = { 0.98, 0.96, 0.88, 1 },
++    },
++
++    -- Bread variants (virtualized over physical FOOD.bread)
++    rye_bread = {
++        id = "rye_bread",
++        name = "Rye Bread",
++        category = "bread",
++        physicalResource = FOOD.bread,
++        baseValue = 7,
++        nutrition = 1.0,
++        morale = 0.0,
++        productivity = 0.02,
++        spoilageRate = 0.04,
++        tint = { 0.72, 0.55, 0.36, 1 },
++    },
++    white_bread = {
++        id = "white_bread",
++        name = "White Bread",
++        category = "bread",
++        physicalResource = FOOD.bread,
++        baseValue = 12,
++        nutrition = 1.3,
++        morale = 1.0,
++        productivity = 0.08,
++        spoilageRate = 0.07,
++        tint = { 0.98, 0.89, 0.68, 1 },
++    },
++
++    -- Ale variants (virtualized over physical RESOURCES.ale)
++    small_ale = {
++        id = "small_ale",
++        name = "Small Ale",
++        category = "ale",
++        physicalResource = RESOURCES.ale,
++        baseValue = 8,
++        nutrition = 0.3,
++        morale = 0.5,
++        productivity = 0.03,
++        spoilageRate = 0.03,
++        tint = { 0.85, 0.72, 0.38, 1 },
++    },
++    strong_ale = {
++        id = "strong_ale",
++        name = "Strong Ale",
++        category = "ale",
++        physicalResource = RESOURCES.ale,
++        baseValue = 15,
++        nutrition = 0.4,
++        morale = 1.5,
++        productivity = 0.06,
++        spoilageRate = 0.02,
++        tint = { 0.74, 0.46, 0.18, 1 },
++    },
++
++    -- Timber variants (virtualized over physical RESOURCES.wood)
++    pine_timber = {
++        id = "pine_timber",
++        name = "Pine Timber",
++        category = "timber",
++        physicalResource = RESOURCES.wood,
++        baseValue = 4,
++        nutrition = 0.0,
++        morale = 0.0,
++        productivity = 0.0,
++        spoilageRate = 0.0,
++        tint = { 0.82, 0.68, 0.46, 1 },
++    },
++    oak_timber = {
++        id = "oak_timber",
++        name = "Oak Timber",
++        category = "timber",
++        physicalResource = RESOURCES.wood,
++        baseValue = 9,
++        nutrition = 0.0,
++        morale = 0.1,
++        productivity = 0.05,
++        spoilageRate = 0.0,
++        tint = { 0.62, 0.45, 0.28, 1 },
++    },
++
++    -- Stone variants (virtualized over physical RESOURCES.stone)
++    fieldstone = {
++        id = "fieldstone",
++        name = "Fieldstone",
++        category = "stone",
++        physicalResource = RESOURCES.stone,
++        baseValue = 6,
++        nutrition = 0.0,
++        morale = 0.0,
++        productivity = 0.0,
++        spoilageRate = 0.0,
++        tint = { 0.72, 0.72, 0.70, 1 },
++    },
++    ashlar_stone = {
++        id = "ashlar_stone",
++        name = "Ashlar Stone",
++        category = "stone",
++        physicalResource = RESOURCES.stone,
++        baseValue = 14,
++        nutrition = 0.0,
++        morale = 0.2,
++        productivity = 0.08,
++        spoilageRate = 0.0,
++        tint = { 0.86, 0.85, 0.80, 1 },
++    },
++}
++
++local variants = {}
++local categoryIndex = {}
++local categoryOrder = {}
++local defaultVariants = {}
++
++local function cloneTint(tint)
++    if type(tint) ~= "table" then
++        return { 1, 1, 1, 1 }
++    end
++    return {
++        tint[1] or 1,
++        tint[2] or 1,
++        tint[3] or 1,
++        tint[4] or 1,
++    }
++end
++
++local function cloneVariant(def)
++    return {
++        id = def.id,
++        name = def.name,
++        category = def.category,
++        physicalResource = def.physicalResource,
++        baseValue = def.baseValue,
++        nutrition = def.nutrition,
++        morale = def.morale,
++        productivity = def.productivity,
++        spoilageRate = def.spoilageRate,
++        tint = cloneTint(def.tint),
++    }
++end
++
++local function isFiniteNumber(v)
++    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
++end
++
++local function ensureCategory(category)
++    if not categoryIndex[category] then
++        categoryIndex[category] = {}
++        categoryOrder[#categoryOrder + 1] = category
++    end
++end
++
++local function insertVariant(variantId, def)
++    ensureCategory(def.category)
++    local existed = variants[variantId] ~= nil
++    if existed and variants[variantId].category ~= def.category then
++        local oldList = categoryIndex[variants[variantId].category]
++        if oldList then
++            for i = #oldList, 1, -1 do
++                if oldList[i] == variantId then
++                    table.remove(oldList, i)
++                end
++            end
++        end
++        existed = false
++    end
++
++    local entry = cloneVariant(def)
++    entry.id = variantId
++    variants[variantId] = entry
++
++    if not existed then
++        local list = categoryIndex[def.category]
++        list[#list + 1] = variantId
++    end
++
++    if not defaultVariants[def.category] then
++        defaultVariants[def.category] = variantId
++    end
++end
++
++---Resets the registry back to built-in resource variants.
++function VariantRegistry.reset()
++    variants = {}
++    categoryIndex = {}
++    categoryOrder = {}
++    defaultVariants = {}
++
++    for _, cat in ipairs(BUILTIN_CATEGORIES) do
++        ensureCategory(cat)
++    end
++    for cat, defaultId in pairs(BUILTIN_DEFAULT_VARIANTS) do
++        defaultVariants[cat] = defaultId
++    end
++
++    -- Insert in deterministic order per category
++    local orderedIds = {
++        "rye", "barley", "fine_wheat",
++        "rye_flour", "fine_flour",
++        "rye_bread", "white_bread",
++        "small_ale", "strong_ale",
++        "pine_timber", "oak_timber",
++        "fieldstone", "ashlar_stone",
++    }
++    for _, id in ipairs(orderedIds) do
++        insertVariant(id, BUILTIN_VARIANTS[id])
++    end
++end
++
++---Registers or updates a variant definition.
++---@param variantId string
++---@param def table
++---@return boolean, string?
++function VariantRegistry.registerVariant(variantId, def)
++    if type(variantId) ~= "string" or variantId == "" then
++        return false, "invalid_variant_id"
++    end
++    if type(def) ~= "table" then
++        return false, "invalid_definition"
++    end
++    if type(def.category) ~= "string" or def.category == "" then
++        return false, "invalid_category"
++    end
++    local baseValue = def.baseValue ~= nil and def.baseValue or 0
++    if not isFiniteNumber(baseValue) or baseValue < 0 then
++        return false, "invalid_base_value"
++    end
++    local nutrition = def.nutrition ~= nil and def.nutrition or 0
++    local morale = def.morale ~= nil and def.morale or 0
++    local productivity = def.productivity ~= nil and def.productivity or 0
++    local spoilageRate = def.spoilageRate ~= nil and def.spoilageRate or 0
++    if not isFiniteNumber(nutrition) or not isFiniteNumber(morale)
++        or not isFiniteNumber(productivity) or not isFiniteNumber(spoilageRate) or spoilageRate < 0 then
++        return false, "invalid_modifiers"
++    end
++
++    insertVariant(variantId, {
++        id = variantId,
++        name = type(def.name) == "string" and def.name ~= "" and def.name or variantId,
++        category = def.category,
++        physicalResource = def.physicalResource,
++        baseValue = baseValue,
++        nutrition = nutrition,
++        morale = morale,
++        productivity = productivity,
++        spoilageRate = spoilageRate,
++        tint = def.tint,
++    })
++
++    if def.isDefault then
++        defaultVariants[def.category] = variantId
++    end
++    return true
++end
++
++---Unregisters a variant by ID.
++---@param variantId string
++---@return boolean
++function VariantRegistry.unregisterVariant(variantId)
++    local existing = variants[variantId]
++    if not existing then
++        return false
++    end
++    local cat = existing.category
++    variants[variantId] = nil
++    local list = categoryIndex[cat]
++    if list then
++        for i = #list, 1, -1 do
++            if list[i] == variantId then
++                table.remove(list, i)
++            end
++        end
++    end
++    if defaultVariants[cat] == variantId then
++        defaultVariants[cat] = list and list[1] or nil
++    end
++    return true
++end
++
++---Returns a copy of the variant metadata, or nil if unknown.
++---@param variantId string
++---@return table?
++function VariantRegistry.getVariant(variantId)
++    local def = variants[variantId]
++    if not def then
++        return nil
++    end
++    return cloneVariant(def)
++end
++
++---@param variantId string
++---@return boolean
++function VariantRegistry.hasVariant(variantId)
++    return variants[variantId] ~= nil
++end
++
++---@param variantId string
++---@return string?
++function VariantRegistry.getCategory(variantId)
++    local def = variants[variantId]
++    return def and def.category or nil
++end
++
++---@param variantId string
++---@return string?
++function VariantRegistry.getPhysicalResource(variantId)
++    local def = variants[variantId]
++    return def and def.physicalResource or nil
++end
++
++---@param category string
++---@return string?
++function VariantRegistry.getDefaultVariant(category)
++    return defaultVariants[category]
++end
++
++---Returns an ordered array of variant definitions belonging to a category.
++---@param category string
++---@return table[]
++function VariantRegistry.getVariantsByCategory(category)
++    local result = {}
++    local list = categoryIndex[category]
++    if not list then
++        return result
++    end
++    for _, id in ipairs(list) do
++        local def = variants[id]
++        if def then
++            result[#result + 1] = cloneVariant(def)
++        end
++    end
++    return result
++end
++
++---Returns an ordered array of registered category names.
++---@return string[]
++function VariantRegistry.getCategories()
++    local result = {}
++    for _, cat in ipairs(categoryOrder) do
++        if categoryIndex[cat] and #categoryIndex[cat] > 0 then
++            result[#result + 1] = cat
++        end
++    end
++    return result
++end
++
++---Aggregates quantity-weighted gameplay modifiers across a map of { [variantId] = qty }.
++---@param variantCounts table<string, number>
++---@return table
++function VariantRegistry.aggregateModifiers(variantCounts)
++    local totalQty = 0
++    local totalValue = 0
++    local nutritionSum = 0
++    local moraleSum = 0
++    local productivitySum = 0
++    local spoilageSum = 0
++    local distinctCount = 0
++
++    if type(variantCounts) == "table" then
++        for variantId, qty in pairs(variantCounts) do
++            local def = variants[variantId]
++            if def and isFiniteNumber(qty) and qty > 0 then
++                totalQty = totalQty + qty
++                totalValue = totalValue + (def.baseValue * qty)
++                nutritionSum = nutritionSum + (def.nutrition * qty)
++                moraleSum = moraleSum + (def.morale * qty)
++                productivitySum = productivitySum + (def.productivity * qty)
++                spoilageSum = spoilageSum + (def.spoilageRate * qty)
++                distinctCount = distinctCount + 1
++            end
++        end
++    end
++
++    if totalQty <= 0 then
++        return {
++            totalQuantity = 0,
++            totalBaseValue = 0,
++            weightedNutrition = 0,
++            weightedMorale = 0,
++            weightedProductivity = 0,
++            weightedSpoilageRate = 0,
++            distinctCount = 0,
++        }
++    end
++
++    return {
++        totalQuantity = totalQty,
++        totalBaseValue = totalValue,
++        weightedNutrition = nutritionSum / totalQty,
++        weightedMorale = moraleSum / totalQty,
++        weightedProductivity = productivitySum / totalQty,
++        weightedSpoilageRate = spoilageSum / totalQty,
++        distinctCount = distinctCount,
++    }
++end
++
++VariantRegistry.reset()
++
++return VariantRegistry
+diff --git a/objects/State.lua b/objects/State.lua
+index c9e37d8..576c832 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -189,6 +189,9 @@ function State:destroy()
+     _G.stockpile:initialize()  --stockpileController
+     _G.foodpile:initialize()   -- foodController
+     _G.weaponpile:initialize() --WeaponController
++    if _G.LedgerController and _G.LedgerController.initialize then
++        _G.LedgerController:initialize()
++    end
+ 
+     self.vertexKeeper = {}
+     self.tileKeeper = {}
+@@ -469,6 +472,9 @@ function State:serialize()
+     if _G.AmbienceController and _G.AmbienceController.serialize then
+         data.ambienceController = _G.AmbienceController:serialize()
+     end
++    if _G.LedgerController and _G.LedgerController.serialize then
++        data.ledgerController = _G.LedgerController:serialize()
++    end
+     data.buildingManager = _G.BuildingManager:serialize()
+     local RationController = require("objects.Controllers.RationController")
+     data.rationController = RationController:serialize()
+@@ -576,6 +582,9 @@ function State:deserialize(load)
+     if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
+         _G.AmbienceController:deserialize(load.ambienceController)
+     end
++    if not self.newGame and _G.LedgerController and _G.LedgerController.deserialize then
++        _G.LedgerController:deserialize(load.ledgerController)
++    end
+     self.scaleX = load.scaleX
+     self.viewXview = load.viewXview
+     self.viewYview = load.viewYview
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index ce90703..61ff868 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -28,6 +28,7 @@ require("spec.defenses_spec")
+ require("spec.factions_and_diplomacy_spec")
+ require("spec.audio_spec")
+ require("spec.phase7_debt_spec")
++require("spec.variant_ledger_spec")
+ require("spec.phase8_content_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+diff --git a/spec/orchard_spec.lua b/spec/orchard_spec.lua
+index da47e82..b13aa8d 100644
+--- a/spec/orchard_spec.lua
++++ b/spec/orchard_spec.lua
+@@ -124,7 +124,7 @@ describe("orchard", function()
+             -- simulate game loop
+             _G.finder:update()
+             worker:animate()
+-        until worker.state ~= "Going to workplace"
++        until worker.state ~= "Go to workplace" and worker.state ~= "Going to workplace"
+         assert.are.same("Going to apple tree", worker.state)
+         assert.are.same(1, farm.state)
+     end)
+diff --git a/spec/variant_ledger_spec.lua b/spec/variant_ledger_spec.lua
+new file mode 100644
+index 0000000..2287bd3
+--- /dev/null
++++ b/spec/variant_ledger_spec.lua
+@@ -0,0 +1,308 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local LedgerController = require("objects.Controllers.LedgerController")
++local RESOURCES = require("objects.Enums.Resources")
++local FOOD = require("objects.Enums.Food")
++
++describe("P0-4: VariantRegistry & Virtualized LedgerController", function()
++    before_each(function()
++        VariantRegistry.reset()
++        LedgerController:initialize()
++    end)
++
++    after_each(function()
++        VariantRegistry.reset()
++        LedgerController:initialize()
++    end)
++
++    describe("VariantRegistry", function()
++        it("registers built-in categories and variants with physical mappings", function()
++            local categories = VariantRegistry.getCategories()
++            assert.is_true(#categories >= 6)
++
++            local rye = VariantRegistry.getVariant("rye")
++            assert.is_not_nil(rye)
++            assert.are.equal("grain", rye.category)
++            assert.are.equal(RESOURCES.wheat, rye.physicalResource)
++            assert.is_true(rye.baseValue > 0)
++            assert.is_true(rye.spoilageRate > 0)
++
++            local whiteBread = VariantRegistry.getVariant("white_bread")
++            assert.is_not_nil(whiteBread)
++            assert.are.equal("bread", whiteBread.category)
++            assert.are.equal(FOOD.bread, whiteBread.physicalResource)
++            assert.is_true(whiteBread.morale > 0)
++
++            local strongAle = VariantRegistry.getVariant("strong_ale")
++            assert.is_not_nil(strongAle)
++            assert.are.equal("ale", strongAle.category)
++            assert.are.equal(RESOURCES.ale, strongAle.physicalResource)
++
++            assert.is_nil(VariantRegistry.getVariant("nonexistent_variant"))
++            assert.is_false(VariantRegistry.hasVariant("nonexistent_variant"))
++            assert.are.equal("rye", VariantRegistry.getDefaultVariant("grain"))
++        end)
++
++        it("returns defensive copies so callers cannot mutate registry metadata", function()
++            local barley = VariantRegistry.getVariant("barley")
++            barley.baseValue = 9999
++            barley.tint[1] = 0
++
++            local fresh = VariantRegistry.getVariant("barley")
++            assert.are.equal(4, fresh.baseValue)
++            assert.is_true(fresh.tint[1] > 0)
++        end)
++
++        it("lists variants by category in deterministic order", function()
++            local grains = VariantRegistry.getVariantsByCategory("grain")
++            assert.are.equal(3, #grains)
++            assert.are.equal("rye", grains[1].id)
++            assert.are.equal("barley", grains[2].id)
++            assert.are.equal("fine_wheat", grains[3].id)
++            assert.are.equal(0, #VariantRegistry.getVariantsByCategory("unknown_category"))
++        end)
++
++        it("validates custom variant registration and supports unregister/reset", function()
++            local okBadId, errBadId = VariantRegistry.registerVariant("", { category = "grain" })
++            assert.is_false(okBadId)
++            assert.are.equal("invalid_variant_id", errBadId)
++
++            local okBadVal, errBadVal = VariantRegistry.registerVariant("spelt", {
++                category = "grain",
++                baseValue = -5,
++            })
++            assert.is_false(okBadVal)
++            assert.are.equal("invalid_base_value", errBadVal)
++
++            local ok, err = VariantRegistry.registerVariant("spelt", {
++                name = "Spelt",
++                category = "grain",
++                physicalResource = RESOURCES.wheat,
++                baseValue = 5,
++                nutrition = 1.05,
++                morale = 0.2,
++                productivity = 0.03,
++                spoilageRate = 0.012,
++            })
++            assert.is_true(ok)
++            assert.is_nil(err)
++            assert.is_true(VariantRegistry.hasVariant("spelt"))
++            assert.are.equal("grain", VariantRegistry.getCategory("spelt"))
++
++            assert.is_true(VariantRegistry.unregisterVariant("spelt"))
++            assert.is_false(VariantRegistry.hasVariant("spelt"))
++        end)
++
++        it("aggregates weighted modifiers accurately and handles empty input", function()
++            local empty = VariantRegistry.aggregateModifiers({})
++            assert.are.equal(0, empty.totalQuantity)
++            assert.are.equal(0, empty.totalBaseValue)
++            assert.are.equal(0, empty.weightedNutrition)
++            assert.are.equal(0, empty.weightedMorale)
++            assert.are.equal(0, empty.weightedProductivity)
++            assert.are.equal(0, empty.weightedSpoilageRate)
++            assert.are.equal(0, empty.distinctCount)
++
++            -- 3 rye_bread (val=7, nut=1.0, mor=0.0, prod=0.02, spoil=0.04)
++            -- 1 white_bread (val=12, nut=1.3, mor=1.0, prod=0.08, spoil=0.07)
++            local agg = VariantRegistry.aggregateModifiers({
++                rye_bread = 3,
++                white_bread = 1,
++                unknown_item = 50,
++                barley = 0,
++            })
++            assert.are.equal(4, agg.totalQuantity)
++            assert.are.equal(33, agg.totalBaseValue)
++            assert.are.equal(2, agg.distinctCount)
++            assert.is_true(math.abs(agg.weightedNutrition - 1.075) < 1e-6)
++            assert.is_true(math.abs(agg.weightedMorale - 0.25) < 1e-6)
++            assert.is_true(math.abs(agg.weightedProductivity - 0.035) < 1e-6)
++            assert.is_true(math.abs(agg.weightedSpoilageRate - 0.0475) < 1e-6)
++        end)
++    end)
++
++    describe("LedgerController atomic transactions", function()
++        it("deposits and withdraws variants while enforcing validation and capacities", function()
++            assert.is_true(LedgerController:deposit("rye", 20))
++            assert.is_true(LedgerController:deposit("barley", 15))
++            assert.are.equal(20, LedgerController:getBalance("rye"))
++            assert.are.equal(35, LedgerController:getCategoryTotal("grain"))
++
++            -- Reject invalid variant or non-positive amounts without mutating
++            local okUnknown, errUnknown = LedgerController:deposit("mystery", 5)
++            assert.is_false(okUnknown)
++            assert.are.equal("unknown_variant", errUnknown)
++
++            local okZero, errZero = LedgerController:deposit("rye", 0)
++            assert.is_false(okZero)
++            assert.are.equal("invalid_amount", errZero)
++
++            local okNeg, errNeg = LedgerController:withdraw("rye", -3)
++            assert.is_false(okNeg)
++            assert.are.equal("invalid_amount", errNeg)
++
++            -- Enforce category capacity
++            assert.is_true(LedgerController:setCategoryCapacity("grain", 40))
++            assert.are.equal(5, LedgerController:getRemainingCapacity("grain"))
++
++            local okOver, errOver = LedgerController:deposit("fine_wheat", 6)
++            assert.is_false(okOver)
++            assert.are.equal("capacity_exceeded", errOver)
++            assert.are.equal(0, LedgerController:getBalance("fine_wheat"))
++            assert.are.equal(35, LedgerController:getCategoryTotal("grain"))
++
++            -- Insufficient balance rejection leaves balance unchanged
++            local okShort, errShort = LedgerController:withdraw("rye", 25)
++            assert.is_false(okShort)
++            assert.are.equal("insufficient_balance", errShort)
++            assert.are.equal(20, LedgerController:getBalance("rye"))
++
++            assert.is_true(LedgerController:withdraw("rye", 20))
++            assert.are.equal(0, LedgerController:getBalance("rye"))
++        end)
++
++        it("keeps depositBatch and withdrawBatch strictly atomic", function()
++            assert.is_true(LedgerController:setCategoryCapacity("grain", 10))
++            -- Combined delta = 6 + 5 = 11 > 10: must reject entire batch
++            local okDep, errDep = LedgerController:depositBatch({
++                { variant = "rye", amount = 6 },
++                { variant = "barley", amount = 5 },
++            })
++            assert.is_false(okDep)
++            assert.are.equal("capacity_exceeded", errDep)
++            assert.are.equal(0, LedgerController:getBalance("rye"))
++            assert.are.equal(0, LedgerController:getBalance("barley"))
++
++            assert.is_true(LedgerController:depositBatch({ rye = 6, barley = 4 }))
++            assert.are.equal(10, LedgerController:getCategoryTotal("grain"))
++
++            -- Duplicate entries in array form must sum before balance check (4 + 4 = 8 > 6)
++            local okWith, errWith = LedgerController:withdrawBatch({
++                { variant = "rye", amount = 4 },
++                { variant = "rye", amount = 4 },
++            })
++            assert.is_false(okWith)
++            assert.are.equal("insufficient_balance", errWith)
++            assert.are.equal(6, LedgerController:getBalance("rye"))
++            assert.are.equal(4, LedgerController:getBalance("barley"))
++
++            assert.is_true(LedgerController:withdrawBatch({ rye = 4, barley = 2 }))
++            assert.are.equal(2, LedgerController:getBalance("rye"))
++            assert.are.equal(2, LedgerController:getBalance("barley"))
++        end)
++
++        it("executes atomic convert() for multi-stage production chains", function()
++            assert.is_true(LedgerController:deposit("fine_wheat", 5))
++            assert.is_true(LedgerController:setCategoryCapacity("flour", 4))
++
++            -- Output exceeds flour capacity -> must not deduct fine_wheat
++            local okCap, errCap = LedgerController:convert(
++                { fine_wheat = 3 },
++                { fine_flour = 5 }
++            )
++            assert.is_false(okCap)
++            assert.are.equal("capacity_exceeded", errCap)
++            assert.are.equal(5, LedgerController:getBalance("fine_wheat"))
++            assert.are.equal(0, LedgerController:getBalance("fine_flour"))
++
++            -- Valid conversion: 2 fine_wheat -> 4 fine_flour
++            assert.is_true(LedgerController:convert(
++                { fine_wheat = 2 },
++                { fine_flour = 4 }
++            ))
++            assert.are.equal(3, LedgerController:getBalance("fine_wheat"))
++            assert.are.equal(4, LedgerController:getBalance("fine_flour"))
++
++            -- Insufficient input -> must not add bread
++            local okIns, errIns = LedgerController:convert(
++                { fine_flour = 6 },
++                { white_bread = 6 }
++            )
++            assert.is_false(okIns)
++            assert.are.equal("insufficient_balance", errIns)
++            assert.are.equal(4, LedgerController:getBalance("fine_flour"))
++            assert.are.equal(0, LedgerController:getBalance("white_bread"))
++        end)
++
++        it("consumes categories by strategy and returns aggregated modifiers", function()
++            assert.is_true(LedgerController:depositBatch({
++                rye_bread = 5,
++                white_bread = 3,
++            }))
++
++            -- highest_spoilage consumes white_bread (0.07) before rye_bread (0.04)
++            local ok, consumed, mods = LedgerController:consumeCategory("bread", 4, "highest_spoilage")
++            assert.is_true(ok)
++            assert.are.equal(3, consumed.white_bread)
++            assert.are.equal(1, consumed.rye_bread)
++            assert.are.equal(4, mods.totalQuantity)
++            assert.is_true(mods.weightedMorale > 0.7)
++            assert.are.equal(4, LedgerController:getBalance("rye_bread"))
++            assert.are.equal(0, LedgerController:getBalance("white_bread"))
++
++            -- Requesting more than available fails atomically
++            local okShort, errShort = LedgerController:consumeCategory("bread", 10, "lowest_value")
++            assert.is_false(okShort)
++            assert.are.equal("insufficient_balance", errShort)
++            assert.are.equal(4, LedgerController:getBalance("rye_bread"))
++        end)
++
++        it("computes live category modifiers from current ledger balances", function()
++            assert.is_true(LedgerController:depositBatch({
++                small_ale = 2,
++                strong_ale = 2,
++            }))
++            local mods = LedgerController:getCategoryModifiers("ale")
++            assert.are.equal(4, mods.totalQuantity)
++            assert.are.equal(2, mods.distinctCount)
++            assert.is_true(math.abs(mods.weightedMorale - 1.0) < 1e-6)
++        end)
++    end)
++
++    describe("Save/Load backward compatibility", function()
++        it("round-trips balances, capacities, and lifetime counters cleanly", function()
++            assert.is_true(LedgerController:setCategoryCapacity("grain", 100))
++            assert.is_true(LedgerController:depositBatch({ rye = 25, barley = 10 }))
++            assert.is_true(LedgerController:withdraw("rye", 5))
++
++            local saved = LedgerController:serialize()
++            LedgerController:clear()
++            assert.are.equal(0, LedgerController:getCategoryTotal("grain"))
++            assert.is_nil(LedgerController:getCategoryCapacity("grain"))
++
++            LedgerController:deserialize(saved)
++            assert.are.equal(20, LedgerController:getBalance("rye"))
++            assert.are.equal(10, LedgerController:getBalance("barley"))
++            assert.are.equal(100, LedgerController:getCategoryCapacity("grain"))
++            assert.are.equal(25, LedgerController.totalDeposited.rye)
++            assert.are.equal(5, LedgerController.totalWithdrawn.rye)
++        end)
++
++        it("defaults cleanly on legacy saves (nil data) and ignores corrupted entries", function()
++            assert.is_true(LedgerController:deposit("oak_timber", 12))
++            LedgerController:deserialize(nil)
++            assert.are.equal(0, LedgerController:getBalance("oak_timber"))
++            assert.are.equal(0, LedgerController:getAllModifiers().totalQuantity)
++
++            LedgerController:deserialize({
++                balances = {
++                    rye = 8,
++                    removed_variant = 99,
++                    barley = -4,
++                },
++                capacities = {
++                    grain = 50,
++                    bad_cap = -1,
++                },
++            })
++            assert.are.equal(8, LedgerController:getBalance("rye"))
++            assert.are.equal(0, LedgerController:getBalance("removed_variant"))
++            assert.are.equal(0, LedgerController:getBalance("barley"))
++            assert.are.equal(50, LedgerController:getCategoryCapacity("grain"))
++            assert.is_nil(LedgerController:getCategoryCapacity("bad_cap"))
++        end)
++    end)
++end)
+diff --git a/states/game.lua b/states/game.lua
+index 2b06893..ec43ee8 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -43,6 +43,7 @@ local function delayedInit()
+     _G.SleepController = require("objects.Controllers.SleepController"):new()
+     RationController = require("objects.Controllers.RationController")
+     _G.AleController = require("objects.Controllers.AleController")
++    _G.LedgerController = require("objects.Controllers.LedgerController")
+     _G.ReligionController = require("objects.Controllers.ReligionController")
+     _G.HerdController = require("objects.Controllers.HerdController")
+     _G.TaxController = require("objects.Controllers.TaxController")
+diff --git a/states/test.lua b/states/test.lua
+index 6c3a07b..26f30e4 100644
+--- a/states/test.lua
++++ b/states/test.lua
+@@ -20,6 +20,7 @@ function test:enter()
+     _G.DestructionController = require("objects.Controllers.DestructionController"):new()
+     RationController = require("objects.Controllers.RationController")
+     _G.AleController = require("objects.Controllers.AleController")
++    _G.LedgerController = require("objects.Controllers.LedgerController")
+     _G.ReligionController = require("objects.Controllers.ReligionController")
+     _G.HerdController = require("objects.Controllers.HerdController")
+     _G.TaxController = require("objects.Controllers.TaxController")
+@@ -65,6 +66,9 @@ function test:enter()
+     end
+     _G.playSpeech = function()
+     end
++    if _G.arg and _G.arg[1] == "." then
++        table.remove(_G.arg, 1)
++    end
+     require('spec.objects_spec')
+     love.event.quit("quit", 0)
+ end
+diff --git a/states/ui/barracks/units_recruitment.lua b/states/ui/barracks/units_recruitment.lua
+index bc04cf1..be721f6 100644
+--- a/states/ui/barracks/units_recruitment.lua
++++ b/states/ui/barracks/units_recruitment.lua
+@@ -791,119 +791,121 @@ knightIconButton.OnMouseExit = function(self)
+ end
+ 
+ 
+-function group.DisplayCurrentStock()
+-    if _G.state.weapons[WEAPON.leatherArmor] > 0 then
+-        leatherIconButton:SetImage(leatherIconAvailable)
+-    else
+-        leatherIconButton:SetImage(leatherIconNormal)
+-    end
+-    if _G.state.weapons[WEAPON.shield] > 0 then
+-        armorIconButton:SetImage(armorIconAvailable)
+-    else
+-        armorIconButton:SetImage(armorIconNormal)
+-    end
+-    if _G.state.weapons[WEAPON.sword] > 0 then
+-        swordIconButton:SetImage(swordIconAvailable)
+-    else
+-        swordIconButton:SetImage(swordIconNormal)
+-    end
+-    if _G.state.weapons[WEAPON.mace] > 0 then
+-        maceIconButton:SetImage(maceIconAvailable)
+-    else
+-        maceIconButton:SetImage(maceIconNormal)
+-    end
+-    if _G.state.weapons[WEAPON.crossbow] > 0 then
+-        crossbowIconButton:SetImage(crossbowIconAvailable)
+-    else
+-        crossbowIconButton:SetImage(crossbowIconNormal)
+-    end
+-    if _G.state.weapons[WEAPON.pike] > 0 then
+-        pikeIconButton:SetImage(pikeIconAvailable)
+-    else
+-        pikeIconButton:SetImage(pikeIconNormal)
+-    end
++local stockDisplayConfig = {
++    weaponButtons = {
++        {
++            weapon = WEAPON.leatherArmor,
++            button = leatherIconButton,
++            available = leatherIconAvailable,
++            normal = leatherIconNormal,
++        },
++        { weapon = WEAPON.shield, button = armorIconButton, available = armorIconAvailable, normal = armorIconNormal },
++        { weapon = WEAPON.sword, button = swordIconButton, available = swordIconAvailable, normal = swordIconNormal },
++        { weapon = WEAPON.mace, button = maceIconButton, available = maceIconAvailable, normal = maceIconNormal },
++        {
++            weapon = WEAPON.crossbow,
++            button = crossbowIconButton,
++            available = crossbowIconAvailable,
++            normal = crossbowIconNormal,
++        },
++        { weapon = WEAPON.pike, button = pikeIconButton, available = pikeIconAvailable, normal = pikeIconNormal },
++        { weapon = WEAPON.bow, button = bowIconButton, available = bowIconAvailable, normal = bowIconNormal },
++        { weapon = WEAPON.spear, button = spearIconButton, available = spearIconAvailable, normal = spearIconNormal },
++    },
++    unitButtons = {
++        {
++            unit = "Archer",
++            button = archerIconButton,
++            available = archerIconAvailable,
++            unavailable = archerIconNotAvailable,
++        },
++        {
++            unit = "Spearman",
++            button = spearmanIconButton,
++            available = spearmanIconAvailable,
++            unavailable = spearmanIconNotAvailable,
++        },
++        {
++            unit = "Maceman",
++            button = macemanIconButton,
++            available = macemanIconAvailable,
++            unavailable = macemanIconNotAvailable,
++        },
++        {
++            unit = "Crossbowman",
++            button = crossbowmanIconButton,
++            available = crossbowmanIconAvailable,
++            unavailable = crossbowmanIconNotAvailable,
++        },
++        {
++            unit = "Pikeman",
++            button = pikemanIconButton,
++            available = pikemanIconAvailable,
++            unavailable = pikemanIconNotAvailable,
++        },
++        {
++            unit = "Swordsman",
++            button = swordsmanIconButton,
++            available = swordsmanIconAvailable,
++            unavailable = swordsmanIconNotAvailable,
++        },
++        {
++            unit = "Knight",
++            button = knightIconButton,
++            available = knightIconAvailable,
++            unavailable = knightIconNotAvailable,
++        },
++    },
++    weaponLabels = {
++        { weapon = WEAPON.bow, label = currentStockBow },
++        { weapon = WEAPON.spear, label = currentStockSpear },
++        { weapon = WEAPON.sword, label = currentStockSword },
++        { weapon = WEAPON.crossbow, label = currentStockCrossbow },
++        { weapon = WEAPON.pike, label = currentStockPike },
++        { weapon = WEAPON.mace, label = currentStockMace },
++        { weapon = WEAPON.leatherArmor, label = currentStockLeather },
++        { weapon = WEAPON.shield, label = currentStockArmor },
++    },
++    horseButton = horseIconButton,
++    horseAvailable = horseIconAvailable,
++    horseNormal = horseIconNormal,
++    horseLabel = currentStockHorse,
++    peasantsLabel = currentStockPeasants,
++}
+ 
+-    if _G.state.weapons[WEAPON.bow] > 0 then
+-        bowIconButton:SetImage(bowIconAvailable)
+-    else
+-        bowIconButton:SetImage(bowIconNormal)
+-    end
+-    if group.canRecruit("Archer") then
+-        archerIconButton:SetImage(archerIconAvailable)
+-    else
+-        archerIconButton:SetImage(archerIconNotAvailable)
+-    end
+-    if _G.state.weapons[WEAPON.spear] > 0 then
+-        spearIconButton:SetImage(spearIconAvailable)
+-    else
+-        spearIconButton:SetImage(spearIconNormal)
+-    end
+-    if group.canRecruit("Spearman") then
+-        spearmanIconButton:SetImage(spearmanIconAvailable)
+-    else
+-        spearmanIconButton:SetImage(spearmanIconNotAvailable)
+-    end
+-    if group.canRecruit("Maceman") then
+-        macemanIconButton:SetImage(macemanIconAvailable)
+-    else
+-        macemanIconButton:SetImage(macemanIconNotAvailable)
+-    end
+-    if group.canRecruit("Crossbowman") then
+-        crossbowmanIconButton:SetImage(crossbowmanIconAvailable)
+-    else
+-        crossbowmanIconButton:SetImage(crossbowmanIconNotAvailable)
+-    end
+-    if group.canRecruit("Pikeman") then
+-        pikemanIconButton:SetImage(pikemanIconAvailable)
+-    else
+-        pikemanIconButton:SetImage(pikemanIconNotAvailable)
+-    end
+-    if group.canRecruit("Swordsman") then
+-        swordsmanIconButton:SetImage(swordsmanIconAvailable)
+-    else
+-        swordsmanIconButton:SetImage(swordsmanIconNotAvailable)
++function group.DisplayCurrentStock()
++    for _, entry in ipairs(stockDisplayConfig.weaponButtons) do
++        if _G.state.weapons[entry.weapon] > 0 then
++            entry.button:SetImage(entry.available)
++        else
++            entry.button:SetImage(entry.normal)
++        end
+     end
+ 
+     local totalHorses = _G.objectAtlas and getStable().getTotalHorses() or 0
+     if totalHorses > 0 then
+-        horseIconButton:SetImage(horseIconAvailable)
++        stockDisplayConfig.horseButton:SetImage(stockDisplayConfig.horseAvailable)
+     else
+-        horseIconButton:SetImage(horseIconNormal)
++        stockDisplayConfig.horseButton:SetImage(stockDisplayConfig.horseNormal)
+     end
+-    if group.canRecruit("Knight") then
+-        knightIconButton:SetImage(knightIconAvailable)
+-    else
+-        knightIconButton:SetImage(knightIconNotAvailable)
++
++    for _, entry in ipairs(stockDisplayConfig.unitButtons) do
++        if group.canRecruit(entry.unit) then
++            entry.button:SetImage(entry.available)
++        else
++            entry.button:SetImage(entry.unavailable)
++        end
+     end
+ 
+-    currentStockPeasants:SetText({ {
++    stockDisplayConfig.peasantsLabel:SetText({ {
+         color = { 0.99, 0.96, 0.78, 1 }
+     }, SID.recruitment.availablePeasants .. ": " .. _G.campfire.peasants })
+-    currentStockBow:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.bow] })
+-    currentStockSpear:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.spear] })
+-    currentStockSword:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.sword] })
+-    currentStockCrossbow:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.crossbow] })
+-    currentStockPike:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.pike] })
+-    currentStockMace:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.mace] })
+-    currentStockLeather:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.leatherArmor] })
+-    currentStockArmor:SetText({ {
+-        color = { 0, 0, 0, 1 }
+-    }, _G.state.weapons[WEAPON.shield] })
+-    currentStockHorse:SetText({ {
++    for _, entry in ipairs(stockDisplayConfig.weaponLabels) do
++        entry.label:SetText({ {
++            color = { 0, 0, 0, 1 }
++        }, _G.state.weapons[entry.weapon] })
++    end
++    stockDisplayConfig.horseLabel:SetText({ {
+         color = { 0, 0, 0, 1 }
+     }, totalHorses })
+ end

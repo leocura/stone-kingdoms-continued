@@ -20,6 +20,7 @@ function test:enter()
     _G.DestructionController = require("objects.Controllers.DestructionController"):new()
     RationController = require("objects.Controllers.RationController")
     _G.AleController = require("objects.Controllers.AleController")
+    _G.LedgerController = require("objects.Controllers.LedgerController")
     _G.ReligionController = require("objects.Controllers.ReligionController")
     _G.HerdController = require("objects.Controllers.HerdController")
     _G.TaxController = require("objects.Controllers.TaxController")
@@ -64,6 +65,9 @@ function test:enter()
     _G.playInterfaceSfx = function()
     end
     _G.playSpeech = function()
+    end
+    if _G.arg and _G.arg[1] == "." then
+        table.remove(_G.arg, 1)
     end
     require('spec.objects_spec')
     love.event.quit("quit", 0)

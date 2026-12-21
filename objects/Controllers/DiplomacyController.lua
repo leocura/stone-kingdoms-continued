@@ -87,7 +87,7 @@ function DiplomacyController:nextLine(profileId, eventKind)
     return AILordProfiles.getLine(profileId, eventKind, idx)
 end
 
-function DiplomacyController:showMessage(profileId, eventKind, customText, duration)
+function DiplomacyController:showMessage(profileId, eventKind, customText, duration, replace)
     local profile = AILordProfiles.getProfile(profileId) or self:getActiveLord()
     if not profile then
         return nil
@@ -109,7 +109,7 @@ function DiplomacyController:showMessage(profileId, eventKind, customText, durat
         remaining = duration or DEFAULT_DISPLAY_DURATION,
         duration = duration or DEFAULT_DISPLAY_DURATION,
     }
-    if self.currentNotification then
+    if self.currentNotification and not replace then
         if #self.notificationQueue < (self.maxQueue or 6) then
             self.notificationQueue[#self.notificationQueue + 1] = notification
         end
@@ -166,16 +166,16 @@ function DiplomacyController:subscribe()
     end)
     local onVictory = _G.bus.on(Events.OnMissionCompleted, function()
         local profile = selfRef:getActiveLord()
-        selfRef:showMessage(profile.id, "defeat", nil, 8.0)
+        selfRef:showMessage(profile.id, "defeat", nil, 8.0, true)
     end)
     local onDefeat = _G.bus.on(Events.OnMissionFailed, function()
         local profile = selfRef:getActiveLord()
-        selfRef:showMessage(profile.id, "victory", nil, 8.0)
+        selfRef:showMessage(profile.id, "victory", nil, 8.0, true)
     end)
     local onLordDied = _G.bus.on(Events.OnLordDied, function(lord)
         if lord and lord.faction == Factions.ENEMY then
             local lid = lord.lordProfileId or selfRef.activeLordId
-            selfRef:showMessage(lid, "defeat", nil, 8.0)
+            selfRef:showMessage(lid, "defeat", nil, 8.0, true)
         end
     end)
     self.eventHandles = {

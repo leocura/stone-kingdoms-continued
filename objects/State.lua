@@ -189,6 +189,9 @@ function State:destroy()
     _G.stockpile:initialize()  --stockpileController
     _G.foodpile:initialize()   -- foodController
     _G.weaponpile:initialize() --WeaponController
+    if _G.LedgerController and _G.LedgerController.initialize then
+        _G.LedgerController:initialize()
+    end
 
     self.vertexKeeper = {}
     self.tileKeeper = {}
@@ -469,6 +472,9 @@ function State:serialize()
     if _G.AmbienceController and _G.AmbienceController.serialize then
         data.ambienceController = _G.AmbienceController:serialize()
     end
+    if _G.LedgerController and _G.LedgerController.serialize then
+        data.ledgerController = _G.LedgerController:serialize()
+    end
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -575,6 +581,9 @@ function State:deserialize(load)
     end
     if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
         _G.AmbienceController:deserialize(load.ambienceController)
+    end
+    if not self.newGame and _G.LedgerController and _G.LedgerController.deserialize then
+        _G.LedgerController:deserialize(load.ledgerController)
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

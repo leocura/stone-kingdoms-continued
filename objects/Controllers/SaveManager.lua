@@ -50,7 +50,11 @@ function SaveManager:registerMapMetadata(metadata)
         return
     end
     self.maps[metadata.name] = metadata
-    if metadata.isDefault or not self.defaultMap or not self.defaultMap.name then
+    local hasExplicitDefault = self.defaultMap and self.defaultMap.isDefault
+    if metadata.isDefault
+        or (metadata.name == "map_Fernhaven" and not hasExplicitDefault)
+        or not self.defaultMap
+        or not self.defaultMap.name then
         self.defaultMap = metadata
     end
 end
