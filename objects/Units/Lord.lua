@@ -30,6 +30,9 @@ function Lord:initialize(gx, gy, faction)
     self.animated = true
     self.pathState = "No path"
     self.swordOut = false
+    if _G.state and _G.state.combatants then
+        table.insert(_G.state.combatants, self)
+    end
 end
 
 local function getRandomDirection(notDirection)
@@ -56,10 +59,16 @@ function Lord:load(data)
     self.meleeDamage = stats.meleeDamage
     self.attackRange = stats.attackRange
     self.isDead = (self.health <= 0 or self.state == "Dying")
+    if self.isDead then
+        self:finishDeath()
+        return
+    end
+    if _G.state and _G.state.combatants then
+        table.insert(_G.state.combatants, self)
+    end
     local anData = data.animation
-    local callback
-    if anData then
-        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
+    if anData and an[anData.animationIdentifier] then
+        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, nil, anData.animationIdentifier)
         self.animation:deserialize(anData)
     end
 end

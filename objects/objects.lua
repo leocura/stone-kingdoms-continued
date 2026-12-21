@@ -751,6 +751,24 @@ local function update(dt)
             return not objectsToBeDeleted[i]
         end)
     end
+    if _G.state.combatants then
+        local combatantsToBeDeleted
+        local needsCombatantPrune = false
+        for idx, obj in ipairs(_G.state.combatants) do
+            if obj.toBeDeleted then
+                if needsCombatantPrune == false then
+                    needsCombatantPrune = true
+                    combatantsToBeDeleted = {}
+                end
+                combatantsToBeDeleted[idx] = true
+            end
+        end
+        if needsCombatantPrune then
+            _G.state.combatants = _G.removeFromObjectsArray(_G.state.combatants, function(_, i)
+                return not combatantsToBeDeleted[i]
+            end)
+        end
+    end
     local projectilesToBeDeleted
     needsToBeDeleted = false
     for idx, projectile in ipairs(_G.state.projectiles) do

@@ -47,6 +47,7 @@ function State:initialize()
     self.population = 0
     self.maxPopulation = 5
     self.activeEntities = {}
+    self.combatants = {}
     self.lazyReferences = {}
     self.postitiveBuildings = 0
     self.gameTime = 0 --Represents how long a game running in game time (not real time)

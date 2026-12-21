@@ -25,6 +25,7 @@ describe("combat system", function()
     local savedDt
     local savedPlaySfx
     local killedEvents
+    local onUnitKilled
 
     before_each(function()
         savedSoldiers = _G.soldiers
@@ -44,12 +45,17 @@ describe("combat system", function()
         _G.Commander:initialize()
 
         killedEvents = {}
-        _G.bus.on(Events.OnUnitKilled, function(victim, killer)
+        onUnitKilled = function(victim, killer)
             killedEvents[#killedEvents + 1] = { victim = victim, killer = killer }
-        end)
+        end
+        _G.bus.on(Events.OnUnitKilled, onUnitKilled)
     end)
 
     after_each(function()
+        if onUnitKilled then
+            _G.bus.off(Events.OnUnitKilled, onUnitKilled)
+            onUnitKilled = nil
+        end
         _G.soldiers = savedSoldiers
         _G.selectedRecruitLocation = savedRecruitLocation
         _G.ArrowController = savedArrowController
@@ -290,6 +296,139 @@ describe("combat system", function()
             assert.are.equal(7, restored.homeGX)
             assert.are.equal(8, restored.homeGY)
             assert.is_nil(restored.target)
+        end)
+
+        it("finishes death on load when saved mid-death for Soldier and Lord", function()
+            _G.state.population = 2
+            local soldier = Swordsman:new(10, 10, Factions.PLAYER)
+            soldier:die()
+            local soldierData = bitser.loads(bitser.dumps(soldier:serialize()))
+            local restoredSoldier = Soldier.deserialize(Soldier, soldierData)
+            assert.is_true(restoredSoldier.toBeDeleted)
+            assert.are.equal(1, _G.state.population)
+
+            local lord = Lord:new(12, 12, Factions.ENEMY)
+            lord:die()
+            local lordData = bitser.loads(bitser.dumps(lord:serialize()))
+            local restoredLord = Lord:allocate()
+            restoredLord:load(lordData)
+            assert.is_true(restoredLord.toBeDeleted)
+        end)
+
+        it("resets transient movement states to Idle on load", function()
+            for _, stateName in ipairs({ "Patrolling", "Attack moving", "Returning home" }) do
+                local unit = Swordsman:new(10, 10, Factions.PLAYER)
+                unit.state = stateName
+                unit.pathState = "Found"
+                local data = bitser.loads(bitser.dumps(unit:serialize()))
+                local restored = Soldier.deserialize(Soldier, data)
+                assert.are.equal("Idle", restored.state)
+                assert.are.equal("none", restored.pathState)
+            end
+        end)
+    end)
+
+    describe("bug fixes and polish", function()
+        it("allows Engineer, Ladderman, and Digger to attack from diagonal distance", function()
+            local diagDist = math.sqrt(2)
+            assert.is_true(UnitStats.Engineer.attackRange > diagDist)
+            assert.is_true(UnitStats.Ladderman.attackRange > diagDist)
+            assert.is_true(UnitStats.Digger.attackRange > diagDist)
+
+            local engineer = Engineer:new(10, 10, Factions.PLAYER)
+            local enemy = Swordsman:new(11, 11, Factions.ENEMY)
+            local hpBefore = enemy.health
+            engineer:attackTarget(enemy)
+            engineer:updateAttacking(0.016)
+            assert.is_true(enemy.health < hpBefore)
+        end)
+
+        it("claims guild spot and increments _G.soldiers only once per guild unit", function()
+            local claims = 0
+            _G.selectedRecruitLocation = {
+                class = { name = "EngineersGuild" },
+                getNextFreeSpot = function()
+                    claims = claims + 1
+                    _G.soldiers = _G.soldiers + 1
+                    return 15, 15, 1
+                end,
+            }
+            for _, cls in ipairs({ Engineer, Ladderman, Digger }) do
+                local beforeClaims = claims
+                local beforeSoldiers = _G.soldiers
+                local unit = cls:new(10, 10, Factions.PLAYER)
+                assert.are.equal("Going to guild", unit.state)
+                unit:update(0.016)
+                assert.are.equal(beforeClaims + 1, claims)
+                assert.are.equal(beforeSoldiers + 1, _G.soldiers)
+            end
+        end)
+
+        it("avoids re-pathing on stationary chase targets and falls back to Idle on No path", function()
+            local attacker = Swordsman:new(10, 10, Factions.PLAYER)
+            local target = Swordsman:new(15, 10, Factions.ENEMY)
+            local pathRequests = 0
+            attacker.requestPath = function(self)
+                pathRequests = pathRequests + 1
+                self.pathState = "Found"
+                return true
+            end
+            attacker:attackTarget(target)
+            attacker:updateAttacking(0.016)
+            assert.are.equal(1, pathRequests)
+
+            -- Stationary target after timer expires should not re-request
+            attacker.chaseRepathTimer = 0
+            attacker:updateAttacking(0.016)
+            assert.are.equal(1, pathRequests)
+
+            -- Moving target to a new tile triggers re-path
+            target.gx = 16
+            target.fx = 16500
+            attacker.chaseRepathTimer = 0
+            attacker:updateAttacking(0.016)
+            assert.are.equal(2, pathRequests)
+
+            -- No path on transient movement states falls back to Idle
+            for _, stateName in ipairs({ "Attack moving", "Patrolling", "Returning home" }) do
+                local unit = Swordsman:new(10, 10, Factions.PLAYER)
+                unit.state = stateName
+                unit.pathState = "No path"
+                unit.attackMoveDestination = { gx = 20, gy = 20 }
+                unit.patrolOrigin = { gx = 10, gy = 10 }
+                unit.patrolDestination = { gx = 20, gy = 20 }
+                unit:update(0.016)
+                assert.are.equal("Idle", unit.state)
+                assert.are.equal("none", unit.pathState)
+            end
+        end)
+
+        it("spreads attack-move and patrol orders across distinct tiles and tracks combatants", function()
+            local u1 = Archer:new(10, 10, Factions.PLAYER)
+            local u2 = Crossbowman:new(11, 10, Factions.PLAYER)
+            local lord = Lord:new(12, 10, Factions.PLAYER)
+            assert.is_true(#_G.state.combatants == 3)
+
+            _G.Commander.selectedUnits = { u1, u2 }
+            _G.Commander:issueAttackMove(20, 20)
+            assert.are.equal("Attack moving", u1.state)
+            assert.are.equal("Attack moving", u2.state)
+            local sameAttackDest = u1.attackMoveDestination.gx == u2.attackMoveDestination.gx
+                and u1.attackMoveDestination.gy == u2.attackMoveDestination.gy
+            assert.is_false(sameAttackDest)
+
+            _G.Commander:issuePatrol(22, 22)
+            assert.are.equal("Patrolling", u1.state)
+            assert.are.equal("Patrolling", u2.state)
+            local samePatrolDest = u1.patrolDestination.gx == u2.patrolDestination.gx
+                and u1.patrolDestination.gy == u2.patrolDestination.gy
+            assert.is_false(samePatrolDest)
+
+            -- Non-combatant object in activeEntities is ignored when combatants list exists
+            local dummy = { faction = Factions.ENEMY, health = 50, gx = 10, gy = 10, toBeDeleted = false }
+            table.insert(_G.state.activeEntities, dummy)
+            assert.is_not_nil(lord)
+            assert.is_nil(u1:scanForTargets())
         end)
     end)
 end)

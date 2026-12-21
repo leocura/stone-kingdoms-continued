@@ -1,5 +1,4 @@
 local Soldier = require("objects.Units.Soldier")
-local Factions = require("objects.Enums.Factions")
 local an = require("objects.Animations.Ladderman")
 
 local Ladderman = _G.class("Ladderman", Soldier)
@@ -18,10 +17,6 @@ function Ladderman:initialize(gx, gy, faction)
     self.offsetY = -60
     self.offsetX = -50
     self.animated = true
-    if self.faction == Factions.PLAYER and _G.selectedRecruitLocation then
-        self.state = "Go to guild"
-        self.pathState = "No path"
-    end
 end
 
 function Ladderman:load(data)

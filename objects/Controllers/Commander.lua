@@ -215,9 +215,16 @@ function Commander:issueAttackMove(gx, gy)
     self.commandMode = nil
     self:clearWaypoints()
     self:pruneDeadUnits()
-    for _, unit in ipairs(self.selectedUnits) do
+    if #self.selectedUnits == 0 then
+        return
+    end
+    local positions = self:floodfill(gx, gy, #self.selectedUnits)
+    for idx, unit in ipairs(self.selectedUnits) do
+        if not positions[idx] then
+            break
+        end
         if unit.attackMove then
-            unit:attackMove(gx, gy)
+            unit:attackMove(positions[idx][1], positions[idx][2])
         end
     end
 end
@@ -234,9 +241,16 @@ function Commander:issuePatrol(gx, gy)
     self.commandMode = nil
     self:clearWaypoints()
     self:pruneDeadUnits()
-    for _, unit in ipairs(self.selectedUnits) do
+    if #self.selectedUnits == 0 then
+        return
+    end
+    local positions = self:floodfill(gx, gy, #self.selectedUnits)
+    for idx, unit in ipairs(self.selectedUnits) do
+        if not positions[idx] then
+            break
+        end
         if unit.patrol then
-            unit:patrol(gx, gy)
+            unit:patrol(positions[idx][1], positions[idx][2])
         end
     end
 end
@@ -464,11 +478,16 @@ function Commander:draw()
         if Factions.isAlive(unit) then
             local gx, gy = unit.gx, unit.gy
             local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
-            local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+            local walkingHeight = 0
+            if _G.state.map.walkingHeightmap then
+                walkingHeight = _G.state.map.walkingHeightmap[math.floor(gx + 0.5)][math.floor(gy + 0.5)] or 0
+            end
+            local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - walkingHeight
             local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
             local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
             local maxHealth = (unit.maxHealth and unit.maxHealth > 0) and unit.maxHealth or 100
-            local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil((unit.health / maxHealth) * 10) + 1))
+            local ratio = unit.health / maxHealth
+            local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil(ratio * #HEALTHBARS.REGULAR)))
 
             love.graphics.draw(
                 HEALTHBARS.REGULAR[barIndex],

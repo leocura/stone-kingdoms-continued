@@ -117,6 +117,8 @@ function Soldier:initialize(gx, gy, type, faction)
     self.attackTimer = 0
     self.scanTimer = 0
     self.chaseRepathTimer = 0
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
@@ -126,6 +128,9 @@ function Soldier:initialize(gx, gy, type, faction)
     self.isDead = false
     self.waitingForPathMaxTime = 60
     self.pathFoundCallback = nil
+    if _G.state and _G.state.combatants then
+        table.insert(_G.state.combatants, self)
+    end
 
     self:applyFactionPalette(self.faction)
 
@@ -273,7 +278,8 @@ function Soldier:getScanRadius()
 end
 
 function Soldier:findNearestHostile(radius)
-    if not _G.state or not _G.state.activeEntities then
+    local candidates = _G.state and (_G.state.combatants or _G.state.activeEntities)
+    if not candidates then
         return nil
     end
     local maxRadius = radius or self:getScanRadius()
@@ -283,7 +289,7 @@ function Soldier:findNearestHostile(radius)
     end
     local best = nil
     local bestDist = math.huge
-    for _, obj in ipairs(_G.state.activeEntities) do
+    for _, obj in ipairs(candidates) do
         if obj ~= self and Factions.isHostile(self, obj) then
             local distFromSelf = self:distanceTo(obj)
             local distFromAnchor = distanceBetween(anchorX, anchorY, obj.gx, obj.gy)
@@ -347,6 +353,8 @@ function Soldier:attackTarget(target)
     self.target = target
     self.manualTarget = true
     self.chaseRepathTimer = 0
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.state = "Attacking"
     return true
 end
@@ -361,6 +369,8 @@ function Soldier:stop()
     end
     self.target = nil
     self.manualTarget = false
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
@@ -384,6 +394,8 @@ function Soldier:attackMove(gx, gy)
     end
     self.target = nil
     self.manualTarget = false
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
@@ -575,6 +587,8 @@ function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
     end
     self.target = nil
     self.manualTarget = false
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
@@ -699,11 +713,24 @@ function Soldier:updateAttacking(dt)
     self.chaseRepathTimer = math.max(0, (self.chaseRepathTimer or 0) - dt)
     if self.pathState == "Waiting for path" then
         self:pathfind()
-    elseif self.pathState ~= "Found" or self.chaseRepathTimer <= 0 then
-        local tx, ty = self:findAdjacentWalkableTile(self.target)
-        if tx and ty then
-            self:requestPath(tx, ty)
-            self.chaseRepathTimer = REPATH_INTERVAL
+    else
+        local targetGX = math.floor(self.target.gx)
+        local targetGY = math.floor(self.target.gy)
+        local targetMoved = targetGX ~= self.lastChaseTargetGX or targetGY ~= self.lastChaseTargetGY
+        local needsRepath = (self.pathState == "none" or not self.pathState)
+            or (self.pathState == "No path" and self.chaseRepathTimer <= 0)
+            or (targetMoved and self.chaseRepathTimer <= 0)
+        if needsRepath then
+            local tx, ty = self:findAdjacentWalkableTile(self.target)
+            if tx and ty then
+                self.lastChaseTargetGX = targetGX
+                self.lastChaseTargetGY = targetGY
+                self:requestPath(tx, ty)
+                self.chaseRepathTimer = REPATH_INTERVAL
+            elseif self.pathState ~= "Found" then
+                self.pathState = "No path"
+                self.chaseRepathTimer = REPATH_INTERVAL
+            end
         end
     end
     if self.pathState == "Found" then
@@ -749,6 +776,8 @@ function Soldier:update(dt)
                 self.target = enemy
                 self.manualTarget = false
                 self.chaseRepathTimer = 0
+                self.lastChaseTargetGX = nil
+                self.lastChaseTargetGY = nil
                 self.state = "Attacking"
                 return
             end
@@ -767,8 +796,20 @@ function Soldier:update(dt)
     elseif self.state == "Going to barracks" or self.state == "Going to guild" or
         self.state == "Going to waypoint" or self.state == "Attack moving" or
         self.state == "Patrolling" or self.state == "Returning home" then
-        self:updateDirection()
-        self:move()
+        if (self.state == "Attack moving" or self.state == "Patrolling" or self.state == "Returning home")
+            and self.pathState == "No path" then
+            self:clearPath()
+            self.pathState = "none"
+            self.attackMoveDestination = nil
+            self.patrolOrigin = nil
+            self.patrolDestination = nil
+            self.patrolReturning = false
+            self.state = "Idle"
+            self:setIdleAnimation()
+        elseif self.pathState == "Found" then
+            self:updateDirection()
+            self:move()
+        end
     elseif self.state == "Go to barracks" then
         if not _G.selectedRecruitLocation then
             error("unit needs to be enlisted via barracks, _G.selectedRecruitLocation = nil")
@@ -871,6 +912,8 @@ function Soldier:load(data)
     self.attackTimer = 0
     self.scanTimer = 0
     self.chaseRepathTimer = 0
+    self.lastChaseTargetGX = nil
+    self.lastChaseTargetGY = nil
     self.waypointFloat = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
@@ -878,6 +921,20 @@ function Soldier:load(data)
     self.attackMoveDestination = nil
     self.pathFoundCallback = nil
     self.isDead = (self.health <= 0 or self.state == "Dying")
+    if self.isDead then
+        self:finishDeath()
+        return
+    end
+    local resetFromTransientState = false
+    if self.state == "Patrolling" or self.state == "Attack moving" or self.state == "Returning home" then
+        self:clearPath()
+        self.pathState = "none"
+        self.state = "Idle"
+        resetFromTransientState = true
+    end
+    if _G.state and _G.state.combatants then
+        table.insert(_G.state.combatants, self)
+    end
     if not data.palleteNumber then
         self:applyFactionPalette(self.faction)
     end
@@ -887,6 +944,9 @@ function Soldier:load(data)
             self.class.ANIMATIONS[anData.animationIdentifier], 0.05, nil, anData.animationIdentifier
         )
         self.animation:deserialize(anData)
+    end
+    if resetFromTransientState then
+        self:setIdleAnimation()
     end
 end
 

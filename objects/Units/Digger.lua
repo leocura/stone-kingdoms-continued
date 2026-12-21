@@ -1,5 +1,4 @@
 local Soldier = require("objects.Units.Soldier")
-local Factions = require("objects.Enums.Factions")
 local an = require("objects.Animations.Digger")
 
 local Digger = _G.class("Digger", Soldier)
@@ -18,10 +17,6 @@ function Digger:initialize(gx, gy, faction)
     self.offsetY = -10
     self.offsetX = -6
     self.animated = true
-    if self.faction == Factions.PLAYER and _G.selectedRecruitLocation then
-        self.state = "Go to guild"
-        self.pathState = "No path"
-    end
 end
 
 function Digger:load(data)
