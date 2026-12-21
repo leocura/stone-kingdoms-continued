@@ -1,0 +1,468 @@
+diff --git a/objects/Controllers/AmbienceController.lua b/objects/Controllers/AmbienceController.lua
+index c5cd98a..3ed3ce0 100644
+--- a/objects/Controllers/AmbienceController.lua
++++ b/objects/Controllers/AmbienceController.lua
+@@ -281,6 +281,7 @@ function AmbienceController:drawOverlay()
+         return
+     end
+     local prevR, prevG, prevB, prevA = love.graphics.getColor()
++    local prevLineWidth = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
+     local w = love.graphics.getWidth()
+     local h = love.graphics.getHeight()
+ 
+@@ -315,13 +316,19 @@ function AmbienceController:drawOverlay()
+         local b = self.endBanner
+         local alpha = math.min(1, (b.elapsed or 0) * 2.0)
+         local img = loadImageSafe(b.imagePath)
+-        local bw = img and img:getWidth() or 512
+-        local bh = img and img:getHeight() or 160
++        local rawW = img and img:getWidth() or 512
++        local rawH = img and img:getHeight() or 160
++        local imgScale = 1.0
++        if img then
++            imgScale = math.min(1.0, (w * 0.80) / rawW, (h * 0.45) / rawH)
++        end
++        local bw = rawW * imgScale
++        local bh = rawH * imgScale
+         local bx = (w - bw) / 2
+         local by = math.max(32, h * 0.14)
+         if img then
+             love.graphics.setColor(1, 1, 1, alpha)
+-            love.graphics.draw(img, bx, by)
++            love.graphics.draw(img, bx, by, 0, imgScale, imgScale)
+         else
+             local c = b.kind == "victory" and { 0.12, 0.28, 0.56 } or { 0.45, 0.10, 0.12 }
+             love.graphics.setColor(c[1], c[2], c[3], 0.92 * alpha)
+@@ -333,6 +340,9 @@ function AmbienceController:drawOverlay()
+         love.graphics.printf(b.subtitle, bx, by + bh * 0.56, bw, "center")
+     end
+ 
++    if love.graphics.setLineWidth then
++        love.graphics.setLineWidth(prevLineWidth)
++    end
+     love.graphics.setColor(prevR, prevG, prevB, prevA)
+ end
+ 
+diff --git a/objects/Controllers/ArrowController.lua b/objects/Controllers/ArrowController.lua
+index 771a032..6ab749d 100644
+--- a/objects/Controllers/ArrowController.lua
++++ b/objects/Controllers/ArrowController.lua
+@@ -822,6 +822,23 @@ local function worldToScreenXY(gx, gy, scaleX)
+     return fx, fy
+ end
+ 
++function ArrowController:update(dt)
++    if #self.landingEffects == 0 then
++        return
++    end
++    local delta = dt or _G.dt or 0
++    if delta <= 0 then
++        return
++    end
++    for i = #self.landingEffects, 1, -1 do
++        local eff = self.landingEffects[i]
++        eff.elapsed = eff.elapsed + delta
++        if eff.elapsed >= eff.duration then
++            table.remove(self.landingEffects, i)
++        end
++    end
++end
++
+ function ArrowController:draw()
+     local quads = nil
+     local atlas = _G.objectAtlas
+@@ -833,8 +850,7 @@ function ArrowController:draw()
+         local fx, fy = worldToScreenXY(gx, gy, scaleX)
+         local sfx, sfy = worldToScreenXY(sx, sy, scaleX)
+ 
+-        local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(gx), math.floor(gy))
+-        local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
++        local elevationOffsetY = getTileElevation(math.floor(gx), math.floor(gy))
+         local cfg = proj.config or PROJECTILE_TYPES.arrow
+         local pivotX = cfg.pivotX or 27
+         local pivotY = cfg.pivotY or 27
+@@ -930,27 +946,21 @@ function ArrowController:draw()
+     -- Draw brief impact/landing overlays (e.g., diseased cow splash)
+     if #self.landingEffects > 0 and atlas then
+         quads = quads or loadMissileQuads()
+-        local dt = _G.dt or 0
+-        for i = #self.landingEffects, 1, -1 do
++        for i = 1, #self.landingEffects do
+             local eff = self.landingEffects[i]
+-            eff.elapsed = eff.elapsed + dt
+-            if eff.elapsed >= eff.duration then
+-                table.remove(self.landingEffects, i)
+-            else
+-                local frames = quads and quads[eff.landingKey]
+-                if frames and #frames > 0 then
+-                    local idx = math.min(#frames, math.floor((eff.elapsed / eff.duration) * #frames) + 1)
+-                    local fx, fy = worldToScreenXY(eff.gx, eff.gy, scaleX)
+-                    local eScale = scaleX * (eff.scale or 1)
+-                    local elev = getTileElevation(math.floor(eff.gx), math.floor(eff.gy))
+-                    love.graphics.setColor(1, 1, 1, 1)
+-                    drawAtlasQuad(
+-                        atlas, frames[idx],
+-                        fx - eff.pivotX * eScale,
+-                        fy - eff.pivotY * eScale - elev * scaleX,
+-                        eScale
+-                    )
+-                end
++            local frames = quads and quads[eff.landingKey]
++            if frames and #frames > 0 then
++                local idx = math.min(#frames, math.floor((eff.elapsed / math.max(0.01, eff.duration)) * #frames) + 1)
++                local fx, fy = worldToScreenXY(eff.gx, eff.gy, scaleX)
++                local eScale = scaleX * (eff.scale or 1)
++                local elev = getTileElevation(math.floor(eff.gx), math.floor(eff.gy))
++                love.graphics.setColor(1, 1, 1, 1)
++                drawAtlasQuad(
++                    atlas, frames[idx],
++                    fx - eff.pivotX * eScale,
++                    fy - eff.pivotY * eScale + elev * scaleX,
++                    eScale
++                )
+             end
+         end
+         love.graphics.setColor(1, 1, 1, 1)
+diff --git a/objects/Controllers/BannerController.lua b/objects/Controllers/BannerController.lua
+index 21e4a2b..2212f35 100644
+--- a/objects/Controllers/BannerController.lua
++++ b/objects/Controllers/BannerController.lua
+@@ -97,14 +97,22 @@ BannerController.static.FLAG_FRAME_COUNT = FLAG_FRAME_COUNT
+ 
+ function BannerController:initialize()
+     self.structures = {}
++    self.cachedStructures = nil
++    self.cacheDirty = true
+     self.clock = 0
+ end
+ 
+ function BannerController:clear()
+     self.structures = {}
++    self.cachedStructures = nil
++    self.cacheDirty = true
+     self.clock = 0
+ end
+ 
++function BannerController:invalidateCache()
++    self.cacheDirty = true
++end
++
+ function BannerController:registerStructure(structure)
+     if not structure or not structure.class then
+         return false
+@@ -113,12 +121,14 @@ function BannerController:registerStructure(structure)
+         return false
+     end
+     self.structures[structure] = true
++    self.cacheDirty = true
+     return true
+ end
+ 
+ function BannerController:unregisterStructure(structure)
+     if structure then
+         self.structures[structure] = nil
++        self.cacheDirty = true
+     end
+ end
+ 
+@@ -212,6 +222,7 @@ function BannerController:update(dt)
+     for struct in pairs(self.structures) do
+         if not struct or struct.toBeDeleted or (struct.health or 1) <= 0 then
+             self.structures[struct] = nil
++            self.cacheDirty = true
+         end
+     end
+ end
+@@ -225,8 +236,12 @@ function BannerController:draw()
+     if not atlas or not quads then
+         return
+     end
+-    local banners = self:getActiveBanners()
+-    if #banners == 0 then
++    if self.cacheDirty or not self.cachedStructures then
++        self.cachedStructures = self:collectBannerStructures()
++        self.cacheDirty = false
++    end
++    local structures = self.cachedStructures
++    if #structures == 0 then
+         return
+     end
+ 
+@@ -237,32 +252,35 @@ function BannerController:draw()
+         love.graphics.setShader(shader)
+     end
+ 
+-    for _, banner in ipairs(banners) do
+-        local quad = banner.quad
+-        local rule = BANNER_RULES[banner.className]
+-        if quad and rule then
+-            local struct = banner.structure
+-            local w = (struct.class and struct.class.WIDTH) or 1
+-            local l = (struct.class and struct.class.LENGTH) or 1
+-            local fx, fy, scale = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
+-            local drawScale = scale * (rule.scale or 1)
+-            local _, _, qw, qh = quad:getViewport()
+-            local tint = banner.tintColor
+-            if shader then
+-                shader:send("tintColor", tint)
+-                love.graphics.setColor(1, 1, 1, 1)
+-            else
+-                love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
++    for i = 1, #structures do
++        local struct = structures[i]
++        if struct and not struct.toBeDeleted and (struct.health or 1) > 0 and struct.class then
++            local rule = BANNER_RULES[struct.class.name]
++            local frames = rule and quads[rule.flagType]
++            local quad = frames and frames[self:getFrameIndex(struct)]
++            if quad and rule then
++                local w = struct.class.WIDTH or 1
++                local l = struct.class.LENGTH or 1
++                local fx, fy, scale = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
++                local drawScale = scale * (rule.scale or 1)
++                local _, _, qw, qh = quad:getViewport()
++                local tint = self:getBannerTintColor(struct)
++                if shader then
++                    shader:send("tintColor", tint)
++                    love.graphics.setColor(1, 1, 1, 1)
++                else
++                    love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
++                end
++                love.graphics.draw(
++                    atlas,
++                    quad,
++                    fx + (rule.offsetX - qw * 0.5) * scale,
++                    fy + (rule.offsetY - qh) * scale,
++                    0,
++                    drawScale,
++                    drawScale
++                )
+             end
+-            love.graphics.draw(
+-                atlas,
+-                quad,
+-                fx + (rule.offsetX - qw * 0.5) * scale,
+-                fy + (rule.offsetY - qh) * scale,
+-                0,
+-                drawScale,
+-                drawScale
+-            )
+         end
+     end
+ 
+diff --git a/objects/Controllers/DefenseController.lua b/objects/Controllers/DefenseController.lua
+index eeea27c..c14c3c2 100644
+--- a/objects/Controllers/DefenseController.lua
++++ b/objects/Controllers/DefenseController.lua
+@@ -276,6 +276,8 @@ function DefenseController:draw()
+     end
+     local prevR, prevG, prevB, prevA = love.graphics.getColor()
+     love.graphics.setColor(1, 1, 1, 1)
++    local halfW = (love.graphics.getWidth() * 0.5) + 96
++    local halfH = (love.graphics.getHeight() * 0.5) + 96
+ 
+     local moatImg = getImage(MOAT_TILE_ASSET)
+     if moatImg then
+@@ -283,8 +285,10 @@ function DefenseController:draw()
+         for key, moat in pairs(self.moats) do
+             if moat and not moat.toBeDeleted and (moat.health or 1) > 0 then
+                 local fx, fy, scale = worldToScreen(moat.gx, moat.gy)
+-                local drawScale = (32 / mw) * scale * 1.1
+-                love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
++                if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
++                    local drawScale = (32 / mw) * scale * 1.1
++                    love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
++                end
+             else
+                 self.moats[key] = nil
+             end
+@@ -298,21 +302,23 @@ function DefenseController:draw()
+     for key, ditch in pairs(self.pitchDitches) do
+         if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
+             local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
+-            if pitchImg then
+-                local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
+-                local drawScale = (32 / pw) * scale * 1.1
+-                if ditch.spent then
+-                    love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
+-                else
+-                    love.graphics.setColor(1, 1, 1, 1)
++            if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
++                if pitchImg then
++                    local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
++                    local drawScale = (32 / pw) * scale * 1.1
++                    if ditch.spent then
++                        love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
++                    else
++                        love.graphics.setColor(1, 1, 1, 1)
++                    end
++                    love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
++                end
++                if ditch.ignited and fireFrame then
++                    love.graphics.setColor(1, 1, 1, 0.95)
++                    local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
++                    local fScale = 0.5 * scale
++                    love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+                 end
+-                love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
+-            end
+-            if ditch.ignited and fireFrame then
+-                love.graphics.setColor(1, 1, 1, 0.95)
+-                local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
+-                local fScale = 0.5 * scale
+-                love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+             end
+         else
+             self.pitchDitches[key] = nil
+diff --git a/objects/Controllers/DiplomacyController.lua b/objects/Controllers/DiplomacyController.lua
+index 980acc3..9fb0c8b 100644
+--- a/objects/Controllers/DiplomacyController.lua
++++ b/objects/Controllers/DiplomacyController.lua
+@@ -56,6 +56,8 @@ DiplomacyController.static.BREACH_CLASS_NAMES = BREACH_CLASS_NAMES
+ function DiplomacyController:initialize()
+     self.activeLordId = AILordProfiles.getDefaultProfile().id
+     self.currentNotification = nil
++    self.notificationQueue = {}
++    self.maxQueue = 6
+     self.history = {}
+     self.maxHistory = 12
+     self.lastBreachTime = -math.huge
+@@ -107,7 +109,13 @@ function DiplomacyController:showMessage(profileId, eventKind, customText, durat
+         remaining = duration or DEFAULT_DISPLAY_DURATION,
+         duration = duration or DEFAULT_DISPLAY_DURATION,
+     }
+-    self.currentNotification = notification
++    if self.currentNotification then
++        if #self.notificationQueue < (self.maxQueue or 6) then
++            self.notificationQueue[#self.notificationQueue + 1] = notification
++        end
++    else
++        self.currentNotification = notification
++    end
+     self.history[#self.history + 1] = notification
+     if #self.history > self.maxHistory then
+         table.remove(self.history, 1)
+@@ -120,6 +128,9 @@ end
+ 
+ function DiplomacyController:dismiss()
+     self.currentNotification = nil
++    if self.notificationQueue and #self.notificationQueue > 0 then
++        self.currentNotification = table.remove(self.notificationQueue, 1)
++    end
+ end
+ 
+ function DiplomacyController:getCurrentNotification()
+@@ -195,6 +206,7 @@ end
+ function DiplomacyController:clear()
+     self:unsubscribe()
+     self.currentNotification = nil
++    self.notificationQueue = {}
+     self.history = {}
+     self.lastBreachTime = -math.huge
+     self.lineCounters = {}
+@@ -205,7 +217,7 @@ function DiplomacyController:update(dt)
+     if self.currentNotification and delta > 0 then
+         self.currentNotification.remaining = (self.currentNotification.remaining or 0) - delta
+         if self.currentNotification.remaining <= 0 then
+-            self.currentNotification = nil
++            self:dismiss()
+         end
+     end
+ end
+@@ -227,6 +239,7 @@ function DiplomacyController:draw()
+     end
+ 
+     local prevR, prevG, prevB, prevA = love.graphics.getColor()
++    local prevLineWidth = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
+     -- Panel background
+     love.graphics.setColor(0.08, 0.07, 0.06, 0.88 * fade)
+     love.graphics.rectangle("fill", x, y, panelW, panelH, 6, 6)
+@@ -257,6 +270,9 @@ function DiplomacyController:draw()
+     love.graphics.setColor(0.94, 0.92, 0.88, fade)
+     love.graphics.printf(note.text or "", tx, y + 34, tw, "left")
+ 
++    if love.graphics.setLineWidth then
++        love.graphics.setLineWidth(prevLineWidth)
++    end
+     love.graphics.setColor(prevR, prevG, prevB, prevA)
+ end
+ 
+@@ -281,6 +297,7 @@ function DiplomacyController:deserialize(data)
+     self.lastBreachTime = data.lastBreachTime or -math.huge
+     self.lineCounters = data.lineCounters or {}
+     self.currentNotification = nil
++    self.notificationQueue = {}
+ end
+ 
+ return DiplomacyController:new()
+diff --git a/objects/Controllers/ScribeController.lua b/objects/Controllers/ScribeController.lua
+index ea99b23..9917cc3 100644
+--- a/objects/Controllers/ScribeController.lua
++++ b/objects/Controllers/ScribeController.lua
+@@ -121,9 +121,12 @@ function ScribeController:onResourceNeeded(resource)
+ end
+ 
+ function ScribeController:onFoodLow()
+-    self:triggerUnhappyEvent()
+     local key = FOOD_WARNINGS[math.random(1, #FOOD_WARNINGS)]
+-    return self:playAdvisorSpeech(key, "food_low", FOOD_WARNING_COOLDOWN)
++    local played = self:playAdvisorSpeech(key, "food_low", FOOD_WARNING_COOLDOWN)
++    if played then
++        self:triggerUnhappyEvent()
++    end
++    return played
+ end
+ 
+ function ScribeController:onStorageFull(storageKind)
+diff --git a/objects/Controllers/WaveController.lua b/objects/Controllers/WaveController.lua
+index aa7686a..08a8dfd 100644
+--- a/objects/Controllers/WaveController.lua
++++ b/objects/Controllers/WaveController.lua
+@@ -602,6 +602,9 @@ function WaveController:orderRaiderToTarget(raider, target, keep)
+         if breach and raider.attackTarget then
+             return raider:attackTarget(breach)
+         end
++        if target and raider.attackTarget then
++            return raider:attackTarget(target)
++        end
+         return false
+     end
+ 
+diff --git a/objects/Structures/TannerWorkshop.lua b/objects/Structures/TannerWorkshop.lua
+index 59d3ea6..ae74648 100644
+--- a/objects/Structures/TannerWorkshop.lua
++++ b/objects/Structures/TannerWorkshop.lua
+@@ -123,8 +123,6 @@ function LeatherCrafting:findWorkerExitPointAndSendToArmoury()
+     self.parent:findExitPointTo("Armoury", function(found)
+         if found then
+             self.parent:sendToArmoury()
+-        else
+-            print("No path found to armoury!")
+         end
+     end)
+ end
+diff --git a/objects/Units/Tanner.lua b/objects/Units/Tanner.lua
+index 057221a..96f59be 100644
+--- a/objects/Units/Tanner.lua
++++ b/objects/Units/Tanner.lua
+@@ -125,7 +125,6 @@ function Tanner:update()
+                     end
+                 end
+                 if not closestNode then
+-                    print("Closest weaponpile node not found")
+                     self.state = "Wait"
+                 else
+                     self:requestPath(closestNode.gx, closestNode.gy)
+diff --git a/states/game.lua b/states/game.lua
+index 955aa82..069c473 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -170,6 +170,9 @@ function game:update(dt)
+                 _G.TaxController:update()
+                 _G.PopularityController:update()
+                 _G.ScribeController:update()
++                if _G.ArrowController and _G.ArrowController.update then
++                    _G.ArrowController:update(dt)
++                end
+                 _G.DestructionController:update()
+                 _G.DestructionController:updateVfx(dt)
+                 if _G.DefenseController and _G.DefenseController.update then
