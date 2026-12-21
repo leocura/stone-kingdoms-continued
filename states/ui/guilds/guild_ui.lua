@@ -2,7 +2,13 @@ local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local framesActionBar = require("states.ui.action_bar_frames")
 local actionBar = require("states.ui.ActionBar")
-local SiegeEngine = require("objects.Units.SiegeEngine")
+local SiegeEngine = nil
+local function getSiegeEngine()
+    if not SiegeEngine then
+        SiegeEngine = require("objects.Units.SiegeEngine")
+    end
+    return SiegeEngine
+end
 local UnitStats = require("objects.Combat.UnitStats")
 local scale = actionBar.element.scalex
 
@@ -164,7 +170,10 @@ function group.buildSiegeEngine(engineType, options)
     if options and options.gx and options.gy then
         gx, gy = options.gx, options.gy
     end
-    return SiegeEngine.buildFromGuild(engineType, gx, gy, options)
+    if not _G.objectAtlas then
+        return nil, "atlas_not_loaded"
+    end
+    return getSiegeEngine().buildFromGuild(engineType, gx, gy, options)
 end
 
 local SIEGE_ROW_X = 258
@@ -230,7 +239,7 @@ function group.DisplayButtons()
         engButtonEnable = true
     end
     for _, btn in ipairs(siegeButtons) do
-        local canBuild = hasEngineersGuild and SiegeEngine.canBuild(btn.entryKey)
+        local canBuild = hasEngineersGuild and _G.objectAtlas and getSiegeEngine().canBuild(btn.entryKey)
         btn.enabled = canBuild
         if canBuild then
             btn:SetColor(1, 1, 1, 1)
