@@ -7,7 +7,7 @@ local Events = require("objects.Enums.Events")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local function makeBuildButton(iconPath, slot, buildingId)
-    local btn = ActionBarButton:new(love.graphics.newImage(iconPath),
+    local btn = ActionBarButton:new(require("objects.Controllers.RenderUtils").loadImageSafe(iconPath),
         states.STATE_INGAME_CONSTRUCTION, slot, false, nil)
     btn:setOnClick(function()
         _G.BuildController:set(buildingId, function()

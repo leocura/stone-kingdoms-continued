@@ -1,5 +1,6 @@
 local Factions = require("objects.Enums.Factions")
 local AILordProfiles = require("objects.Controllers.AILordProfiles")
+local RenderUtils = require("objects.Controllers.RenderUtils")
 
 local FLAG_FRAME_COUNT = 32
 local FLAG_FPS = 10
@@ -72,24 +73,7 @@ local function getBannerShader()
     return bannerShader
 end
 
-local function worldToScreen(gx, gy)
-    local tileGX, tileGY = math.floor(gx + 0.5), math.floor(gy + 0.5)
-    local elevationOffsetY = 0
-    if _G.state and _G.state.map and _G.state.map.heightmap then
-        local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
-        if _G.state.map.heightmap[cx] and _G.state.map.heightmap[cx][cy] and _G.state.map.heightmap[cx][cy][x] then
-            elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
-        end
-    end
-    local sx = _G.IsoToScreenX(gx, gy)
-    local sy = _G.IsoToScreenY(gx, gy)
-    local scale = (_G.state and _G.state.scaleX) or 1
-    local vx = (_G.state and _G.state.viewXview) or 0
-    local vy = (_G.state and _G.state.viewYview) or 0
-    local fx = sx - vx - (sx - vx) * (1 - scale)
-    local fy = sy - vy - (sy - vy) * (1 - scale) - elevationOffsetY * scale
-    return fx, fy, scale
-end
+local worldToScreen = RenderUtils.worldToScreen
 
 local BannerController = _G.class("BannerController")
 BannerController.static.BANNER_RULES = BANNER_RULES

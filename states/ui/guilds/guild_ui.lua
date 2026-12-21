@@ -173,7 +173,7 @@ local SIEGE_SPACING = 96
 local SIEGE_MAX_SIZE = 50
 
 for idx, entry in ipairs(SIEGE_ENTRIES) do
-    local iconImg = love.graphics.newImage(entry.icon)
+    local iconImg = require("objects.Controllers.RenderUtils").loadImageSafe(entry.icon)
     local btn = loveframes.Create("image")
     btn:SetState(states.STATE_GUILDS)
     btn:SetImage(iconImg)

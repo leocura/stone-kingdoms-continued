@@ -72,7 +72,7 @@ local function buildMapEntry(fallback)
     local previewPath = (meta and meta.preview) or fallback.previewPath
     local previewImage = nil
     if previewPath and love.filesystem.getInfo(previewPath) then
-        previewImage = love.graphics.newImage(previewPath)
+        previewImage = require("objects.Controllers.RenderUtils").loadImageSafe(previewPath)
     end
     return {
         name = (meta and meta.displayName) or fallback.name,

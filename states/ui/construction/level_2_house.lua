@@ -61,12 +61,13 @@ apothecaryButton:setOnClick(function(self)
 end)
 
 -- Fear Buildings submenu
-local fearBuildingsButton = ActionBarButton:new(love.graphics.newImage('assets/ui/decor/fear_buildings_ab.png'),
+local RenderUtils = require('objects.Controllers.RenderUtils')
+local fearBuildingsButton = ActionBarButton:new(RenderUtils.loadImageSafe('assets/ui/decor/fear_buildings_ab.png'),
     states.STATE_INGAME_CONSTRUCTION, 7, true)
 fearBuildingsButton:setTooltip("Fear Buildings", "Dungeons, racks, stakes, stocks, and grim monuments (-Fear Factor).")
 
 -- Good Monuments submenu
-local goodBuildingsButton = ActionBarButton:new(love.graphics.newImage('assets/ui/decor/good_buildings_ab.png'),
+local goodBuildingsButton = ActionBarButton:new(RenderUtils.loadImageSafe('assets/ui/decor/good_buildings_ab.png'),
     states.STATE_INGAME_CONSTRUCTION, 8, true)
 goodBuildingsButton:setTooltip("Monuments & Civic", "Statues, shrines, and village wells (+Good Factor).")
 

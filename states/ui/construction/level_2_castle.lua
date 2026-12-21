@@ -80,7 +80,8 @@ stoneBuildings:setOnClick(function(self)
     ActionBar:showGroup("stoneBuildings")
 end)
 
-local defensesButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/boiling_oil_ab.png"),
+local RenderUtils = require("objects.Controllers.RenderUtils")
+local defensesButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/boiling_oil_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 9, false)
 defensesButton:setTooltip("Castle Defenses", "Moats, drawbridges, pitch ditches, boiling oil, and killing pits.")
 

@@ -1,5 +1,6 @@
 local Factions = require("objects.Enums.Factions")
 local Structure = require("objects.Structure")
+local RenderUtils = require("objects.Controllers.RenderUtils")
 
 local images = {}
 
@@ -813,14 +814,7 @@ local function drawAtlasQuad(atlas, quad, baseX, baseY, scale)
     love.graphics.draw(atlas, quad, baseX + qx * scale, baseY + qy * scale, 0, scale, scale)
 end
 
-local function worldToScreenXY(gx, gy, scaleX)
-    local isoX = _G.IsoToScreenX(gx, gy)
-    local isoY = _G.IsoToScreenY(gx, gy)
-    local vx, vy = _G.state.viewXview, _G.state.viewYview
-    local fx = isoX - vx - (isoX - vx) * (1 - scaleX)
-    local fy = isoY - vy - (isoY - vy) * (1 - scaleX)
-    return fx, fy
-end
+local worldToScreenXY = RenderUtils.worldToScreenXY
 
 function ArrowController:update(dt)
     if #self.landingEffects == 0 then

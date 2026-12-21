@@ -6,7 +6,8 @@ local ActionBar = require("states.ui.ActionBar")
 local Events = require("objects.Enums.Events")
 local SID = require("objects.Controllers.LanguageController").lines
 
-local moatButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/moat_ab.png"),
+local RenderUtils = require("objects.Controllers.RenderUtils")
+local moatButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/moat_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 1, false, nil)
 moatButton:setOnClick(function()
     _G.BuildController:set("Moat", function()
@@ -15,7 +16,7 @@ moatButton:setOnClick(function()
     ActionBar:selectButton(moatButton)
 end)
 
-local drawbridgeEastButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/drawbridge_east_ab.png"),
+local drawbridgeEastButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/drawbridge_east_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 2, false, nil)
 drawbridgeEastButton:setOnClick(function()
     _G.BuildController:set("DrawbridgeEast", function()
@@ -24,7 +25,7 @@ drawbridgeEastButton:setOnClick(function()
     ActionBar:selectButton(drawbridgeEastButton)
 end)
 
-local drawbridgeSouthButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/drawbridge_south_ab.png"),
+local drawbridgeSouthButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/drawbridge_south_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 3, false, nil)
 drawbridgeSouthButton:setOnClick(function()
     _G.BuildController:set("DrawbridgeSouth", function()
@@ -33,7 +34,7 @@ drawbridgeSouthButton:setOnClick(function()
     ActionBar:selectButton(drawbridgeSouthButton)
 end)
 
-local pitchDitchButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/pitch_ditch_ab.png"),
+local pitchDitchButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/pitch_ditch_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 4, false, nil)
 pitchDitchButton:setOnClick(function()
     _G.BuildController:set("PitchDitch", function()
@@ -42,7 +43,7 @@ pitchDitchButton:setOnClick(function()
     ActionBar:selectButton(pitchDitchButton)
 end)
 
-local boilingOilButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/boiling_oil_ab.png"),
+local boilingOilButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/boiling_oil_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 5, false, nil)
 boilingOilButton:setOnClick(function()
     _G.BuildController:set("BoilingOilPot", function()
@@ -51,7 +52,7 @@ boilingOilButton:setOnClick(function()
     ActionBar:selectButton(boilingOilButton)
 end)
 
-local killingPitsButton = ActionBarButton:new(love.graphics.newImage("assets/ui/defenses/killing_pits_ab.png"),
+local killingPitsButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/defenses/killing_pits_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 6, false, nil)
 killingPitsButton:setOnClick(function()
     _G.BuildController:set("KillingPits", function()
@@ -128,7 +129,7 @@ el.buttons.defensesButton:setOnClick(function()
     displayTooltips()
 end)
 
-local defensesBackButton = ActionBarButton:new(love.graphics.newImage("assets/ui/back_ab.png"),
+local defensesBackButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/back_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 12)
 defensesBackButton:setOnClick(function()
     ActionBar:showGroup("castle", _G.fx["metpush15"])

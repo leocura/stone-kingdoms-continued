@@ -59,7 +59,8 @@ armorerButton:setOnClick(function(self)
     ActionBar:selectButton(armorerButton)
 end)
 
-local tannerButton = ActionBarButton:new(love.graphics.newImage("assets/ui/tanner_ab.png"),
+local RenderUtils = require("objects.Controllers.RenderUtils")
+local tannerButton = ActionBarButton:new(RenderUtils.loadImageSafe("assets/ui/tanner_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 6, true)
 tannerButton:setOnClick(function(self)
     _G.BuildController:set("TannerWorkshop", function()

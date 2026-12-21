@@ -63,7 +63,9 @@ descriptionText:SetPos(frames["frDescription"].x, frames["frDescription"].y)
 descriptionText:SetMaxWidth(frames["frDescription"].width)
 
 if love.filesystem.getInfo("assets/ui/campaign_map.png") then
-    local campaignMapImage = love.graphics.newImage("assets/ui/campaign_map.png")
+    local RenderUtils = require("objects.Controllers.RenderUtils")
+    local campaignMapImage = RenderUtils.loadImageSafe("assets/ui/campaign_map.png")
+    if campaignMapImage then
     local campaignMapElement = loveframes.Create("image")
     campaignMapElement:SetState(states.STATE_ECONOMIC_MISSION_PICKER)
     campaignMapElement:SetImage(campaignMapImage)
@@ -77,6 +79,7 @@ if love.filesystem.getInfo("assets/ui/campaign_map.png") then
             campaignMapElement:SetScale(mapScale, mapScale)
             campaignMapElement:SetPos(frDesc.x + (maxW - campaignMapImage:getWidth() * mapScale) / 2, mapY)
         end
+    end
     end
 end
 

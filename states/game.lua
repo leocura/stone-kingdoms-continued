@@ -64,7 +64,6 @@ local function delayedInit()
     _G.DiplomacyController:subscribe()
     _G.AmbienceController = require("objects.Controllers.AmbienceController")
     _G.AmbienceController:subscribe()
-    _G.AmbienceController:spawnAmbientBirds(0, 0)
     _G.DebugView = require("objects.Controllers.DebugView")
     updateProgress(35)
     ----Pathfinding setup
@@ -111,6 +110,14 @@ local function delayedInit()
     ActionBar:updateGoldCount()
     ActionBar:updatePopularityCount()
     _G.state:shadeBuildings()
+    if _G.AmbienceController and _G.AmbienceController.spawnAmbientBirds then
+        local birdX, birdY = _G.state.viewXview or 0, _G.state.viewYview or 0
+        if _G.spawnPointX and _G.spawnPointY and _G.IsoToScreenX and _G.IsoToScreenY then
+            birdX = _G.IsoToScreenX(_G.spawnPointX, _G.spawnPointY)
+            birdY = _G.IsoToScreenY(_G.spawnPointX, _G.spawnPointY)
+        end
+        _G.AmbienceController:spawnAmbientBirds(birdX, birdY)
+    end
     _G.loaded = true
     _G.speedModifier = 1
     if _G.state.newGame then
