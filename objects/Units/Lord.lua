@@ -1,14 +1,28 @@
 local Unit = require("objects.Units.Unit")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
+local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
+local UnitStats = require("objects.Combat.UnitStats")
 
 local an = require("objects.Animations.Lord")
 
 local Lord = _G.class("Lord", Unit)
 
-function Lord:initialize(gx, gy)
-    Unit.initialize(self, gx, gy, type)
-    self:usePallete(2)
+function Lord:initialize(gx, gy, faction)
+    Unit.initialize(self, gx, gy, "Lord")
+    self.faction = faction ~= nil and faction or Factions.PLAYER
+    local stats = UnitStats.get("Lord")
+    self.maxHealth = stats.maxHealth
+    self.health = stats.maxHealth
+    self.armor = stats.armor
+    self.meleeDamage = stats.meleeDamage
+    self.attackRange = stats.attackRange
+    self.isDead = false
+    local palette = Factions.getDefaultPalette(self.faction)
+    if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][tostring(palette)] then
+        self:usePallete(palette)
+    end
     self.state = "Going to keep"
     self.count = 1
     self.offsetY = -5 - 8
@@ -34,12 +48,72 @@ end
 function Lord:load(data)
     Object.deserialize(self, data)
     Unit.load(self, data)
+    self.faction = data.faction ~= nil and data.faction or Factions.PLAYER
+    local stats = UnitStats.get("Lord")
+    self.maxHealth = data.maxHealth or stats.maxHealth
+    self.health = data.health ~= nil and data.health or self.maxHealth
+    self.armor = data.armor ~= nil and data.armor or stats.armor
+    self.meleeDamage = stats.meleeDamage
+    self.attackRange = stats.attackRange
+    self.isDead = (self.health <= 0 or self.state == "Dying")
     local anData = data.animation
     local callback
     if anData then
         self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
         self.animation:deserialize(anData)
     end
+end
+
+function Lord:takeDamage(amount, attacker)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return 0
+    end
+    local damage = math.max(1, (amount or 0) - (self.armor or 0))
+    self.health = math.max(0, self.health - damage)
+    if self.health <= 0 then
+        self:die(attacker)
+    end
+    return damage
+end
+
+function Lord:finishDeath()
+    if self.toBeDeleted then
+        return
+    end
+    if self.faction == Factions.PLAYER then
+        Unit.die(self)
+    else
+        self.toBeDeleted = true
+        _G.freeVertexFromTile(self.cx, self.cy, self.previousVertId)
+        self.animation = nil
+        _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
+        _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
+    end
+end
+
+function Lord:die(killer)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return false
+    end
+    self.isDead = true
+    self.health = 0
+    self.state = "Dying"
+    self:clearPath()
+    self.pathState = "none"
+    if _G.bus then
+        _G.bus.emit(Events.OnUnitKilled, self, killer)
+    end
+    if _G.fx and _G.fx["lorddie_01"] and _G.playSfx then
+        _G.playSfx(self, _G.fx["lorddie_01"])
+    end
+    if an["body_lord_die"] then
+        self.animation = anim.newAnimation(an["body_lord_die"], 0.06, function()
+            self:finishDeath()
+        end, "body_lord_die")
+    else
+        self:finishDeath()
+    end
+    return true
 end
 
 function Lord:getDirectionalAnimation(animation, durations, onLoop, direction)
@@ -138,6 +212,9 @@ function Lord:chooseNewTask()
 end
 
 function Lord:update()
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
     if self.pathState == "Waiting for path" then
         self:pathfind()
     elseif self.pathState == "No path" then
@@ -175,6 +252,9 @@ function Lord:update()
 end
 
 function Lord:doIdle(idle_count, direction)
+    if self.isDead or self.state == "Dying" then
+        return
+    end
     local doActionCallback = function()
         -- idle again recursively in a new direction
         local newDirection = getRandomDirection()
@@ -211,6 +291,10 @@ function Lord:serialize()
     data.offsetY = self.offsetY
     data.offsetX = self.offsetX
     data.animated = self.animated
+    data.faction = self.faction
+    data.health = self.health
+    data.maxHealth = self.maxHealth
+    data.armor = self.armor
     if self.animation then
         data.animation = self.animation:serialize()
     end

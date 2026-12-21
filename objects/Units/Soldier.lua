@@ -1,82 +1,595 @@
 local Unit = require("objects.Units.Unit")
+local Object = require("objects.Object")
+local anim = require("libraries.anim8")
+local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
+local UnitStats = require("objects.Combat.UnitStats")
 
 local Soldier = _G.class("Soldier", Unit)
 
 Soldier.static.MOVE_SOUNDS = {}
 Soldier.static.MOVE_INACCESSIBLE_SOUND = nil
+Soldier.static.ATTACK_SOUNDS = {}
+Soldier.static.HIT_SOUNDS = {}
+Soldier.static.DEATH_SOUNDS = {}
+Soldier.static.ANIMATIONS = nil
+Soldier.static.WALK_ANIM = nil
+Soldier.static.IDLE_ANIM = nil
+Soldier.static.ATTACK_ANIMS = {}
+Soldier.static.DIE_ANIM = nil
 
-function Soldier:initialize(gx, gy, type)
+local VALID_STANCES = {
+    stand_ground = true,
+    defensive = true,
+    aggressive = true,
+}
+
+local SCAN_INTERVAL = 0.3
+local REPATH_INTERVAL = 0.5
+local AGGRESSIVE_MIN_RANGE = 15
+
+local function directionFromDelta(dx, dy)
+    local angle = math.atan2(dy, dx)
+    if angle < 0 then
+        angle = angle + 2 * math.pi
+    end
+    angle = math.floor(angle * (180 / math.pi) + 0.5)
+    if angle < 0 then
+        angle = angle + 360
+    end
+    if angle >= 157 and angle <= 203 then
+        return "west"
+    elseif angle > 113 and angle < 157 then
+        return "southwest"
+    elseif angle > 203 and angle < 247 then
+        return "northwest"
+    elseif angle >= 247 and angle <= 293 then
+        return "north"
+    elseif angle >= 67 and angle <= 113 then
+        return "south"
+    elseif angle >= 337 or angle <= 23 then
+        return "east"
+    elseif angle > 23 and angle < 67 then
+        return "southeast"
+    else
+        return "northeast"
+    end
+end
+
+local function distanceBetween(x1, y1, x2, y2)
+    local dx = x2 - x1
+    local dy = y2 - y1
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function playSoundList(obj, sounds, disallowMultiple)
+    if not sounds or #sounds == 0 or not _G.playSfx then
+        return
+    end
+    local valid = {}
+    for _, sfx in ipairs(sounds) do
+        if sfx then
+            valid[#valid + 1] = sfx
+        end
+    end
+    if #valid == 0 then
+        return
+    end
+    local chosen = valid[math.random(1, #valid)]
+    _G.playSfx(obj, chosen, disallowMultiple)
+end
+
+function Soldier:applyStats(stats, data)
+    self.stats = stats
+    self.maxHealth = (data and data.maxHealth) or stats.maxHealth
+    if data and data.health ~= nil then
+        self.health = data.health
+    else
+        self.health = self.maxHealth
+    end
+    self.armor = (data and data.armor ~= nil) and data.armor or stats.armor
+    self.meleeDamage = stats.meleeDamage
+    self.rangedDamage = stats.rangedDamage
+    self.attackRange = stats.attackRange
+    self.aggroRange = stats.aggroRange
+    self.attackCooldown = stats.attackCooldown
+    self.isRanged = stats.isRanged
+    local speed = stats.moveSpeed or 1
+    self.straightWalkSpeed = 2400 * speed
+    self.diagonalWalkSpeed = 1500 * speed
+end
+
+function Soldier:applyFactionPalette(faction)
+    local palette = Factions.getDefaultPalette(faction)
+    local key = tostring(palette)
+    if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][key] then
+        self:usePallete(palette)
+    end
+end
+
+function Soldier:initialize(gx, gy, type, faction)
     Unit.initialize(self, gx, gy, type)
-    self.health = 100
+    self.faction = faction ~= nil and faction or Factions.PLAYER
+    self:applyStats(UnitStats.get(self.class.name))
+    self.stance = "defensive"
+    self.target = nil
+    self.manualTarget = false
+    self.attackTimer = 0
+    self.scanTimer = 0
+    self.chaseRepathTimer = 0
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.attackMoveDestination = nil
+    self.homeGX = gx
+    self.homeGY = gy
+    self.isDead = false
     self.waitingForPathMaxTime = 60
     self.pathFoundCallback = nil
 
-    local barracksType = _G.selectedRecruitLocation.class.name
-    if barracksType == "Barracks" or barracksType == "StoneBarracks" or barracksType == "Cathedral" then
-        self.state = "Going to barracks"
-    elseif barracksType == "EngineersGuild" or barracksType == "TunnelersGuild" then
-        self.state = "Going to guild"
-    else
-        error("Unknown barracks type: " .. tostring(barracksType))
-    end
+    self:applyFactionPalette(self.faction)
 
-    local gx, gy, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
-    if not gx then
-        error("No free spots at barracks for soldier?")
+    if self.faction == Factions.PLAYER and _G.selectedRecruitLocation then
+        local barracksType = _G.selectedRecruitLocation.class.name
+        if barracksType == "Barracks" or barracksType == "StoneBarracks" or barracksType == "Cathedral" then
+            self.state = "Going to barracks"
+        elseif barracksType == "EngineersGuild" or barracksType == "TunnelersGuild" then
+            self.state = "Going to guild"
+        else
+            error("Unknown barracks type: " .. tostring(barracksType))
+        end
+
+        local spotGX, spotGY, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
+        if not spotGX then
+            error("No free spots at barracks for soldier?")
+        end
+        self.homeGX = spotGX
+        self.homeGY = spotGY
+        self:requestPath(spotGX, spotGY)
+    else
+        self.state = "Idle"
+        self.pathState = "none"
     end
-    self:requestPath(gx, gy)
 end
 
-function Soldier:getDirectionalAnimation(an, animation, durations, onLoop, direction)
+function Soldier:getDirectionalAnimation(an, animation, durations, onLoop, direction, randomStart)
     --TODO: hardcode animations indexes so we don't concatenate strings in game
-    if direction == "none" then
+    if not an then
+        return nil
+    end
+    if direction == "none" or not direction then
         direction = "west"
     end
+    local suffix
     if direction == "west" then
-        local unitAnim = anim.newAnimation(an[animation .. "_w"], durations, onLoop, animation .. "_w")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_w"
     elseif direction == "southwest" then
-        local unitAnim = anim.newAnimation(an[animation .. "_sw"], durations, onLoop, animation .. "_sw")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_sw"
     elseif direction == "northwest" then
-        local unitAnim = anim.newAnimation(an[animation .. "_nw"], durations, onLoop, animation .. "_nw")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_nw"
     elseif direction == "north" then
-        local unitAnim = anim.newAnimation(an[animation .. "_n"], durations, onLoop, animation .. "_n")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_n"
     elseif direction == "south" then
-        local unitAnim = anim.newAnimation(an[animation .. "_s"], durations, onLoop, animation .. "_s")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_s"
     elseif direction == "east" then
-        local unitAnim = anim.newAnimation(an[animation .. "_e"], durations, onLoop, animation .. "_e")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_e"
     elseif direction == "southeast" then
-        local unitAnim = anim.newAnimation(an[animation .. "_se"], durations, onLoop, animation .. "_se")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_se"
     elseif direction == "northeast" then
-        local unitAnim = anim.newAnimation(an[animation .. "_ne"], durations, onLoop, animation .. "_ne")
-        unitAnim:gotoFrame(math.random(10))
-        return unitAnim
+        suffix = "_ne"
+    else
+        error("Invalid animation direction!")
     end
-    error("Invalid animation direction!")
+    local key = animation .. suffix
+    if not an[key] then
+        return nil
+    end
+    local unitAnim = anim.newAnimation(an[key], durations, onLoop, key)
+    if randomStart ~= false and #unitAnim.frames >= 10 then
+        unitAnim:gotoFrame(math.random(10))
+    end
+    return unitAnim
+end
+
+function Soldier:dirSubUpdate()
+    if self.class.ANIMATIONS and self.class.WALK_ANIM then
+        local unitAnim = self:getDirectionalAnimation(
+            self.class.ANIMATIONS, self.class.WALK_ANIM, 0.08, nil, self.moveDir
+        )
+        if unitAnim then
+            self.animation = unitAnim
+        end
+    end
+end
+
+function Soldier:setIdleAnimation()
+    if self.isDead or self.state == "Dying" then
+        return
+    end
+    if self.class.ANIMATIONS and self.class.IDLE_ANIM then
+        local idleAnim = self:getDirectionalAnimation(
+            self.class.ANIMATIONS, self.class.IDLE_ANIM, 0.2, nil, self.moveDir, false
+        )
+        if idleAnim then
+            self.animation = idleAnim
+            return
+        end
+    end
+    if self.animation then
+        self.animation:pause()
+    end
+end
+
+function Soldier:playAttackAnimation()
+    local attackAnims = self.class.ATTACK_ANIMS
+    if not self.class.ANIMATIONS or not attackAnims or #attackAnims == 0 then
+        return
+    end
+    local chosen = attackAnims[math.random(1, #attackAnims)]
+    local attackAnim = self:getDirectionalAnimation(self.class.ANIMATIONS, chosen, 0.06, function()
+        self:setIdleAnimation()
+    end, self.moveDir, false)
+    if attackAnim then
+        self.animation = attackAnim
+    end
+end
+
+function Soldier:faceTarget(target)
+    if not target then
+        return
+    end
+    local dx = target.gx - self.gx
+    local dy = target.gy - self.gy
+    if dx == 0 and dy == 0 then
+        return
+    end
+    self.moveDir = directionFromDelta(dx, dy)
+    self.previousDir = self.moveDir
+end
+
+function Soldier:distanceTo(target)
+    if not target then
+        return math.huge
+    end
+    if target.class and target.class.WIDTH and target.class.LENGTH then
+        local tx = math.max(target.gx, math.min(self.gx, target.gx + target.class.WIDTH - 1))
+        local ty = math.max(target.gy, math.min(self.gy, target.gy + target.class.LENGTH - 1))
+        return distanceBetween(self.gx, self.gy, tx, ty)
+    end
+    return distanceBetween(self.gx, self.gy, target.gx, target.gy)
+end
+
+function Soldier:isValidTarget(target)
+    return Factions.isHostile(self, target)
+end
+
+function Soldier:getScanRadius()
+    if self.stance == "stand_ground" then
+        return self.attackRange
+    elseif self.stance == "aggressive" then
+        return math.max(self.aggroRange, AGGRESSIVE_MIN_RANGE)
+    end
+    return self.aggroRange
+end
+
+function Soldier:findNearestHostile(radius)
+    if not _G.state or not _G.state.activeEntities then
+        return nil
+    end
+    local maxRadius = radius or self:getScanRadius()
+    local anchorX, anchorY = self.gx, self.gy
+    if self.stance == "defensive" and self.state == "Idle" and self.homeGX ~= nil and self.homeGY ~= nil then
+        anchorX, anchorY = self.homeGX, self.homeGY
+    end
+    local best = nil
+    local bestDist = math.huge
+    for _, obj in ipairs(_G.state.activeEntities) do
+        if obj ~= self and Factions.isHostile(self, obj) then
+            local distFromSelf = self:distanceTo(obj)
+            local distFromAnchor = distanceBetween(anchorX, anchorY, obj.gx, obj.gy)
+            local withinRange
+            if self.stance == "stand_ground" then
+                withinRange = distFromSelf <= self.attackRange
+            elseif self.stance == "defensive" and self.state == "Idle" then
+                withinRange = distFromAnchor <= maxRadius
+            else
+                withinRange = distFromSelf <= maxRadius
+            end
+            if withinRange and distFromSelf < bestDist then
+                best = obj
+                bestDist = distFromSelf
+            end
+        end
+    end
+    return best
+end
+
+function Soldier:scanForTargets()
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return nil
+    end
+    return self:findNearestHostile(self:getScanRadius())
+end
+
+function Soldier:setStance(stance)
+    if not VALID_STANCES[stance] then
+        return false
+    end
+    self.stance = stance
+    if stance == "stand_ground" and self.target and not self.manualTarget then
+        if self:distanceTo(self.target) > self.attackRange then
+            self.target = nil
+            self:clearPath()
+            self.pathState = "none"
+            self.state = "Idle"
+            self:setIdleAnimation()
+        end
+    end
+    return true
+end
+
+function Soldier:attackTarget(target)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return false
+    end
+    if not self:isValidTarget(target) then
+        return false
+    end
+    if self.waypointFloat and self.waypointFloat.active then
+        self.waypointFloat:remove()
+        self.waypointFloat = nil
+    end
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.attackMoveDestination = nil
+    self.pathFoundCallback = nil
+    self.target = target
+    self.manualTarget = true
+    self.chaseRepathTimer = 0
+    self.state = "Attacking"
+    return true
+end
+
+function Soldier:stop()
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
+    if self.waypointFloat and self.waypointFloat.active then
+        self.waypointFloat:remove()
+        self.waypointFloat = nil
+    end
+    self.target = nil
+    self.manualTarget = false
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.attackMoveDestination = nil
+    self.pathFoundCallback = nil
+    self:clearPath()
+    self.pathState = "none"
+    self.state = "Idle"
+    self.homeGX = math.floor(self.gx)
+    self.homeGY = math.floor(self.gy)
+    self:setIdleAnimation()
+end
+
+function Soldier:attackMove(gx, gy)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return false
+    end
+    if self.waypointFloat and self.waypointFloat.active then
+        self.waypointFloat:remove()
+        self.waypointFloat = nil
+    end
+    self.target = nil
+    self.manualTarget = false
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.pathFoundCallback = nil
+    self.attackMoveDestination = { gx = gx, gy = gy }
+    self.homeGX = gx
+    self.homeGY = gy
+    self:requestPath(gx, gy)
+    self.state = "Attack moving"
+    return true
+end
+
+function Soldier:patrol(gx, gy)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return false
+    end
+    if self.waypointFloat and self.waypointFloat.active then
+        self.waypointFloat:remove()
+        self.waypointFloat = nil
+    end
+    self.target = nil
+    self.manualTarget = false
+    self.attackMoveDestination = nil
+    self.pathFoundCallback = nil
+    self.patrolOrigin = { gx = math.floor(self.gx), gy = math.floor(self.gy) }
+    self.patrolDestination = { gx = gx, gy = gy }
+    self.patrolReturning = false
+    self:requestPath(gx, gy)
+    self.state = "Patrolling"
+    return true
+end
+
+function Soldier:findAdjacentWalkableTile(target)
+    local tx = math.floor(target.gx)
+    local ty = math.floor(target.gy)
+    local bestX, bestY = nil, nil
+    local bestDist = math.huge
+    local minX, maxX = tx - 1, tx + 1
+    local minY, maxY = ty - 1, ty + 1
+    if target.class and target.class.WIDTH and target.class.LENGTH then
+        maxX = tx + target.class.WIDTH
+        maxY = ty + target.class.LENGTH
+    end
+    for nx = minX, maxX do
+        for ny = minY, maxY do
+            local insideBuilding = target.class and target.class.WIDTH and target.class.LENGTH and
+                nx >= tx and nx < tx + target.class.WIDTH and ny >= ty and ny < ty + target.class.LENGTH
+            local sameTile = (not insideBuilding) and nx == tx and ny == ty
+            if not insideBuilding and not sameTile then
+                if _G.state and _G.state.map and _G.state.map:getWalkable(nx, ny) == 0 then
+                    local d = distanceBetween(self.gx, self.gy, nx, ny)
+                    if d < bestDist then
+                        bestDist = d
+                        bestX, bestY = nx, ny
+                    end
+                end
+            end
+        end
+    end
+    return bestX, bestY
+end
+
+function Soldier:performMeleeAttack(target)
+    if not self:isValidTarget(target) then
+        return false
+    end
+    self:faceTarget(target)
+    self:playAttackAnimation()
+    playSoundList(self, self.class.ATTACK_SOUNDS)
+    target:takeDamage(self.meleeDamage, self)
+    self.attackTimer = self.attackCooldown
+    return true
+end
+
+function Soldier:performRangedAttack(target)
+    if not self:isValidTarget(target) then
+        return false
+    end
+    self:faceTarget(target)
+    self:playAttackAnimation()
+    playSoundList(self, self.class.ATTACK_SOUNDS)
+    local damage = self.rangedDamage
+    local hitSounds = self.class.HIT_SOUNDS
+    local attacker = self
+    if _G.ArrowController and _G.ArrowController.shootArrow then
+        local tx, ty = math.floor(target.gx + 0.5), math.floor(target.gy + 0.5)
+        _G.ArrowController:shootArrow(self, tx, ty, function()
+            if Factions.isAlive(target) then
+                target:takeDamage(damage, attacker)
+                playSoundList(target, hitSounds)
+            end
+        end)
+    end
+    self.attackTimer = self.attackCooldown
+    return true
+end
+
+function Soldier:takeDamage(amount, attacker)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return 0
+    end
+    local raw = amount or 0
+    local damage = math.max(1, raw - (self.armor or 0))
+    self.health = math.max(0, self.health - damage)
+    if self.health <= 0 then
+        self:die(attacker)
+        return damage
+    end
+    if attacker and not self.target and self.state == "Idle" and self:isValidTarget(attacker) then
+        local dist = self:distanceTo(attacker)
+        if self.stance == "stand_ground" then
+            if dist <= self.attackRange then
+                self.target = attacker
+                self.manualTarget = false
+                self.state = "Attacking"
+            end
+        else
+            self.target = attacker
+            self.manualTarget = false
+            self.chaseRepathTimer = 0
+            self.state = "Attacking"
+        end
+    end
+    return damage
+end
+
+function Soldier:finishDeath()
+    if self.toBeDeleted then
+        return
+    end
+    if self.faction == Factions.PLAYER then
+        Unit.die(self)
+    else
+        self.toBeDeleted = true
+        _G.freeVertexFromTile(self.cx, self.cy, self.previousVertId)
+        self.animation = nil
+        _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
+        _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
+    end
+end
+
+function Soldier:die(killer)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return false
+    end
+    self.isDead = true
+    self.health = 0
+    self.state = "Dying"
+    self:clearPath()
+    self.pathState = "none"
+    self.target = nil
+    self.manualTarget = false
+    self.attackMoveDestination = nil
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.pathFoundCallback = nil
+    if self.waypointFloat and self.waypointFloat.active then
+        self.waypointFloat:remove()
+        self.waypointFloat = nil
+    end
+    if self.faction == Factions.PLAYER and _G.soldiers then
+        _G.soldiers = math.max(0, _G.soldiers - 1)
+    end
+    if _G.Commander and _G.Commander.removeUnit then
+        _G.Commander:removeUnit(self)
+    end
+    if _G.selectedUnit == self then
+        _G.selectedUnit = nil
+    end
+    if _G.bus then
+        _G.bus.emit(Events.OnUnitKilled, self, killer)
+    end
+    playSoundList(self, self.class.DEATH_SOUNDS)
+    local dieAnimKey = self.class.DIE_ANIM
+    if self.class.ANIMATIONS and dieAnimKey and self.class.ANIMATIONS[dieAnimKey] then
+        self.animation = anim.newAnimation(self.class.ANIMATIONS[dieAnimKey], 0.06, function()
+            self:finishDeath()
+        end, dieAnimKey)
+    else
+        self:finishDeath()
+    end
+    return true
 end
 
 function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        if callback then callback() end
+        return
+    end
+    self.target = nil
+    self.manualTarget = false
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.attackMoveDestination = nil
+    self.homeGX = gx
+    self.homeGY = gy
     local pathfindable = self:requestPath(gx, gy)
     if self.animation then
         self.animation:pause()
     end
     if not pathfindable then
         print("Soldier: can't go there my lord")
-        if self.class.MOVE_INACCESSIBLE_SOUND and not self.class.MOVE_INACCESSIBLE_SOUND:isPlaying() then
-            _G.playSfx(self, self.class.MOVE_INACCESSIBLE_SOUND, true, 1)
+        local inaccessible = self.class.MOVE_INACCESSIBLE_SOUND
+        if inaccessible and inaccessible.isPlaying and not inaccessible:isPlaying() then
+            _G.playSfx(self, inaccessible, true, 1)
         end
         if callback then callback() end
         return
@@ -86,7 +599,7 @@ function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
         local randomNumber = math.random(1, #self.class.MOVE_SOUNDS)
         local isPlaying = false
         for _, sfx in pairs(self.class.MOVE_SOUNDS) do
-            if sfx:isPlaying() then
+            if sfx and sfx.isPlaying and sfx:isPlaying() then
                 isPlaying = true
                 break
             end
@@ -100,15 +613,148 @@ function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
 end
 
 function Soldier:onClick()
+    if self.faction ~= Factions.PLAYER then
+        return
+    end
     _G.selectedUnit = self
-    local randomNumber = math.random(1, #self.class.SELECTED_SOUNDS)
-    _G.playSfx(self, self.class.SELECTED_SOUNDS[randomNumber], true, 1)
+    if self.class.SELECTED_SOUNDS and #self.class.SELECTED_SOUNDS > 0 then
+        local randomNumber = math.random(1, #self.class.SELECTED_SOUNDS)
+        _G.playSfx(self, self.class.SELECTED_SOUNDS[randomNumber], true, 1)
+    end
 end
 
-function Soldier:update()
+function Soldier:resumeAfterCombat()
+    self.target = nil
+    self.manualTarget = false
+    if self.attackMoveDestination then
+        self:requestPath(self.attackMoveDestination.gx, self.attackMoveDestination.gy)
+        self.state = "Attack moving"
+    elseif self.patrolDestination and self.patrolOrigin then
+        local dest = self.patrolReturning and self.patrolOrigin or self.patrolDestination
+        self:requestPath(dest.gx, dest.gy)
+        self.state = "Patrolling"
+    elseif self.stance == "defensive" and self.homeGX ~= nil and self.homeGY ~= nil and
+        distanceBetween(self.gx, self.gy, self.homeGX, self.homeGY) > 1.5 then
+        self:requestPath(math.floor(self.homeGX), math.floor(self.homeGY))
+        self.state = "Returning home"
+    else
+        self:clearPath()
+        self.pathState = "none"
+        self.state = "Idle"
+        self:setIdleAnimation()
+    end
+end
+
+function Soldier:updateAttacking(dt)
+    if not self:isValidTarget(self.target) then
+        self:resumeAfterCombat()
+        return
+    end
+    local dist = self:distanceTo(self.target)
+    if self.stance == "defensive" and not self.manualTarget and self.homeGX ~= nil and self.homeGY ~= nil then
+        local anchorDist = distanceBetween(self.homeGX, self.homeGY, self.target.gx, self.target.gy)
+        if anchorDist > self.aggroRange * 1.5 and dist > self.attackRange then
+            self:resumeAfterCombat()
+            return
+        end
+    end
+
+    if self.isRanged then
+        if dist <= 1.5 then
+            self:clearPath()
+            self.pathState = "none"
+            if self.attackTimer <= 0 then
+                self:performMeleeAttack(self.target)
+            end
+            return
+        elseif dist <= self.attackRange then
+            self:clearPath()
+            self.pathState = "none"
+            self:faceTarget(self.target)
+            if self.attackTimer <= 0 then
+                self:performRangedAttack(self.target)
+            end
+            return
+        end
+    else
+        if dist <= self.attackRange then
+            self:clearPath()
+            self.pathState = "none"
+            if self.attackTimer <= 0 then
+                self:performMeleeAttack(self.target)
+            end
+            return
+        end
+    end
+
+    if self.stance == "stand_ground" and not self.manualTarget then
+        self.target = nil
+        self:clearPath()
+        self.pathState = "none"
+        self.state = "Idle"
+        self:setIdleAnimation()
+        return
+    end
+
+    self.chaseRepathTimer = math.max(0, (self.chaseRepathTimer or 0) - dt)
+    if self.pathState == "Waiting for path" then
+        self:pathfind()
+    elseif self.pathState ~= "Found" or self.chaseRepathTimer <= 0 then
+        local tx, ty = self:findAdjacentWalkableTile(self.target)
+        if tx and ty then
+            self:requestPath(tx, ty)
+            self.chaseRepathTimer = REPATH_INTERVAL
+        end
+    end
+    if self.pathState == "Found" then
+        self:updateDirection()
+        self:move()
+        if self.fx * 0.001 == self.waypointX and self.fy * 0.001 == self.waypointY and self.moveDir ~= "none" then
+            if self:reachedPathEnd() then
+                self:clearPath()
+                self.pathState = "none"
+            else
+                self:setNextWaypoint()
+                self.count = self.count + 1
+            end
+        end
+    end
+end
+
+function Soldier:update(dt)
+    dt = dt or _G.dt or 0
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
+    if self.attackTimer and self.attackTimer > 0 then
+        self.attackTimer = math.max(0, self.attackTimer - dt)
+    end
     if self.waypointFloat and not self.waypointFloat.active then
         self.waypointFloat = nil
     end
+
+    if self.state == "Attacking" then
+        self:updateAttacking(dt)
+        return
+    end
+
+    local canScan = self.state == "Idle" or self.state == "Attack moving"
+        or self.state == "Patrolling" or self.state == "Returning home"
+    if not self.target and canScan then
+        self.scanTimer = (self.scanTimer or 0) + dt
+        if self.scanTimer >= SCAN_INTERVAL then
+            self.scanTimer = 0
+            local enemy = self:scanForTargets()
+            if enemy then
+                self.target = enemy
+                self.manualTarget = false
+                self.chaseRepathTimer = 0
+                self.state = "Attacking"
+                return
+            end
+        end
+    end
+
     if self.pathState == "Waiting for path" then
         self:pathfind()
     elseif self.state == "Waiting to go to waypoint" and self.pathState == "Found" then
@@ -118,24 +764,33 @@ function Soldier:update()
         elseif self.pathFoundCallback ~= true then
             self.state = "Going to waypoint"
         end
-    elseif self.state == "Going to barracks" or self.state == "Going to guild" or self.state == "Going to waypoint" then
+    elseif self.state == "Going to barracks" or self.state == "Going to guild" or
+        self.state == "Going to waypoint" or self.state == "Attack moving" or
+        self.state == "Patrolling" or self.state == "Returning home" then
         self:updateDirection()
         self:move()
     elseif self.state == "Go to barracks" then
-        if not _G.selectedRecruitLocation then error("unit needs to be enlisted via barracks, _G.selectedRecruitLocation = nil") end
+        if not _G.selectedRecruitLocation then
+            error("unit needs to be enlisted via barracks, _G.selectedRecruitLocation = nil")
+        end
         local gx, gy, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
         if not gx then error("no free spots at barracks for soldier?") end
+        self.homeGX, self.homeGY = gx, gy
         self:requestPath(gx, gy)
         self.state = "Going to barracks"
     elseif self.state == "Go to guild" then
-        if not _G.selectedRecruitLocation then error("unit needs to be enlisted via guild, _G.selectedRecruitLocation = nil") end
+        if not _G.selectedRecruitLocation then
+            error("unit needs to be enlisted via guild, _G.selectedRecruitLocation = nil")
+        end
         local gx, gy, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
         if not gx then error("no free spots at guild for support units?") end
+        self.homeGX, self.homeGY = gx, gy
         self:requestPath(gx, gy)
         self.state = "Going to guild"
     end
 
-    local finishedCurrentWaypoint = self.fx * 0.001 == self.waypointX and self.fy * 0.001 == self.waypointY and self.moveDir ~= "none"
+    local finishedCurrentWaypoint = self.fx * 0.001 == self.waypointX
+        and self.fy * 0.001 == self.waypointY and self.moveDir ~= "none"
     if finishedCurrentWaypoint then
         local finishedEntirePath = self:reachedPathEnd()
         if finishedEntirePath then
@@ -144,13 +799,25 @@ function Soldier:update()
                 self.moveDir = "south"
                 self:dirSubUpdate()
                 Unit.animate(self) -- render one time to orient itself south
+                self.homeGX, self.homeGY = math.floor(self.gx), math.floor(self.gy)
             elseif self.state == "Going to waypoint" then
                 if self.waypointFloat and self.waypointFloat.active then
                     self.waypointFloat:remove()
                     self.waypointFloat = nil
                 end
+            elseif self.state == "Attack moving" then
+                self.attackMoveDestination = nil
+            elseif self.state == "Patrolling" then
+                if self.patrolOrigin and self.patrolDestination then
+                    self.patrolReturning = not self.patrolReturning
+                    local nextDest = self.patrolReturning and self.patrolOrigin or self.patrolDestination
+                    self:requestPath(nextDest.gx, nextDest.gy)
+                    return
+                end
             end
-            self.animation:pause()
+            if self.animation then
+                self.animation:pause()
+            end
             self.state = "Idle"
             return
         else
@@ -160,9 +827,67 @@ function Soldier:update()
     end
 end
 
-function Soldier:animate()
-    self:update()
+function Soldier:animate(dt)
+    self:update(dt)
     Unit.animate(self)
+end
+
+function Soldier:serialize()
+    local data = {}
+    local unitData = Unit.serialize(self)
+    for k, v in pairs(unitData) do
+        if type(v) ~= "function" and type(v) ~= "userdata" then
+            data[k] = v
+        end
+    end
+    data.state = self.state
+    data.count = self.count
+    data.offsetY = self.offsetY
+    data.offsetX = self.offsetX
+    data.animated = self.animated
+    data.faction = self.faction
+    data.health = self.health
+    data.maxHealth = self.maxHealth
+    data.armor = self.armor
+    data.stance = self.stance
+    data.homeGX = self.homeGX
+    data.homeGY = self.homeGY
+    if self.animation then
+        data.animation = self.animation:serialize()
+    end
+    return data
+end
+
+function Soldier:load(data)
+    Object.deserialize(self, data)
+    Unit.load(self, data)
+    self.faction = data.faction ~= nil and data.faction or Factions.PLAYER
+    self:applyStats(UnitStats.get(self.class.name), data)
+    self.stance = (data.stance and VALID_STANCES[data.stance]) and data.stance or "defensive"
+    self.homeGX = data.homeGX ~= nil and data.homeGX or self.gx
+    self.homeGY = data.homeGY ~= nil and data.homeGY or self.gy
+    self.target = nil
+    self.manualTarget = false
+    self.attackTimer = 0
+    self.scanTimer = 0
+    self.chaseRepathTimer = 0
+    self.waypointFloat = nil
+    self.patrolOrigin = nil
+    self.patrolDestination = nil
+    self.patrolReturning = false
+    self.attackMoveDestination = nil
+    self.pathFoundCallback = nil
+    self.isDead = (self.health <= 0 or self.state == "Dying")
+    if not data.palleteNumber then
+        self:applyFactionPalette(self.faction)
+    end
+    local anData = data.animation
+    if anData and self.class.ANIMATIONS and self.class.ANIMATIONS[anData.animationIdentifier] then
+        self.animation = anim.newAnimation(
+            self.class.ANIMATIONS[anData.animationIdentifier], 0.05, nil, anData.animationIdentifier
+        )
+        self.animation:deserialize(anData)
+    end
 end
 
 return Soldier

@@ -1,20 +1,21 @@
 local Soldier = require("objects.Units.Soldier")
-local Unit = require("objects.Units.Unit")
-local Object = require("objects.Object")
-local anim = require("libraries.anim8")
-
 local an = require("objects.Animations.Pikeman")
 
 local Pikeman = _G.class("Pikeman", Soldier)
 
-Pikeman.static.SELECTED_SOUNDS = { _G.fx["Pikeman_Selected_1"], _G.fx["Pikeman_Selected_2"], _G.fx["Pikeman_Selected_3"], _G.fx["Pikeman_Selected_4"], _G.fx
-    ["Pikeman_Selected_5"], _G.fx["Pikeman_Selected_6"] }
+Pikeman.static.SELECTED_SOUNDS = { _G.fx["Pikeman_Selected_1"], _G.fx["Pikeman_Selected_2"], _G.fx["Pikeman_Selected_3"], _G.fx["Pikeman_Selected_4"], _G.fx["Pikeman_Selected_5"], _G.fx["Pikeman_Selected_6"] }
 Pikeman.static.MOVE_SOUNDS = { _G.fx["Pikeman_Move_1"], _G.fx["Pikeman_Move_2"], _G.fx["Pikeman_Move_3"] }
 Pikeman.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Pikeman_Move_Inaccessible"]
+Pikeman.static.ATTACK_SOUNDS = { _G.fx["pikebasic_01"], _G.fx["pikebasic_02"] }
+Pikeman.static.DEATH_SOUNDS = { _G.fx["speardth_04"], _G.fx["speardth_05"], _G.fx["speardth_06"] }
+Pikeman.static.ANIMATIONS = an
+Pikeman.static.WALK_ANIM = "pikemen_walk"
+Pikeman.static.IDLE_ANIM = "pikemen_idle_stand"
+Pikeman.static.ATTACK_ANIMS = { "pikemen_attack_1", "pikemen_attack_2" }
+Pikeman.static.DIE_ANIM = "pikemen_die"
 
-function Pikeman:initialize(gx, gy)
-    Soldier.initialize(self, gx, gy, "Pikeman")
-    self:usePallete(2)
+function Pikeman:initialize(gx, gy, faction)
+    Soldier.initialize(self, gx, gy, "Pikeman", faction)
     self.count = 1
     self.offsetY = -10
     self.offsetX = -6
@@ -22,38 +23,18 @@ function Pikeman:initialize(gx, gy)
 end
 
 function Pikeman:load(data)
-    Object.deserialize(self, data)
-    Unit.load(self, data)
-    local anData = data.animation
-    local callback
-    if anData then
-        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
-        self.animation:deserialize(anData)
-    end
+    Soldier.load(self, data)
 end
 
 function Pikeman:dirSubUpdate()
-    local walkAnimationName = "pikemen_walk"
-    self.animation = self:getDirectionalAnimation(an, walkAnimationName, 0.08, nil, self.moveDir)
+    local unitAnim = self:getDirectionalAnimation(an, "pikemen_walk", 0.08, nil, self.moveDir)
+    if unitAnim then
+        self.animation = unitAnim
+    end
 end
 
 function Pikeman:serialize()
-    local data = {}
-    local unitData = Unit.serialize(self)
-    for k, v in pairs(unitData) do
-        if type(v) ~= "function" and type(v) ~= "userdata" then
-            data[k] = v
-        end
-    end
-    data.state = self.state
-    data.count = self.count
-    data.offsetY = self.offsetY
-    data.offsetX = self.offsetX
-    data.animated = self.animated
-    if self.animation then
-        data.animation = self.animation:serialize()
-    end
-    return data
+    return Soldier.serialize(self)
 end
 
 return Pikeman

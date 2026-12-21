@@ -1,15 +1,18 @@
 local Soldier = require("objects.Units.Soldier")
-local Unit = require("objects.Units.Unit")
-local Object = require("objects.Object")
-local anim = require("libraries.anim8")
-
 local an = require("objects.Animations.Monk")
 
 local Monk = _G.class("Monk", Soldier)
 
-function Monk:initialize(gx, gy)
-    Soldier.initialize(self, gx, gy, "Monk")
-    self:usePallete(2)
+Monk.static.ATTACK_SOUNDS = { _G.fx["hit_01"], _G.fx["hit_02"] }
+Monk.static.DEATH_SOUNDS = { _G.fx["clubdth_04"], _G.fx["clubdth_05"] }
+Monk.static.ANIMATIONS = an
+Monk.static.WALK_ANIM = "body_fighting_monk_run"
+Monk.static.IDLE_ANIM = "body_fighting_monk_idle_stand"
+Monk.static.ATTACK_ANIMS = { "body_fighting_monk_attack" }
+Monk.static.DIE_ANIM = "body_fighting_monk_die"
+
+function Monk:initialize(gx, gy, faction)
+    Soldier.initialize(self, gx, gy, "Monk", faction)
     self.count = 1
     self.offsetY = -10
     self.offsetX = -6
@@ -17,38 +20,18 @@ function Monk:initialize(gx, gy)
 end
 
 function Monk:load(data)
-    Object.deserialize(self, data)
-    Unit.load(self, data)
-    local anData = data.animation
-    local callback
-    if anData then
-        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
-        self.animation:deserialize(anData)
-    end
+    Soldier.load(self, data)
 end
 
 function Monk:dirSubUpdate()
-    local walkAnimationName = "body_fighting_monk_run"
-    self.animation = self:getDirectionalAnimation(an, walkAnimationName, 0.08, nil, self.moveDir)
+    local unitAnim = self:getDirectionalAnimation(an, "body_fighting_monk_run", 0.08, nil, self.moveDir)
+    if unitAnim then
+        self.animation = unitAnim
+    end
 end
 
 function Monk:serialize()
-    local data = {}
-    local unitData = Unit.serialize(self)
-    for k, v in pairs(unitData) do
-        if type(v) ~= "function" and type(v) ~= "userdata" then
-            data[k] = v
-        end
-    end
-    data.state = self.state
-    data.count = self.count
-    data.offsetY = self.offsetY
-    data.offsetX = self.offsetX
-    data.animated = self.animated
-    if self.animation then
-        data.animation = self.animation:serialize()
-    end
-    return data
+    return Soldier.serialize(self)
 end
 
 return Monk

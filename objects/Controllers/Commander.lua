@@ -1,5 +1,6 @@
 local queue = require("libraries.queue")
 local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
 
 local waypointSheet = love.graphics.newImage("assets/ui/unit_control/waypoint_float_strip.png")
 local imageW, imageH = 336, 23
@@ -58,6 +59,186 @@ function Commander:initialize()
     self.selectedUnitsByType = {}
     self.centerPosition = nil
     self.waypointFloats = {}
+    self.commandMode = nil
+end
+
+---removes dead or deleted units from the current selection
+---@return boolean changed whether any units were removed
+function Commander:pruneDeadUnits()
+    local changed = false
+    local alive = {}
+    local byType = {}
+    for _, unit in ipairs(self.selectedUnits) do
+        if Factions.isAlive(unit) then
+            alive[#alive + 1] = unit
+            local typeName = unit.class and unit.class.name
+            if typeName then
+                if not byType[typeName] then
+                    byType[typeName] = { unit }
+                else
+                    byType[typeName][#byType[typeName] + 1] = unit
+                end
+            end
+        else
+            changed = true
+        end
+    end
+    if changed then
+        self.selectedUnits = alive
+        self.selectedUnitsByType = byType
+    end
+    return changed
+end
+
+---removes a single unit from the current selection and notifies the UI
+---@param unit table
+---@return boolean removed
+function Commander:removeUnit(unit)
+    local removed = false
+    local remaining = {}
+    local byType = {}
+    for _, selected in ipairs(self.selectedUnits) do
+        if selected == unit then
+            removed = true
+        elseif Factions.isAlive(selected) then
+            remaining[#remaining + 1] = selected
+            local typeName = selected.class and selected.class.name
+            if typeName then
+                if not byType[typeName] then
+                    byType[typeName] = { selected }
+                else
+                    byType[typeName][#byType[typeName] + 1] = selected
+                end
+            end
+        end
+    end
+    if removed then
+        self.selectedUnits = remaining
+        self.selectedUnitsByType = byType
+        if _G.bus then
+            if #self.selectedUnits == 0 then
+                _G.bus.emit(Events.OnUnitsDeselected)
+            else
+                _G.bus.emit(Events.OnUnitsSelected, self.selectedUnitsByType)
+            end
+        end
+    end
+    return removed
+end
+
+---finds a living hostile unit or attackable structure at the given tile
+---@param gx integer
+---@param gy integer
+---@return table|nil
+function Commander:findHostileAtTile(gx, gy)
+    if not _G.allObjectsAtGlobal then
+        return nil
+    end
+    local probe = { faction = Factions.PLAYER, health = 1 }
+    local objects = _G.allObjectsAtGlobal(gx, gy)
+    local Soldier = require("objects.Units.Soldier")
+    local Lord = require("objects.Units.Lord")
+    local Structure = require("objects.Structure")
+    local fallbackStructure = nil
+    for _, obj in ipairs(objects) do
+        if obj.class and Factions.isHostile(probe, obj) then
+            local isSoldierOrLord = obj.class == Lord or (obj.class.isSubclassOf and (
+                obj.class:isSubclassOf(Soldier) or obj.class:isSubclassOf(Lord)
+            ))
+            if isSoldierOrLord then
+                return obj
+            elseif not fallbackStructure and obj.class.isSubclassOf and obj.class:isSubclassOf(Structure) then
+                fallbackStructure = obj
+            end
+        end
+    end
+    return fallbackStructure
+end
+
+---sets the stance on all currently selected living units
+---@param stance string "stand_ground" | "defensive" | "aggressive"
+function Commander:setStance(stance)
+    self:pruneDeadUnits()
+    for _, unit in ipairs(self.selectedUnits) do
+        if unit.setStance then
+            unit:setStance(stance)
+        end
+    end
+end
+
+---stops all currently selected living units
+function Commander:stopSelected()
+    self.commandMode = nil
+    self:clearWaypoints()
+    self:pruneDeadUnits()
+    for _, unit in ipairs(self.selectedUnits) do
+        if unit.stop then
+            unit:stop()
+        end
+    end
+end
+
+---disbands and removes all currently selected units cleanly
+function Commander:disbandSelected()
+    self.commandMode = nil
+    self:clearWaypoints()
+    local unitsToDisband = {}
+    for i, unit in ipairs(self.selectedUnits) do
+        unitsToDisband[i] = unit
+    end
+    self.selectedUnits = {}
+    self.selectedUnitsByType = {}
+    for _, unit in ipairs(unitsToDisband) do
+        if unit and not unit.toBeDeleted then
+            if unit.die then
+                unit:die()
+            end
+            if unit.finishDeath and not unit.toBeDeleted then
+                unit:finishDeath()
+            end
+        end
+    end
+    if _G.bus then
+        _G.bus.emit(Events.OnUnitsDeselected)
+    end
+end
+
+---enters click-to-attack-move command mode
+function Commander:beginAttackMoveMode()
+    self.commandMode = "attack_move"
+end
+
+---issues an attack-move order to all selected units
+---@param gx integer
+---@param gy integer
+function Commander:issueAttackMove(gx, gy)
+    self.commandMode = nil
+    self:clearWaypoints()
+    self:pruneDeadUnits()
+    for _, unit in ipairs(self.selectedUnits) do
+        if unit.attackMove then
+            unit:attackMove(gx, gy)
+        end
+    end
+end
+
+---enters click-to-patrol command mode
+function Commander:beginPatrolMode()
+    self.commandMode = "patrol"
+end
+
+---issues a patrol order to all selected units
+---@param gx integer
+---@param gy integer
+function Commander:issuePatrol(gx, gy)
+    self.commandMode = nil
+    self:clearWaypoints()
+    self:pruneDeadUnits()
+    for _, unit in ipairs(self.selectedUnits) do
+        if unit.patrol then
+            unit:patrol(gx, gy)
+        end
+    end
 end
 
 ---clears waypoints from memory
@@ -136,10 +317,22 @@ end
 ---@return boolean consumed whether the mouse press should be propagated to other controllers
 function Commander:mousepressed(x, y, button)
     if button == 1 and not _G.BuildController.active and not _G.DestructionController.active and not _G.BrushController.active then
+        if self.commandMode then
+            local gx, gy = _G.getTerrainTileOnMouse(x, y)
+            if self.commandMode == "attack_move" then
+                self:issueAttackMove(gx, gy)
+                return true
+            elseif self.commandMode == "patrol" then
+                self:issuePatrol(gx, gy)
+                return true
+            end
+        end
         self.initialMX, self.initialMY = x, y
         self.initialPressGX, self.initialPressGY = _G.getTerrainTileOnMouse(x, y)
         self.isDown = true
         return true
+    elseif button == 2 and self.commandMode then
+        self.commandMode = nil
     end
     return false
 end
@@ -153,8 +346,22 @@ function Commander:mousereleased(x, y, button)
         self:selectUnitsInArea(self.initialPressGX, self.initialPressGY, finalPressGX, finalPressGY)
         return true
     elseif button == 2 and #self.selectedUnits > 0 then
+        self.commandMode = nil
         self:clearWaypoints()
+        self:pruneDeadUnits()
+        if #self.selectedUnits == 0 then
+            return false
+        end
         local pressGX, pressGY = _G.getTerrainTileOnMouse(x, y)
+        local enemy = self:findHostileAtTile(pressGX, pressGY)
+        if enemy then
+            for _, unit in ipairs(self.selectedUnits) do
+                if unit.attackTarget then
+                    unit:attackTarget(enemy)
+                end
+            end
+            return true
+        end
         local positions = self:floodfill(pressGX, pressGY, #self.selectedUnits)
         local totalUnits = 0
         local newSelectedUnitsOrder = {}
@@ -201,11 +408,13 @@ function Commander:selectUnitsInArea(x1, y1, x2, y2)
             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
             local units = _G.allObjectsFromSubclassAtGlobal(xx, yy, Soldier)
             for _, unit in ipairs(units) do
-                self.selectedUnits[#self.selectedUnits + 1] = unit
-                if not self.selectedUnitsByType[unit.class.name] then
-                    self.selectedUnitsByType[unit.class.name] = { unit }
-                else
-                    table.insert(self.selectedUnitsByType[unit.class.name], unit)
+                if unit.faction == Factions.PLAYER and Factions.isAlive(unit) then
+                    self.selectedUnits[#self.selectedUnits + 1] = unit
+                    if not self.selectedUnitsByType[unit.class.name] then
+                        self.selectedUnitsByType[unit.class.name] = { unit }
+                    else
+                        table.insert(self.selectedUnitsByType[unit.class.name], unit)
+                    end
                 end
             end
         end
@@ -252,18 +461,22 @@ function Commander:draw()
         v:draw()
     end
     for _, unit in ipairs(self.selectedUnits) do
-        local gx, gy = unit.gx, unit.gy
-        local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
-        local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
-        local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-        local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+        if Factions.isAlive(unit) then
+            local gx, gy = unit.gx, unit.gy
+            local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+            local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+            local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+            local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+            local maxHealth = (unit.maxHealth and unit.maxHealth > 0) and unit.maxHealth or 100
+            local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil((unit.health / maxHealth) * 10) + 1))
 
-        love.graphics.draw(
-            HEALTHBARS.REGULAR[math.ceil(unit.health / 10)],
-            fx,
-            fy + (-elevationOffsetY - 50) * _G.state.scaleX,
-            0, _G.state.scaleX
-        )
+            love.graphics.draw(
+                HEALTHBARS.REGULAR[barIndex],
+                fx,
+                fy + (-elevationOffsetY - 50) * _G.state.scaleX,
+                0, _G.state.scaleX
+            )
+        end
     end
 end
 

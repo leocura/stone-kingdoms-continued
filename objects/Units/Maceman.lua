@@ -1,20 +1,21 @@
 local Soldier = require("objects.Units.Soldier")
-local Unit = require("objects.Units.Unit")
-local Object = require("objects.Object")
-local anim = require("libraries.anim8")
-
 local an = require("objects.Animations.Maceman")
 
 local Maceman = _G.class("Maceman", Soldier)
 
-Maceman.static.SELECTED_SOUNDS = { _G.fx["Maceman_Selected_1"], _G.fx["Maceman_Selected_2"], _G.fx["Maceman_Selected_3"], _G.fx["Maceman_Selected_4"], _G.fx
-    ["Maceman_Selected_5"], _G.fx["Maceman_Selected_6"] }
+Maceman.static.SELECTED_SOUNDS = { _G.fx["Maceman_Selected_1"], _G.fx["Maceman_Selected_2"], _G.fx["Maceman_Selected_3"], _G.fx["Maceman_Selected_4"], _G.fx["Maceman_Selected_5"], _G.fx["Maceman_Selected_6"] }
 Maceman.static.MOVE_SOUNDS = { _G.fx["Maceman_Move_1"], _G.fx["Maceman_Move_2"], _G.fx["Maceman_Move_3"] }
 Maceman.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Maceman_Move_Inaccessible"]
+Maceman.static.ATTACK_SOUNDS = { _G.fx["macebasic_01"], _G.fx["macebasic_02"], _G.fx["macebasic_03"] }
+Maceman.static.DEATH_SOUNDS = { _G.fx["clubdth_01"], _G.fx["clubdth_02"], _G.fx["clubdth_03"] }
+Maceman.static.ANIMATIONS = an
+Maceman.static.WALK_ANIM = "body_maceman_walk"
+Maceman.static.IDLE_ANIM = "body_maceman_idle_stand"
+Maceman.static.ATTACK_ANIMS = { "body_maceman_attack_1", "body_maceman_attack_2" }
+Maceman.static.DIE_ANIM = "body_maceman_die"
 
-function Maceman:initialize(gx, gy)
-    Soldier.initialize(self, gx, gy, "Maceman")
-    self:usePallete(2)
+function Maceman:initialize(gx, gy, faction)
+    Soldier.initialize(self, gx, gy, "Maceman", faction)
     self.count = 1
     self.offsetY = -10
     self.offsetX = -6
@@ -22,38 +23,18 @@ function Maceman:initialize(gx, gy)
 end
 
 function Maceman:load(data)
-    Object.deserialize(self, data)
-    Unit.load(self, data)
-    local anData = data.animation
-    local callback
-    if anData then
-        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
-        self.animation:deserialize(anData)
-    end
+    Soldier.load(self, data)
 end
 
 function Maceman:dirSubUpdate()
-    local walkAnimationName = "body_maceman_walk"
-    self.animation = self:getDirectionalAnimation(an, walkAnimationName, 0.08, nil, self.moveDir)
+    local unitAnim = self:getDirectionalAnimation(an, "body_maceman_walk", 0.08, nil, self.moveDir)
+    if unitAnim then
+        self.animation = unitAnim
+    end
 end
 
 function Maceman:serialize()
-    local data = {}
-    local unitData = Unit.serialize(self)
-    for k, v in pairs(unitData) do
-        if type(v) ~= "function" and type(v) ~= "userdata" then
-            data[k] = v
-        end
-    end
-    data.state = self.state
-    data.count = self.count
-    data.offsetY = self.offsetY
-    data.offsetX = self.offsetX
-    data.animated = self.animated
-    if self.animation then
-        data.animation = self.animation:serialize()
-    end
-    return data
+    return Soldier.serialize(self)
 end
 
 return Maceman

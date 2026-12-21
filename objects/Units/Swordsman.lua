@@ -1,20 +1,21 @@
 local Soldier = require("objects.Units.Soldier")
-local Unit = require("objects.Units.Unit")
-local Object = require("objects.Object")
-local anim = require("libraries.anim8")
-
 local an = require("objects.Animations.Swordsman")
 
 local Swordsman = _G.class("Swordsman", Soldier)
 
-Swordsman.static.SELECTED_SOUNDS = { _G.fx["Swordsman_Selected_1"], _G.fx["Swordsman_Selected_2"], _G.fx["Swordsman_Selected_3"], _G.fx["Swordsman_Selected_4"], _G.fx
-    ["Swordsman_Selected_5"], _G.fx["Swordsman_Selected_6"] }
+Swordsman.static.SELECTED_SOUNDS = { _G.fx["Swordsman_Selected_1"], _G.fx["Swordsman_Selected_2"], _G.fx["Swordsman_Selected_3"], _G.fx["Swordsman_Selected_4"], _G.fx["Swordsman_Selected_5"], _G.fx["Swordsman_Selected_6"] }
 Swordsman.static.MOVE_SOUNDS = { _G.fx["Swordsman_Move_1"], _G.fx["Swordsman_Move_2"], _G.fx["Swordsman_Move_3"] }
 Swordsman.static.MOVE_INACCESSIBLE_SOUND = _G.fx["Swordsman_Move_Inaccessible"]
+Swordsman.static.ATTACK_SOUNDS = { _G.fx["swordbasic_01"], _G.fx["swordbasic_02"] }
+Swordsman.static.DEATH_SOUNDS = { _G.fx["swdth_01"], _G.fx["swdth_02"], _G.fx["swdth_03"] }
+Swordsman.static.ANIMATIONS = an
+Swordsman.static.WALK_ANIM = "body_swordsman_walk"
+Swordsman.static.IDLE_ANIM = "body_swordsman_idle_stand"
+Swordsman.static.ATTACK_ANIMS = { "body_swordsman_attack_1", "body_swordsman_attack_2" }
+Swordsman.static.DIE_ANIM = "body_swordsman_die"
 
-function Swordsman:initialize(gx, gy)
-    Soldier.initialize(self, gx, gy, "Swordsman")
-    self:usePallete(2)
+function Swordsman:initialize(gx, gy, faction)
+    Soldier.initialize(self, gx, gy, "Swordsman", faction)
     self.count = 1
     self.offsetY = -10
     self.offsetX = -6
@@ -22,38 +23,18 @@ function Swordsman:initialize(gx, gy)
 end
 
 function Swordsman:load(data)
-    Object.deserialize(self, data)
-    Unit.load(self, data)
-    local anData = data.animation
-    local callback
-    if anData then
-        self.animation = anim.newAnimation(an[anData.animationIdentifier], 0.05, callback, anData.animationIdentifier)
-        self.animation:deserialize(anData)
-    end
+    Soldier.load(self, data)
 end
 
 function Swordsman:dirSubUpdate()
-    local walkAnimationName = "body_swordsman_walk"
-    self.animation = self:getDirectionalAnimation(an, walkAnimationName, 0.08, nil, self.moveDir)
+    local unitAnim = self:getDirectionalAnimation(an, "body_swordsman_walk", 0.08, nil, self.moveDir)
+    if unitAnim then
+        self.animation = unitAnim
+    end
 end
 
 function Swordsman:serialize()
-    local data = {}
-    local unitData = Unit.serialize(self)
-    for k, v in pairs(unitData) do
-        if type(v) ~= "function" and type(v) ~= "userdata" then
-            data[k] = v
-        end
-    end
-    data.state = self.state
-    data.count = self.count
-    data.offsetY = self.offsetY
-    data.offsetX = self.offsetX
-    data.animated = self.animated
-    if self.animation then
-        data.animation = self.animation:serialize()
-    end
-    return data
+    return Soldier.serialize(self)
 end
 
 return Swordsman

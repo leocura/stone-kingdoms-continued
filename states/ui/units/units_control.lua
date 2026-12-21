@@ -242,7 +242,6 @@ local frShields = {
 local isIdle = false
 local isDef = false
 local isAgr = false
-local isOn = false
 
 --TOP LEFT
 local idleIconButton = loveframes.Create("image")
@@ -402,11 +401,24 @@ local function IconOperator(unit)
     end
 end
 
+local function updateStanceButtons(stance)
+    isIdle = (stance == "stand_ground")
+    isDef = (stance == "defensive")
+    isAgr = (stance == "aggressive")
+    idleIconButton:SetImage(isIdle and idle_icon_on or idle_icon_normal)
+    defendIconButton:SetImage(isDef and defend_icon_on or defend_icon_normal)
+    agrIconButton:SetImage(isAgr and agr_icon_on or agr_icon_normal)
+end
+
 local colorWhite = { 1, 1, 1, 1 }
 _G.bus.on(Events.OnUnitsSelected, function(selectedUnitsByType)
     clearSelection()
     local idx = 1
+    local activeStance = nil
     for unitType, units in pairs(selectedUnitsByType) do
+        if not activeStance and units[1] and units[1].stance then
+            activeStance = units[1].stance
+        end
         local shield = shields[idx]
         if shield then
             shield.hoverImage = UnitHoverImages[unitType]
@@ -428,6 +440,7 @@ _G.bus.on(Events.OnUnitsSelected, function(selectedUnitsByType)
             IconOperator(unitType)
         end
     end
+    updateStanceButtons(activeStance)
     local ActionBar = require("states.ui.ActionBar")
     if (loveframes.GetState() ~= states.STATE_UNITS) then
         ActionBar:switchMode("unitsUI")
@@ -448,14 +461,9 @@ idleIconButton.OnMouseDown = function(self)
     self:SetImage(idle_icon_on)
 end
 idleIconButton.OnClick = function(self)
-    if isIdle == false then
-        self:SetImage(idle_icon_on)
-        isIdle = true
-        isDef = false
-        isAgr = false
-        isOn = true
-        defendIconButton:SetImage(defend_icon_normal)
-        agrIconButton:SetImage(agr_icon_normal)
+    updateStanceButtons("stand_ground")
+    if _G.Commander then
+        _G.Commander:setStance("stand_ground")
     end
 end
 idleIconButton.OnMouseExit = function(self)
@@ -480,14 +488,9 @@ defendIconButton.OnMouseDown = function(self)
     self:SetImage(defend_icon_on)
 end
 defendIconButton.OnClick = function(self)
-    if isDef == false then
-        self:SetImage(defend_icon_on)
-        isIdle = false
-        isDef = true
-        isAgr = false
-        isOn = true
-        idleIconButton:SetImage(idle_icon_normal)
-        agrIconButton:SetImage(agr_icon_normal)
+    updateStanceButtons("defensive")
+    if _G.Commander then
+        _G.Commander:setStance("defensive")
     end
 end
 defendIconButton.OnMouseExit = function(self)
@@ -512,14 +515,9 @@ agrIconButton.OnMouseDown = function(self)
     self:SetImage(agr_icon_on)
 end
 agrIconButton.OnClick = function(self)
-    if isAgr == false then
-        self:SetImage(agr_icon_on)
-        isIdle = false
-        isDef = false
-        isAgr = true
-        isOn = true
-        idleIconButton:SetImage(idle_icon_normal)
-        defendIconButton:SetImage(defend_icon_normal)
+    updateStanceButtons("aggressive")
+    if _G.Commander then
+        _G.Commander:setStance("aggressive")
     end
 end
 agrIconButton.OnMouseExit = function(self)
@@ -539,7 +537,9 @@ disbandIconButton.OnMouseEnter = function(self)
     self:SetImage(disband_icon_hover)
 end
 disbandIconButton.OnClick = function(self)
-    --
+    if _G.Commander then
+        _G.Commander:disbandSelected()
+    end
 end
 disbandIconButton.OnMouseExit = function(self)
     self:SetImage(disband_icon)
@@ -554,7 +554,9 @@ stopIconButton.OnMouseEnter = function(self)
     self:SetImage(stop_icon_hover)
 end
 stopIconButton.OnClick = function(self)
-    --
+    if _G.Commander then
+        _G.Commander:stopSelected()
+    end
 end
 stopIconButton.OnMouseExit = function(self)
     self:SetImage(stop_icon)
@@ -569,7 +571,9 @@ patrolIconButton.OnMouseEnter = function(self)
     self:SetImage(patrol_icon_hover)
 end
 patrolIconButton.OnClick = function(self)
-    --
+    if _G.Commander then
+        _G.Commander:beginPatrolMode()
+    end
 end
 patrolIconButton.OnMouseExit = function(self)
     self:SetImage(patrol_icon)
@@ -584,7 +588,9 @@ attackIconButton.OnMouseEnter = function(self)
     self:SetImage(attack_icon_hover)
 end
 attackIconButton.OnClick = function(self)
-    --
+    if _G.Commander then
+        _G.Commander:beginAttackMoveMode()
+    end
 end
 attackIconButton.OnMouseExit = function(self)
     self:SetImage(attack_icon)

@@ -22,6 +22,7 @@ local EVENTS = {
     OnUnitsSelected = 20,
     OnUnitsDeselected = 21,
     OnUnitDetailsSelected = 22,
+    OnUnitKilled = 23,
 }
 
 return EVENTS
