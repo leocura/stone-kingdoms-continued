@@ -83,8 +83,8 @@ function PerimeterTower:initialize(gx, gy, type)
 end
 
 function PerimeterTower:applyWalkableDeck()
-    for xx = 1, PerimeterTower.static.WIDTH - 2 do
-        for yy = 1, PerimeterTower.static.LENGTH - 2 do
+    for xx = 0, PerimeterTower.static.WIDTH - 1 do
+        for yy = 0, PerimeterTower.static.LENGTH - 1 do
             _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, PerimeterTower.static.WALKABLE_HEIGHT)
         end
@@ -99,6 +99,7 @@ function PerimeterTower:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     self.tile = quadArray[tiles + 1]
+    self:applyWalkableDeck()
     self:render()
 end
 

@@ -5,6 +5,13 @@ local tilesSouth, quadArraySouth = _G.indexBuildingQuads("large_wooden_gate_sout
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
+-- FUTURE: Replace shadowValue tinting with the actual wooden door overlay.
+-- No separate closed full-gatehouse sprite exists in the atlas.
+-- Unused wood_door_east / wood_door_south quads exist in objects/object_quads.lua
+-- and can be visually aligned inside the archway.
+local OPEN_SHADOW = 1.0
+local CLOSED_SHADOW = 0.65
+
 local WoodenGateBigAlias = _G.class("WoodenGateBigAlias", Structure)
 function WoodenGateBigAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
@@ -44,6 +51,9 @@ function WoodenGateBigAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = arr[data.tileKey]
         obj.tileKey = data.tileKey
+        if obj.parent then
+            obj.shadowValue = obj.parent.isOpen == false and CLOSED_SHADOW or OPEN_SHADOW
+        end
         obj:render()
     end
     return obj
@@ -100,6 +110,7 @@ function WoodenGateBig:initialize(gx, gy, orientation)
     end
 
     self:applyBuildingHeightMap(nil, true)
+    self:applyVisualState()
 end
 
 function WoodenGateBig:getPassageTiles()
@@ -114,6 +125,27 @@ function WoodenGateBig:getPassageTiles()
     return tilesList
 end
 
+function WoodenGateBig:applyVisualState()
+    local targetShadow = self.isOpen and OPEN_SHADOW or CLOSED_SHADOW
+    self.shadowValue = targetShadow
+    if self.tile and ((self.vertId and self.instancemesh) or (not self.vertId and _G.state.objectMesh)) then
+        self:render()
+    end
+    for xx = 0, self.class.WIDTH - 1 do
+        for yy = 0, self.class.LENGTH - 1 do
+            local objs = _G.allObjectsFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Object)
+            for _, v in ipairs(objs) do
+                if v.parent == self then
+                    v.shadowValue = targetShadow
+                    if v.tile and ((v.vertId and v.instancemesh) or (not v.vertId and _G.state.objectMesh)) then
+                        v:render()
+                    end
+                end
+            end
+        end
+    end
+end
+
 function WoodenGateBig:applyGateState()
     local passageWalkable = self.isOpen and 0 or 1
     for x = 0, WoodenGateBig.static.WIDTH - 1 do
@@ -123,33 +155,28 @@ function WoodenGateBig:applyGateState()
                 if y == 2 then
                     _G.state.map:setWalkable(tx, ty, passageWalkable)
                     _G.state.map:setWalkingHeight(tx, ty, 0)
-                elseif x == 0 and y == 1 then
+                elseif x == 0 and (y == 1 or y == 3) then
                     _G.state.map:setWalkable(tx, ty, 0)
                     _G.state.map:setWalkingHeight(tx, ty, WoodenGateBig.static.ENTRY_HEIGHT)
-                elseif y == 1 or y == 3 then
+                else
                     _G.state.map:setWalkable(tx, ty, 0)
                     _G.state.map:setWalkingHeight(tx, ty, WoodenGateBig.static.WALKABLE_HEIGHT)
-                else
-                    _G.state.map:setWalkable(tx, ty, 1)
-                    _G.state.map:setWalkingHeight(tx, ty, 0)
                 end
             else
                 if x == 2 then
                     _G.state.map:setWalkable(tx, ty, passageWalkable)
                     _G.state.map:setWalkingHeight(tx, ty, 0)
-                elseif x == 1 and y == 0 then
+                elseif y == 0 and (x == 1 or x == 3) then
                     _G.state.map:setWalkable(tx, ty, 0)
                     _G.state.map:setWalkingHeight(tx, ty, WoodenGateBig.static.ENTRY_HEIGHT)
-                elseif x == 1 or x == 3 then
+                else
                     _G.state.map:setWalkable(tx, ty, 0)
                     _G.state.map:setWalkingHeight(tx, ty, WoodenGateBig.static.WALKABLE_HEIGHT)
-                else
-                    _G.state.map:setWalkable(tx, ty, 1)
-                    _G.state.map:setWalkingHeight(tx, ty, 0)
                 end
             end
         end
     end
+    self:applyVisualState()
 end
 
 function WoodenGateBig:toggleGate()
@@ -158,6 +185,7 @@ function WoodenGateBig:toggleGate()
     for _, tile in ipairs(self:getPassageTiles()) do
         _G.state.map:setWalkable(tile[1], tile[2], passageWalkable)
     end
+    self:applyVisualState()
     if _G.playSfx and _G.fx then
         local sfx = self.isOpen and _G.fx["portlift1"] or _G.fx["portdrop1"]
         if sfx then

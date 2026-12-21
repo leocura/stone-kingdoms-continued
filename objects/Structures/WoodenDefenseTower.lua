@@ -83,8 +83,8 @@ function WoodenDefenseTower:initialize(gx, gy, type)
 end
 
 function WoodenDefenseTower:applyWalkableDeck()
-    for xx = 1, WoodenDefenseTower.static.WIDTH - 2 do
-        for yy = 1, WoodenDefenseTower.static.LENGTH - 2 do
+    for xx = 0, WoodenDefenseTower.static.WIDTH - 1 do
+        for yy = 0, WoodenDefenseTower.static.LENGTH - 1 do
             _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, WoodenDefenseTower.static.WALKABLE_HEIGHT)
         end
@@ -99,6 +99,7 @@ function WoodenDefenseTower:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     self.tile = quadArray[tiles + 1]
+    self:applyWalkableDeck()
     self:render()
 end
 

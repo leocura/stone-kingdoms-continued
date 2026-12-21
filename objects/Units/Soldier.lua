@@ -484,7 +484,12 @@ function Soldier:performRangedAttack(target)
         local tx, ty = math.floor(target.gx + 0.5), math.floor(target.gy + 0.5)
         _G.ArrowController:shootArrow(self, tx, ty, function()
             if Factions.isAlive(target) then
-                target:takeDamage(damage, attacker)
+                local finalDamage = damage
+                if _G.ArrowController and _G.ArrowController.modifyDamageForTile then
+                    finalDamage = _G.ArrowController:modifyDamageForTile(
+                        damage, math.floor(target.gx + 0.5), math.floor(target.gy + 0.5))
+                end
+                target:takeDamage(finalDamage, attacker)
                 playSoundList(target, hitSounds)
             end
         end)

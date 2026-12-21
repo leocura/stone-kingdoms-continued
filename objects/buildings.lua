@@ -2,6 +2,7 @@ local tileQuads = require("objects.object_quads")
 
 local WoodenWall = require("objects.Structures.WoodenWall")
 local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
+local WoodenStairs = require("objects.Structures.WoodenStairs")
 local StoneWall = require("objects.Structures.StoneWall")
 local StoneStairs = require("objects.Structures.StoneStairs")
 local WoodenTower = require("objects.Structures.WoodenTower")
@@ -380,6 +381,22 @@ local buildings = {
             return true
         end
     },
+    [WoodenStairs.name] = {
+        quad = tileQuads["tile_land3_wood_stairs (1)"],
+        offsetX = 0,
+        offsetY = 16,
+        w = 1,
+        h = 1,
+        cost = {
+            ["wood"] = 2
+        },
+        build = function(self, gx, gy)
+            WoodenStairs:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
     [StoneWall.name] = {
         quad = tileQuads["tile_buildings_stone_wall_full (1)"],
         offsetX = 0,
@@ -604,7 +621,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall", "WoodenStairs" }
     },
     [WoodenGateSouth.name] = {
         quad = tileQuads["wooden_gate (2)"],
@@ -626,7 +643,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall", "WoodenStairs" }
     },
     [WoodenGateEastBig.name] = {
         quad = tileQuads["large_wooden_gate_east"],
@@ -648,7 +665,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall", "WoodenStairs" }
     },
     [WoodenGateSouthBig.name] = {
         quad = tileQuads["large_wooden_gate_south"],
@@ -670,7 +687,7 @@ local buildings = {
         specialRequirements = function(self, _, _)
             return true
         end,
-        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall" }
+        allowedObstacleClasses = { "WoodenWall", "WalkableWoodenWall", "WoodenStairs" }
     },
     [StoneGateEast.name] = {
         quad = tileQuads["small_stone_gate (1)"],

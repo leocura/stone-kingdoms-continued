@@ -1,6 +1,7 @@
 local bresenham = require('libraries.bresenham')
 local WoodenWall = require("objects.Structures.WoodenWall")
 local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
+local WoodenStairs = require("objects.Structures.WoodenStairs")
 local StoneWall = require("objects.Structures.StoneWall")
 local StoneStairs = require("objects.Structures.StoneStairs")
 local tileQuads = require("objects.object_quads")
@@ -23,6 +24,14 @@ local WALL_TYPES = {
         icon = woodIcon,
         quad = "wood_wall_walkable",
         offsetY = 112 - 44,
+        isUpgrade = false
+    },
+    WoodenStairs = {
+        class = WoodenStairs,
+        resource = "wood",
+        icon = woodIcon,
+        quad = "tile_land3_wood_stairs (1)",
+        offsetY = 16,
         isUpgrade = false
     },
     StoneWall = {
@@ -56,6 +65,7 @@ local WALL_TYPES = {
 local function hasWallAt(gx, gy)
     return _G.objectFromClassAtGlobal(gx, gy, WoodenWall)
         or _G.objectFromClassAtGlobal(gx, gy, WalkableWoodenWall)
+        or _G.objectFromClassAtGlobal(gx, gy, WoodenStairs)
         or _G.objectFromClassAtGlobal(gx, gy, StoneWall)
         or _G.objectFromClassAtGlobal(gx, gy, StoneStairs)
 end

@@ -7,7 +7,19 @@ local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b
 local State = require("objects.State")
 local StoneWall = require("objects.Structures.StoneWall")
 local StoneStairs = require("objects.Structures.StoneStairs")
+local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
+local WoodenStairs = require("objects.Structures.WoodenStairs")
+local DefenseTower = require("objects.Structures.DefenseTower")
+local PerimeterTower = require("objects.Structures.PerimeterTower")
+local SquareTower = require("objects.Structures.SquareTower")
+local RoundTower = require("objects.Structures.RoundTower")
+local WoodenTower = require("objects.Structures.WoodenTower")
+local WoodenPerimeterTower = require("objects.Structures.WoodenPerimeterTower")
+local WoodenDefenseTower = require("objects.Structures.WoodenDefenseTower")
 local StoneGate = require("objects.Structures.StoneGate")
+local StoneGateBig = require("objects.Structures.StoneGateBig")
+local WoodenGate = require("objects.Structures.WoodenGate")
+local WoodenGateBig = require("objects.Structures.WoodenGateBig")
 local ArrowController = require("objects.Controllers.ArrowController")
 local bitser = require("libraries.bitser")
 
@@ -194,6 +206,195 @@ describe("castle fortifications", function()
             end
             assert.is_true(visitedStairs)
         end)
+
+        local function syncMapToNodes(offsetX, offsetY)
+            local map = _G.state.map
+            for x = 0, size - 1 do
+                for y = 0, size - 1 do
+                    local mx, my = offsetX + x, offsetY + y
+                    _G.nodes[x][y].walkable = map:getWalkable(mx, my)
+                    _G.nodes[x][y].walkingHeight = map:getWalkingHeight(mx, my)
+                end
+            end
+        end
+
+        it("connects adjacent walls directly to tower decks while blocking ground exterior climbs", function()
+            local Grid = require("libraries.jumper.grid")
+            local ox, oy = 40, 40
+
+            -- StoneWall flush against DefenseTower (east side & north side)
+            local dt = DefenseTower:new(ox + 5, oy + 5)
+            StoneWall:new(ox + 4, oy + 5)
+            syncMapToNodes(ox, oy)
+
+            -- Wall (4,5) -> tower outer corner (5,5) directly at height 48
+            assert.is_true(Grid.canStep(_G.nodes, 4, 5, 5, 5))
+            local wallToTower = finder:getPath(4, 5, 7, 7)
+            assert.is_not_nil(wallToTower)
+            for node in wallToTower:nodes() do
+                assert.are.equal(StoneWall.static.WALKABLE_HEIGHT, _G.nodes[node._x][node._y].walkingHeight)
+            end
+
+            -- Ground cannot climb tower exterior except via the entry tile (7, 9)
+            assert.is_false(Grid.canStep(_G.nodes, 4, 7, 5, 7))
+            assert.is_false(Grid.canStep(_G.nodes, 6, 10, 6, 9))
+            assert.is_true(Grid.canStep(_G.nodes, 7, 10, 7, 9))
+            assert.is_true(Grid.canStep(_G.nodes, 7, 9, 7, 8))
+
+            -- Legacy load re-applies full deck even if map tiles were cleared
+            _G.state.map:setWalkable(ox + 5, oy + 5, 1)
+            _G.state.map:setWalkingHeight(ox + 5, oy + 5, 0)
+            local dtSaved = bitser.loads(bitser.dumps(dt:serialize()))
+            dt:destroy()
+            local dtRestored = DefenseTower:deserialize(dtSaved)
+            assert.are.equal(0, _G.state.map:getWalkable(dtRestored.gx, dtRestored.gy))
+            assert.are.equal(DefenseTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(dtRestored.gx, dtRestored.gy))
+
+            -- WalkableWoodenWall -> WoodenTower (2x2)
+            local wox, woy = 60, 60
+            local wt = WoodenTower:new(wox + 5, woy + 5)
+            WalkableWoodenWall:new(wox + 4, woy + 6)
+            syncMapToNodes(wox, woy)
+
+            assert.are.equal(0, _G.state.map:getWalkable(wt.gx, wt.gy + 1))
+            assert.are.equal(WoodenTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(wt.gx, wt.gy + 1))
+            assert.are.equal(WoodenTower.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wt.gx + 1, wt.gy + 1))
+            assert.is_true(Grid.canStep(_G.nodes, 4, 6, 5, 6))
+            assert.is_false(Grid.canStep(_G.nodes, 5, 7, 5, 6))
+            assert.is_true(Grid.canStep(_G.nodes, 6, 7, 6, 6))
+
+            -- WalkableWoodenWall -> WoodenDefenseTower (5x5)
+            local wdox, wdoy = 80, 80
+            WoodenDefenseTower:new(wdox + 5, wdoy + 5)
+            WalkableWoodenWall:new(wdox + 4, wdoy + 6)
+            syncMapToNodes(wdox, wdoy)
+
+            assert.is_true(Grid.canStep(_G.nodes, 4, 6, 5, 6))
+            local woodWallToTower = finder:getPath(4, 6, 7, 7)
+            assert.is_not_nil(woodWallToTower)
+            for node in woodWallToTower:nodes() do
+                assert.are.equal(WalkableWoodenWall.static.WALKABLE_HEIGHT, _G.nodes[node._x][node._y].walkingHeight)
+            end
+            assert.is_false(Grid.canStep(_G.nodes, 6, 10, 6, 9))
+            assert.is_true(Grid.canStep(_G.nodes, 7, 10, 7, 9))
+
+            -- Smoke check load() re-applies full outer deck on remaining tower classes
+            for _, towerClass in ipairs({ PerimeterTower, SquareTower, RoundTower, WoodenPerimeterTower }) do
+                local tx, ty = 100, 100
+                local t = towerClass:new(tx, ty)
+                _G.state.map:setWalkable(tx, ty, 1)
+                _G.state.map:setWalkingHeight(tx, ty, 0)
+                local tData = bitser.loads(bitser.dumps(t:serialize()))
+                t:destroy()
+                local tRestored = towerClass:deserialize(tData)
+                assert.are.equal(0, _G.state.map:getWalkable(tRestored.gx, tRestored.gy))
+                assert.are.equal(towerClass.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(tRestored.gx, tRestored.gy))
+                tRestored:destroy()
+            end
+        end)
+
+        it("connects perpendicular walls to both flanks of gates and grants ground entry to both flanks", function()
+            local Grid = require("libraries.jumper.grid")
+            local ox, oy = 40, 80
+            local gx, gy = ox + 5, oy + 5
+            StoneGate:new(gx, gy, "east")
+            StoneWall:new(gx + 2, gy - 1) -- north wall flush with y == 0 flank
+            StoneWall:new(gx + 2, gy + 5) -- south wall flush with y == 4 flank
+            syncMapToNodes(ox, oy)
+
+            -- Walls connect directly to both outer flanks (y==0 and y==4)
+            local northPath = finder:getPath(7, 4, 7, 6)
+            local southPath = finder:getPath(7, 10, 7, 8)
+            assert.is_not_nil(northPath)
+            assert.is_not_nil(southPath)
+
+            -- Ground can enter BOTH flanks via (gx, gy + 1) and (gx, gy + 3)
+            assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(gx, gy + 1))
+            assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(gx, gy + 3))
+            assert.is_true(Grid.canStep(_G.nodes, 4, 6, 5, 6))
+            assert.is_true(Grid.canStep(_G.nodes, 5, 6, 6, 6))
+            assert.is_true(Grid.canStep(_G.nodes, 4, 8, 5, 8))
+            assert.is_true(Grid.canStep(_G.nodes, 5, 8, 6, 8))
+
+            -- South orientation mirrors cleanly
+            local sg = StoneGate:new(90, 20, "south")
+            assert.are.equal(0, _G.state.map:getWalkable(sg.gx, sg.gy + 2))
+            assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(sg.gx, sg.gy + 2))
+            assert.are.equal(0, _G.state.map:getWalkable(sg.gx + 4, sg.gy + 2))
+            assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(sg.gx + 4, sg.gy + 2))
+            assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(sg.gx + 1, sg.gy))
+            assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(sg.gx + 3, sg.gy))
+
+            -- StoneGateBig (7x7) flanks and entries
+            local sgb = StoneGateBig:new(90, 40, "east")
+            assert.are.equal(0, _G.state.map:getWalkable(sgb.gx + 3, sgb.gy))
+            assert.are.equal(StoneGateBig.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(sgb.gx + 3, sgb.gy))
+            assert.are.equal(0, _G.state.map:getWalkable(sgb.gx + 3, sgb.gy + 6))
+            assert.are.equal(StoneGateBig.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(sgb.gx + 3, sgb.gy + 6))
+            assert.are.equal(StoneGateBig.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(sgb.gx, sgb.gy + 1))
+            assert.are.equal(StoneGateBig.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(sgb.gx, sgb.gy + 5))
+
+            -- WoodenGateBig (5x5) flanks and entries
+            local wgb = WoodenGateBig:new(90, 60, "east")
+            assert.are.equal(0, _G.state.map:getWalkable(wgb.gx + 2, wgb.gy))
+            assert.are.equal(WoodenGateBig.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(wgb.gx + 2, wgb.gy))
+            assert.are.equal(0, _G.state.map:getWalkable(wgb.gx + 2, wgb.gy + 4))
+            assert.are.equal(WoodenGateBig.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(wgb.gx + 2, wgb.gy + 4))
+            assert.are.equal(WoodenGateBig.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wgb.gx, wgb.gy + 1))
+            assert.are.equal(WoodenGateBig.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wgb.gx, wgb.gy + 3))
+
+            -- WoodenGate (3x3) second flank entry for both east and south
+            local wge = WoodenGate:new(90, 80, "east")
+            assert.are.equal(WoodenGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wge.gx, wge.gy))
+            assert.are.equal(WoodenGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wge.gx, wge.gy + 2))
+            local wgs = WoodenGate:new(95, 80, "south")
+            assert.are.equal(WoodenGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wgs.gx, wgs.gy))
+            assert.are.equal(WoodenGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wgs.gx + 2, wgs.gy))
+        end)
+
+        it("allows pathing from ground to WalkableWoodenWall via WoodenStairs", function()
+            local Grid = require("libraries.jumper.grid")
+            local ox, oy = 40, 100
+            local stairs = WoodenStairs:new(ox + 9, oy + 10)
+            WalkableWoodenWall:new(ox + 10, oy + 10)
+            syncMapToNodes(ox, oy)
+
+            assert.are.equal(0, _G.state.map:getWalkingHeight(ox + 8, oy + 10))
+            assert.are.equal(18, _G.state.map:getWalkingHeight(ox + 9, oy + 10))
+            assert.are.equal(36, _G.state.map:getWalkingHeight(ox + 10, oy + 10))
+            assert.is_false(Grid.canStep(_G.nodes, 10, 9, 10, 10))
+            assert.is_true(Grid.canStep(_G.nodes, 8, 10, 9, 10))
+            assert.is_true(Grid.canStep(_G.nodes, 9, 10, 10, 10))
+
+            local path = finder:getPath(8, 10, 10, 10)
+            assert.is_not_nil(path)
+            local visitedStairs = false
+            local prevX, prevY
+            for node in path:nodes() do
+                local nx, ny = node._x, node._y
+                if prevX then
+                    assert.is_true(Grid.canStep(_G.nodes, prevX, prevY, nx, ny))
+                end
+                if nx == 9 and ny == 10 then
+                    visitedStairs = true
+                end
+                prevX, prevY = nx, ny
+            end
+            assert.is_true(visitedStairs)
+
+            -- Serialization round-trip
+            local data = bitser.loads(bitser.dumps(stairs:serialize()))
+            stairs:destroy()
+            local restored = WoodenStairs:deserialize(data)
+            assert.are.equal(WoodenStairs.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(restored.gx, restored.gy))
+            assert.are.equal(100, restored.health)
+
+            -- Registration checks
+            local buildings = require("objects.buildings")
+            local WallController = require("objects.Controllers.WallController")
+            assert.is_not_nil(buildings["WoodenStairs"])
+            assert.is_true(WallController:isWallType("WoodenStairs"))
+        end)
     end)
 
     describe("StoneWall crenellation", function()
@@ -229,13 +430,26 @@ describe("castle fortifications", function()
             end
             assert.are.equal(0, _G.state.map:getWalkable(gx + 0, gy + 1))
             assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(gx + 0, gy + 1))
+            assert.are.equal(0, _G.state.map:getWalkable(gx + 0, gy + 3))
+            assert.are.equal(StoneGate.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(gx + 0, gy + 3))
             assert.are.equal(0, _G.state.map:getWalkable(gx + 2, gy + 1))
             assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx + 2, gy + 1))
             assert.are.equal(0, _G.state.map:getWalkable(gx + 2, gy + 3))
             assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx + 2, gy + 3))
+            assert.are.equal(1.0, gate.shadowValue)
 
             local isOpenAfterClose = gate:toggleGate()
             assert.is_false(isOpenAfterClose)
+            assert.are.equal(0.65, gate.shadowValue)
+            for xx = 0, StoneGate.static.WIDTH - 1 do
+                for yy = 0, StoneGate.static.LENGTH - 1 do
+                    for _, obj in ipairs(_G.allObjectsFromSubclassAtGlobal(gx + xx, gy + yy, require("objects.Object"))) do
+                        if obj.parent == gate then
+                            assert.are.equal(0.65, obj.shadowValue)
+                        end
+                    end
+                end
+            end
             for _, tile in ipairs(gate:getPassageTiles()) do
                 assert.are.equal(1, _G.state.map:getWalkable(tile[1], tile[2]))
             end
@@ -248,6 +462,7 @@ describe("castle fortifications", function()
             local savedData = bitser.loads(bitser.dumps(gate:serialize()))
             local restored = StoneGate:deserialize(savedData)
             assert.is_false(restored.isOpen)
+            assert.are.equal(0.65, restored.shadowValue)
             for _, tile in ipairs(restored:getPassageTiles()) do
                 assert.are.equal(1, _G.state.map:getWalkable(tile[1], tile[2]))
             end
@@ -257,8 +472,28 @@ describe("castle fortifications", function()
             savedData.isOpen = nil
             local legacyRestored = StoneGate:deserialize(savedData)
             assert.is_true(legacyRestored.isOpen)
+            assert.are.equal(1.0, legacyRestored.shadowValue)
             for _, tile in ipairs(legacyRestored:getPassageTiles()) do
                 assert.are.equal(0, _G.state.map:getWalkable(tile[1], tile[2]))
+            end
+        end)
+
+        it("updates visual state on toggleGate for all gate classes", function()
+            for _, spec in ipairs({
+                { class = StoneGateBig, gx = 40, gy = 40 },
+                { class = WoodenGate, gx = 55, gy = 40 },
+                { class = WoodenGateBig, gx = 65, gy = 40 },
+            }) do
+                local gate = spec.class:new(spec.gx, spec.gy, "east")
+                assert.are.equal(1.0, gate.shadowValue)
+                gate:toggleGate()
+                assert.are.equal(0.65, gate.shadowValue)
+                local data = bitser.loads(bitser.dumps(gate:serialize()))
+                local restored = spec.class:deserialize(data)
+                assert.is_false(restored.isOpen)
+                assert.are.equal(0.65, restored.shadowValue)
+                gate:toggleGate()
+                assert.are.equal(1.0, gate.shadowValue)
             end
         end)
     end)
@@ -266,11 +501,13 @@ describe("castle fortifications", function()
     describe("DestructionController footprint cleanup", function()
         it("reverts walkability and zeroes walkingHeight across full WIDTH x LENGTH footprint", function()
             local gx, gy = 25, 25
-            StoneGate:new(gx, gy, "east")
+            local gate = StoneGate:new(gx, gy, "east")
+            gate:toggleGate()
 
-            -- Sanity check: perimeter corners are blocked and parapet tiles are elevated
-            assert.are.equal(1, _G.state.map:getWalkable(gx, gy))
-            assert.are.equal(1, _G.state.map:getWalkable(gx + 4, gy + 4))
+            -- Sanity check: passage is blocked when closed and outer/inner parapet tiles are elevated
+            assert.are.equal(1, _G.state.map:getWalkable(gx + 2, gy + 2))
+            assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx, gy))
+            assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx + 4, gy + 4))
             assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx + 2, gy + 1))
 
             _G.DestructionController:destroyAtLocation(gx + 2, gy + 2, true, false, true)
@@ -328,6 +565,19 @@ describe("castle fortifications", function()
             arrow:update(0.01)
             assert.is_false(arrow.flying)
             assert.are.equal(1, hitCount)
+        end)
+
+        it("reduces arrow damage by 40% for targets standing on crenellated stone walls", function()
+            local wall = StoneWall:new(30, 30)
+            -- Open ground: full damage
+            assert.are.equal(20, ArrowController:modifyDamageForTile(20, 31, 30))
+            -- Uncrenellated stone wall: full damage
+            assert.are.equal(20, ArrowController:modifyDamageForTile(20, 30, 30))
+            -- Crenellated stone wall: 40% reduction
+            wall:setCrenelated(true)
+            assert.are.equal(12, ArrowController:modifyDamageForTile(20, 30, 30))
+            assert.are.equal(7, ArrowController:modifyDamageForTile(12, 30, 30))
+            assert.are.equal(1, ArrowController:modifyDamageForTile(1, 30, 30))
         end)
     end)
 end)

@@ -86,10 +86,11 @@ function WoodenTower:initialize(gx, gy, type)
 end
 
 function WoodenTower:applyWalkableDeck()
-    -- Top/back tiles at rampart height, one front tile at entry height
     for xx = 0, WoodenTower.static.WIDTH - 1 do
-        _G.state.map:setWalkable(self.gx + xx, self.gy, 0)
-        _G.state.map:setWalkingHeight(self.gx + xx, self.gy, WoodenTower.static.WALKABLE_HEIGHT)
+        for yy = 0, WoodenTower.static.LENGTH - 1 do
+            _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
+            _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, WoodenTower.static.WALKABLE_HEIGHT)
+        end
     end
     local entryX = self.gx + math.floor(WoodenTower.static.WIDTH / 2)
     local entryY = self.gy + WoodenTower.static.LENGTH - 1
@@ -101,6 +102,7 @@ function WoodenTower:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     self.tile = quadArray[tiles + 1]
+    self:applyWalkableDeck()
     self:render()
 end
 

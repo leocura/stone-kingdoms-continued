@@ -115,8 +115,30 @@ woodenGateSouthBigButton:setOnClick(
         ActionBar:selectButton(woodenGateSouthBigButton)
     end)
 
+local woodenStairsButton = ActionBarButton:new(love.graphics.newImage("assets/ui/fortifications/stone/stone_stairs_ab.png"),
+    states.STATE_INGAME_CONSTRUCTION, 10, false, nil)
+woodenStairsButton:setOnClick(
+    function(self)
+        ActionBar:selectButton(woodenStairsButton)
+        _G.BuildController:set(
+            "WoodenStairs", function()
+                woodenStairsButton:unselect()
+            end)
+    end)
+woodenStairsButton:setOnUnselect(function()
+    local WallController = require("objects.Controllers.WallController")
+    WallController.clicked = false
+end)
+
 local buildings = {
     { button = walkableWoodenWallButton,    id = "WalkableWoodenWall",   name = SID.buildings.walkableWoodenWall.name,    description = SID.buildings.walkableWoodenWall.description,    tier = 1 },
+    {
+        button = woodenStairsButton,
+        id = "WoodenStairs",
+        name = (SID.buildings.woodenStairs and SID.buildings.woodenStairs.name) or "Wooden Stairs",
+        description = (SID.buildings.woodenStairs and SID.buildings.woodenStairs.description) or "Connects ground level to walkable wooden walls.",
+        tier = 1
+    },
     { button = woodenTowerButton,           id = "WoodenTower",          name = SID.buildings.woodenTower.name,           description = SID.buildings.woodenTower.description,           tier = 1 },
     { button = woodenGateEastButton,        id = "WoodenGateEast",       name = SID.buildings.woodenGateEast.name,        description = SID.buildings.woodenGateEast.description,        tier = 1 },
     { button = woodenGateSouthButton,       id = "WoodenGateSouth",      name = SID.buildings.woodenGateSouth.name,       description = SID.buildings.woodenGateSouth.description,       tier = 1 },
@@ -147,5 +169,5 @@ end)
 local createBackButton = require("states.ui.construction.back_button_factory")
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
 ActionBar:registerGroup("woodenBuildings",
-    { woodenWallButton, walkableWoodenWallButton, woodenTowerButton, woodenGateEastButton,
+    { woodenWallButton, walkableWoodenWallButton, woodenStairsButton, woodenTowerButton, woodenGateEastButton,
         woodenGateSouthButton, woodenGateEastBigButton, woodenGateSouthBigButton, woodenPermimeterTowerButton, woodenDefenseTowerButton, createBackButton(), createDestroyButton() })

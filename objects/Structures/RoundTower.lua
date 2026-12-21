@@ -83,8 +83,8 @@ function RoundTower:initialize(gx, gy, type)
 end
 
 function RoundTower:applyWalkableDeck()
-    for xx = 1, RoundTower.static.WIDTH - 2 do
-        for yy = 1, RoundTower.static.LENGTH - 2 do
+    for xx = 0, RoundTower.static.WIDTH - 1 do
+        for yy = 0, RoundTower.static.LENGTH - 1 do
             _G.state.map:setWalkable(self.gx + xx, self.gy + yy, 0)
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, RoundTower.static.WALKABLE_HEIGHT)
         end
@@ -99,6 +99,7 @@ function RoundTower:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     self.tile = quadArray[tiles + 1]
+    self:applyWalkableDeck()
     self:render()
 end
 

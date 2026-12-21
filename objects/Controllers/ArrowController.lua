@@ -13,6 +13,25 @@ function ArrowController:initialize()
 end
 
 local ARROW_CONSTANT = 490
+local CRENELLATION_DAMAGE_MULTIPLIER = 0.6
+
+function ArrowController:getRangedDamageMultiplier(gx, gy)
+    if _G.objectFromClassAtGlobal then
+        local wall = _G.objectFromClassAtGlobal(gx, gy, "StoneWall")
+        if wall and wall.crenelated then
+            return CRENELLATION_DAMAGE_MULTIPLIER
+        end
+    end
+    return 1
+end
+
+function ArrowController:modifyDamageForTile(damage, gx, gy)
+    local mult = self:getRangedDamageMultiplier(gx, gy)
+    if mult < 1 then
+        return math.max(1, math.floor((damage or 0) * mult + 0.5))
+    end
+    return damage
+end
 
 local Arrow = _G.class("Arrow")
 function Arrow:initialize(originx, originy, hsp, vsp, direction, lowArc, originh, onhit)
