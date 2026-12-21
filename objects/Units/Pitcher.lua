@@ -41,7 +41,7 @@ local an = {
     [ANIM_WALKING_PITCH_SOUTHEAST] = _G.indexQuads("body_pitch_worker_walk_pitch_se", 16),
     [ANIM_WALKING_PITCH_SOUTHWEST] = _G.indexQuads("body_pitch_worker_walk_pitch_sw", 16),
     [ANIM_WALKING_PITCH_WEST] = _G.indexQuads("body_pitch_worker_walk_pitch_w", 16),
-    [ANIM_IDLE] = _G.addReverse(_G.indexQuads("body_pitch_worker_idle", 21)),
+    [ANIM_IDLE] = _G.addReverse(_G.indexQuads("body_pitch_worker_idle", 8)),
     [ANIM_IDLE_STATIC] = _G.indexQuads("body_pitch_worker_idle", 1)
 }
 local Pitcher = _G.class('Pitcher', Worker)

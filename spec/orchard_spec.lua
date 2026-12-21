@@ -38,9 +38,11 @@ describe("orchard", function()
     end)
     local serial
     describe("serialization", function()
-        _G.state.rawObjectIds = {}
-        _G.state.deserializedObjectCount = 0
-        _G.state.deserDebug = {}
+        setup(function()
+            _G.state.rawObjectIds = {}
+            _G.state.deserializedObjectCount = 0
+            _G.state.deserDebug = {}
+        end)
         it("should serialize", function()
             local data = farm:serialize()
             serial = bitser.dumps(data)
@@ -106,9 +108,9 @@ describe("orchard", function()
             assert.are.same(0, farm.state)
             assert.are.same("Go to granary", worker.state)
         end)
-        local Granary = require("objects.Structures.Granary")
-        Granary:new(30, 30)
         it("will find granary, go to it and store apples", function()
+            local Granary = require("objects.Structures.Granary")
+            Granary:new(30, 30)
             repeat
                 _G.finder:update()
                 worker:animate()

@@ -11,10 +11,12 @@ local State = require("objects.State")
 local Structure = require("objects.Structure")
 local Gallows = require("objects.Structures.Gallows")
 local Gibbet = require("objects.Structures.Gibbet")
+local Stable = require("objects.Structures.Stable")
 local WheatFarm = require("objects.Structures.WheatFarm")
 local HopsFarm = require("objects.Structures.HopsFarm")
 local OrchardFarmer = require("objects.Units.OrchardFarmer")
 local Swordsman = require("objects.Units.Swordsman")
+local Knight = require("objects.Units.Knight")
 local Archer = require("objects.Units.Archer")
 local Lord = require("objects.Units.Lord")
 local Healer = require("objects.Units.Healer")
@@ -165,17 +167,106 @@ describe("economy and popularity loops", function()
             assert.are.equal(0, _G.state.gold)
             assert.are.equal(0, _G.state.weapons[WEAPON.spear])
 
-            -- Knight remains gated
+            -- Knight requires a horse from a Stable
             _G.state.gold = 100
             _G.state.weapons[WEAPON.sword] = 5
             _G.state.weapons[WEAPON.shield] = 5
             assert.is_false(recruitment.canRecruit("Knight"))
             assert.is_false(recruitment.tryRecruit("Knight"))
             assert.are.equal(100, _G.state.gold)
+            assert.are.equal(5, _G.state.weapons[WEAPON.sword])
+            assert.are.equal(5, _G.state.weapons[WEAPON.shield])
 
-            -- Stable placement is gated
+            -- Stable placement is now enabled
             local buildings = require("objects.buildings")
-            assert.is_false(buildings.Stable:specialRequirements(10, 10))
+            assert.is_true(buildings.Stable:specialRequirements(10, 10))
+        end)
+
+        it("tracks Stable horse breeding, save/load defaults, and atomic Knight recruitment", function()
+            local recruitment = require("states.ui.barracks.units_recruitment")
+            local UnitStats = require("objects.Combat.UnitStats")
+            local made = {}
+            local failMakeSoldier = false
+            _G.JobController = {
+                unlimitedWorkers = false,
+                makeSoldier = function(_, soldierType)
+                    if failMakeSoldier then
+                        return false
+                    end
+                    made[#made + 1] = soldierType
+                    return true
+                end,
+            }
+            _G.weaponpile = createFakeWeaponPile()
+
+            local stable = Stable:new(10, 10)
+            _G.BuildingManager:add(stable)
+            assert.are.equal(0, stable:getAvailableHorses())
+            assert.are.equal(4, stable.maxHorses)
+
+            -- Breeding advances with dt and caps at maxHorses (4)
+            stable:update(Stable.static.BREED_INTERVAL)
+            assert.are.equal(1, stable:getAvailableHorses())
+            stable:update(Stable.static.BREED_INTERVAL * 10)
+            assert.are.equal(4, stable:getAvailableHorses())
+            assert.are.equal(0, stable.breedTimer)
+
+            -- Legacy load defaults horse fields safely
+            local legacyData = stable:serialize()
+            legacyData.horses = nil
+            legacyData.maxHorses = nil
+            legacyData.breedTimer = nil
+            local legacyRestored = Stable:allocate()
+            legacyRestored:load(legacyData)
+            assert.are.equal(0, legacyRestored:getAvailableHorses())
+            assert.are.equal(4, legacyRestored.maxHorses)
+            assert.are.equal(0, legacyRestored.breedTimer)
+
+            -- Round-trip preserves horses and breedTimer
+            assert.is_true(stable:takeHorse())
+            assert.are.equal(3, stable:getAvailableHorses())
+            stable:update(7)
+            local serial = bitser.loads(bitser.dumps(stable:serialize()))
+            local restored = Stable:allocate()
+            restored:load(serial)
+            assert.are.equal(3, restored:getAvailableHorses())
+            assert.are.equal(4, restored.maxHorses)
+            assert.are.equal(7, restored.breedTimer)
+
+            -- Knight fails atomically when gold is short (does not consume horse/weapons)
+            _G.state.gold = 39
+            _G.state.weapons[WEAPON.sword] = 2
+            _G.state.weapons[WEAPON.shield] = 2
+            _G.campfire.peasants = 2
+            assert.is_false(recruitment.tryRecruit("Knight"))
+            assert.are.equal(39, _G.state.gold)
+            assert.are.equal(2, _G.state.weapons[WEAPON.sword])
+            assert.are.equal(2, _G.state.weapons[WEAPON.shield])
+            assert.are.equal(3, stable:getAvailableHorses())
+
+            -- Knight rolls back horse, weapons, and gold when makeSoldier returns false
+            _G.state.gold = 40
+            failMakeSoldier = true
+            assert.is_false(recruitment.tryRecruit("Knight"))
+            assert.are.equal(40, _G.state.gold)
+            assert.are.equal(2, _G.state.weapons[WEAPON.sword])
+            assert.are.equal(2, _G.state.weapons[WEAPON.shield])
+            assert.are.equal(3, stable:getAvailableHorses())
+
+            -- Knight succeeds atomically with exact gold, sword, shield, horse, peasant
+            failMakeSoldier = false
+            assert.is_true(recruitment.canRecruit("Knight"))
+            assert.is_true(recruitment.tryRecruit("Knight"))
+            assert.are.equal(0, _G.state.gold)
+            assert.are.equal(1, _G.state.weapons[WEAPON.sword])
+            assert.are.equal(1, _G.state.weapons[WEAPON.shield])
+            assert.are.equal(2, stable:getAvailableHorses())
+            assert.are.same({ "Knight" }, made)
+
+            -- Verify Knight unit instantiates with registered UnitStats
+            local knightUnit = Knight:new(20, 20, Factions.PLAYER)
+            assert.are.equal(UnitStats.Knight.maxHealth, knightUnit.maxHealth)
+            assert.are.equal(UnitStats.Knight.meleeDamage, knightUnit.meleeDamage)
         end)
 
         it("fails atomically when gold, peasants, or weapons are missing or weapon take fails", function()

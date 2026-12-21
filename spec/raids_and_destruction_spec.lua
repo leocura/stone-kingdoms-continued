@@ -15,6 +15,11 @@ local WoodenGateEast = require("objects.Structures.WoodenGateEast")
 local StoneGate = require("objects.Structures.StoneGate")
 local StoneGateEast = require("objects.Structures.StoneGateEast")
 local SaxonHall = require("objects.Structures.SaxonHall")
+local WoodenTower = require("objects.Structures.WoodenTower")
+local WoodenPerimeterTower = require("objects.Structures.WoodenPerimeterTower")
+local WoodenDefenseTower = require("objects.Structures.WoodenDefenseTower")
+local PerimeterTower = require("objects.Structures.PerimeterTower")
+local DefenseTower = require("objects.Structures.DefenseTower")
 local Campfire = require("objects.Structures.Campfire")
 local Spearman = require("objects.Units.Spearman")
 local Archer = require("objects.Units.Archer")
@@ -158,6 +163,83 @@ describe("raids, destructible structures, and defeat conditions", function()
             assert.are.equal(0, keep:takeDamage(50, nil))
             assert.are.equal(initialHp, keep.health)
             assert.are.equal(0, #structureDamagedEvents)
+        end)
+
+        it("transitions damageState from intact -> damaged -> burning -> destroyed and defaults legacy loads", function()
+            local wall = WoodenWall:new(18, 18)
+            wall.health = 100
+            wall.maxHealth = 100
+            assert.are.equal("intact", wall:getDamageState())
+            assert.is_false(wall.isBurning)
+
+            wall:takeDamage(30, nil)
+            assert.are.equal("damaged", wall.damageState)
+            assert.is_false(wall.isBurning)
+
+            wall:takeDamage(30, nil)
+            assert.are.equal("burning", wall.damageState)
+            assert.is_true(wall.isBurning)
+
+            -- Legacy save without damageState/isBurning derives state from health/maxHealth
+            local legacy = wall:serialize()
+            legacy.damageState = nil
+            legacy.isBurning = nil
+            local restored = WoodenWall:allocate()
+            restored:load(legacy)
+            assert.are.equal("burning", restored.damageState)
+            assert.is_true(restored.isBurning)
+            assert.is_true(_G.Commander.damagedStructures[restored] == true)
+            _G.Commander.damagedStructures[restored] = nil
+        end)
+
+        it("spawns rubble, chip, and smoke VFX on destruction without refunding or blocking tiles", function()
+            _G.DestructionController:initialize()
+            _G.state.gold = 250
+            _G.state.resources.wood = 10
+
+            local wall = WoodenWall:new(22, 22)
+            _G.DestructionController:destroyAtLocation(wall.gx, wall.gy, false, false, true)
+            assert.are.equal(250, _G.state.gold)
+            assert.are.equal(10, _G.state.resources.wood)
+            assert.are.equal(0, #_G.allObjectsAtGlobal(22, 22))
+            assert.is_true(#_G.DestructionController.vfxOverlays >= 3)
+
+            local kinds = {}
+            for _, v in ipairs(_G.DestructionController.vfxOverlays) do
+                kinds[v.kind] = true
+            end
+            assert.is_true(kinds.rubble == true)
+            assert.is_true(kinds.chips == true)
+            assert.is_true(kinds.smoke == true)
+
+            -- VFX overlays age and expire cleanly
+            _G.DestructionController:updateVfx(60)
+            assert.are.equal(0, #_G.DestructionController.vfxOverlays)
+        end)
+
+        it("maps all 5 destroyed tower quads and loads all damage/fire assets cleanly", function()
+            local dc = _G.DestructionController
+            dc:initialize()
+            assert.are.equal(2, #dc.class.FIRE_LOOP_ASSETS)
+            for name, frames in pairs(dc.class.DAMAGE_QUAD_FAMILIES) do
+                assert.is_true(#frames > 0, "empty damage quad family: " .. name)
+                for i, q in ipairs(frames) do
+                    assert.is_not_nil(q, "nil quad in " .. name .. "[" .. i .. "]")
+                end
+            end
+            local cases = {
+                { cls = WoodenDefenseTower, expected = "large_wooden_tower_destroyed" },
+                { cls = WoodenPerimeterTower, expected = "medium_wooden_tower_destroyed" },
+                { cls = WoodenTower, expected = "wood_tower_destroyed" },
+                { cls = PerimeterTower, expected = "stone_lookout_tower_destroyed" },
+                { cls = DefenseTower, expected = "wood_and_stone_lookout_destroyed" },
+            }
+            for _, c in ipairs(cases) do
+                local key, quad, isTower = dc:selectRubbleVisual({ class = c.cls })
+                assert.are.equal(c.expected, key)
+                assert.is_not_nil(quad)
+                assert.is_true(isTower)
+            end
         end)
     end)
 

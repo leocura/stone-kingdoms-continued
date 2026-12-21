@@ -24,15 +24,15 @@ local an = {
     [ANIM_STATIC] = _G.indexQuads("tree_birch_large", 25, nil, true),
     [ANIM_FALLING] = _G.indexQuads("tree_birch_large_falling", 7),
     [ANIM_CHOP] = _G.indexQuads("tree_birch_large_falling", 10, 7),
-    [ANIM_MEDIUM_STATIC] = _G.indexQuads("tree_birch_medium", 25, nil, true),
-    [ANIM_MEDIUM_FALLING] = _G.indexQuads("tree_birch_medium_falling", 8),
-    [ANIM_MEDIUM_CHOP] = _G.indexQuads("tree_birch_medium_falling", 12, 8),
+    [ANIM_MEDIUM_STATIC] = _G.indexQuads("tree_birch_large", 25, nil, true),
+    [ANIM_MEDIUM_FALLING] = _G.indexQuads("tree_birch_large_falling", 7),
+    [ANIM_MEDIUM_CHOP] = _G.indexQuads("tree_birch_large_falling", 10, 7),
     [ANIM_SMALL_STATIC] = _G.indexQuads("tree_birch_small", 25, nil, true),
     [ANIM_SMALL_FALLING] = _G.indexQuads("tree_birch_small_falling", 8),
     [ANIM_SMALL_CHOP] = _G.indexQuads("tree_birch_small_falling", 10, 8),
-    [ANIM_VERY_SMALL_STATIC] = _G.indexQuads("tree_birch_very_small", 25, nil, true),
-    [ANIM_VERY_SMALL_FALLING] = _G.indexQuads("tree_birch_very_small_falling", 5),
-    [ANIM_VERY_SMALL_CHOP] = _G.indexQuads("tree_birch_very_small_falling", 7, 6)
+    [ANIM_VERY_SMALL_STATIC] = _G.indexQuads("tree_birch_small", 25, nil, true),
+    [ANIM_VERY_SMALL_FALLING] = _G.indexQuads("tree_birch_small_falling", 8),
+    [ANIM_VERY_SMALL_CHOP] = _G.indexQuads("tree_birch_small_falling", 10, 8)
 }
 
 local BirchTree = _G.class("BirchTree", Tree)

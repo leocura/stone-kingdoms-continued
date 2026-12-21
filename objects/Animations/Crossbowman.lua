@@ -2,12 +2,11 @@ local indexQuads = _G.indexQuads
 local tq = require("objects.object_quads")
 
 local directionalAnimations = {
-    ["body_crossbowman_attack_1"] = { ["end"] = 16 },
-    ["body_crossbowman_attack_2"] = { ["end"] = 20 },
-    ["body_crossbowman_idle"] = { ["end"] = 24 },
+    ["body_crossbowman_attack_1"] = { ["end"] = 16, ["indexQuadsName"] = "body_crossbowman_shoot_middle" },
+    ["body_crossbowman_attack_2"] = { ["end"] = 16, ["indexQuadsName"] = "body_crossbowman_melee" },
     ["body_crossbowman_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_crossbowman_walk" },
     ["body_crossbowman_walk"] = { ["end"] = 16 },
-    ["body_crossbowman_walk_sword"] = { ["end"] = 16 },
+    ["body_crossbowman_walk_sword"] = { ["end"] = 16, ["indexQuadsName"] = "body_crossbowman_walk" },
 }
 local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
 
@@ -36,6 +35,11 @@ end
 
 local animations = multiplyDirections(directionalAnimations, directions)
 
+local idleFrames = _G.indexQuads("body_crossbowman_idle", 16)
+for _, d in ipairs(directions) do
+    animations["body_crossbowman_idle_" .. d] = idleFrames
+end
+
 -- insert additional animations
-animations["body_crossbowman_die"] = _G.indexQuads("body_crossbowman_die", 28)
+animations["body_crossbowman_die"] = _G.indexQuads("body_crossbowman_die_arrow", 24)
 return animations

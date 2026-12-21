@@ -177,25 +177,7 @@ local fr_idling_east_3 = { tq["body_peasant_idle_3_ne (1)"], tq["body_peasant_id
 
     tq["body_peasant_idle_3_ne (4)"], tq["body_peasant_idle_3_sw (4)"],
 
-    tq["body_peasant_idle_3_ne (5)"], tq["body_peasant_idle_3_sw (5)"],
-
-    tq["body_peasant_idle_3_ne (6)"], tq["body_peasant_idle_3_sw (6)"],
-
-    tq["body_peasant_idle_3_ne (7)"], tq["body_peasant_idle_3_sw (7)"],
-
-    tq["body_peasant_idle_3_ne (8)"], tq["body_peasant_idle_3_sw (8)"],
-
-    tq["body_peasant_idle_3_ne (9)"], tq["body_peasant_idle_3_sw (9)"],
-
-    tq["body_peasant_idle_3_ne (10)"], tq["body_peasant_idle_3_sw (10)"],
-
-    tq["body_peasant_idle_3_ne (11)"], tq["body_peasant_idle_3_sw (11)"],
-
-    tq["body_peasant_idle_3_ne (12)"], tq["body_peasant_idle_3_sw (12)"],
-
-    tq["body_peasant_idle_3_ne (13)"], tq["body_peasant_idle_3_sw (13)"],
-
-    tq["body_peasant_idle_3_ne (14)"], tq["body_peasant_idle_3_sw (14)"] }
+    tq["body_peasant_idle_3_ne (5)"], tq["body_peasant_idle_3_sw (5)"] }
 fr_idling_east_3 = _G.addReverse(fr_idling_east_3)
 local fr_idling_north_3 = { tq["body_peasant_idle_3_n (1)"], tq["body_peasant_idle_3_s (1)"],
 
@@ -205,25 +187,7 @@ local fr_idling_north_3 = { tq["body_peasant_idle_3_n (1)"], tq["body_peasant_id
 
     tq["body_peasant_idle_3_n (4)"], tq["body_peasant_idle_3_s (4)"],
 
-    tq["body_peasant_idle_3_n (5)"], tq["body_peasant_idle_3_s (5)"],
-
-    tq["body_peasant_idle_3_n (6)"], tq["body_peasant_idle_3_s (6)"],
-
-    tq["body_peasant_idle_3_n (7)"], tq["body_peasant_idle_3_s (7)"],
-
-    tq["body_peasant_idle_3_n (8)"], tq["body_peasant_idle_3_s (8)"],
-
-    tq["body_peasant_idle_3_n (9)"], tq["body_peasant_idle_3_s (9)"],
-
-    tq["body_peasant_idle_3_n (10)"], tq["body_peasant_idle_3_s (10)"],
-
-    tq["body_peasant_idle_3_n (11)"], tq["body_peasant_idle_3_s (11)"],
-
-    tq["body_peasant_idle_3_n (12)"], tq["body_peasant_idle_3_s (12)"],
-
-    tq["body_peasant_idle_3_n (13)"], tq["body_peasant_idle_3_s (13)"],
-
-    tq["body_peasant_idle_3_n (14)"], tq["body_peasant_idle_3_s (14)"] }
+    tq["body_peasant_idle_3_n (5)"], tq["body_peasant_idle_3_s (5)"] }
 fr_idling_north_3 = _G.addReverse(fr_idling_north_3)
 local fr_idling_south_3 = { tq["body_peasant_idle_3_e (1)"], tq["body_peasant_idle_3_w (1)"],
 
@@ -233,25 +197,7 @@ local fr_idling_south_3 = { tq["body_peasant_idle_3_e (1)"], tq["body_peasant_id
 
     tq["body_peasant_idle_3_e (4)"], tq["body_peasant_idle_3_w (4)"],
 
-    tq["body_peasant_idle_3_e (5)"], tq["body_peasant_idle_3_w (5)"],
-
-    tq["body_peasant_idle_3_e (6)"], tq["body_peasant_idle_3_w (6)"],
-
-    tq["body_peasant_idle_3_e (7)"], tq["body_peasant_idle_3_w (7)"],
-
-    tq["body_peasant_idle_3_e (8)"], tq["body_peasant_idle_3_w (8)"],
-
-    tq["body_peasant_idle_3_e (9)"], tq["body_peasant_idle_3_w (9)"],
-
-    tq["body_peasant_idle_3_e (10)"], tq["body_peasant_idle_3_w (10)"],
-
-    tq["body_peasant_idle_3_e (11)"], tq["body_peasant_idle_3_w (11)"],
-
-    tq["body_peasant_idle_3_e (12)"], tq["body_peasant_idle_3_w (12)"],
-
-    tq["body_peasant_idle_3_e (13)"], tq["body_peasant_idle_3_w (13)"],
-
-    tq["body_peasant_idle_3_e (14)"], tq["body_peasant_idle_3_w (14)"] }
+    tq["body_peasant_idle_3_e (5)"], tq["body_peasant_idle_3_w (5)"] }
 fr_idling_south_3 = _G.addReverse(fr_idling_south_3)
 local fr_idling_west_3 = { tq["body_peasant_idle_3_se (1)"], tq["body_peasant_idle_3_nw (1)"],
 
@@ -261,25 +207,7 @@ local fr_idling_west_3 = { tq["body_peasant_idle_3_se (1)"], tq["body_peasant_id
 
     tq["body_peasant_idle_3_se (4)"], tq["body_peasant_idle_3_nw (4)"],
 
-    tq["body_peasant_idle_3_se (5)"], tq["body_peasant_idle_3_nw (5)"],
-
-    tq["body_peasant_idle_3_se (6)"], tq["body_peasant_idle_3_nw (6)"],
-
-    tq["body_peasant_idle_3_se (7)"], tq["body_peasant_idle_3_nw (7)"],
-
-    tq["body_peasant_idle_3_se (8)"], tq["body_peasant_idle_3_nw (8)"],
-
-    tq["body_peasant_idle_3_se (9)"], tq["body_peasant_idle_3_nw (9)"],
-
-    tq["body_peasant_idle_3_se (10)"], tq["body_peasant_idle_3_nw (10)"],
-
-    tq["body_peasant_idle_3_se (11)"], tq["body_peasant_idle_3_nw (11)"],
-
-    tq["body_peasant_idle_3_se (12)"], tq["body_peasant_idle_3_nw (12)"],
-
-    tq["body_peasant_idle_3_se (13)"], tq["body_peasant_idle_3_nw (13)"],
-
-    tq["body_peasant_idle_3_se (14)"], tq["body_peasant_idle_3_nw (14)"] }
+    tq["body_peasant_idle_3_se (5)"], tq["body_peasant_idle_3_nw (5)"] }
 fr_idling_west_3 = _G.addReverse(fr_idling_west_3)
 local fr_idling_northeast_3 = fr_idling_north_3
 local fr_idling_northwest_3 = fr_idling_west_3

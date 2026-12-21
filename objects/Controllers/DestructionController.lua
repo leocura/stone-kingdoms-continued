@@ -1,8 +1,94 @@
 local Structure = require("objects.Structure")
 local ActionBar = require("states.ui.ActionBar")
-local ActionBar = require("states.ui.ActionBar")
+local tileQuads = require("objects.object_quads")
+
+local FIRE_LOOP_ASSETS = {
+    "assets/tiles/generated/building_fire_loop_1.png",
+    "assets/tiles/generated/building_fire_loop_2.png",
+}
+
+local MAX_VFX_OVERLAYS = 128
+
+local DESTROYED_TOWER_QUADS = {
+    WoodenDefenseTower = "large_wooden_tower_destroyed",
+    WoodenPerimeterTower = "medium_wooden_tower_destroyed",
+    WoodenTower = "wood_tower_destroyed",
+    PerimeterTower = "stone_lookout_tower_destroyed",
+    DefenseTower = "wood_and_stone_lookout_destroyed",
+    RoundTower = "stone_lookout_tower_destroyed",
+    SquareTower = "stone_lookout_tower_destroyed",
+}
+
+local DAMAGE_QUAD_FAMILIES = {
+    smoke_loop = _G.indexQuads("smoke_30_loop", 16),
+    smoke_puff = _G.indexQuads("smoke_30_puff", 16),
+    diagonal_walls_damaged = _G.indexQuads("diagonal_walls_damaged", 28),
+    tile_land3_destroyed_wall = _G.indexQuads("tile_land3_destroyed_wall", 9),
+    stone_rubble = _G.indexQuads("stone_rubble_", 9),
+    stone_rubble_1 = _G.indexQuads("stone_rubble_1", 16),
+    stone_rubble_3 = _G.indexQuads("stone_rubble_3", 16),
+    ruins_1x1 = _G.indexQuads("ruins_1x1", 28),
+    ruins_2x2 = _G.indexQuads("ruins_2x2", 6),
+    ruins_3x3 = _G.indexQuads("ruins_3x3", 3),
+    rock_chips = _G.indexQuads("rock_chips", 16),
+    wood_chips = _G.indexQuads("wood_chips", 16),
+    tile_destroyed_stone = _G.indexQuads("tile_destroyed_stone", 32),
+}
+
+local fireImages = nil
+local function getFireImages()
+    if not fireImages and love and love.graphics and love.graphics.newImage then
+        fireImages = {}
+        for i, path in ipairs(FIRE_LOOP_ASSETS) do
+            fireImages[i] = love.graphics.newImage(path)
+        end
+    end
+    return fireImages
+end
+
+local function isStoneClassName(name)
+    if not name then
+        return false
+    end
+    if string.find(name, "Wooden") or string.find(name, "Wood") then
+        return false
+    end
+    return string.find(name, "Stone") ~= nil
+        or string.find(name, "Keep") ~= nil
+        or string.find(name, "Fortress") ~= nil
+        or string.find(name, "Stronghold") ~= nil
+        or string.find(name, "Quarry") ~= nil
+        or string.find(name, "PerimeterTower") ~= nil
+        or string.find(name, "DefenseTower") ~= nil
+        or string.find(name, "RoundTower") ~= nil
+        or string.find(name, "SquareTower") ~= nil
+        or string.find(name, "Church") ~= nil
+        or string.find(name, "Cathedral") ~= nil
+        or string.find(name, "Chapel") ~= nil
+end
+
+local function worldToScreen(gx, gy)
+    local tileGX, tileGY = math.floor(gx + 0.5), math.floor(gy + 0.5)
+    local elevationOffsetY = 0
+    if _G.state and _G.state.map and _G.state.map.heightmap then
+        local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
+        if _G.state.map.heightmap[cx] and _G.state.map.heightmap[cx][cy] and _G.state.map.heightmap[cx][cy][x] then
+            elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+        end
+    end
+    local sx = _G.IsoToScreenX(gx, gy)
+    local sy = _G.IsoToScreenY(gx, gy)
+    local fx = sx - _G.state.viewXview - (sx - _G.state.viewXview) * (1 - _G.state.scaleX)
+    local fy = sy - _G.state.viewYview
+        - (sy - _G.state.viewYview) * (1 - _G.state.scaleX)
+        - elevationOffsetY * _G.state.scaleX
+    return fx, fy
+end
 
 local DestructionController = _G.class("Destruction Controller")
+DestructionController.static.FIRE_LOOP_ASSETS = FIRE_LOOP_ASSETS
+DestructionController.static.DESTROYED_TOWER_QUADS = DESTROYED_TOWER_QUADS
+DestructionController.static.DAMAGE_QUAD_FAMILIES = DAMAGE_QUAD_FAMILIES
 
 ---Initializes the Destruction Controller by assigning variables. Sets it to not active by default.
 function DestructionController:initialize()
@@ -13,6 +99,209 @@ function DestructionController:initialize()
     self.cursor = love.mouse.newCursor(self.cursorImg, 2, 2)
     self.prevGX = 0
     self.prevGY = 0
+    self.vfxOverlays = {}
+    self.vfxClock = 0
+end
+
+---Selects a rubble or destroyed tower quad key for a destroyed structure.
+---@param structure table
+---@return string quadKey, userdata quad, boolean isDestroyedTower
+function DestructionController:selectRubbleVisual(structure)
+    local className = structure and structure.class and structure.class.name or ""
+    local towerQuadKey = DESTROYED_TOWER_QUADS[className]
+    if towerQuadKey and tileQuads[towerQuadKey] then
+        return towerQuadKey, tileQuads[towerQuadKey], true
+    end
+    local w = (structure and structure.class and structure.class.WIDTH) or 1
+    local l = (structure and structure.class and structure.class.LENGTH) or 1
+    local footprint = math.max(w, l)
+    local isStone = isStoneClassName(className)
+    if footprint >= 3 then
+        local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.ruins_3x3)
+        return "ruins_3x3 (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.ruins_3x3[idx], false
+    elseif footprint == 2 then
+        local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.ruins_2x2)
+        return "ruins_2x2 (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.ruins_2x2[idx], false
+    elseif isStone and string.find(className, "Wall") then
+        local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.tile_land3_destroyed_wall)
+        return "tile_land3_destroyed_wall (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.tile_land3_destroyed_wall[idx], false
+    elseif isStone then
+        local pick = math.random(1, 4)
+        if pick == 1 then
+            local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.tile_destroyed_stone)
+            return "tile_destroyed_stone (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.tile_destroyed_stone[idx], false
+        elseif pick == 2 then
+            local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.stone_rubble_1)
+            return "stone_rubble_1 (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.stone_rubble_1[idx], false
+        elseif pick == 3 then
+            local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.stone_rubble_3)
+            return "stone_rubble_3 (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.stone_rubble_3[idx], false
+        else
+            local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.stone_rubble)
+            return "stone_rubble_ (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.stone_rubble[idx], false
+        end
+    end
+    local idx = math.random(1, #DAMAGE_QUAD_FAMILIES.ruins_1x1)
+    return "ruins_1x1 (" .. idx .. ")", DAMAGE_QUAD_FAMILIES.ruins_1x1[idx], false
+end
+
+function DestructionController:pushVfxOverlay(entry)
+    self.vfxOverlays = self.vfxOverlays or {}
+    if #self.vfxOverlays >= MAX_VFX_OVERLAYS then
+        table.remove(self.vfxOverlays, 1)
+    end
+    self.vfxOverlays[#self.vfxOverlays + 1] = entry
+end
+
+---Spawns lightweight rubble/tower, chip, and smoke overlays without blocking tiles.
+---@param structure table
+function DestructionController:spawnDestructionVfx(structure)
+    if not structure then
+        return
+    end
+    local w = (structure.class and structure.class.WIDTH) or 1
+    local l = (structure.class and structure.class.LENGTH) or 1
+    local cx = structure.gx + (w - 1) * 0.5
+    local cy = structure.gy + (l - 1) * 0.5
+    local className = structure.class and structure.class.name or ""
+    local isStone = isStoneClassName(className)
+
+    local rubbleKey, rubbleQuad, isTower = self:selectRubbleVisual(structure)
+    self:pushVfxOverlay({
+        kind = isTower and "destroyed_tower" or "rubble",
+        className = className,
+        gx = cx,
+        gy = cy,
+        quadKey = rubbleKey,
+        quad = rubbleQuad,
+        age = 0,
+        ttl = isTower and 45 or 30,
+    })
+
+    local chipFamily = isStone and "rock_chips" or "wood_chips"
+    self:pushVfxOverlay({
+        kind = "chips",
+        className = className,
+        gx = cx,
+        gy = cy,
+        family = chipFamily,
+        frames = DAMAGE_QUAD_FAMILIES[chipFamily],
+        age = 0,
+        ttl = 1.2,
+    })
+
+    self:pushVfxOverlay({
+        kind = "smoke",
+        className = className,
+        gx = cx,
+        gy = cy,
+        family = "smoke_30_puff",
+        frames = DAMAGE_QUAD_FAMILIES.smoke_puff,
+        age = 0,
+        ttl = 6.0,
+    })
+end
+
+function DestructionController:updateVfx(dt)
+    local delta = dt or 0
+    if delta <= 0 then
+        return
+    end
+    self.vfxClock = (self.vfxClock or 0) + delta
+    if not self.vfxOverlays or #self.vfxOverlays == 0 then
+        return
+    end
+    local alive = {}
+    for _, entry in ipairs(self.vfxOverlays) do
+        entry.age = (entry.age or 0) + delta
+        if entry.age < (entry.ttl or 0) then
+            alive[#alive + 1] = entry
+        end
+    end
+    self.vfxOverlays = alive
+end
+
+function DestructionController:drawVfx()
+    if _G.testMode or not _G.state or not love or not love.graphics then
+        return
+    end
+    local scale = _G.state.scaleX or 1
+    local atlas = _G.objectAtlas
+    local prevR, prevG, prevB, prevA = love.graphics.getColor()
+
+    if self.vfxOverlays and atlas then
+        for _, entry in ipairs(self.vfxOverlays) do
+            local fx, fy = worldToScreen(entry.gx, entry.gy)
+            local alpha = 1
+            local remaining = (entry.ttl or 1) - (entry.age or 0)
+            if remaining < 2 then
+                alpha = math.max(0, remaining / 2)
+            end
+            love.graphics.setColor(1, 1, 1, alpha)
+            if entry.kind == "rubble" or entry.kind == "destroyed_tower" then
+                if entry.quad then
+                    local _, _, qw, qh = entry.quad:getViewport()
+                    love.graphics.draw(
+                        atlas, entry.quad, fx - qw * 0.5 * scale, fy - qh * 0.8 * scale, 0, scale, scale
+                    )
+                end
+            elseif entry.frames and #entry.frames > 0 then
+                local idx = (math.floor((entry.age or 0) * 12) % #entry.frames) + 1
+                local quad = entry.frames[idx]
+                if quad then
+                    local _, _, qw, qh = quad:getViewport()
+                    local rise = (entry.kind == "smoke") and ((entry.age or 0) * 10 * scale) or 0
+                    love.graphics.draw(
+                        atlas, quad, fx - qw * 0.5 * scale, fy - qh * scale - rise, 0, scale, scale
+                    )
+                end
+            end
+        end
+    end
+
+    if _G.Commander and _G.Commander.damagedStructures then
+        local flames = getFireImages()
+        local clock = self.vfxClock or 0
+        for struct in pairs(_G.Commander.damagedStructures) do
+            if struct and not struct.toBeDeleted and (struct.health or 0) > 0 and struct.maxHealth then
+                local dmgState = struct.getDamageState and struct:getDamageState() or struct.damageState
+                if dmgState == "burning" or dmgState == "damaged" then
+                    local w = (struct.class and struct.class.WIDTH) or 1
+                    local l = (struct.class and struct.class.LENGTH) or 1
+                    local fx, fy = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
+                    love.graphics.setColor(1, 1, 1, 0.92)
+                    if dmgState == "burning" then
+                        if flames and #flames > 0 then
+                            local fireImg = flames[(math.floor(clock * 6) % #flames) + 1]
+                            local fw, fh = fireImg:getWidth(), fireImg:getHeight()
+                            love.graphics.draw(fireImg, fx - fw * 0.5 * scale, fy - fh * 0.85 * scale, 0, scale, scale)
+                        end
+                        if atlas and #DAMAGE_QUAD_FAMILIES.smoke_loop > 0 then
+                            local sIdx = (math.floor(clock * 10) % #DAMAGE_QUAD_FAMILIES.smoke_loop) + 1
+                            local sQuad = DAMAGE_QUAD_FAMILIES.smoke_loop[sIdx]
+                            local _, _, sw, sh = sQuad:getViewport()
+                            love.graphics.draw(
+                                atlas, sQuad, fx - sw * 0.5 * scale, fy - (sh + 28) * scale, 0, scale, scale
+                            )
+                        end
+                    elseif dmgState == "damaged" and atlas then
+                        local dFrames = isStoneClassName(struct.class and struct.class.name)
+                            and DAMAGE_QUAD_FAMILIES.diagonal_walls_damaged
+                            or DAMAGE_QUAD_FAMILIES.smoke_puff
+                        if dFrames and #dFrames > 0 then
+                            local dQuad = dFrames[(math.floor(clock * 6) % #dFrames) + 1]
+                            local _, _, dw, dh = dQuad:getViewport()
+                            love.graphics.draw(
+                                atlas, dQuad, fx - dw * 0.5 * scale, fy - dh * 0.75 * scale, 0, scale, scale
+                            )
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    love.graphics.setColor(prevR, prevG, prevB, prevA)
 end
 
 ---Toggles between deleting and not deleting.
@@ -125,6 +414,8 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                         self:revertWalkability(structure.gx + x, structure.gy + y)
                     end
                 end
+
+                self:spawnDestructionVfx(structure)
 
                 if _G.playSfx and _G.fx and _G.fx["buildingwreck_01"] then
                     _G.playSfx(structure, _G.fx["buildingwreck_01"])

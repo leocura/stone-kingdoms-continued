@@ -419,10 +419,13 @@ describe("castle fortifications", function()
     end)
 
     describe("StoneGate toggle and serialization", function()
-        it("flips passage walkability, preserves walkable parapets, and persists isOpen", function()
+        it("flips walkability, preserves parapets, switches portcullis overlay, and persists isOpen", function()
+            local tileQuads = require("objects.object_quads")
             local gx, gy = 20, 20
             local gate = StoneGate:new(gx, gy, "east")
             assert.is_true(gate.isOpen)
+            assert.is_false(gate.overlayVisible)
+            assert.are.equal(tileQuads["empty"], gate.doorOverlay.tile)
 
             for _, tile in ipairs(gate:getPassageTiles()) do
                 assert.are.equal(0, _G.state.map:getWalkable(tile[1], tile[2]))
@@ -440,16 +443,9 @@ describe("castle fortifications", function()
 
             local isOpenAfterClose = gate:toggleGate()
             assert.is_false(isOpenAfterClose)
-            assert.are.equal(0.65, gate.shadowValue)
-            for xx = 0, StoneGate.static.WIDTH - 1 do
-                for yy = 0, StoneGate.static.LENGTH - 1 do
-                    for _, obj in ipairs(_G.allObjectsFromSubclassAtGlobal(gx + xx, gy + yy, require("objects.Object"))) do
-                        if obj.parent == gate then
-                            assert.are.equal(0.65, obj.shadowValue)
-                        end
-                    end
-                end
-            end
+            assert.is_true(gate.overlayVisible)
+            assert.are.equal(1.0, gate.shadowValue)
+            assert.are.equal(tileQuads["body_gate_west (6)"], gate.doorOverlay.tile)
             for _, tile in ipairs(gate:getPassageTiles()) do
                 assert.are.equal(1, _G.state.map:getWalkable(tile[1], tile[2]))
             end
@@ -462,7 +458,9 @@ describe("castle fortifications", function()
             local savedData = bitser.loads(bitser.dumps(gate:serialize()))
             local restored = StoneGate:deserialize(savedData)
             assert.is_false(restored.isOpen)
-            assert.are.equal(0.65, restored.shadowValue)
+            assert.is_true(restored.overlayVisible)
+            assert.are.equal(1.0, restored.shadowValue)
+            assert.are.equal(tileQuads["body_gate_west (6)"], restored.doorOverlay.tile)
             for _, tile in ipairs(restored:getPassageTiles()) do
                 assert.are.equal(1, _G.state.map:getWalkable(tile[1], tile[2]))
             end
@@ -472,28 +470,71 @@ describe("castle fortifications", function()
             savedData.isOpen = nil
             local legacyRestored = StoneGate:deserialize(savedData)
             assert.is_true(legacyRestored.isOpen)
+            assert.is_false(legacyRestored.overlayVisible)
             assert.are.equal(1.0, legacyRestored.shadowValue)
+            assert.are.equal(tileQuads["empty"], legacyRestored.doorOverlay.tile)
             for _, tile in ipairs(legacyRestored:getPassageTiles()) do
                 assert.are.equal(0, _G.state.map:getWalkable(tile[1], tile[2]))
             end
         end)
 
-        it("updates visual state on toggleGate for all gate classes", function()
-            for _, spec in ipairs({
-                { class = StoneGateBig, gx = 40, gy = 40 },
-                { class = WoodenGate, gx = 55, gy = 40 },
-                { class = WoodenGateBig, gx = 65, gy = 40 },
-            }) do
-                local gate = spec.class:new(spec.gx, spec.gy, "east")
-                assert.are.equal(1.0, gate.shadowValue)
-                gate:toggleGate()
-                assert.are.equal(0.65, gate.shadowValue)
-                local data = bitser.loads(bitser.dumps(gate:serialize()))
-                local restored = spec.class:deserialize(data)
-                assert.is_false(restored.isOpen)
-                assert.are.equal(0.65, restored.shadowValue)
-                gate:toggleGate()
-                assert.are.equal(1.0, gate.shadowValue)
+        it("updates portcullis/door overlays on toggleGate for all gate classes and orientations", function()
+            local tileQuads = require("objects.object_quads")
+            for _, orientation in ipairs({ "east", "south" }) do
+                local sg = StoneGate:new(30, 30, orientation)
+                sg:toggleGate()
+                local expectedPortcullis = orientation == "east"
+                    and tileQuads["body_gate_west (6)"] or tileQuads["body_gate_north (6)"]
+                assert.is_true(sg.overlayVisible)
+                assert.are.equal(1.0, sg.shadowValue)
+                assert.are.equal(expectedPortcullis, sg.doorOverlay.tile)
+                sg:destroy()
+
+                local sgb = StoneGateBig:new(40, 40, orientation)
+                assert.is_false(sgb.overlayVisible)
+                assert.are.equal(1.0, sgb.shadowValue)
+                sgb:toggleGate()
+                assert.is_true(sgb.overlayVisible)
+                assert.are.equal(1.0, sgb.shadowValue)
+                assert.are.equal("assets/tiles/generated/large_portcullis_closed.png", sgb.closedOverlayAsset)
+                assert.are.equal(orientation, sgb.overlayDirection)
+                assert.is_true(_G.state.stoneGateBigs[sgb] == true)
+                local sgbData = bitser.loads(bitser.dumps(sgb:serialize()))
+                local sgbRestored = StoneGateBig:deserialize(sgbData)
+                assert.is_false(sgbRestored.isOpen)
+                assert.is_true(sgbRestored.overlayVisible)
+                assert.are.equal(orientation, sgbRestored.overlayDirection)
+                sgb:toggleGate()
+                assert.is_false(sgb.overlayVisible)
+                assert.is_nil(_G.state.stoneGateBigs[sgb])
+                sgbRestored:destroy()
+                sgb:destroy()
+
+                local expectedWood = orientation == "east"
+                    and tileQuads["wood_door_east"] or tileQuads["wood_door_south"]
+                for _, spec in ipairs({
+                    { class = WoodenGate, gx = 55, gy = 40 },
+                    { class = WoodenGateBig, gx = 65, gy = 40 },
+                }) do
+                    local gate = spec.class:new(spec.gx, spec.gy, orientation)
+                    assert.is_false(gate.overlayVisible)
+                    assert.are.equal(1.0, gate.shadowValue)
+                    assert.are.equal(tileQuads["empty"], gate.doorOverlay.tile)
+                    gate:toggleGate()
+                    assert.is_true(gate.overlayVisible)
+                    assert.are.equal(1.0, gate.shadowValue)
+                    assert.are.equal(expectedWood, gate.doorOverlay.tile)
+                    local data = bitser.loads(bitser.dumps(gate:serialize()))
+                    local restored = spec.class:deserialize(data)
+                    assert.is_false(restored.isOpen)
+                    assert.is_true(restored.overlayVisible)
+                    assert.are.equal(expectedWood, restored.doorOverlay.tile)
+                    gate:toggleGate()
+                    assert.is_false(gate.overlayVisible)
+                    assert.are.equal(tileQuads["empty"], gate.doorOverlay.tile)
+                    restored:destroy()
+                    gate:destroy()
+                end
             end
         end)
     end)

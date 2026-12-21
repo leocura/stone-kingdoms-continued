@@ -6,9 +6,6 @@ local directionalAnimations = {
     ["body_maceman_attack_2"] = { ["end"] = 12 },
     ["body_maceman_climb"] = { ["end"] = 12 },
     ["body_maceman_dig"] = { ["end"] = 16 },
-    ["body_maceman_idle_1"] = { ["end"] = 16 },
-    ["body_maceman_idle_2"] = { ["end"] = 16 },
-    ["body_maceman_misc"] = { ["end"] = 8 },
     ["body_maceman_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_maceman_walk" },
     ["body_maceman_walk"] = { ["end"] = 16 },
     ["body_maceman_run"] = { ["end"] = 16 },
@@ -41,6 +38,18 @@ end
 
 local animations = multiplyDirections(directionalAnimations, directions)
 
+local idle1Frames = _G.indexQuads("body_maceman_idle_1", 16)
+local idle2Frames = _G.indexQuads("body_maceman_idle_2", 16)
+for _, d in ipairs(directions) do
+    animations["body_maceman_idle_1_" .. d] = idle1Frames
+    animations["body_maceman_idle_2_" .. d] = idle2Frames
+end
+
+local miscFallback = { n = "n", ne = "n", e = "e", se = "e", s = "s", sw = "s", w = "w", nw = "w" }
+for d, srcDir in pairs(miscFallback) do
+    animations["body_maceman_misc_" .. d] = _G.indexQuads("body_maceman_misc_" .. srcDir, 16)
+end
+
 -- insert additional animations
-animations["body_maceman_die"] = _G.indexQuads("body_maceman_die", 28)
+animations["body_maceman_die"] = _G.indexQuads("body_maceman_die_sword", 24)
 return animations

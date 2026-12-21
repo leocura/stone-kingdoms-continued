@@ -1,13 +1,13 @@
 --                    BARRACKS UI
 
--- Knights are unfinished, waiting for stables and horses
-
 local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local framesActionBar = require("states.ui.action_bar_frames")
 local actionBar = require("states.ui.ActionBar")
 local scale = actionBar.element.scalex
 local WEAPON = require("objects.Enums.Weapon")
+local Stable = require("objects.Structures.Stable")
+local _ = require("objects.Units.Knight")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local group = {}
@@ -352,16 +352,20 @@ local currentStockPeasants = loveframes.Create("text")
 local currentName = loveframes.Create("text")
 
 local function makeSoldier(soldierType)
-    _G.JobController:makeSoldier(soldierType)
+    local ok = _G.JobController:makeSoldier(soldierType)
+    if ok == false then
+        return false
+    end
     if previouslyRecruitedType ~= soldierType then
         _G.playSpeech(soldierType .. "_Ready")
     end
     previouslyRecruitedType = soldierType
+    return true
 end
 
 local function hasRequiredWeapons(unitType)
     local cost = UNIT_COSTS[unitType]
-    if not cost or cost.requiresHorse then
+    if not cost then
         return false
     end
     local needed = {}
@@ -376,6 +380,17 @@ local function hasRequiredWeapons(unitType)
     return true
 end
 
+local function hasRequiredHorse(unitType)
+    local cost = UNIT_COSTS[unitType]
+    if not cost then
+        return false
+    end
+    if not cost.requiresHorse then
+        return true
+    end
+    return Stable.getTotalHorses() >= 1
+end
+
 local function canAffordGold(unitType)
     local cost = UNIT_COSTS[unitType]
     if not cost then
@@ -385,16 +400,22 @@ local function canAffordGold(unitType)
 end
 
 function group.canRecruit(unitType)
-    return hasRequiredWeapons(unitType) and canAffordGold(unitType) and hasAvailablePeasants()
+    return hasRequiredWeapons(unitType)
+        and hasRequiredHorse(unitType)
+        and canAffordGold(unitType)
+        and hasAvailablePeasants()
 end
 
 function group.tryRecruit(unitType)
     local cost = UNIT_COSTS[unitType]
-    if not cost or cost.requiresHorse then
+    if not cost then
         return false
     end
     if not hasRequiredWeapons(unitType) then
         _G.playSpeech("weapons_needed")
+        return false
+    end
+    if not hasRequiredHorse(unitType) then
         return false
     end
     if not hasAvailablePeasants() then
@@ -415,10 +436,31 @@ function group.tryRecruit(unitType)
         end
         taken[#taken + 1] = weapon
     end
+    local horseStable = nil
+    if cost.requiresHorse then
+        local horseTaken
+        horseTaken, horseStable = Stable.takeAvailableHorse()
+        if not horseTaken then
+            for i = #taken, 1, -1 do
+                _G.weaponpile:store(taken[i])
+            end
+            return false
+        end
+    end
     _G.state.gold = _G.state.gold - cost.gold
     local ActionBar = require("states.ui.ActionBar")
     ActionBar:updateGoldCount()
-    makeSoldier(unitType)
+    if makeSoldier(unitType) == false then
+        _G.state.gold = _G.state.gold + cost.gold
+        ActionBar:updateGoldCount()
+        if horseStable and horseStable.returnHorse then
+            horseStable:returnHorse()
+        end
+        for i = #taken, 1, -1 do
+            _G.weaponpile:store(taken[i])
+        end
+        return false
+    end
     return true
 end
 
@@ -688,13 +730,11 @@ swordsmanIconButton.OnMouseExit = function(self)
     }, "" })
 end
 
-local KNIGHT_DISABLED_TEXT = "Coming soon — Knights and Stables are not yet implemented."
 knightIconButton:SetState(states.STATE_BARRACKS)
 knightIconButton:SetImage(knightIconNotAvailable)
 knightIconButton:SetScaleX(frKnightButton.width / knightIconButton:GetImageWidth())
 knightIconButton:SetScaleY(knightIconButton:GetScaleX())
 knightIconButton:SetPos(frKnightButton.x, frKnightButton.y)
-knightIconButton:setTooltip(SID.recruitment.knight, KNIGHT_DISABLED_TEXT)
 knightIconButton.OnMouseEnter = function(self)
     hoverIcon:SetPos(frSwordButton.x + 1, frSwordButton.y + 6)
     hoverIcon:SetVisible(true)
@@ -708,7 +748,7 @@ knightIconButton.OnMouseEnter = function(self)
     }, UNIT_COSTS.Knight.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, SID.recruitment.knight .. " (Coming soon)" })
+    }, SID.recruitment.knight })
 end
 knightIconButton.OnMouseDown = function(self)
     hoverIcon:SetPos(frSwordButton.x + 1, frSwordButton.y + 6)
@@ -723,10 +763,10 @@ knightIconButton.OnMouseDown = function(self)
     }, UNIT_COSTS.Knight.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, SID.recruitment.knight .. " (Coming soon)" })
+    }, SID.recruitment.knight })
 end
 knightIconButton.OnClick = function(self)
-    -- Knights are gated until Stables/horses are implemented
+    group.tryRecruit("Knight")
 end
 knightIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -815,7 +855,17 @@ function group.DisplayCurrentStock()
         swordsmanIconButton:SetImage(swordsmanIconNotAvailable)
     end
 
-    -- HORSE YET TO BE IMPLEMENTED
+    local totalHorses = Stable.getTotalHorses()
+    if totalHorses > 0 then
+        horseIconButton:SetImage(horseIconAvailable)
+    else
+        horseIconButton:SetImage(horseIconNormal)
+    end
+    if group.canRecruit("Knight") then
+        knightIconButton:SetImage(knightIconAvailable)
+    else
+        knightIconButton:SetImage(knightIconNotAvailable)
+    end
 
     currentStockPeasants:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
@@ -846,7 +896,7 @@ function group.DisplayCurrentStock()
     }, _G.state.weapons[WEAPON.shield] })
     currentStockHorse:SetText({ {
         color = { 0, 0, 0, 1 }
-    }, "0" }) -- HORSE YET TO BE IMPLEMENTED
+    }, totalHorses })
 end
 
 currentStockPeasants:SetState(states.STATE_BARRACKS)

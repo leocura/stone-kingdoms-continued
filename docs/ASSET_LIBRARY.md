@@ -6,44 +6,45 @@
 
 | Asset Domain | Total | Wired / Active | Partial | Unused / Unwired | Notes |
 |---|---:|---:|---:|---:|---|
-| **Atlas Quads (Unique)** | 38,181 | 19,974 | — | 18,207 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 52.3% wired |
-| **Sprite Families (Grouped)** | 1,036 | 468 | 5 | 563 | 45.7% wired/partial, 54.3% unused |
-| **Unit Animation Tables** | 12 | 1 valid | 11 w/ broken refs | 0 | `objects/Animations/*.lua` |
+| **Atlas Quads (Unique)** | 38,181 | 22,655 | — | 15,526 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 59.3% wired |
+| **Sprite Families (Grouped)** | 1,036 | 515 | 5 | 516 | 50.2% wired/partial, 49.8% unused |
+| **Unit Animation Tables** | 13 | 13 valid | 0 w/ broken refs | 0 | `objects/Animations/*.lua` |
 | **UI Images (`assets/ui/`)** | 449 | 426 | — | 23 | 94.9% wired |
-| **All Standalone Images** | 620 | 586 | — | 34 | UI (449) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
+| **All Standalone Images** | 620 | 589 | — | 31 | UI (449) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
 | **Fonts (`assets/fonts/*.ttf`)** | 25 | 5 | — | 20 | TrueType fonts |
-| **SFX (`sounds/fx.lua`)** | 761 keys (701 disk) | 263 | — | 498 reg + 0 disk | 34.6% wired in gameplay (`fx_volume.lua` excluded); includes 60 unit voice keys |
-| **Speech (`sounds/speech.lua`)** | 83 keys (137 clips × 7 langs) | 33 | — | 50 reg + 0 disk | 959 total `.ogg` files across `deu, eng, fra, ita, pol, por, rus` |
+| **SFX (`sounds/fx.lua`)** | 761 keys (701 disk) | 266 | — | 495 reg + 0 disk | 35.0% wired in gameplay (`fx_volume.lua` excluded); includes 60 unit voice keys |
+| **Speech (`sounds/speech.lua`)** | 84 keys (137 clips × 7 langs) | 34 | — | 50 reg + 0 disk | 959 total `.ogg` files across `deu, eng, fra, ita, pol, por, rus` |
 | **Music (`sounds/music.lua`)** | 31 tracks (35 disk) | 31 | — | 5 disk | Played via `sounds/music_playlist.lua` |
 
 ### Atlas Sprite Families by Category
 
 | Category | Families | Total Quads | Wired | Partial | Unused |
 |---|---:|---:|---:|---:|---:|
-| **Units & Characters** | 284 | 22,507 | 121 | 5 | 158 |
+| **Units & Characters** | 284 | 22,507 | 155 | 5 | 124 |
 | **Buildings & Economy** | 173 | 2,772 | 107 | 0 | 66 |
-| **Fortifications** | 98 | 682 | 24 | 0 | 74 |
+| **Fortifications** | 98 | 682 | 34 | 0 | 64 |
 | **Siege & Military Props** | 50 | 2,800 | 4 | 0 | 46 |
 | **Environment & Terrain** | 329 | 8,362 | 202 | 0 | 127 |
-| **VFX & Projectiles** | 82 | 1,031 | 9 | 0 | 73 |
+| **VFX & Projectiles** | 82 | 1,031 | 12 | 0 | 70 |
 | **Misc / Uncategorized** | 20 | 27 | 1 | 0 | 19 |
 
 ## 2. Unit Animation Definitions (`objects/Animations/*.lua`)
 
 | Unit Table | States | 8-Dir Coverage | Atlas Validation | Notes / Broken Quad Refs |
 |---|---:|---|---|---|
-| `Archer` | 7 | 2/6 dir states complete | Broken (5 states) | Missing quads in: `body_archer_attack_1`, `body_archer_attack_2`, `body_archer_idle`, `body_archer_walk_sword` (+1 more) |
-| `Crossbowman` | 7 | 2/6 dir states complete | Broken (5 states) | Missing quads in: `body_crossbowman_attack_1`, `body_crossbowman_attack_2`, `body_crossbowman_idle`, `body_crossbowman_walk_sword` (+1 more) |
-| `Digger` | 8 | 5/7 dir states complete | Broken (3 states) | Missing quads in: `body_tunnelor_idle_1`, `body_tunnelor_idle_2`, `body_tunnelor_die` |
-| `Engineer` | 10 | 4/9 dir states complete | Broken (6 states) | Missing quads in: `body_siege_engineer_carry_pitch`, `body_siege_engineer_idle_1`, `body_siege_engineer_idle_2`, `body_siege_engineer_idle_stand` (+2 more) |
-| `Ladderman` | 6 | 3/5 dir states complete | Broken (2 states) | Missing quads in: `body_ladder_bearer_idle_1`, `body_ladder_bearer_idle_2` |
+| `Archer` | 6 | 5/5 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Crossbowman` | 6 | 5/5 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Digger` | 6 | 5/5 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Engineer` | 8 | 7/7 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Knight` | 14 | 10/10 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Ladderman` | 4 | 3/3 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
 | `Lord` | 7 | 6/6 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
-| `Maceman` | 12 | 8/11 dir states complete | Broken (4 states) | Missing quads in: `body_maceman_idle_1`, `body_maceman_idle_2`, `body_maceman_misc`, `body_maceman_die` |
-| `Monk` | 7 | 4/6 dir states complete | Broken (3 states) | Missing quads in: `body_fighting_monk_idle_1`, `body_fighting_monk_idle_2`, `body_fighting_monk_die` |
-| `Peasant` | 6 | 0/6 dir states complete | Broken (1 states) | Missing quads in: `body_peasant_idle_3` |
-| `Pikeman` | 7 | 2/6 dir states complete | Broken (5 states) | Missing quads in: `pikemen_attack_1`, `pikemen_attack_2`, `pikemen_idle`, `pikemen_walk_sword` (+1 more) |
-| `Spearman` | 7 | 2/6 dir states complete | Broken (5 states) | Missing quads in: `spearman_attack_1`, `spearman_attack_2`, `spearman_idle`, `spearman_walk_sword` (+1 more) |
-| `Swordsman` | 7 | 2/6 dir states complete | Broken (5 states) | Missing quads in: `body_swordsman_attack_1`, `body_swordsman_attack_2`, `body_swordsman_idle`, `body_swordsman_walk_sword` (+1 more) |
+| `Maceman` | 9 | 8/8 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Monk` | 5 | 4/4 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Peasant` | 6 | 0/6 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Pikeman` | 6 | 5/5 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Spearman` | 6 | 5/5 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
+| `Swordsman` | 7 | 6/6 dir states complete | Valid | All referenced quads exist in `object_quads.lua` |
 
 ## 3. Atlas Sprite Inventory by Category
 
@@ -51,27 +52,27 @@
 
 | Unit / Character Group | Families | Quads | Status | Wired Families | Sample Unused Families |
 |---|---:|---:|---|---|---|
-| `body_archer` | 15 | 1,176 | Partial | 1/15 | `body_archer_climb`, `body_archer_die_arrow`, `body_archer_die_spear` (+11) |
+| `body_archer` | 15 | 1,176 | Partial | 6/15 | `body_archer_climb`, `body_archer_die_spear`, `body_archer_die_sword` (+6) |
 | `body_armourer` | 6 | 448 | Partial | 4/6 | `body_armourer_die_arrow`, `body_armourer_die_sword` |
 | `body_baker` | 6 | 453 | Partial | 4/6 | `body_baker_die_arrow`, `body_baker_die_sword` |
 | `body_blacksmith` | 10 | 712 | Partial | 5/10 | `body_blacksmith_attack`, `body_blacksmith_die_arrow`, `body_blacksmith_die_spear` (+2) |
 | `body_boy` | 4 | 656 | Unused | 0/4 | `body_boy_idle`, `body_boy_run`, `body_boy_throw_rocks` (+1) |
 | `body_brewer` | 6 | 448 | Partial | 4/6 | `body_brewer_die_arrow`, `body_brewer_die_sword` |
-| `body_crossbowman` | 10 | 680 | Partial | 2/10 | `body_crossbowman_die_arrow`, `body_crossbowman_die_spear`, `body_crossbowman_die_sword` (+5) |
+| `body_crossbowman` | 10 | 680 | Partial | 5/10 | `body_crossbowman_die_spear`, `body_crossbowman_die_sword`, `body_crossbowman_idle_2` (+2) |
 | `body_drunkard` | 3 | 272 | Wired | 3/3 | — |
 | `body_farmer` | 15 | 1,440 | Partial | 12/15 | `body_farmer_die_arrow`, `body_farmer_die_sword`, `body_farmer_pick_apple` |
-| `body_fighting_monk` | 8 | 488 | Partial | 5/8 | `body_fighting_monk_die_arrow`, `body_fighting_monk_die_spear`, `body_fighting_monk_die_sword` |
+| `body_fighting_monk` | 8 | 488 | Partial | 6/8 | `body_fighting_monk_die_arrow`, `body_fighting_monk_die_spear` |
 | `body_fletcher` | 7 | 576 | Partial | 5/7 | `body_fletcher_die_arrow`, `body_fletcher_die_sword` |
 | `body_girl` | 4 | 656 | Unused | 0/4 | `body_girl_idle`, `body_girl_run`, `body_girl_throw_rocks` (+1) |
 | `body_healer` | 4 | 304 | Partial | 2/4 | `body_healer_die_arrow`, `body_healer_die_sword` |
 | `body_hunter` | 12 | 1,144 | Partial | 7/12 | `body_hunter_die_arrow`, `body_hunter_die_spear`, `body_hunter_die_sword` (+2) |
 | `body_innkeeper` | 7 | 376 | Partial | 4/7 | `body_innkeeper_die_arrow`, `body_innkeeper_die_spear`, `body_innkeeper_die_sword` |
 | `body_iron_miner` | 4 | 304 | Partial | 2/4 | `body_iron_miner_die_arrow`, `body_iron_miner_die_spear` |
-| `body_knight` | 13 | 1,072 | Unused | 0/13 | `body_knight_die`, `body_knight_die_2`, `body_knight_idle` (+10) |
+| `body_knight` | 13 | 1,072 | Wired | 13/13 | — |
 | `body_ladder_bearer` | 8 | 320 | Partial | 5/8 | `body_ladder_bearer_die_arrow`, `body_ladder_bearer_die_spear`, `body_ladder_bearer_die_sword` |
 | `body_lady` | 4 | 472 | Unused | 0/4 | `body_lady_die`, `body_lady_idle`, `body_lady_run` (+1) |
 | `body_lord` | 6 | 764 | Wired | 6/6 | — |
-| `body_maceman` | 13 | 952 | Partial | 10/13 | `body_maceman_die_arrow`, `body_maceman_die_arrow_spear`, `body_maceman_die_sword` |
+| `body_maceman` | 13 | 952 | Partial | 10/13 | `body_maceman_die_arrow`, `body_maceman_die_arrow_spear`, `body_maceman_misc` |
 | `body_man` | 2 | 312 | Unused | 0/2 | `body_man_burning_dying`, `body_man_burning_run` |
 | `body_miller` | 6 | 444 | Partial | 3/6 | `body_miller_die_arrow`, `body_miller_idle`, `body_miller_sword` |
 | `body_mother` | 4 | 288 | Unused | 0/4 | `body_mother_idle_1`, `body_mother_idle_2`, `body_mother_run` (+1) |
@@ -79,21 +80,23 @@
 | `body_pitch_worker` | 5 | 296 | Partial | 3/5 | `body_pitch_worker_die_arrow`, `body_pitch_worker_die_sword` |
 | `body_poleturner` | 9 | 728 | Partial | 5/9 | `body_poleturner_die_arrow`, `body_poleturner_die_spear`, `body_poleturner_die_sword` (+1) |
 | `body_priest` | 5 | 320 | Partial | 3/5 | `body_priest_die_spear`, `body_priest_die_sword` |
-| `body_siege_engineer` | 10 | 700 | Partial | 6/10 | `body_siege_engineer_die_arrow`, `body_siege_engineer_die_spear`, `body_siege_engineer_die_sword` (+1) |
+| `body_siege_engineer` | 10 | 700 | Partial | 8/10 | `body_siege_engineer_die_arrow`, `body_siege_engineer_die_spear` |
 | `body_spearman` | 1 | 64 | Unused | 0/1 | `body_spearman_attack_ladder` |
 | `body_stonemason` | 5 | 440 | Partial | 2/5 | `body_stonemason_attack`, `body_stonemason_die_arrow`, `body_stonemason_die_sword` |
-| `body_swordsman` | 9 | 680 | Partial | 4/9 | `body_swordsman_die_arrow`, `body_swordsman_die_spear`, `body_swordsman_die_sword` (+2) |
+| `body_swordsman` | 9 | 680 | Partial | 5/9 | `body_swordsman_die_arrow`, `body_swordsman_die_spear`, `body_swordsman_sheathe` (+1) |
 | `body_tanner` | 8 | 536 | Unused | 0/8 | `body_tanner_attack`, `body_tanner_die_arrow`, `body_tanner_die_spear` (+5) |
 | `body_trader` | 2 | 256 | Unused | 0/2 | `body_trader_run`, `body_trader_walk` |
-| `body_tunnelor` | 9 | 584 | Partial | 6/9 | `body_tunnelor_die_arrow`, `body_tunnelor_die_spear`, `body_tunnelor_die_sword` |
+| `body_tunnelor` | 9 | 584 | Partial | 7/9 | `body_tunnelor_die_arrow`, `body_tunnelor_die_spear` |
 | `body_woodcutter` | 11 | 1,032 | Partial | 5/11 | `body_woodcutter_chop`, `body_woodcutter_die_arrow`, `body_woodcutter_die_sword` (+3) |
-| `pikemen` | 10 | 602 | Partial | 2/10 | `pikemen_attack_high`, `pikemen_attack_low`, `pikemen_attack_medium` (+5) |
-| `spearman` | 15 | 1,048 | Partial | 1/15 | `spearman_attack_6framer`, `spearman_attack_high`, `spearman_attack_low` (+11) |
+| `pikemen` | 10 | 602 | Partial | 5/10 | `pikemen_attack_low`, `pikemen_die_arrow`, `pikemen_die_spear` (+2) |
+| `spearman` | 15 | 1,048 | Partial | 6/15 | `spearman_attack_6framer`, `spearman_attack_low`, `spearman_climbing` (+6) |
 
 ### 3.2 Fortifications (Walls, Gates, Towers, Stairs, Battlements, Castles)
 
 | Sprite Family | Frames / Dirs | Dimensions (px) | Offsets | Status |
 |---|---|---|---|---|
+| `body_gate` | 6/dir × 2d (12) | 23×23–71 | Yes | Wired |
+| `diagonal_walls_damaged` | 28 | 32×50–130 | No | Wired |
 | `doors_bits` | 16 | 30×66–110 | No | Wired |
 | `large_stone_castle` | 2 | 350×201–459 | No | Wired |
 | `large_stone_gate` | 2 | 222×274 | No | Wired |
@@ -105,16 +108,24 @@
 | `medium_wooden_castle` | 2 | 222×139–263 | No | Wired |
 | `medium_wooden_tower` | 1 | 126×238 | No | Wired |
 | `round_tower` | 2 | 190×305 | No | Wired |
+| `ruins_1x1` | 28 | 30×16–47 | No | Wired |
+| `ruins_2x2` | 6 | 62×40–66 | No | Wired |
+| `ruins_3x3` | 3 | 126×100–109 | No | Wired |
 | `small_stone_castle` | 2 | 222×137–234 | No | Wired |
 | `small_stone_gate` | 2 | 158×234 | No | Wired |
 | `small_tower` | 2 | 126×216–238 | No | Wired |
 | `small_wooden_castle` | 4 | 222×127–205 | No | Wired |
+| `stone_rubble_` | 9 | 30×28–38 | No | Wired |
+| `stone_rubble_1` | 16 | 30×25–38 | No | Wired |
+| `stone_rubble_3` | 16 | 30×25–38 | No | Wired |
 | `tile_buildings_stone_wall_crenelated_empty` | 4 | 30×117 | No | Wired |
 | `tile_buildings_stone_wall_full` | 3 | 30×97 | No | Wired |
 | `tile_buildings_wood_wall` | 4 | 30×112–128 | No | Wired |
 | `tile_destroyed_stone` | 32 | 30×25–38 | No | Wired |
+| `tile_land3_destroyed_wall` | 9 | 30×28–38 | No | Wired |
 | `tile_land3_stair_stone` | 5 | 30×19–28 | No | Wired |
 | `tile_land3_wood_stairs` | 5 | 30×21–32 | No | Wired |
+| `wood_door` | 1/dir × 2d (2) | 30–33×59–61 | No | Wired |
 | `wood_tower` | 1 | 62×99 | No | Wired |
 | `wood_wall_walkable` | 1 | 30×84 | No | Wired |
 | `wooden_gate` | 2 | 94×140–147 | No | Wired |
@@ -124,14 +135,12 @@
 | `Halftower1-4` | 1 | 156×258 | No | Unused |
 | `arc` | 1/dir × 2d (2) | 126×131–138 | No | Unused |
 | `big_arc` | 1/dir × 2d (2) | 125–126×193–197 | No | Unused |
-| `body_gate` | 6/dir × 2d (12) | 23×23–71 | Yes | Unused |
 | `castle_anim_bits` | 17 | 15–58×10–60 | No | Unused |
 | `castle_crowns` | 4 | 190–332×85–128 | No | Unused |
 | `castle_flatties` | 6 | 30×16 | No | Unused |
 | `crenulated_wall_pieces` | 27 | 30×19–46 | No | Unused |
 | `diagonal_crenulated_wall_pieces` | 12 | 30×34–52 | No | Unused |
 | `diagonal_walls` | 28 | 32×99–130 | No | Unused |
-| `diagonal_walls_damaged` | 28 | 32×50–130 | No | Unused |
 | `drawbridge` | 4–8/dir × 4d (32) | 26–158×70–173 | Yes | Unused |
 | `drawbridge_chain` | 4 | 75–76×54–125 | No | Unused |
 | `drawbridge_moats` | 4 | 158×88–89 | No | Unused |
@@ -152,9 +161,6 @@
 | `medium_tower_flattie` | 1 | 158×102 | No | Unused |
 | `medium_wooden_tower_destroyed` | 1 | 126×182 | No | Unused |
 | `round_tower_flattie` | 1 | 190×120 | No | Unused |
-| `ruins_1x1` | 28 | 30×16–47 | No | Unused |
-| `ruins_2x2` | 6 | 62×40–66 | No | Unused |
-| `ruins_3x3` | 3 | 126×100–109 | No | Unused |
 | `small_gate` | 2 | 78×99 | No | Unused |
 | `small_stone_gate_fancy` | 2 | 158×234 | No | Unused |
 | `small_tower_flattie` | 1 | 126×89 | No | Unused |
@@ -163,9 +169,6 @@
 | `stone_flatties_tile_land` | 16 | 30×17 | No | Unused |
 | `stone_lookout_tower` | 1 | 94×359 | No | Unused |
 | `stone_lookout_tower_destroyed` | 1 | 94×199 | No | Unused |
-| `stone_rubble_` | 9 | 30×28–38 | No | Unused |
-| `stone_rubble_1` | 16 | 30×25–38 | No | Unused |
-| `stone_rubble_3` | 16 | 30×25–38 | No | Unused |
 | `stone_small_gate` | 2/dir × 2d (4) | 16×78–79 | No | Unused |
 | `stone_south_gate_1` | 2 | 16×108–109 | No | Unused |
 | `stone_south_gate_2` | 2 | 16×99 | No | Unused |
@@ -173,7 +176,6 @@
 | `tile_buildings_stone_wall_empty` | 9 | 30×35–97 | No | Unused |
 | `tile_buildings_stone_wall_red` | 1 | 30×97 | No | Unused |
 | `tile_land3_crenelation_2` | 13 | 30×34–52 | No | Unused |
-| `tile_land3_destroyed_wall` | 9 | 30×28–38 | No | Unused |
 | `tile_land3_wood_wall_tips` | 8 | 30×33–48 | No | Unused |
 | `tile_walls_stone` | 63 | 30×179 | No | Unused |
 | `tile_walls_stone_iso` | 63 | 30×194 | No | Unused |
@@ -183,7 +185,6 @@
 | `wall_crenelations_tile_land3` | 21 | 30×26–46 | No | Unused |
 | `wood_and_stone_lookout` | 1 | 94×359 | No | Unused |
 | `wood_and_stone_lookout_destroyed` | 1 | 94×104 | No | Unused |
-| `wood_door` | 1/dir × 2d (2) | 30–33×59–61 | No | Unused |
 | `wood_platform` | 1 | 30×21 | No | Unused |
 | `wood_pole_large` | 1 | 15×94 | No | Unused |
 | `wood_stairs` | 16 | 30×26–81 | No | Unused |
@@ -461,8 +462,11 @@ Total: **82 atlas families** (+ 144 standalone arrow PNGs in `assets/projectiles
 | `float_circle_green` | 51 | 40×23 | Wired |
 | `float_circle_red` | 51 | 40×23 | Wired |
 | `float_inaccessible` | 16 | 34×33 | Wired |
+| `rock_chips` | 16 | 1–7×1–8 | Wired |
 | `sleep_float` | 8 | 100×100 | Wired |
 | `smoke_30_loop` | 16 | 13–25×17–20 | Wired |
+| `smoke_30_puff` | 16 | 5–14×5–13 | Wired |
+| `wood_chips` | 16 | 3–5×2–5 | Wired |
 | `anim_boiled_oil_fire` | 16 | 56×31 | Unused |
 | `anim_whitecaps` | 32 | 9–13×5–6 | Unused |
 | `bloody_battlefield` | 16 | 30×16–21 | Unused |
@@ -530,12 +534,9 @@ Total: **82 atlas families** (+ 144 standalone arrow PNGs in `assets/projectiles
 | `mini_red` | 1 | 14×7 | Unused |
 | `oil_drop_type_1` | 16 | 10–49×16–71 | Unused |
 | `oil_drop_type_2` | 16 | 8–24×14–70 | Unused |
-| `rock_chips` | 16 | 1–7×1–8 | Unused |
-| `smoke_30_puff` | 16 | 5–14×5–13 | Unused |
 | `tile_lake_unused_splash` | 36 | 30×16–37 | Unused |
 | `tile_lake_waterfall_anim` | 16 | 30×21–24 | Unused |
 | `tile_lake_wave_clash` | 8 | 30×16–19 | Unused |
-| `wood_chips` | 16 | 3–5×2–5 | Unused |
 
 ### 3.7 Misc / Uncategorized
 
@@ -573,7 +574,7 @@ Total: **20 families** (1 wired/partial, 19 unused).
 | `other` | 9 | 4 | 5 | `generated_missing_sprites_sheet.png`, `icon.png`, `screenshot_1.jpg`, `screenshot_2.png` (+1) |
 | `projectiles/arrows` | 144 | 144 | 0 | — |
 | `tiles` | 4 | 2 | 2 | `LICENSE`, `image_strip.png` |
-| `tiles/generated` | 5 | 0 | 5 | `building_fire_loop_1.png`, `building_fire_loop_2.png`, `large_portcullis_closed.png`, `moat_trench_tile.png` (+1) |
+| `tiles/generated` | 5 | 3 | 2 | `moat_trench_tile.png`, `pitch_ditch_tile.png` |
 | `ui` | 141 | 132 | 9 | `action_bar_background.png`, `action_bar_house.pdn`, `action_bar_stockpile.png`, `action_topbar_end.png` (+5) |
 | `ui/armoury` | 16 | 16 | 0 | — |
 | `ui/barracks` | 34 | 34 | 0 | — |
@@ -598,12 +599,12 @@ Total: **20 families** (1 wired/partial, 19 unused).
 | Audio Category | Registered Keys / Tracks | Wired in Gameplay | Registered but Unused |
 |---|---:|---:|---:|
 | **Ambience & Environment** | 62 | 13 | 49 |
-| **Combat** | 238 | 43 | 195 |
+| **Combat** | 238 | 46 | 192 |
 | **Construction & Destruction** | 34 | 24 | 10 |
 | **Gates & Fortifications** | 16 | 1 | 15 |
 | **Music** | 31 | 31 | 0 |
 | **Other / Economy** | 334 | 112 | 222 |
-| **Scribe & Advisor Speech** | 83 | 33 | 50 |
+| **Scribe & Advisor Speech** | 84 | 34 | 50 |
 | **UI** | 17 | 10 | 7 |
 | **Unit Voice Lines** | 60 | 60 | 0 |
 
@@ -613,7 +614,7 @@ Total: **20 families** (1 wired/partial, 19 unused).
 
 These assets **already exist in the atlas or on disk** (often with full 8-direction animations and `quad_offset.lua` entries) and require **zero new art** to wire into gameplay:
 
-1. **Knights & Stables (`body_knight_*`, `body_horse`, `anim_stables_*`)**: 13 unused families, 1,072 quads + `body_horse` + `anim_stables_horse` (37 frames). `Stable` and `Knight` are currently gated as "Coming soon" only because Lua unit/animation files aren't written yet—the sprites and UI buttons (`stable_ab.png`, `barracks/knight_*.png`) are already present.
+1. **Knights & Stables (`body_knight_*`, `body_horse`, `anim_stables_*`)**: 0 unused families, 0 quads + `body_horse` + `anim_stables_horse` (37 frames). `Stable` and `Knight` are currently gated as "Coming soon" only because Lua unit/animation files aren't written yet—the sprites and UI buttons (`stable_ab.png`, `barracks/knight_*.png`) are already present.
 2. **Gate Portcullis & Wooden Doors (`body_gate`, `wood_door`, `doors_bits`, `*_gate_fancy`)**: `body_gate` (6 frames × 2 dirs, 23×71 px, offsets pre-defined in `quad_offset.lua`) and `wood_door` (`east`/`south`) are unused while `StoneGate.lua`, `StoneGateBig.lua`, `WoodenGate.lua`, and `WoodenGateBig.lua` rely on `CLOSED_SHADOW = 0.65` darkening.
 3. **Full Siege Arsenal (`body_catapult_*`, `body_trebuchet_*`, `body_ballista_*`, `body_mangonel_*`, `body_ram_*`, `body_tower_*`, `body_shield_*`, `body_brazier`, `body_tent`)**: Catapult (5 unused families, 712 quads), Trebuchet (4 unused families, 576 quads), Ballista (5 unused families, 344 quads), Mangonel (4 unused families, 488 quads), Battering Ram (5 unused families, 210 quads), Siege Tower (6 unused families, 89 quads), Portable Shield (3 unused families, 137 quads), plus `body_missile_*` (55 unused families, 496 quads).
 4. **Castle Traps, Boiling Oil & Drawbridges**: `anim_boiled_oil_*` (4 unused families, 138 quads), `oil_drop_type_1/2` (32 quads), `anim_killing_pits` (32 frames), `drawbridge` (32 frames) + `drawbridge_chain` + `drawbridge_moats`, `wolf_cage` (22 frames).
@@ -621,38 +622,12 @@ These assets **already exist in the atlas or on disk** (often with full 8-direct
 6. **Fear Factor & Good/Bad Buildings**: `anim_dungeon`, `anim_rack`, `anim_stake`, `anim_stocks`, `anim_ducking_stool`, `chopping_block_anim`, `dungeon_closed`/`dungeon_open`, `graveyard`, `head_on_stick`, `stretching_rack`, `statue_nordic`, `statues`, `shrines`, `well`.
 7. **Tanner Production Chain**: `body_tanner_*` (8 unused families, 536 quads), `tanner_workshop` (18), `anim_tanner_1/2/3` (76 frames)—ready for leather armor production.
 8. **Wildlife & Ambient Civilians**: `body_wolf_*` (9 unused families, 832 quads), `body_dog_*` (8 unused families, 481 quads), `body_seagull_*` (32 unused families, 144 quads), `crow_fly_*` (17 unused families, 208 quads), plus ambient townsfolk (`body_boy`, `body_girl`, `body_lady`, `body_man`, `body_mother`, `body_trader`).
-9. **Massive Unused Audio Library**: 498 registered SFX keys (out of 761) and 50 registered scribe/advisor speech clips (out of 83, localized in all 7 languages) are ready to trigger with zero new recording.
+9. **Massive Unused Audio Library**: 495 registered SFX keys (out of 761) and 50 registered scribe/advisor speech clips (out of 84, localized in all 7 languages) are ready to trigger with zero new recording.
 
 ## 7. Broken References & Placeholder Workarounds Detected
 
-- **Animation tables with missing atlas quads**: `11` of `12` tables (`objects/Animations/*.lua`):
-  - **`Archer`** (`objects/Animations/Archer.lua`): `body_archer_attack_1` → `body_archer_attack_1` (128 missing); `body_archer_attack_2` → `body_archer_attack_2` (160 missing); `body_archer_idle` → `body_archer_idle` (192 missing); `body_archer_walk_sword` → `body_archer_walk_sword` (128 missing); `body_archer_die` → `body_archer_die` (28 missing)
-  - **`Crossbowman`** (`objects/Animations/Crossbowman.lua`): `body_crossbowman_attack_1` → `body_crossbowman_attack_1` (128 missing); `body_crossbowman_attack_2` → `body_crossbowman_attack_2` (160 missing); `body_crossbowman_idle` → `body_crossbowman_idle` (192 missing); `body_crossbowman_walk_sword` → `body_crossbowman_walk_sword` (128 missing); `body_crossbowman_die` → `body_crossbowman_die` (28 missing)
-  - **`Digger`** (`objects/Animations/Digger.lua`): `body_tunnelor_idle_1` → `body_tunnelor_idle_1` (128 missing); `body_tunnelor_idle_2` → `body_tunnelor_idle_2` (128 missing); `body_tunnelor_die` → `body_tunnelor_die` (24 missing)
-  - **`Engineer`** (`objects/Animations/Engineer.lua`): `body_siege_engineer_carry_pitch` → `body_siege_engineer_carry_pitch` (128 missing); `body_siege_engineer_idle_1` → `body_siege_engineer_idle_1` (64 missing); `body_siege_engineer_idle_2` → `body_siege_engineer_idle_2` (288 missing); `body_siege_engineer_idle_stand` → `body_siege_engineer_idle_1` (8 missing); `body_archer_walk_pitch` → `body_archer_walk_pitch` (128 missing); `body_siege_engineer_die` → `body_siege_engineer_die` (24 missing)
-  - **`Ladderman`** (`objects/Animations/Ladderman.lua`): `body_ladder_bearer_idle_1` → `body_ladder_bearer_idle_1` (128 missing); `body_ladder_bearer_idle_2` → `body_ladder_bearer_idle_2` (128 missing)
-  - **`Maceman`** (`objects/Animations/Maceman.lua`): `body_maceman_idle_1` → `body_maceman_idle_1` (128 missing); `body_maceman_idle_2` → `body_maceman_idle_2` (128 missing); `body_maceman_misc` → `body_maceman_misc` (32 missing); `body_maceman_die` → `body_maceman_die` (28 missing)
-  - **`Monk`** (`objects/Animations/Monk.lua`): `body_fighting_monk_idle_1` → `body_fighting_monk_idle_1` (128 missing); `body_fighting_monk_idle_2` → `body_fighting_monk_idle_2` (128 missing); `body_fighting_monk_die` → `body_fighting_monk_die` (24 missing)
-  - **`Peasant`** (`objects/Animations/Peasant.lua`): `body_peasant_idle_3` → `body_peasant_idle_3` (72 missing)
-  - **`Pikeman`** (`objects/Animations/Pikeman.lua`): `pikemen_attack_1` → `pikemen_attack_1` (128 missing); `pikemen_attack_2` → `pikemen_attack_2` (160 missing); `pikemen_idle` → `pikemen_idle` (192 missing); `pikemen_walk_sword` → `pikemen_walk_sword` (128 missing); `pikemen_die` → `pikemen_die` (28 missing)
-  - **`Spearman`** (`objects/Animations/Spearman.lua`): `spearman_attack_1` → `spearman_attack_1` (128 missing); `spearman_attack_2` → `spearman_attack_2` (160 missing); `spearman_idle` → `spearman_idle` (192 missing); `spearman_walk_sword` → `spearman_walk_sword` (128 missing); `spearman_die` → `spearman_die` (28 missing)
-  - **`Swordsman`** (`objects/Animations/Swordsman.lua`): `body_swordsman_attack_1` → `body_swordsman_attack_1` (32 missing); `body_swordsman_attack_2` → `body_swordsman_attack_2` (64 missing); `body_swordsman_idle` → `body_swordsman_idle` (160 missing); `body_swordsman_walk_sword` → `body_swordsman_walk_sword` (128 missing); `body_swordsman_die` → `body_swordsman_die` (28 missing)
-- **Placeholder / Fallback Workarounds (4)**:
-  - `objects/Structures/StoneGate.lua` (`closed_gate_shadow_tint`): Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites.
-  - `objects/Structures/StoneGateBig.lua` (`closed_gate_shadow_tint`): Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites.
-  - `objects/Structures/WoodenGate.lua` (`closed_gate_shadow_tint`): Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites.
-  - `objects/Structures/WoodenGateBig.lua` (`closed_gate_shadow_tint`): Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites.
-- **Other Broken Quad References (8)**:
-  - `objects/Environment/BirchTree.lua`: `tree_birch_medium (1..25)` (indexQuads)
-  - `objects/Environment/BirchTree.lua`: `tree_birch_medium_falling (1..8)` (indexQuads)
-  - `objects/Environment/BirchTree.lua`: `tree_birch_medium_falling (8..12)` (indexQuads)
-  - `objects/Environment/BirchTree.lua`: `tree_birch_very_small (1..25)` (indexQuads)
-  - `objects/Environment/BirchTree.lua`: `tree_birch_very_small_falling (1..5)` (indexQuads)
-  - `objects/Environment/BirchTree.lua`: `tree_birch_very_small_falling (6..7)` (indexQuads)
-  - `objects/Units/DairyFarmer.lua`: `body_farmer_actual_cheese_e (1..10)` (indexQuads)
-  - `objects/Units/Pitcher.lua`: `body_pitch_worker_idle (1..21)` (indexQuads)
-- **Broken Audio References (1)**:
-  - `objects/Structures/Blacksmith.lua`: `bs_pour4` (fx)
+- **Animation tables with missing atlas quads**: `0` of `13` tables (`objects/Animations/*.lua`):
+- **Placeholder / Fallback Workarounds (0)**:
 
 ## 8. Art & Audio Gap Audit ("What We Lack" vs. Complete Stronghold 1)
 

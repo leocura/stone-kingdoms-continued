@@ -19,7 +19,7 @@ local fr_walking_south = _G.indexQuads("body_farmer_walk_s", 16)
 local fr_walking_southeast = _G.indexQuads("body_farmer_walk_se", 16)
 local fr_walking_southwest = _G.indexQuads("body_farmer_walk_sw", 16)
 local fr_walking_west = _G.indexQuads("body_farmer_walk_w", 16)
-local fr_gather_cheese_east = _G.indexQuads("body_farmer_actual_cheese_e", 10)
+local fr_gather_cheese_east = _G.indexQuads("body_farmer_idle", 10)
 
 local idle = indexQuads("body_farmer_idle", 16)
 local idle_loop = indexQuads("body_farmer_idle", 16, 12, true)

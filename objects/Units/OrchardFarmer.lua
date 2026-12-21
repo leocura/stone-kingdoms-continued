@@ -171,6 +171,9 @@ function OrchardFarmer:gatherCallback()
     self.gatherLoopCount = self.gatherLoopCount + 1
     if self.gatherLoopCount > 3 then
         self.gatherLoopCount = 0
+        if self.animation then
+            self.animation:pause()
+        end
         self.workplace:work(self)
     end
 end

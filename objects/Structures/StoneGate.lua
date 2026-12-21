@@ -1,17 +1,12 @@
 local _, _, _, _ = ...
+local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("small_stone_gate (1)")
 local tilesSouth, quadArraySouth = _G.indexBuildingQuads("small_stone_gate (2)")
+local portcullisEast = _G.indexQuads("body_gate_west", 6)
+local portcullisSouth = _G.indexQuads("body_gate_north", 6)
 
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
-
--- FUTURE: Replace shadowValue tinting with the actual iron portcullis overlay.
--- No separate closed full-gatehouse sprite exists in the atlas (nor in *_fancy variants).
--- Use body_gate_west (1..6) for "east" and body_gate_north (1..6) for "south"
--- (frame 1 raised -> frame 6 lowered, 23x71 px; offsets already defined in objects/quad_offset.lua),
--- visually aligned inside the archway.
-local OPEN_SHADOW = 1.0
-local CLOSED_SHADOW = 0.65
 
 local StoneGateAlias = _G.class("StoneGateAlias", Structure)
 function StoneGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -24,6 +19,9 @@ function StoneGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 function StoneGateAlias:serialize()
+    if self.isDoorOverlay then
+        return {}
+    end
     local data = {}
     local structData = Structure.serialize(self)
     for k, v in pairs(structData) do
@@ -52,9 +50,6 @@ function StoneGateAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = arr[data.tileKey]
         obj.tileKey = data.tileKey
-        if obj.parent then
-            obj.shadowValue = obj.parent.isOpen == false and CLOSED_SHADOW or OPEN_SHADOW
-        end
         obj:render()
     end
     return obj
@@ -101,7 +96,6 @@ function StoneGate:initialize(gx, gy, orientation)
         self.offsetY - 32)
     wg.tileKey = tiles + 1
 
-    local tileQuads = require("objects.object_quads")
     for xx = 0, StoneGate.static.WIDTH - 1 do
         for yy = 0, StoneGate.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -126,25 +120,41 @@ function StoneGate:getPassageTiles()
     return tilesList
 end
 
+function StoneGate:getClosedOverlayQuad()
+    if self.orientation == "east" then
+        return portcullisEast[6]
+    end
+    return portcullisSouth[6]
+end
+
 function StoneGate:applyVisualState()
-    local targetShadow = self.isOpen and OPEN_SHADOW or CLOSED_SHADOW
-    self.shadowValue = targetShadow
+    self.shadowValue = 1.0
+    self.overlayVisible = not self.isOpen
+    local overlayQuad = self.isOpen and tileQuads["empty"] or self:getClosedOverlayQuad()
+    local overlayOffsetY = -71
+    if not self.doorOverlay or self.doorOverlay.toBeDeleted then
+        self.doorOverlay = StoneGateAlias:new(overlayQuad, self.gx + 2, self.gy + 2, self, overlayOffsetY, 0)
+        self.doorOverlay.isDoorOverlay = true
+    else
+        self.doorOverlay.tile = overlayQuad
+        self.doorOverlay.offsetY = overlayOffsetY
+        self.doorOverlay.shadowValue = 1.0
+        local ov = self.doorOverlay
+        if ov.tile and ((ov.vertId and ov.instancemesh) or (not ov.vertId and _G.state.objectMesh)) then
+            ov:render()
+        end
+    end
     if self.tile and ((self.vertId and self.instancemesh) or (not self.vertId and _G.state.objectMesh)) then
         self:render()
     end
-    for xx = 0, self.class.WIDTH - 1 do
-        for yy = 0, self.class.LENGTH - 1 do
-            local objs = _G.allObjectsFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Object)
-            for _, v in ipairs(objs) do
-                if v.parent == self then
-                    v.shadowValue = targetShadow
-                    if v.tile and ((v.vertId and v.instancemesh) or (not v.vertId and _G.state.objectMesh)) then
-                        v:render()
-                    end
-                end
-            end
-        end
+end
+
+function StoneGate:destroy()
+    if self.doorOverlay and not self.doorOverlay.toBeDeleted then
+        self.doorOverlay:destroy()
+        self.doorOverlay = nil
     end
+    Structure.destroy(self)
 end
 
 function StoneGate:applyGateState()

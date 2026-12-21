@@ -53,11 +53,17 @@ Stable.static.WIDTH = 6
 Stable.static.LENGTH = 6
 Stable.static.HEIGHT = 17
 Stable.static.DESTRUCTIBLE = true
+Stable.static.MAX_HORSES = 4
+Stable.static.BREED_INTERVAL = 20
 
 function Stable:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "Stable")
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 50
+    self.maxHealth = 50
+    self.maxHorses = Stable.static.MAX_HORSES
+    self.horses = 0
+    self.breedTimer = 0
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
     self.offsetY = -60
@@ -82,6 +88,96 @@ function Stable:initialize(gx, gy)
     self:applyBuildingHeightMap()
 end
 
+function Stable:getAvailableHorses()
+    return self.horses or 0
+end
+
+function Stable:hasHorse()
+    return (self.horses or 0) > 0
+end
+
+function Stable:addHorse(count)
+    local amount = count or 1
+    local cap = self.maxHorses or Stable.static.MAX_HORSES
+    local before = self.horses or 0
+    self.horses = math.min(cap, before + math.max(0, amount))
+    return self.horses - before
+end
+
+function Stable:takeHorse()
+    if (self.horses or 0) <= 0 then
+        return false
+    end
+    self.horses = self.horses - 1
+    return true
+end
+
+function Stable:returnHorse()
+    local cap = self.maxHorses or Stable.static.MAX_HORSES
+    if (self.horses or 0) >= cap then
+        return false
+    end
+    self.horses = (self.horses or 0) + 1
+    return true
+end
+
+function Stable:update(dt)
+    local cap = self.maxHorses or Stable.static.MAX_HORSES
+    self.horses = self.horses or 0
+    self.breedTimer = self.breedTimer or 0
+    if self.horses >= cap or not dt or dt <= 0 then
+        return
+    end
+    self.breedTimer = self.breedTimer + dt
+    local interval = Stable.static.BREED_INTERVAL
+    while self.breedTimer >= interval and self.horses < cap do
+        self.breedTimer = self.breedTimer - interval
+        self.horses = self.horses + 1
+    end
+    if self.horses >= cap then
+        self.breedTimer = 0
+    end
+end
+
+function Stable.static.updateAll(dt)
+    if not _G.BuildingManager or not _G.BuildingManager.getPlayerBuildings then
+        return
+    end
+    local stables = _G.BuildingManager:getPlayerBuildings("Stable")
+    for _, stable in ipairs(stables) do
+        if stable and not stable.toBeDeleted and stable.update then
+            stable:update(dt)
+        end
+    end
+end
+
+function Stable.static.getTotalHorses()
+    if not _G.BuildingManager or not _G.BuildingManager.getPlayerBuildings then
+        return 0
+    end
+    local total = 0
+    local stables = _G.BuildingManager:getPlayerBuildings("Stable")
+    for _, stable in ipairs(stables) do
+        if stable and not stable.toBeDeleted and stable.getAvailableHorses then
+            total = total + stable:getAvailableHorses()
+        end
+    end
+    return total
+end
+
+function Stable.static.takeAvailableHorse()
+    if not _G.BuildingManager or not _G.BuildingManager.getPlayerBuildings then
+        return false, nil
+    end
+    local stables = _G.BuildingManager:getPlayerBuildings("Stable")
+    for _, stable in ipairs(stables) do
+        if stable and not stable.toBeDeleted and stable.takeHorse and stable:takeHorse() then
+            return true, stable
+        end
+    end
+    return false, nil
+end
+
 function Stable:destroy()
     Structure.destroy(self)
 end
@@ -89,6 +185,9 @@ end
 function Stable:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    self.maxHorses = data.maxHorses or Stable.static.MAX_HORSES
+    self.horses = data.horses or 0
+    self.breedTimer = data.breedTimer or 0
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end
@@ -104,6 +203,9 @@ function Stable:serialize()
     data.health = self.health
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
+    data.horses = self.horses or 0
+    data.maxHorses = self.maxHorses or Stable.static.MAX_HORSES
+    data.breedTimer = self.breedTimer or 0
     return data
 end
 

@@ -1,17 +1,19 @@
 local _, _, _, _ = ...
+local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("large_stone_gate (1)")
 local tilesSouth, quadArraySouth = _G.indexBuildingQuads("large_stone_gate (2)")
 
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
--- FUTURE: Replace shadowValue tinting with the actual iron portcullis overlay.
--- No separate closed full-gatehouse sprite exists in the atlas (nor in *_fancy variants).
--- Use body_gate_west (1..6) for "east" and body_gate_north (1..6) for "south"
--- (frame 1 raised -> frame 6 lowered, 23x71 px; offsets already defined in objects/quad_offset.lua),
--- visually aligned inside the archway.
-local OPEN_SHADOW = 1.0
-local CLOSED_SHADOW = 0.65
+local LARGE_PORTCULLIS_ASSET = "assets/tiles/generated/large_portcullis_closed.png"
+local largePortcullisImage
+local function getLargePortcullisImage()
+    if not largePortcullisImage and love and love.graphics and love.graphics.newImage then
+        largePortcullisImage = love.graphics.newImage(LARGE_PORTCULLIS_ASSET)
+    end
+    return largePortcullisImage
+end
 
 local StoneGateBigAlias = _G.class("StoneGateBigAlias", Structure)
 function StoneGateBigAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -24,6 +26,9 @@ function StoneGateBigAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 function StoneGateBigAlias:serialize()
+    if self.isDoorOverlay then
+        return {}
+    end
     local data = {}
     local structData = Structure.serialize(self)
     for k, v in pairs(structData) do
@@ -52,9 +57,6 @@ function StoneGateBigAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = arr[data.tileKey]
         obj.tileKey = data.tileKey
-        if obj.parent then
-            obj.shadowValue = obj.parent.isOpen == false and CLOSED_SHADOW or OPEN_SHADOW
-        end
         obj:render()
     end
     return obj
@@ -101,7 +103,6 @@ function StoneGateBig:initialize(gx, gy, orientation)
         self.offsetY - 32)
     wg.tileKey = tiles + 1
 
-    local tileQuads = require("objects.object_quads")
     for xx = 0, StoneGateBig.static.WIDTH - 1 do
         for yy = 0, StoneGateBig.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -126,25 +127,54 @@ function StoneGateBig:getPassageTiles()
     return tilesList
 end
 
+function StoneGateBig.static.drawClosedOverlays()
+    if not _G.state or not _G.state.stoneGateBigs or not next(_G.state.stoneGateBigs) then
+        return
+    end
+    local img = getLargePortcullisImage()
+    if not img then
+        return
+    end
+    local scaleX = _G.state.scaleX or 1
+    for gate in pairs(_G.state.stoneGateBigs) do
+        if not gate.toBeDeleted and gate.health ~= -1 and gate.isOpen == false then
+            local gx, gy = gate.gx + 3, gate.gy + 3
+            local screenX = _G.IsoToScreenX(gx, gy)
+            local screenY = _G.IsoToScreenY(gx, gy)
+            local fx = screenX - _G.state.viewXview - (screenX - _G.state.viewXview) * (1 - scaleX)
+            local fy = screenY - _G.state.viewYview - (screenY - _G.state.viewYview) * (1 - scaleX)
+            local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(gx, gy)
+            local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+            local dirScaleX = gate.orientation == "east" and -scaleX or scaleX
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(img, fx, fy - elevationOffsetY * scaleX - 24 * scaleX, 0, dirScaleX, scaleX, 44, 64)
+        end
+    end
+end
+
 function StoneGateBig:applyVisualState()
-    local targetShadow = self.isOpen and OPEN_SHADOW or CLOSED_SHADOW
-    self.shadowValue = targetShadow
+    self.shadowValue = 1.0
+    self.overlayVisible = not self.isOpen
+    self.closedOverlayAsset = LARGE_PORTCULLIS_ASSET
+    self.overlayDirection = self.orientation == "east" and "east" or "south"
+    if _G.state then
+        _G.state.stoneGateBigs = _G.state.stoneGateBigs or {}
+        if self.isOpen then
+            _G.state.stoneGateBigs[self] = nil
+        else
+            _G.state.stoneGateBigs[self] = true
+        end
+    end
     if self.tile and ((self.vertId and self.instancemesh) or (not self.vertId and _G.state.objectMesh)) then
         self:render()
     end
-    for xx = 0, self.class.WIDTH - 1 do
-        for yy = 0, self.class.LENGTH - 1 do
-            local objs = _G.allObjectsFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Object)
-            for _, v in ipairs(objs) do
-                if v.parent == self then
-                    v.shadowValue = targetShadow
-                    if v.tile and ((v.vertId and v.instancemesh) or (not v.vertId and _G.state.objectMesh)) then
-                        v:render()
-                    end
-                end
-            end
-        end
+end
+
+function StoneGateBig:destroy()
+    if _G.state and _G.state.stoneGateBigs then
+        _G.state.stoneGateBigs[self] = nil
     end
+    Structure.destroy(self)
 end
 
 function StoneGateBig:applyGateState()

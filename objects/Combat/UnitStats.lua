@@ -65,6 +65,17 @@ local UnitStats = {
         moveSpeed = 0.75,
         isRanged = false,
     },
+    Knight = {
+        maxHealth = 220,
+        meleeDamage = 34,
+        rangedDamage = 0,
+        armor = 9,
+        attackRange = 1.6,
+        aggroRange = 8,
+        attackCooldown = 0.95,
+        moveSpeed = 1.35,
+        isRanged = false,
+    },
     Monk = {
         maxHealth = 90,
         meleeDamage = 14,

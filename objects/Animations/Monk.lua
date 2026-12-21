@@ -2,10 +2,8 @@ local indexQuads = _G.indexQuads
 local tq = require("objects.object_quads")
 
 local directionalAnimations = {
-    ["body_fighting_monk_attack"] = { ["end"] = 12 },
-    ["body_fighting_monk_idle_1"] = { ["end"] = 16 },
-    ["body_fighting_monk_idle_2"] = { ["end"] = 16 },
-    ["body_fighting_monk_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_fighting_monk_walk" },
+    ["body_fighting_monk_attack"] = { ["end"] = 16 },
+    ["body_fighting_monk_idle_stand"] = {["end"]=16, ["start"]=16, ["indexQuadsName"]="body_fighting_monk_walk"},
     ["body_fighting_monk_walk"] = { ["end"] = 16 },
     ["body_fighting_monk_run"] = { ["end"] = 16 },
 }
@@ -36,6 +34,13 @@ end
 
 local animations = multiplyDirections(directionalAnimations, directions)
 
+local idle1Frames = _G.indexQuads("body_fighting_monk_idle_1", 16)
+local idle2Frames = _G.indexQuads("body_fighting_monk_idle_2", 16)
+for _, d in ipairs(directions) do
+    animations["body_fighting_monk_idle_1_" .. d] = idle1Frames
+    animations["body_fighting_monk_idle_2_" .. d] = idle2Frames
+end
+
 -- insert additional animations
-animations["body_fighting_monk_die"] = _G.indexQuads("body_fighting_monk_die", 24)
+animations["body_fighting_monk_die"] = _G.indexQuads("body_fighting_monk_die_sword", 24)
 return animations

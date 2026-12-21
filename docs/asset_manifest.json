@@ -7,13 +7,13 @@
       "total_quad_entries": 38181,
       "duplicate_quad_keys": 285,
       "total_families": 1036,
-      "wired_families": 468,
+      "wired_families": 515,
       "partial_families": 5,
-      "unused_families": 563,
-      "wired_or_partial_pct": 45.7,
-      "unused_pct": 54.3,
-      "wired_quads": 19974,
-      "unused_quads": 18207,
+      "unused_families": 516,
+      "wired_or_partial_pct": 50.2,
+      "unused_pct": 49.8,
+      "wired_quads": 22655,
+      "unused_quads": 15526,
       "by_category": {
         "Buildings & Economy": {
           "families": 173,
@@ -32,9 +32,9 @@
         "Fortifications": {
           "families": 98,
           "quads": 682,
-          "wired": 24,
+          "wired": 34,
           "partial": 0,
-          "unused": 74
+          "unused": 64
         },
         "Misc / Uncategorized": {
           "families": 20,
@@ -53,29 +53,29 @@
         "Units & Characters": {
           "families": 284,
           "quads": 22507,
-          "wired": 121,
+          "wired": 155,
           "partial": 5,
-          "unused": 158
+          "unused": 124
         },
         "VFX & Projectiles": {
           "families": 82,
           "quads": 1031,
-          "wired": 9,
+          "wired": 12,
           "partial": 0,
-          "unused": 73
+          "unused": 70
         }
       }
     },
     "animations": {
-      "total_unit_tables": 12,
-      "valid_tables": 1,
-      "tables_with_broken_refs": 11
+      "total_unit_tables": 13,
+      "valid_tables": 13,
+      "tables_with_broken_refs": 0
     },
     "standalone_assets": {
       "total_files": 647,
       "total_images": 620,
-      "wired_images": 586,
-      "unused_images": 34,
+      "wired_images": 589,
+      "unused_images": 31,
       "ui_images_total": 449,
       "ui_images_wired": 426,
       "ui_images_unused": 23,
@@ -85,8 +85,8 @@
     "audio": {
       "fx_disk_files": 701,
       "fx_registered_keys": 761,
-      "fx_wired_keys": 263,
-      "fx_registered_unused_keys": 498,
+      "fx_wired_keys": 266,
+      "fx_registered_unused_keys": 495,
       "fx_unregistered_disk_files": 0,
       "speech_unique_clips_disk": 137,
       "speech_total_localized_files_disk": 959,
@@ -99,8 +99,8 @@
         "por",
         "rus"
       ],
-      "speech_registered_keys": 83,
-      "speech_wired_keys": 33,
+      "speech_registered_keys": 84,
+      "speech_wired_keys": 34,
       "speech_registered_unused_keys": 50,
       "speech_unregistered_clips_disk": 0,
       "music_disk_files": 35,
@@ -108,11 +108,11 @@
       "music_unregistered_disk_files": 5
     },
     "issues": {
-      "broken_animation_tables": 11,
-      "broken_quad_refs": 8,
+      "broken_animation_tables": 0,
+      "broken_quad_refs": 0,
       "broken_image_refs": 0,
-      "broken_audio_refs": 1,
-      "placeholder_fallbacks": 4
+      "broken_audio_refs": 0,
+      "placeholder_fallbacks": 0
     }
   },
   "quad_families": {
@@ -3429,9 +3429,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Archer.lua"
+      ],
+      "referenced_base_names": [
+        "body_archer_die_arrow"
+      ]
     },
     "body_archer_die_spear": {
       "family": "body_archer_die_spear",
@@ -3576,9 +3580,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Archer.lua"
+      ],
+      "referenced_base_names": [
+        "body_archer_idle_1"
+      ]
     },
     "body_archer_idle_2": {
       "family": "body_archer_idle_2",
@@ -3677,9 +3685,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Archer.lua"
+      ],
+      "referenced_base_names": [
+        "body_archer_run_e",
+        "body_archer_run_n",
+        "body_archer_run_ne",
+        "body_archer_run_nw",
+        "body_archer_run_s",
+        "body_archer_run_se",
+        "body_archer_run_sw",
+        "body_archer_run_w"
+      ]
     },
     "body_archer_shoot_high": {
       "family": "body_archer_shoot_high",
@@ -3716,9 +3735,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 96,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Archer.lua"
+      ],
+      "referenced_base_names": [
+        "body_archer_shoot_high_e",
+        "body_archer_shoot_high_n",
+        "body_archer_shoot_high_ne",
+        "body_archer_shoot_high_nw",
+        "body_archer_shoot_high_s",
+        "body_archer_shoot_high_se",
+        "body_archer_shoot_high_sw",
+        "body_archer_shoot_high_w"
+      ]
     },
     "body_archer_shoot_low": {
       "family": "body_archer_shoot_low",
@@ -3794,9 +3824,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 192,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Archer.lua"
+      ],
+      "referenced_base_names": [
+        "body_archer_shoot_middle_e",
+        "body_archer_shoot_middle_n",
+        "body_archer_shoot_middle_ne",
+        "body_archer_shoot_middle_nw",
+        "body_archer_shoot_middle_s",
+        "body_archer_shoot_middle_se",
+        "body_archer_shoot_middle_sw",
+        "body_archer_shoot_middle_w"
+      ]
     },
     "body_archer_taunt": {
       "family": "body_archer_taunt",
@@ -6153,9 +6194,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Crossbowman.lua"
+      ],
+      "referenced_base_names": [
+        "body_crossbowman_die_arrow"
+      ]
     },
     "body_crossbowman_die_spear": {
       "family": "body_crossbowman_die_spear",
@@ -6226,7 +6271,9 @@
       "used_in": [
         "objects/Animations/Crossbowman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_crossbowman_idle"
+      ]
     },
     "body_crossbowman_idle_2": {
       "family": "body_crossbowman_idle_2",
@@ -6286,9 +6333,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Crossbowman.lua"
+      ],
+      "referenced_base_names": [
+        "body_crossbowman_melee_e",
+        "body_crossbowman_melee_n",
+        "body_crossbowman_melee_ne",
+        "body_crossbowman_melee_nw",
+        "body_crossbowman_melee_s",
+        "body_crossbowman_melee_se",
+        "body_crossbowman_melee_sw",
+        "body_crossbowman_melee_w"
+      ]
     },
     "body_crossbowman_misc": {
       "family": "body_crossbowman_misc",
@@ -6403,9 +6461,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Crossbowman.lua"
+      ],
+      "referenced_base_names": [
+        "body_crossbowman_shoot_middle_e",
+        "body_crossbowman_shoot_middle_n",
+        "body_crossbowman_shoot_middle_ne",
+        "body_crossbowman_shoot_middle_nw",
+        "body_crossbowman_shoot_middle_s",
+        "body_crossbowman_shoot_middle_se",
+        "body_crossbowman_shoot_middle_sw",
+        "body_crossbowman_shoot_middle_w"
+      ]
     },
     "body_crossbowman_walk": {
       "family": "body_crossbowman_walk",
@@ -8360,9 +8429,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Monk.lua"
+      ],
+      "referenced_base_names": [
+        "body_fighting_monk_die_sword"
+      ]
     },
     "body_fighting_monk_idle_1": {
       "family": "body_fighting_monk_idle_1",
@@ -8387,7 +8460,9 @@
       "used_in": [
         "objects/Animations/Monk.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_fighting_monk_idle_1"
+      ]
     },
     "body_fighting_monk_idle_2": {
       "family": "body_fighting_monk_idle_2",
@@ -8412,7 +8487,9 @@
       "used_in": [
         "objects/Animations/Monk.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_fighting_monk_idle_2"
+      ]
     },
     "body_fighting_monk_run": {
       "family": "body_fighting_monk_run",
@@ -8810,9 +8887,14 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 12,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/StoneGate.lua"
+      ],
+      "referenced_base_names": [
+        "body_gate_north",
+        "body_gate_west"
+      ]
     },
     "body_girl_idle": {
       "family": "body_girl_idle",
@@ -9985,9 +10067,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_die"
+      ]
     },
     "body_knight_die_2": {
       "family": "body_knight_die_2",
@@ -10008,9 +10094,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_die_2"
+      ]
     },
     "body_knight_idle": {
       "family": "body_knight_idle",
@@ -10047,9 +10137,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 72,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_idle_e",
+        "body_knight_idle_n",
+        "body_knight_idle_ne",
+        "body_knight_idle_nw",
+        "body_knight_idle_s",
+        "body_knight_idle_se",
+        "body_knight_idle_sw",
+        "body_knight_idle_w"
+      ]
     },
     "body_knight_run": {
       "family": "body_knight_run",
@@ -10086,9 +10187,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_run_e",
+        "body_knight_run_n",
+        "body_knight_run_ne",
+        "body_knight_run_nw",
+        "body_knight_run_s",
+        "body_knight_run_se",
+        "body_knight_run_sw",
+        "body_knight_run_w"
+      ]
     },
     "body_knight_top_attack": {
       "family": "body_knight_top_attack",
@@ -10125,9 +10237,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_attack_e",
+        "body_knight_top_attack_n",
+        "body_knight_top_attack_ne",
+        "body_knight_top_attack_nw",
+        "body_knight_top_attack_s",
+        "body_knight_top_attack_se",
+        "body_knight_top_attack_sw",
+        "body_knight_top_attack_w"
+      ]
     },
     "body_knight_top_attack_2": {
       "family": "body_knight_top_attack_2",
@@ -10164,9 +10287,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 96,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_attack_2_e",
+        "body_knight_top_attack_2_n",
+        "body_knight_top_attack_2_ne",
+        "body_knight_top_attack_2_nw",
+        "body_knight_top_attack_2_s",
+        "body_knight_top_attack_2_se",
+        "body_knight_top_attack_2_sw",
+        "body_knight_top_attack_2_w"
+      ]
     },
     "body_knight_top_die_1": {
       "family": "body_knight_top_die_1",
@@ -10187,9 +10321,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_die_1"
+      ]
     },
     "body_knight_top_die_2": {
       "family": "body_knight_top_die_2",
@@ -10210,9 +10348,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_die_2"
+      ]
     },
     "body_knight_top_misc": {
       "family": "body_knight_top_misc",
@@ -10249,9 +10391,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 72,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_misc_e",
+        "body_knight_top_misc_n",
+        "body_knight_top_misc_ne",
+        "body_knight_top_misc_nw",
+        "body_knight_top_misc_s",
+        "body_knight_top_misc_se",
+        "body_knight_top_misc_sw",
+        "body_knight_top_misc_w"
+      ]
     },
     "body_knight_top_run": {
       "family": "body_knight_top_run",
@@ -10288,9 +10441,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_run_e",
+        "body_knight_top_run_n",
+        "body_knight_top_run_ne",
+        "body_knight_top_run_nw",
+        "body_knight_top_run_s",
+        "body_knight_top_run_se",
+        "body_knight_top_run_sw",
+        "body_knight_top_run_w"
+      ]
     },
     "body_knight_top_sheath": {
       "family": "body_knight_top_sheath",
@@ -10327,9 +10491,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 96,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_sheath_e",
+        "body_knight_top_sheath_n",
+        "body_knight_top_sheath_ne",
+        "body_knight_top_sheath_nw",
+        "body_knight_top_sheath_s",
+        "body_knight_top_sheath_se",
+        "body_knight_top_sheath_sw",
+        "body_knight_top_sheath_w"
+      ]
     },
     "body_knight_top_walk": {
       "family": "body_knight_top_walk",
@@ -10366,9 +10541,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_top_walk_e",
+        "body_knight_top_walk_n",
+        "body_knight_top_walk_ne",
+        "body_knight_top_walk_nw",
+        "body_knight_top_walk_s",
+        "body_knight_top_walk_se",
+        "body_knight_top_walk_sw",
+        "body_knight_top_walk_w"
+      ]
     },
     "body_knight_walk": {
       "family": "body_knight_walk",
@@ -10405,9 +10591,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Knight.lua"
+      ],
+      "referenced_base_names": [
+        "body_knight_walk_e",
+        "body_knight_walk_n",
+        "body_knight_walk_ne",
+        "body_knight_walk_nw",
+        "body_knight_walk_s",
+        "body_knight_walk_se",
+        "body_knight_walk_sw",
+        "body_knight_walk_w"
+      ]
     },
     "body_ladder_bearer_break": {
       "family": "body_ladder_bearer_break",
@@ -10578,7 +10775,9 @@
       "used_in": [
         "objects/Animations/Ladderman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_ladder_bearer_idle_1"
+      ]
     },
     "body_ladder_bearer_idle_2": {
       "family": "body_ladder_bearer_idle_2",
@@ -10603,7 +10802,9 @@
       "used_in": [
         "objects/Animations/Ladderman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_ladder_bearer_idle_2"
+      ]
     },
     "body_ladder_bearer_walk": {
       "family": "body_ladder_bearer_walk",
@@ -11287,9 +11488,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Maceman.lua"
+      ],
+      "referenced_base_names": [
+        "body_maceman_die_sword"
+      ]
     },
     "body_maceman_dig": {
       "family": "body_maceman_dig",
@@ -11364,7 +11569,9 @@
       "used_in": [
         "objects/Animations/Maceman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_maceman_idle_1"
+      ]
     },
     "body_maceman_idle_2": {
       "family": "body_maceman_idle_2",
@@ -11389,7 +11596,9 @@
       "used_in": [
         "objects/Animations/Maceman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_maceman_idle_2"
+      ]
     },
     "body_maceman_misc": {
       "family": "body_maceman_misc",
@@ -11418,16 +11627,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 32,
-      "status": "wired",
-      "used_in": [
-        "objects/Animations/Maceman.lua"
-      ],
-      "referenced_base_names": [
-        "body_maceman_misc_e",
-        "body_maceman_misc_n",
-        "body_maceman_misc_s",
-        "body_maceman_misc_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_maceman_run": {
       "family": "body_maceman_run",
@@ -15845,9 +16047,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Engineer.lua"
+      ],
+      "referenced_base_names": [
+        "body_siege_engineer_die_sword"
+      ]
     },
     "body_siege_engineer_dig": {
       "family": "body_siege_engineer_dig",
@@ -15922,7 +16128,9 @@
       "used_in": [
         "objects/Animations/Engineer.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_siege_engineer_idle_1"
+      ]
     },
     "body_siege_engineer_idle_2": {
       "family": "body_siege_engineer_idle_2",
@@ -15947,7 +16155,9 @@
       "used_in": [
         "objects/Animations/Engineer.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_siege_engineer_idle_2"
+      ]
     },
     "body_siege_engineer_run": {
       "family": "body_siege_engineer_run",
@@ -16134,9 +16344,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Engineer.lua"
+      ],
+      "referenced_base_names": [
+        "body_siege_engineer_walk_pitch_e",
+        "body_siege_engineer_walk_pitch_n",
+        "body_siege_engineer_walk_pitch_ne",
+        "body_siege_engineer_walk_pitch_nw",
+        "body_siege_engineer_walk_pitch_s",
+        "body_siege_engineer_walk_pitch_se",
+        "body_siege_engineer_walk_pitch_sw",
+        "body_siege_engineer_walk_pitch_w"
+      ]
     },
     "body_spearman_attack_ladder": {
       "family": "body_spearman_attack_ladder",
@@ -16550,9 +16771,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Swordsman.lua"
+      ],
+      "referenced_base_names": [
+        "body_swordsman_die_sword"
+      ]
     },
     "body_swordsman_idle": {
       "family": "body_swordsman_idle",
@@ -17538,9 +17763,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Digger.lua"
+      ],
+      "referenced_base_names": [
+        "body_tunnelor_die_sword"
+      ]
     },
     "body_tunnelor_dig": {
       "family": "body_tunnelor_dig",
@@ -17615,7 +17844,9 @@
       "used_in": [
         "objects/Animations/Digger.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_tunnelor_idle_1"
+      ]
     },
     "body_tunnelor_idle_2": {
       "family": "body_tunnelor_idle_2",
@@ -17640,7 +17871,9 @@
       "used_in": [
         "objects/Animations/Digger.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "body_tunnelor_idle_2"
+      ]
     },
     "body_tunnelor_run": {
       "family": "body_tunnelor_run",
@@ -19450,9 +19683,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "diagonal_walls_damaged"
+      ]
     },
     "dirt_1x1": {
       "family": "dirt_1x1",
@@ -19956,6 +20193,7 @@
         "objects/Structures/Windmill.lua",
         "objects/Structures/WoodcutterHut.lua",
         "objects/Structures/WoodenDefenseTower.lua",
+        "objects/Structures/WoodenGate.lua",
         "objects/Structures/WoodenGateBig.lua",
         "objects/Structures/WoodenKeep.lua",
         "objects/Structures/WoodenPerimeterTower.lua",
@@ -23705,9 +23943,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Pikeman.lua"
+      ],
+      "referenced_base_names": [
+        "pikemen_attack_high_e",
+        "pikemen_attack_high_n",
+        "pikemen_attack_high_ne",
+        "pikemen_attack_high_nw",
+        "pikemen_attack_high_s",
+        "pikemen_attack_high_se",
+        "pikemen_attack_high_sw",
+        "pikemen_attack_high_w"
+      ]
     },
     "pikemen_attack_low": {
       "family": "pikemen_attack_low",
@@ -23783,9 +24032,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Pikeman.lua"
+      ],
+      "referenced_base_names": [
+        "pikemen_attack_medium_e",
+        "pikemen_attack_medium_n",
+        "pikemen_attack_medium_ne",
+        "pikemen_attack_medium_nw",
+        "pikemen_attack_medium_s",
+        "pikemen_attack_medium_se",
+        "pikemen_attack_medium_sw",
+        "pikemen_attack_medium_w"
+      ]
     },
     "pikemen_die_arrow": {
       "family": "pikemen_die_arrow",
@@ -23852,9 +24112,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Pikeman.lua"
+      ],
+      "referenced_base_names": [
+        "pikemen_die_sword"
+      ]
     },
     "pikemen_dig": {
       "family": "pikemen_dig",
@@ -23918,7 +24182,9 @@
       "used_in": [
         "objects/Animations/Pikeman.lua"
       ],
-      "referenced_base_names": []
+      "referenced_base_names": [
+        "pikemen_idle"
+      ]
     },
     "pikemen_taunt": {
       "family": "pikemen_taunt",
@@ -24319,9 +24585,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "rock_chips"
+      ]
     },
     "rock_cliff": {
       "family": "rock_cliff",
@@ -24498,9 +24768,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "ruins_1x1"
+      ]
     },
     "ruins_2x2": {
       "family": "ruins_2x2",
@@ -24521,9 +24795,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "ruins_2x2"
+      ]
     },
     "ruins_3x3": {
       "family": "ruins_3x3",
@@ -24544,9 +24822,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "ruins_3x3"
+      ]
     },
     "scarce_grass_1x1": {
       "family": "scarce_grass_1x1",
@@ -25760,6 +26042,7 @@
       "offset_quad_count": 16,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DestructionController.lua",
         "objects/Floats/SmokeLoop.lua"
       ],
       "referenced_base_names": [
@@ -25785,9 +26068,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "smoke_30_puff"
+      ]
     },
     "spear_goods": {
       "family": "spear_goods",
@@ -25890,9 +26177,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 96,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Spearman.lua"
+      ],
+      "referenced_base_names": [
+        "spearman_attack_high_e",
+        "spearman_attack_high_n",
+        "spearman_attack_high_ne",
+        "spearman_attack_high_nw",
+        "spearman_attack_high_s",
+        "spearman_attack_high_se",
+        "spearman_attack_high_sw",
+        "spearman_attack_high_w"
+      ]
     },
     "spearman_attack_low": {
       "family": "spearman_attack_low",
@@ -25968,9 +26266,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 96,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Spearman.lua"
+      ],
+      "referenced_base_names": [
+        "spearman_attack_normal_e",
+        "spearman_attack_normal_n",
+        "spearman_attack_normal_ne",
+        "spearman_attack_normal_nw",
+        "spearman_attack_normal_s",
+        "spearman_attack_normal_se",
+        "spearman_attack_normal_sw",
+        "spearman_attack_normal_w"
+      ]
     },
     "spearman_climbing": {
       "family": "spearman_climbing",
@@ -26076,9 +26385,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 24,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Spearman.lua"
+      ],
+      "referenced_base_names": [
+        "spearman_die_sword"
+      ]
     },
     "spearman_digging": {
       "family": "spearman_digging",
@@ -26177,9 +26490,13 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 16,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Spearman.lua"
+      ],
+      "referenced_base_names": [
+        "spearman_idle_1"
+      ]
     },
     "spearman_idle_2": {
       "family": "spearman_idle_2",
@@ -26239,9 +26556,20 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Animations/Spearman.lua"
+      ],
+      "referenced_base_names": [
+        "spearman_running_e",
+        "spearman_running_n",
+        "spearman_running_ne",
+        "spearman_running_nw",
+        "spearman_running_s",
+        "spearman_running_se",
+        "spearman_running_sw",
+        "spearman_running_w"
+      ]
     },
     "spearman_taunt": {
       "family": "spearman_taunt",
@@ -26708,9 +27036,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "stone_rubble_"
+      ]
     },
     "stone_rubble_1": {
       "family": "stone_rubble_1",
@@ -26731,9 +27063,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "stone_rubble_1"
+      ]
     },
     "stone_rubble_3": {
       "family": "stone_rubble_3",
@@ -26754,9 +27090,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "stone_rubble_3"
+      ]
     },
     "stone_small_gate": {
       "family": "stone_small_gate",
@@ -27205,6 +27545,7 @@
       "offset_quad_count": 0,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DestructionController.lua",
         "objects/Environment/Stone.lua"
       ],
       "referenced_base_names": [
@@ -28074,9 +28415,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "tile_land3_destroyed_wall"
+      ]
     },
     "tile_land3_iron": {
       "family": "tile_land3_iron",
@@ -29950,9 +30295,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ],
+      "referenced_base_names": [
+        "wood_chips"
+      ]
     },
     "wood_door": {
       "family": "wood_door",
@@ -29977,9 +30326,15 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/WoodenGate.lua",
+        "objects/Structures/WoodenGateBig.lua"
+      ],
+      "referenced_base_names": [
+        "wood_door_east",
+        "wood_door_south"
+      ]
     },
     "wood_logs": {
       "family": "wood_logs",
@@ -30598,51 +30953,11 @@
     {
       "unit": "Archer",
       "file": "objects/Animations/Archer.lua",
-      "state_count": 7,
+      "state_count": 6,
       "states": [
         {
           "state": "body_archer_attack_1",
-          "quad_source": "body_archer_attack_1",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_archer_attack_2",
-          "quad_source": "body_archer_attack_2",
-          "start": 1,
-          "end": 20,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 160
-        },
-        {
-          "state": "body_archer_idle",
-          "quad_source": "body_archer_idle",
+          "quad_source": "body_archer_shoot_middle",
           "start": 1,
           "end": 24,
           "directional": true,
@@ -30656,9 +30971,47 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 192
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_archer_attack_2",
+          "quad_source": "body_archer_shoot_high",
+          "start": 1,
+          "end": 12,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_archer_idle_stand",
@@ -30720,7 +31073,7 @@
         },
         {
           "state": "body_archer_walk_sword",
-          "quad_source": "body_archer_walk_sword",
+          "quad_source": "body_archer_run",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -30734,112 +31087,42 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_archer_die",
-          "quad_source": "body_archer_die",
+          "quad_source": "body_archer_die_arrow",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Archer.lua",
-          "state": "body_archer_attack_1",
-          "quad_source": "body_archer_attack_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Archer.lua",
-          "state": "body_archer_attack_2",
-          "quad_source": "body_archer_attack_2",
-          "expected_range": "1..20",
-          "missing_quad_count": 160,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Archer.lua",
-          "state": "body_archer_idle",
-          "quad_source": "body_archer_idle",
-          "expected_range": "1..24",
-          "missing_quad_count": 192,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Archer.lua",
-          "state": "body_archer_walk_sword",
-          "quad_source": "body_archer_walk_sword",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Archer.lua",
-          "state": "body_archer_die",
-          "quad_source": "body_archer_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Crossbowman",
       "file": "objects/Animations/Crossbowman.lua",
-      "state_count": 7,
+      "state_count": 6,
       "states": [
         {
           "state": "body_crossbowman_attack_1",
-          "quad_source": "body_crossbowman_attack_1",
+          "quad_source": "body_crossbowman_shoot_middle",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -30853,15 +31136,24 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_crossbowman_attack_2",
-          "quad_source": "body_crossbowman_attack_2",
+          "quad_source": "body_crossbowman_melee",
           "start": 1,
-          "end": 20,
+          "end": 16,
           "directional": true,
           "directions_defined": [
             "n",
@@ -30873,17 +31165,7 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 160
-        },
-        {
-          "state": "body_crossbowman_idle",
-          "quad_source": "body_crossbowman_idle",
-          "start": 1,
-          "end": 24,
-          "directional": true,
-          "directions_defined": [
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -30893,9 +31175,8 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 192
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_crossbowman_idle_stand",
@@ -30957,7 +31238,7 @@
         },
         {
           "state": "body_crossbowman_walk_sword",
-          "quad_source": "body_crossbowman_walk_sword",
+          "quad_source": "body_crossbowman_walk",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -30971,108 +31252,38 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_crossbowman_die",
-          "quad_source": "body_crossbowman_die",
+          "quad_source": "body_crossbowman_die_arrow",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Crossbowman.lua",
-          "state": "body_crossbowman_attack_1",
-          "quad_source": "body_crossbowman_attack_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Crossbowman.lua",
-          "state": "body_crossbowman_attack_2",
-          "quad_source": "body_crossbowman_attack_2",
-          "expected_range": "1..20",
-          "missing_quad_count": 160,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Crossbowman.lua",
-          "state": "body_crossbowman_idle",
-          "quad_source": "body_crossbowman_idle",
-          "expected_range": "1..24",
-          "missing_quad_count": 192,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Crossbowman.lua",
-          "state": "body_crossbowman_walk_sword",
-          "quad_source": "body_crossbowman_walk_sword",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Crossbowman.lua",
-          "state": "body_crossbowman_die",
-          "quad_source": "body_crossbowman_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Digger",
       "file": "objects/Animations/Digger.lua",
-      "state_count": 8,
+      "state_count": 6,
       "states": [
         {
           "state": "body_tunnelor_attack",
@@ -31131,46 +31342,6 @@
           ],
           "all_8_directions_present": true,
           "missing_quads": 0
-        },
-        {
-          "state": "body_tunnelor_idle_1",
-          "quad_source": "body_tunnelor_idle_1",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_tunnelor_idle_2",
-          "quad_source": "body_tunnelor_idle_2",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
         },
         {
           "state": "body_tunnelor_idle_stand",
@@ -31261,68 +31432,23 @@
         },
         {
           "state": "body_tunnelor_die",
-          "quad_source": "body_tunnelor_die",
+          "quad_source": "body_tunnelor_die_sword",
           "start": 1,
           "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 24
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Digger.lua",
-          "state": "body_tunnelor_idle_1",
-          "quad_source": "body_tunnelor_idle_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Digger.lua",
-          "state": "body_tunnelor_idle_2",
-          "quad_source": "body_tunnelor_idle_2",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Digger.lua",
-          "state": "body_tunnelor_die",
-          "quad_source": "body_tunnelor_die",
-          "expected_range": "1..24",
-          "missing_quad_count": 24,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Engineer",
       "file": "objects/Animations/Engineer.lua",
-      "state_count": 10,
+      "state_count": 8,
       "states": [
         {
           "state": "body_siege_engineer_dig",
@@ -31355,7 +31481,7 @@
         },
         {
           "state": "body_siege_engineer_carry_pitch",
-          "quad_source": "body_siege_engineer_carry_pitch",
+          "quad_source": "body_siege_engineer_walk_pitch",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -31369,17 +31495,7 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_siege_engineer_idle_1",
-          "quad_source": "body_siege_engineer_idle_1",
-          "start": 1,
-          "end": 8,
-          "directional": true,
-          "directions_defined": [
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -31389,33 +31505,12 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 64
-        },
-        {
-          "state": "body_siege_engineer_idle_2",
-          "quad_source": "body_siege_engineer_idle_2",
-          "start": 1,
-          "end": 36,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 288
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_siege_engineer_idle_stand",
-          "quad_source": "body_siege_engineer_idle_1",
+          "quad_source": "body_siege_engineer_walk",
           "start": 16,
           "end": 16,
           "directional": true,
@@ -31429,9 +31524,18 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 8
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_siege_engineer_walk",
@@ -31464,7 +31568,7 @@
         },
         {
           "state": "body_archer_walk_pitch",
-          "quad_source": "body_archer_walk_pitch",
+          "quad_source": "body_siege_engineer_walk_pitch",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -31478,9 +31582,18 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_siege_engineer_run",
@@ -31542,24 +31655,31 @@
         },
         {
           "state": "body_siege_engineer_die",
-          "quad_source": "body_siege_engineer_die",
+          "quad_source": "body_siege_engineer_die_sword",
           "start": 1,
           "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 24
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
+      "broken_quad_refs": [],
+      "all_states_valid": true
+    },
+    {
+      "unit": "Knight",
+      "file": "objects/Animations/Knight.lua",
+      "state_count": 14,
+      "states": [
         {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_siege_engineer_carry_pitch",
-          "quad_source": "body_siege_engineer_carry_pitch",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
+          "state": "body_knight_walk",
+          "quad_source": "body_knight_walk",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
             "n",
             "ne",
             "e",
@@ -31568,15 +31688,8 @@
             "sw",
             "w",
             "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_siege_engineer_idle_1",
-          "quad_source": "body_siege_engineer_idle_1",
-          "expected_range": "1..8",
-          "missing_quad_count": 64,
-          "affected_directions": [
+          ],
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -31585,15 +31698,17 @@
             "sw",
             "w",
             "nw"
-          ]
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_siege_engineer_idle_2",
-          "quad_source": "body_siege_engineer_idle_2",
-          "expected_range": "1..36",
-          "missing_quad_count": 288,
-          "affected_directions": [
+          "state": "body_knight_run",
+          "quad_source": "body_knight_run",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
             "n",
             "ne",
             "e",
@@ -31602,15 +31717,8 @@
             "sw",
             "w",
             "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_siege_engineer_idle_stand",
-          "quad_source": "body_siege_engineer_idle_1",
-          "expected_range": "16..16",
-          "missing_quad_count": 8,
-          "affected_directions": [
+          ],
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -31619,15 +31727,17 @@
             "sw",
             "w",
             "nw"
-          ]
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_archer_walk_pitch",
-          "quad_source": "body_archer_walk_pitch",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
+          "state": "body_knight_idle",
+          "quad_source": "body_knight_idle",
+          "start": 1,
+          "end": 9,
+          "directional": true,
+          "directions_defined": [
             "n",
             "ne",
             "e",
@@ -31636,25 +31746,275 @@
             "sw",
             "w",
             "nw"
-          ]
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
-          "file": "objects/Animations/Engineer.lua",
-          "state": "body_siege_engineer_die",
-          "quad_source": "body_siege_engineer_die",
-          "expected_range": "1..24",
-          "missing_quad_count": 24,
-          "affected_directions": [
-            "non-directional"
-          ]
+          "state": "body_knight_idle_stand",
+          "quad_source": "body_knight_idle",
+          "start": 9,
+          "end": 9,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_attack",
+          "quad_source": "body_knight_top_attack",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_attack_2",
+          "quad_source": "body_knight_top_attack_2",
+          "start": 1,
+          "end": 12,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_misc",
+          "quad_source": "body_knight_top_misc",
+          "start": 1,
+          "end": 9,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_run",
+          "quad_source": "body_knight_top_run",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_sheath",
+          "quad_source": "body_knight_top_sheath",
+          "start": 1,
+          "end": 12,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_walk",
+          "quad_source": "body_knight_top_walk",
+          "start": 1,
+          "end": 16,
+          "directional": true,
+          "directions_defined": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_die",
+          "quad_source": "body_knight_die",
+          "start": 1,
+          "end": 24,
+          "directional": false,
+          "directions_defined": [],
+          "directions_present_in_atlas": [],
+          "all_8_directions_present": false,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_die_2",
+          "quad_source": "body_knight_die_2",
+          "start": 1,
+          "end": 24,
+          "directional": false,
+          "directions_defined": [],
+          "directions_present_in_atlas": [],
+          "all_8_directions_present": false,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_die_1",
+          "quad_source": "body_knight_top_die_1",
+          "start": 1,
+          "end": 24,
+          "directional": false,
+          "directions_defined": [],
+          "directions_present_in_atlas": [],
+          "all_8_directions_present": false,
+          "missing_quads": 0
+        },
+        {
+          "state": "body_knight_top_die_2",
+          "quad_source": "body_knight_top_die_2",
+          "start": 1,
+          "end": 24,
+          "directional": false,
+          "directions_defined": [],
+          "directions_present_in_atlas": [],
+          "all_8_directions_present": false,
+          "missing_quads": 0
         }
       ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Ladderman",
       "file": "objects/Animations/Ladderman.lua",
-      "state_count": 6,
+      "state_count": 4,
       "states": [
         {
           "state": "body_ladder_bearer_break",
@@ -31684,46 +32044,6 @@
           ],
           "all_8_directions_present": true,
           "missing_quads": 0
-        },
-        {
-          "state": "body_ladder_bearer_idle_1",
-          "quad_source": "body_ladder_bearer_idle_1",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_ladder_bearer_idle_2",
-          "quad_source": "body_ladder_bearer_idle_2",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
         },
         {
           "state": "body_ladder_bearer_idle_stand",
@@ -31795,43 +32115,8 @@
           "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Ladderman.lua",
-          "state": "body_ladder_bearer_idle_1",
-          "quad_source": "body_ladder_bearer_idle_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Ladderman.lua",
-          "state": "body_ladder_bearer_idle_2",
-          "quad_source": "body_ladder_bearer_idle_2",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Lord",
@@ -32030,7 +32315,7 @@
     {
       "unit": "Maceman",
       "file": "objects/Animations/Maceman.lua",
-      "state_count": 12,
+      "state_count": 9,
       "states": [
         {
           "state": "body_maceman_attack_1",
@@ -32147,71 +32432,6 @@
           ],
           "all_8_directions_present": true,
           "missing_quads": 0
-        },
-        {
-          "state": "body_maceman_idle_1",
-          "quad_source": "body_maceman_idle_1",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_maceman_idle_2",
-          "quad_source": "body_maceman_idle_2",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_maceman_misc",
-          "quad_source": "body_maceman_misc",
-          "start": 1,
-          "end": 8,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [
-            "n",
-            "e",
-            "s",
-            "w"
-          ],
-          "all_8_directions_present": false,
-          "missing_quads": 32
         },
         {
           "state": "body_maceman_idle_stand",
@@ -32331,87 +32551,29 @@
         },
         {
           "state": "body_maceman_die",
-          "quad_source": "body_maceman_die",
+          "quad_source": "body_maceman_die_sword",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Maceman.lua",
-          "state": "body_maceman_idle_1",
-          "quad_source": "body_maceman_idle_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Maceman.lua",
-          "state": "body_maceman_idle_2",
-          "quad_source": "body_maceman_idle_2",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Maceman.lua",
-          "state": "body_maceman_misc",
-          "quad_source": "body_maceman_misc",
-          "expected_range": "1..8",
-          "missing_quad_count": 32,
-          "affected_directions": [
-            "ne",
-            "se",
-            "sw",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Maceman.lua",
-          "state": "body_maceman_die",
-          "quad_source": "body_maceman_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Monk",
       "file": "objects/Animations/Monk.lua",
-      "state_count": 7,
+      "state_count": 5,
       "states": [
         {
           "state": "body_fighting_monk_attack",
           "quad_source": "body_fighting_monk_attack",
           "start": 1,
-          "end": 12,
+          "end": 16,
           "directional": true,
           "directions_defined": [
             "n",
@@ -32435,46 +32597,6 @@
           ],
           "all_8_directions_present": true,
           "missing_quads": 0
-        },
-        {
-          "state": "body_fighting_monk_idle_1",
-          "quad_source": "body_fighting_monk_idle_1",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
-        },
-        {
-          "state": "body_fighting_monk_idle_2",
-          "quad_source": "body_fighting_monk_idle_2",
-          "start": 1,
-          "end": 16,
-          "directional": true,
-          "directions_defined": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
         },
         {
           "state": "body_fighting_monk_idle_stand",
@@ -32565,63 +32687,18 @@
         },
         {
           "state": "body_fighting_monk_die",
-          "quad_source": "body_fighting_monk_die",
+          "quad_source": "body_fighting_monk_die_sword",
           "start": 1,
           "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 24
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Monk.lua",
-          "state": "body_fighting_monk_idle_1",
-          "quad_source": "body_fighting_monk_idle_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Monk.lua",
-          "state": "body_fighting_monk_idle_2",
-          "quad_source": "body_fighting_monk_idle_2",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Monk.lua",
-          "state": "body_fighting_monk_die",
-          "quad_source": "body_fighting_monk_die",
-          "expected_range": "1..24",
-          "missing_quad_count": 24,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Peasant",
@@ -32747,36 +32824,19 @@
           "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Peasant.lua",
-          "state": "body_peasant_idle_3",
-          "quad_source": "body_peasant_idle_3",
-          "missing_quad_count": 72,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Pikeman",
       "file": "objects/Animations/Pikeman.lua",
-      "state_count": 7,
+      "state_count": 6,
       "states": [
         {
           "state": "pikemen_attack_1",
-          "quad_source": "pikemen_attack_1",
+          "quad_source": "pikemen_attack_medium",
           "start": 1,
-          "end": 16,
+          "end": 8,
           "directional": true,
           "directions_defined": [
             "n",
@@ -32788,15 +32848,24 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "pikemen_attack_2",
-          "quad_source": "pikemen_attack_2",
+          "quad_source": "pikemen_attack_high",
           "start": 1,
-          "end": 20,
+          "end": 8,
           "directional": true,
           "directions_defined": [
             "n",
@@ -32808,17 +32877,7 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 160
-        },
-        {
-          "state": "pikemen_idle",
-          "quad_source": "pikemen_idle",
-          "start": 1,
-          "end": 24,
-          "directional": true,
-          "directions_defined": [
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -32828,9 +32887,8 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 192
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "pikemen_idle_stand",
@@ -32892,7 +32950,7 @@
         },
         {
           "state": "pikemen_walk_sword",
-          "quad_source": "pikemen_walk_sword",
+          "quad_source": "pikemen_walk",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -32906,114 +32964,44 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "pikemen_die",
-          "quad_source": "pikemen_die",
+          "quad_source": "pikemen_die_sword",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Pikeman.lua",
-          "state": "pikemen_attack_1",
-          "quad_source": "pikemen_attack_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Pikeman.lua",
-          "state": "pikemen_attack_2",
-          "quad_source": "pikemen_attack_2",
-          "expected_range": "1..20",
-          "missing_quad_count": 160,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Pikeman.lua",
-          "state": "pikemen_idle",
-          "quad_source": "pikemen_idle",
-          "expected_range": "1..24",
-          "missing_quad_count": 192,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Pikeman.lua",
-          "state": "pikemen_walk_sword",
-          "quad_source": "pikemen_walk_sword",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Pikeman.lua",
-          "state": "pikemen_die",
-          "quad_source": "pikemen_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Spearman",
       "file": "objects/Animations/Spearman.lua",
-      "state_count": 7,
+      "state_count": 6,
       "states": [
         {
           "state": "spearman_attack_1",
-          "quad_source": "spearman_attack_1",
+          "quad_source": "spearman_attack_normal",
           "start": 1,
-          "end": 16,
+          "end": 12,
           "directional": true,
           "directions_defined": [
             "n",
@@ -33025,15 +33013,24 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "spearman_attack_2",
-          "quad_source": "spearman_attack_2",
+          "quad_source": "spearman_attack_high",
           "start": 1,
-          "end": 20,
+          "end": 12,
           "directional": true,
           "directions_defined": [
             "n",
@@ -33045,17 +33042,7 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 160
-        },
-        {
-          "state": "spearman_idle",
-          "quad_source": "spearman_idle",
-          "start": 1,
-          "end": 24,
-          "directional": true,
-          "directions_defined": [
+          "directions_present_in_atlas": [
             "n",
             "ne",
             "e",
@@ -33065,9 +33052,8 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 192
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "spearman_idle_stand",
@@ -33129,7 +33115,7 @@
         },
         {
           "state": "spearman_walk_sword",
-          "quad_source": "spearman_walk_sword",
+          "quad_source": "spearman_running",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -33143,103 +33129,33 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "spearman_die",
-          "quad_source": "spearman_die",
+          "quad_source": "spearman_die_sword",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Spearman.lua",
-          "state": "spearman_attack_1",
-          "quad_source": "spearman_attack_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Spearman.lua",
-          "state": "spearman_attack_2",
-          "quad_source": "spearman_attack_2",
-          "expected_range": "1..20",
-          "missing_quad_count": 160,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Spearman.lua",
-          "state": "spearman_idle",
-          "quad_source": "spearman_idle",
-          "expected_range": "1..24",
-          "missing_quad_count": 192,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Spearman.lua",
-          "state": "spearman_walk_sword",
-          "quad_source": "spearman_walk_sword",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Spearman.lua",
-          "state": "spearman_die",
-          "quad_source": "spearman_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     },
     {
       "unit": "Swordsman",
@@ -33250,7 +33166,7 @@
           "state": "body_swordsman_attack_1",
           "quad_source": "body_swordsman_attack_1",
           "start": 1,
-          "end": 16,
+          "end": 12,
           "directional": true,
           "directions_defined": [
             "n",
@@ -33272,14 +33188,14 @@
             "w",
             "nw"
           ],
-          "all_8_directions_present": false,
-          "missing_quads": 32
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_swordsman_attack_2",
           "quad_source": "body_swordsman_attack_2",
           "start": 1,
-          "end": 20,
+          "end": 12,
           "directional": true,
           "directions_defined": [
             "n",
@@ -33301,14 +33217,14 @@
             "w",
             "nw"
           ],
-          "all_8_directions_present": false,
-          "missing_quads": 64
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_swordsman_idle",
           "quad_source": "body_swordsman_idle",
           "start": 1,
-          "end": 24,
+          "end": 4,
           "directional": true,
           "directions_defined": [
             "n",
@@ -33330,8 +33246,8 @@
             "w",
             "nw"
           ],
-          "all_8_directions_present": false,
-          "missing_quads": 160
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_swordsman_idle_stand",
@@ -33393,7 +33309,7 @@
         },
         {
           "state": "body_swordsman_walk_sword",
-          "quad_source": "body_swordsman_walk_sword",
+          "quad_source": "body_swordsman_walk",
           "start": 1,
           "end": 16,
           "directional": true,
@@ -33407,103 +33323,33 @@
             "w",
             "nw"
           ],
-          "directions_present_in_atlas": [],
-          "all_8_directions_present": false,
-          "missing_quads": 128
+          "directions_present_in_atlas": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw"
+          ],
+          "all_8_directions_present": true,
+          "missing_quads": 0
         },
         {
           "state": "body_swordsman_die",
-          "quad_source": "body_swordsman_die",
+          "quad_source": "body_swordsman_die_sword",
           "start": 1,
-          "end": 28,
+          "end": 24,
           "directional": false,
           "directions_defined": [],
           "directions_present_in_atlas": [],
           "all_8_directions_present": false,
-          "missing_quads": 28
+          "missing_quads": 0
         }
       ],
-      "broken_quad_refs": [
-        {
-          "file": "objects/Animations/Swordsman.lua",
-          "state": "body_swordsman_attack_1",
-          "quad_source": "body_swordsman_attack_1",
-          "expected_range": "1..16",
-          "missing_quad_count": 32,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Swordsman.lua",
-          "state": "body_swordsman_attack_2",
-          "quad_source": "body_swordsman_attack_2",
-          "expected_range": "1..20",
-          "missing_quad_count": 64,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Swordsman.lua",
-          "state": "body_swordsman_idle",
-          "quad_source": "body_swordsman_idle",
-          "expected_range": "1..24",
-          "missing_quad_count": 160,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Swordsman.lua",
-          "state": "body_swordsman_walk_sword",
-          "quad_source": "body_swordsman_walk_sword",
-          "expected_range": "1..16",
-          "missing_quad_count": 128,
-          "affected_directions": [
-            "n",
-            "ne",
-            "e",
-            "se",
-            "s",
-            "sw",
-            "w",
-            "nw"
-          ]
-        },
-        {
-          "file": "objects/Animations/Swordsman.lua",
-          "state": "body_swordsman_die",
-          "quad_source": "body_swordsman_die",
-          "expected_range": "1..28",
-          "missing_quad_count": 28,
-          "affected_directions": [
-            "non-directional"
-          ]
-        }
-      ],
-      "all_states_valid": false
+      "broken_quad_refs": [],
+      "all_states_valid": true
     }
   ],
   "standalone_assets": [
@@ -36112,8 +35958,10 @@
       "width": 74,
       "height": 96,
       "size_bytes": 14190,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ]
     },
     {
       "path": "assets/tiles/generated/building_fire_loop_2.png",
@@ -36124,8 +35972,10 @@
       "width": 74,
       "height": 96,
       "size_bytes": 15415,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "objects/Controllers/DestructionController.lua"
+      ]
     },
     {
       "path": "assets/tiles/generated/large_portcullis_closed.png",
@@ -36136,8 +35986,10 @@
       "width": 88,
       "height": 96,
       "size_bytes": 16394,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/StoneGateBig.lua"
+      ]
     },
     {
       "path": "assets/tiles/generated/moat_trench_tile.png",
@@ -45698,8 +45550,10 @@
         "file": "sounds/fx/horsedie_01.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "horsedie_02": {
         "key": "horsedie_02",
@@ -45708,8 +45562,10 @@
         "file": "sounds/fx/horsedie_02.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "horsedie_03": {
         "key": "horsedie_03",
@@ -45718,8 +45574,10 @@
         "file": "sounds/fx/horsedie_03.ogg",
         "exists_on_disk": true,
         "category": "Combat",
-        "status": "registered_unused",
-        "used_in": []
+        "status": "wired",
+        "used_in": [
+          "objects/Units/Knight.lua"
+        ]
       },
       "huntercut_01": {
         "key": "huntercut_01",
@@ -48540,6 +48398,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -48552,6 +48411,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -48564,6 +48424,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -48898,6 +48759,7 @@
         "category": "Combat",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -48910,6 +48772,7 @@
         "category": "Combat",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50568,6 +50431,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50580,6 +50444,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50592,6 +50457,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50604,6 +50470,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50616,6 +50483,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50628,6 +50496,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50640,6 +50509,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50652,6 +50522,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50664,6 +50535,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -50676,6 +50548,7 @@
         "category": "Unit Voice Lines",
         "status": "wired",
         "used_in": [
+          "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
         ]
       },
@@ -52337,6 +52210,27 @@
         "used_in": [
           "states/ui/barracks/units_recruitment.lua"
         ]
+      },
+      "Knight_Ready": {
+        "key": "Knight_Ready",
+        "registry": "sounds/speech.lua",
+        "origin": "speech",
+        "file": "sounds/speech/eng/Swordsman_Selected_2.ogg",
+        "locales": [
+          "deu",
+          "eng",
+          "fra",
+          "ita",
+          "pol",
+          "por",
+          "rus"
+        ],
+        "exists_on_disk": true,
+        "category": "Scribe & Advisor Speech",
+        "status": "wired",
+        "used_in": [
+          "states/ui/barracks/units_recruitment.lua"
+        ]
       }
     },
     "music_entries": [
@@ -52693,130 +52587,9 @@
     ]
   },
   "issues": {
-    "broken_quad_refs": [
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_medium (1..25)",
-        "kind": "indexQuads",
-        "missing": [
-          1,
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_medium_falling (1..8)",
-        "kind": "indexQuads",
-        "missing": [
-          1,
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_medium_falling (8..12)",
-        "kind": "indexQuads",
-        "missing": [
-          8,
-          9,
-          10,
-          11,
-          12
-        ]
-      },
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_very_small (1..25)",
-        "kind": "indexQuads",
-        "missing": [
-          1,
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_very_small_falling (1..5)",
-        "kind": "indexQuads",
-        "missing": [
-          1,
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      {
-        "file": "objects/Environment/BirchTree.lua",
-        "ref": "tree_birch_very_small_falling (6..7)",
-        "kind": "indexQuads",
-        "missing": [
-          6,
-          7
-        ]
-      },
-      {
-        "file": "objects/Units/DairyFarmer.lua",
-        "ref": "body_farmer_actual_cheese_e (1..10)",
-        "kind": "indexQuads",
-        "missing": [
-          1,
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      {
-        "file": "objects/Units/Pitcher.lua",
-        "ref": "body_pitch_worker_idle (1..21)",
-        "kind": "indexQuads",
-        "missing": [
-          9,
-          10,
-          11,
-          12,
-          13
-        ]
-      }
-    ],
+    "broken_quad_refs": [],
     "broken_image_refs": [],
-    "broken_audio_refs": [
-      {
-        "file": "objects/Structures/Blacksmith.lua",
-        "ref": "bs_pour4",
-        "kind": "fx"
-      }
-    ],
-    "placeholder_fallbacks": [
-      {
-        "file": "objects/Structures/StoneGate.lua",
-        "kind": "closed_gate_shadow_tint",
-        "detail": "Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites."
-      },
-      {
-        "file": "objects/Structures/StoneGateBig.lua",
-        "kind": "closed_gate_shadow_tint",
-        "detail": "Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites."
-      },
-      {
-        "file": "objects/Structures/WoodenGate.lua",
-        "kind": "closed_gate_shadow_tint",
-        "detail": "Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites."
-      },
-      {
-        "file": "objects/Structures/WoodenGateBig.lua",
-        "kind": "closed_gate_shadow_tint",
-        "detail": "Uses shadowValue darkening (CLOSED_SHADOW) instead of portcullis/wooden door overlay sprites."
-      }
-    ]
+    "broken_audio_refs": [],
+    "placeholder_fallbacks": []
   }
 }

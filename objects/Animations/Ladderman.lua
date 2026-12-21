@@ -3,9 +3,7 @@ local tq = require("objects.object_quads")
 
 local directionalAnimations = {
     ["body_ladder_bearer_break"] = { ["end"] = 8 },
-    ["body_ladder_bearer_idle_1"] = { ["end"] = 16 },
-    ["body_ladder_bearer_idle_2"] = { ["end"] = 16 },
-    ["body_ladder_bearer_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_ladder_bearer_walk" },
+    ["body_ladder_bearer_idle_stand"] = {["end"]=16, ["start"]=16, ["indexQuadsName"]="body_ladder_bearer_walk"},
     ["body_ladder_bearer_walk"] = { ["end"] = 16 },
 }
 local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
@@ -34,6 +32,13 @@ local function multiplyDirections(directionalAnimations, directions)
 end
 
 local animations = multiplyDirections(directionalAnimations, directions)
+
+local idle1Frames = _G.indexQuads("body_ladder_bearer_idle_1", 16)
+local idle2Frames = _G.indexQuads("body_ladder_bearer_idle_2", 16)
+for _, d in ipairs(directions) do
+    animations["body_ladder_bearer_idle_1_" .. d] = idle1Frames
+    animations["body_ladder_bearer_idle_2_" .. d] = idle2Frames
+end
 
 -- insert additional animations
 animations["body_ladder_bearer_die"] = _G.indexQuads("body_ladder_bearer_die", 24)

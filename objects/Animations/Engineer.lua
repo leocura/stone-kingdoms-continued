@@ -3,12 +3,10 @@ local tq = require("objects.object_quads")
 
 local directionalAnimations = {
     ["body_siege_engineer_dig"] = { ["end"] = 16 },
-    ["body_siege_engineer_carry_pitch"] = { ["end"] = 16 },
-    ["body_siege_engineer_idle_1"] = { ["end"] = 8 },
-    ["body_siege_engineer_idle_2"] = { ["end"] = 36 },
-    ["body_siege_engineer_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_siege_engineer_idle_1" },
+    ["body_siege_engineer_carry_pitch"] = { ["end"] = 16, ["indexQuadsName"] = "body_siege_engineer_walk_pitch" },
+    ["body_siege_engineer_idle_stand"] = {["end"]=16, ["start"]=16, ["indexQuadsName"]="body_siege_engineer_walk"},
     ["body_siege_engineer_walk"] = { ["end"] = 16 },
-    ["body_archer_walk_pitch"] = { ["end"] = 16 },
+    ["body_archer_walk_pitch"] = { ["end"] = 16, ["indexQuadsName"] = "body_siege_engineer_walk_pitch" },
     ["body_siege_engineer_run"] = { ["end"] = 16 },
     ["body_siege_engineer_throw_pitch"] = { ["end"] = 9 },
 }
@@ -39,6 +37,13 @@ end
 
 local animations = multiplyDirections(directionalAnimations, directions)
 
+local idle1Frames = _G.indexQuads("body_siege_engineer_idle_1", 8)
+local idle2Frames = _G.indexQuads("body_siege_engineer_idle_2", 36)
+for _, d in ipairs(directions) do
+    animations["body_siege_engineer_idle_1_" .. d] = idle1Frames
+    animations["body_siege_engineer_idle_2_" .. d] = idle2Frames
+end
+
 -- insert additional animations
-animations["body_siege_engineer_die"] = _G.indexQuads("body_siege_engineer_die", 24)
+animations["body_siege_engineer_die"] = _G.indexQuads("body_siege_engineer_die_sword", 24)
 return animations

@@ -92,7 +92,8 @@ local speech = {
     ["Maceman_Ready"] = getSoundSource("Maceman_Selected_2.ogg"),
     ["Crossbowman_Ready"] = getSoundSource("Crossbowman_Selected_1.ogg"),
     ["Pikeman_Ready"] = getSoundSource("Pikeman_Selected_1.ogg"),
-    ["Swordsman_Ready"] = getSoundSource("Swordsman_Selected_2.ogg")
+    ["Swordsman_Ready"] = getSoundSource("Swordsman_Selected_2.ogg"),
+    ["Knight_Ready"] = getSoundSource("Swordsman_Selected_2.ogg")
 }
 speech["General_Saving"]:setVolumeLimits(0, 0.8)
 speech["General_Startgame"]:setVolumeLimits(0, 0.8)

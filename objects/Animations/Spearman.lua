@@ -2,12 +2,11 @@ local indexQuads = _G.indexQuads
 local tq = require("objects.object_quads")
 
 local directionalAnimations = {
-    ["spearman_attack_1"] = { ["end"] = 16 },
-    ["spearman_attack_2"] = { ["end"] = 20 },
-    ["spearman_idle"] = { ["end"] = 24 },
+    ["spearman_attack_1"] = { ["end"] = 12, ["indexQuadsName"] = "spearman_attack_normal" },
+    ["spearman_attack_2"] = { ["end"] = 12, ["indexQuadsName"] = "spearman_attack_high" },
     ["spearman_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "spearman_walk" },
     ["spearman_walk"] = { ["end"] = 16 },
-    ["spearman_walk_sword"] = { ["end"] = 16 },
+    ["spearman_walk_sword"] = { ["end"] = 16, ["indexQuadsName"] = "spearman_running" },
 }
 local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
 
@@ -36,6 +35,11 @@ end
 
 local animations = multiplyDirections(directionalAnimations, directions)
 
+local idleFrames = _G.indexQuads("spearman_idle_1", 16)
+for _, d in ipairs(directions) do
+    animations["spearman_idle_" .. d] = idleFrames
+end
+
 -- insert additional animations
-animations["spearman_die"] = _G.indexQuads("spearman_die", 28)
+animations["spearman_die"] = _G.indexQuads("spearman_die_sword", 24)
 return animations

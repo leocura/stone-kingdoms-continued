@@ -2,12 +2,12 @@ local indexQuads = _G.indexQuads
 local tq = require("objects.object_quads")
 
 local directionalAnimations = {
-    ["body_swordsman_attack_1"] = { ["end"] = 16 },
-    ["body_swordsman_attack_2"] = { ["end"] = 20 },
-    ["body_swordsman_idle"] = { ["end"] = 24 },
+    ["body_swordsman_attack_1"] = { ["end"] = 12 },
+    ["body_swordsman_attack_2"] = { ["end"] = 12 },
+    ["body_swordsman_idle"] = { ["end"] = 4 },
     ["body_swordsman_idle_stand"] = { ["end"] = 16, ["start"] = 16, ["indexQuadsName"] = "body_swordsman_walk" },
     ["body_swordsman_walk"] = { ["end"] = 16 },
-    ["body_swordsman_walk_sword"] = { ["end"] = 16 },
+    ["body_swordsman_walk_sword"] = { ["end"] = 16, ["indexQuadsName"] = "body_swordsman_walk" },
 }
 local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
 
@@ -37,5 +37,5 @@ end
 local animations = multiplyDirections(directionalAnimations, directions)
 
 -- insert additional animations
-animations["body_swordsman_die"] = _G.indexQuads("body_swordsman_die", 28)
+animations["body_swordsman_die"] = _G.indexQuads("body_swordsman_die_sword", 24)
 return animations

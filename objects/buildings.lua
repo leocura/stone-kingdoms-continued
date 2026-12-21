@@ -73,6 +73,7 @@ local PitchRig = require("objects.Structures.PitchRig")
 local Stable = require("objects.Structures.Stable")
 
 local Lord = require("objects.Units.Lord")
+require("objects.Units.Knight")
 
 local warningTooltip = require("states.ui.warning_tooltip")
 local SID = require("objects.Controllers.LanguageController").lines
@@ -1180,7 +1181,7 @@ local buildings = {
             Stable:new(gx, gy)
         end,
         specialRequirements = function(self, _, _)
-            return false
+            return true
         end
     },
     [OxTether.name] = {

@@ -39,9 +39,11 @@ describe("woodcutter hut", function()
     end)
     local serial
     describe("serialization", function()
-        _G.state.rawObjectIds = {}
-        _G.state.deserializedObjectCount = 0
-        _G.state.deserDebug = {}
+        setup(function()
+            _G.state.rawObjectIds = {}
+            _G.state.deserializedObjectCount = 0
+            _G.state.deserDebug = {}
+        end)
         it("should serialize", function()
             local data = hut:serialize()
             serial = bitser.dumps(data)

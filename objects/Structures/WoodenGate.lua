@@ -1,16 +1,10 @@
 local _, _, _, _ = ...
+local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("wooden_gate (1)")
 local tilesSouth, quadArraySouth = _G.indexBuildingQuads("wooden_gate (2)")
 
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
-
--- FUTURE: Replace shadowValue tinting with the actual wooden door overlay.
--- No separate closed full-gatehouse sprite exists in the atlas.
--- Unused wood_door_east / wood_door_south quads exist in objects/object_quads.lua
--- and can be visually aligned inside the archway.
-local OPEN_SHADOW = 1.0
-local CLOSED_SHADOW = 0.65
 
 local WoodenGateAlias = _G.class("WoodenGateAlias", Structure)
 function WoodenGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -23,6 +17,9 @@ function WoodenGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 function WoodenGateAlias:serialize()
+    if self.isDoorOverlay then
+        return {}
+    end
     local data = {}
     local structData = Structure.serialize(self)
     for k, v in pairs(structData) do
@@ -51,9 +48,6 @@ function WoodenGateAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = arr[data.tileKey]
         obj.tileKey = data.tileKey
-        if obj.parent then
-            obj.shadowValue = obj.parent.isOpen == false and CLOSED_SHADOW or OPEN_SHADOW
-        end
         obj:render()
     end
     return obj
@@ -133,25 +127,41 @@ function WoodenGate:getPassageTiles()
     return tilesList
 end
 
+function WoodenGate:getClosedOverlayQuad()
+    if self.orientation == "east" then
+        return tileQuads["wood_door_east"], -61
+    end
+    return tileQuads["wood_door_south"], -59
+end
+
 function WoodenGate:applyVisualState()
-    local targetShadow = self.isOpen and OPEN_SHADOW or CLOSED_SHADOW
-    self.shadowValue = targetShadow
+    self.shadowValue = 1.0
+    self.overlayVisible = not self.isOpen
+    local closedQuad, closedOffsetY = self:getClosedOverlayQuad()
+    local overlayQuad = self.isOpen and tileQuads["empty"] or closedQuad
+    if not self.doorOverlay or self.doorOverlay.toBeDeleted then
+        self.doorOverlay = WoodenGateAlias:new(overlayQuad, self.gx + 1, self.gy + 1, self, closedOffsetY, 0)
+        self.doorOverlay.isDoorOverlay = true
+    else
+        self.doorOverlay.tile = overlayQuad
+        self.doorOverlay.offsetY = closedOffsetY
+        self.doorOverlay.shadowValue = 1.0
+        local ov = self.doorOverlay
+        if ov.tile and ((ov.vertId and ov.instancemesh) or (not ov.vertId and _G.state.objectMesh)) then
+            ov:render()
+        end
+    end
     if self.tile and ((self.vertId and self.instancemesh) or (not self.vertId and _G.state.objectMesh)) then
         self:render()
     end
-    for xx = 0, self.class.WIDTH - 1 do
-        for yy = 0, self.class.LENGTH - 1 do
-            local objs = _G.allObjectsFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Object)
-            for _, v in ipairs(objs) do
-                if v.parent == self then
-                    v.shadowValue = targetShadow
-                    if v.tile and ((v.vertId and v.instancemesh) or (not v.vertId and _G.state.objectMesh)) then
-                        v:render()
-                    end
-                end
-            end
-        end
+end
+
+function WoodenGate:destroy()
+    if self.doorOverlay and not self.doorOverlay.toBeDeleted then
+        self.doorOverlay:destroy()
+        self.doorOverlay = nil
     end
+    Structure.destroy(self)
 end
 
 function WoodenGate:applyGateState()

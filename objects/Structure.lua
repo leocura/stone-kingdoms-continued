@@ -43,6 +43,9 @@ end
 ---@field onClick function onClick function, if declared will enable hovertext tooltip
 ---@field tile userdata
 local Structure = _G.class("Structure", Object)
+Structure.static.DAMAGE_FIRE_THRESHOLD = 0.5
+Structure.static.DAMAGE_CRACK_THRESHOLD = 0.75
+
 function Structure:initialize(gx, gy, type)
     Object.initialize(self, gx, gy, type)
     self.sleeping = false
@@ -50,9 +53,38 @@ function Structure:initialize(gx, gy, type)
     self.faction = self.faction ~= nil and self.faction or Factions.PLAYER
     self.health = self.health or 100
     self.maxHealth = self.maxHealth or self.health
+    self.damageState = "intact"
+    self.isBurning = false
     self.lastHitSfxTime = -math.huge
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
     self.lastBlessed = -ReligionController.class.static.BLESSING_DURATION - 1
+end
+
+---@return string damageState "intact"|"damaged"|"burning"|"destroyed"
+function Structure:getDamageState()
+    local hp = self.health or 0
+    local maxHp = self.maxHealth or hp
+    if hp <= 0 then
+        return "destroyed"
+    end
+    if maxHp <= 0 then
+        return "intact"
+    end
+    local ratio = hp / maxHp
+    if ratio < Structure.static.DAMAGE_FIRE_THRESHOLD then
+        return "burning"
+    elseif ratio < Structure.static.DAMAGE_CRACK_THRESHOLD then
+        return "damaged"
+    end
+    return "intact"
+end
+
+---@return string damageState
+function Structure:updateDamageState()
+    local state = self:getDamageState()
+    self.damageState = state
+    self.isBurning = (state == "burning")
+    return state
 end
 
 ---@param amount number
@@ -77,6 +109,9 @@ function Structure:takeDamage(amount, attacker)
         return 0
     end
     target.health = math.max(0, target.health - damage)
+    if target.updateDamageState then
+        target:updateDamageState()
+    end
     if _G.bus then
         _G.bus.emit(Events.OnStructureDamaged, target, damage, attacker, target.health, target.maxHealth)
     end
@@ -250,6 +285,8 @@ function Structure:serialize()
         data.faction = self.faction
         data.health = self.health
         data.maxHealth = self.maxHealth
+        data.damageState = self.damageState
+        data.isBurning = self.isBurning
     end
     return data
 end
@@ -448,6 +485,20 @@ function Structure:load(data)
         self.health = data.health
     end
     self.maxHealth = data.maxHealth or self.health or 100
+    if data.damageState ~= nil then
+        self.damageState = data.damageState
+    else
+        self.damageState = self:getDamageState()
+    end
+    if data.isBurning ~= nil then
+        self.isBurning = data.isBurning == true
+    else
+        self.isBurning = (self.damageState == "burning")
+    end
+    if _G.Commander and _G.Commander.damagedStructures and not self.parent
+        and (self.health or 0) > 0 and self.maxHealth > 0 and self.health < self.maxHealth then
+        _G.Commander.damagedStructures[self] = true
+    end
     self.lastHitSfxTime = -math.huge
 end
 
