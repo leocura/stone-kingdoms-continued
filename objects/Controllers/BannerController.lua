@@ -97,12 +97,20 @@ BannerController.static.FLAG_FRAME_COUNT = FLAG_FRAME_COUNT
 
 function BannerController:initialize()
     self.structures = {}
+    self.cachedStructures = nil
+    self.cacheDirty = true
     self.clock = 0
 end
 
 function BannerController:clear()
     self.structures = {}
+    self.cachedStructures = nil
+    self.cacheDirty = true
     self.clock = 0
+end
+
+function BannerController:invalidateCache()
+    self.cacheDirty = true
 end
 
 function BannerController:registerStructure(structure)
@@ -113,12 +121,14 @@ function BannerController:registerStructure(structure)
         return false
     end
     self.structures[structure] = true
+    self.cacheDirty = true
     return true
 end
 
 function BannerController:unregisterStructure(structure)
     if structure then
         self.structures[structure] = nil
+        self.cacheDirty = true
     end
 end
 
@@ -212,6 +222,7 @@ function BannerController:update(dt)
     for struct in pairs(self.structures) do
         if not struct or struct.toBeDeleted or (struct.health or 1) <= 0 then
             self.structures[struct] = nil
+            self.cacheDirty = true
         end
     end
 end
@@ -225,8 +236,12 @@ function BannerController:draw()
     if not atlas or not quads then
         return
     end
-    local banners = self:getActiveBanners()
-    if #banners == 0 then
+    if self.cacheDirty or not self.cachedStructures then
+        self.cachedStructures = self:collectBannerStructures()
+        self.cacheDirty = false
+    end
+    local structures = self.cachedStructures
+    if #structures == 0 then
         return
     end
 
@@ -237,32 +252,35 @@ function BannerController:draw()
         love.graphics.setShader(shader)
     end
 
-    for _, banner in ipairs(banners) do
-        local quad = banner.quad
-        local rule = BANNER_RULES[banner.className]
-        if quad and rule then
-            local struct = banner.structure
-            local w = (struct.class and struct.class.WIDTH) or 1
-            local l = (struct.class and struct.class.LENGTH) or 1
-            local fx, fy, scale = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
-            local drawScale = scale * (rule.scale or 1)
-            local _, _, qw, qh = quad:getViewport()
-            local tint = banner.tintColor
-            if shader then
-                shader:send("tintColor", tint)
-                love.graphics.setColor(1, 1, 1, 1)
-            else
-                love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
+    for i = 1, #structures do
+        local struct = structures[i]
+        if struct and not struct.toBeDeleted and (struct.health or 1) > 0 and struct.class then
+            local rule = BANNER_RULES[struct.class.name]
+            local frames = rule and quads[rule.flagType]
+            local quad = frames and frames[self:getFrameIndex(struct)]
+            if quad and rule then
+                local w = struct.class.WIDTH or 1
+                local l = struct.class.LENGTH or 1
+                local fx, fy, scale = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
+                local drawScale = scale * (rule.scale or 1)
+                local _, _, qw, qh = quad:getViewport()
+                local tint = self:getBannerTintColor(struct)
+                if shader then
+                    shader:send("tintColor", tint)
+                    love.graphics.setColor(1, 1, 1, 1)
+                else
+                    love.graphics.setColor(tint[1], tint[2], tint[3], tint[4] or 1)
+                end
+                love.graphics.draw(
+                    atlas,
+                    quad,
+                    fx + (rule.offsetX - qw * 0.5) * scale,
+                    fy + (rule.offsetY - qh) * scale,
+                    0,
+                    drawScale,
+                    drawScale
+                )
             end
-            love.graphics.draw(
-                atlas,
-                quad,
-                fx + (rule.offsetX - qw * 0.5) * scale,
-                fy + (rule.offsetY - qh) * scale,
-                0,
-                drawScale,
-                drawScale
-            )
         end
     end
 

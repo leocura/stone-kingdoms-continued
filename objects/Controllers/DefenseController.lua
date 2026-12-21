@@ -276,6 +276,8 @@ function DefenseController:draw()
     end
     local prevR, prevG, prevB, prevA = love.graphics.getColor()
     love.graphics.setColor(1, 1, 1, 1)
+    local halfW = (love.graphics.getWidth() * 0.5) + 96
+    local halfH = (love.graphics.getHeight() * 0.5) + 96
 
     local moatImg = getImage(MOAT_TILE_ASSET)
     if moatImg then
@@ -283,8 +285,10 @@ function DefenseController:draw()
         for key, moat in pairs(self.moats) do
             if moat and not moat.toBeDeleted and (moat.health or 1) > 0 then
                 local fx, fy, scale = worldToScreen(moat.gx, moat.gy)
-                local drawScale = (32 / mw) * scale * 1.1
-                love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
+                if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
+                    local drawScale = (32 / mw) * scale * 1.1
+                    love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
+                end
             else
                 self.moats[key] = nil
             end
@@ -298,21 +302,23 @@ function DefenseController:draw()
     for key, ditch in pairs(self.pitchDitches) do
         if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
             local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
-            if pitchImg then
-                local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
-                local drawScale = (32 / pw) * scale * 1.1
-                if ditch.spent then
-                    love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
-                else
-                    love.graphics.setColor(1, 1, 1, 1)
+            if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
+                if pitchImg then
+                    local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
+                    local drawScale = (32 / pw) * scale * 1.1
+                    if ditch.spent then
+                        love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
+                    else
+                        love.graphics.setColor(1, 1, 1, 1)
+                    end
+                    love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
                 end
-                love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
-            end
-            if ditch.ignited and fireFrame then
-                love.graphics.setColor(1, 1, 1, 0.95)
-                local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
-                local fScale = 0.5 * scale
-                love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+                if ditch.ignited and fireFrame then
+                    love.graphics.setColor(1, 1, 1, 0.95)
+                    local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
+                    local fScale = 0.5 * scale
+                    love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+                end
             end
         else
             self.pitchDitches[key] = nil

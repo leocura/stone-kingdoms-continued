@@ -56,6 +56,8 @@ DiplomacyController.static.BREACH_CLASS_NAMES = BREACH_CLASS_NAMES
 function DiplomacyController:initialize()
     self.activeLordId = AILordProfiles.getDefaultProfile().id
     self.currentNotification = nil
+    self.notificationQueue = {}
+    self.maxQueue = 6
     self.history = {}
     self.maxHistory = 12
     self.lastBreachTime = -math.huge
@@ -107,7 +109,13 @@ function DiplomacyController:showMessage(profileId, eventKind, customText, durat
         remaining = duration or DEFAULT_DISPLAY_DURATION,
         duration = duration or DEFAULT_DISPLAY_DURATION,
     }
-    self.currentNotification = notification
+    if self.currentNotification then
+        if #self.notificationQueue < (self.maxQueue or 6) then
+            self.notificationQueue[#self.notificationQueue + 1] = notification
+        end
+    else
+        self.currentNotification = notification
+    end
     self.history[#self.history + 1] = notification
     if #self.history > self.maxHistory then
         table.remove(self.history, 1)
@@ -120,6 +128,9 @@ end
 
 function DiplomacyController:dismiss()
     self.currentNotification = nil
+    if self.notificationQueue and #self.notificationQueue > 0 then
+        self.currentNotification = table.remove(self.notificationQueue, 1)
+    end
 end
 
 function DiplomacyController:getCurrentNotification()
@@ -195,6 +206,7 @@ end
 function DiplomacyController:clear()
     self:unsubscribe()
     self.currentNotification = nil
+    self.notificationQueue = {}
     self.history = {}
     self.lastBreachTime = -math.huge
     self.lineCounters = {}
@@ -205,7 +217,7 @@ function DiplomacyController:update(dt)
     if self.currentNotification and delta > 0 then
         self.currentNotification.remaining = (self.currentNotification.remaining or 0) - delta
         if self.currentNotification.remaining <= 0 then
-            self.currentNotification = nil
+            self:dismiss()
         end
     end
 end
@@ -227,6 +239,7 @@ function DiplomacyController:draw()
     end
 
     local prevR, prevG, prevB, prevA = love.graphics.getColor()
+    local prevLineWidth = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
     -- Panel background
     love.graphics.setColor(0.08, 0.07, 0.06, 0.88 * fade)
     love.graphics.rectangle("fill", x, y, panelW, panelH, 6, 6)
@@ -257,6 +270,9 @@ function DiplomacyController:draw()
     love.graphics.setColor(0.94, 0.92, 0.88, fade)
     love.graphics.printf(note.text or "", tx, y + 34, tw, "left")
 
+    if love.graphics.setLineWidth then
+        love.graphics.setLineWidth(prevLineWidth)
+    end
     love.graphics.setColor(prevR, prevG, prevB, prevA)
 end
 
@@ -281,6 +297,7 @@ function DiplomacyController:deserialize(data)
     self.lastBreachTime = data.lastBreachTime or -math.huge
     self.lineCounters = data.lineCounters or {}
     self.currentNotification = nil
+    self.notificationQueue = {}
 end
 
 return DiplomacyController:new()

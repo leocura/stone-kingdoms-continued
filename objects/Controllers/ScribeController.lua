@@ -121,9 +121,12 @@ function ScribeController:onResourceNeeded(resource)
 end
 
 function ScribeController:onFoodLow()
-    self:triggerUnhappyEvent()
     local key = FOOD_WARNINGS[math.random(1, #FOOD_WARNINGS)]
-    return self:playAdvisorSpeech(key, "food_low", FOOD_WARNING_COOLDOWN)
+    local played = self:playAdvisorSpeech(key, "food_low", FOOD_WARNING_COOLDOWN)
+    if played then
+        self:triggerUnhappyEvent()
+    end
+    return played
 end
 
 function ScribeController:onStorageFull(storageKind)

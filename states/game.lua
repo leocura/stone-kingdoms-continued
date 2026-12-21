@@ -170,6 +170,9 @@ function game:update(dt)
                 _G.TaxController:update()
                 _G.PopularityController:update()
                 _G.ScribeController:update()
+                if _G.ArrowController and _G.ArrowController.update then
+                    _G.ArrowController:update(dt)
+                end
                 _G.DestructionController:update()
                 _G.DestructionController:updateVfx(dt)
                 if _G.DefenseController and _G.DefenseController.update then

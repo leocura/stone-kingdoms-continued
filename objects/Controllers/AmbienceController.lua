@@ -281,6 +281,7 @@ function AmbienceController:drawOverlay()
         return
     end
     local prevR, prevG, prevB, prevA = love.graphics.getColor()
+    local prevLineWidth = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
     local w = love.graphics.getWidth()
     local h = love.graphics.getHeight()
 
@@ -315,13 +316,19 @@ function AmbienceController:drawOverlay()
         local b = self.endBanner
         local alpha = math.min(1, (b.elapsed or 0) * 2.0)
         local img = loadImageSafe(b.imagePath)
-        local bw = img and img:getWidth() or 512
-        local bh = img and img:getHeight() or 160
+        local rawW = img and img:getWidth() or 512
+        local rawH = img and img:getHeight() or 160
+        local imgScale = 1.0
+        if img then
+            imgScale = math.min(1.0, (w * 0.80) / rawW, (h * 0.45) / rawH)
+        end
+        local bw = rawW * imgScale
+        local bh = rawH * imgScale
         local bx = (w - bw) / 2
         local by = math.max(32, h * 0.14)
         if img then
             love.graphics.setColor(1, 1, 1, alpha)
-            love.graphics.draw(img, bx, by)
+            love.graphics.draw(img, bx, by, 0, imgScale, imgScale)
         else
             local c = b.kind == "victory" and { 0.12, 0.28, 0.56 } or { 0.45, 0.10, 0.12 }
             love.graphics.setColor(c[1], c[2], c[3], 0.92 * alpha)
@@ -333,6 +340,9 @@ function AmbienceController:drawOverlay()
         love.graphics.printf(b.subtitle, bx, by + bh * 0.56, bw, "center")
     end
 
+    if love.graphics.setLineWidth then
+        love.graphics.setLineWidth(prevLineWidth)
+    end
     love.graphics.setColor(prevR, prevG, prevB, prevA)
 end
 

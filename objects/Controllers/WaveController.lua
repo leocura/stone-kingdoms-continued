@@ -602,6 +602,9 @@ function WaveController:orderRaiderToTarget(raider, target, keep)
         if breach and raider.attackTarget then
             return raider:attackTarget(breach)
         end
+        if target and raider.attackTarget then
+            return raider:attackTarget(target)
+        end
         return false
     end
 

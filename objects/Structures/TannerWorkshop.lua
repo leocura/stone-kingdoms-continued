@@ -123,8 +123,6 @@ function LeatherCrafting:findWorkerExitPointAndSendToArmoury()
     self.parent:findExitPointTo("Armoury", function(found)
         if found then
             self.parent:sendToArmoury()
-        else
-            print("No path found to armoury!")
         end
     end)
 end

@@ -125,7 +125,6 @@ function Tanner:update()
                     end
                 end
                 if not closestNode then
-                    print("Closest weaponpile node not found")
                     self.state = "Wait"
                 else
                     self:requestPath(closestNode.gx, closestNode.gy)

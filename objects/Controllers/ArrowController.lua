@@ -822,6 +822,23 @@ local function worldToScreenXY(gx, gy, scaleX)
     return fx, fy
 end
 
+function ArrowController:update(dt)
+    if #self.landingEffects == 0 then
+        return
+    end
+    local delta = dt or _G.dt or 0
+    if delta <= 0 then
+        return
+    end
+    for i = #self.landingEffects, 1, -1 do
+        local eff = self.landingEffects[i]
+        eff.elapsed = eff.elapsed + delta
+        if eff.elapsed >= eff.duration then
+            table.remove(self.landingEffects, i)
+        end
+    end
+end
+
 function ArrowController:draw()
     local quads = nil
     local atlas = _G.objectAtlas
@@ -833,8 +850,7 @@ function ArrowController:draw()
         local fx, fy = worldToScreenXY(gx, gy, scaleX)
         local sfx, sfy = worldToScreenXY(sx, sy, scaleX)
 
-        local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(math.floor(gx), math.floor(gy))
-        local elevationOffsetY = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+        local elevationOffsetY = getTileElevation(math.floor(gx), math.floor(gy))
         local cfg = proj.config or PROJECTILE_TYPES.arrow
         local pivotX = cfg.pivotX or 27
         local pivotY = cfg.pivotY or 27
@@ -930,27 +946,21 @@ function ArrowController:draw()
     -- Draw brief impact/landing overlays (e.g., diseased cow splash)
     if #self.landingEffects > 0 and atlas then
         quads = quads or loadMissileQuads()
-        local dt = _G.dt or 0
-        for i = #self.landingEffects, 1, -1 do
+        for i = 1, #self.landingEffects do
             local eff = self.landingEffects[i]
-            eff.elapsed = eff.elapsed + dt
-            if eff.elapsed >= eff.duration then
-                table.remove(self.landingEffects, i)
-            else
-                local frames = quads and quads[eff.landingKey]
-                if frames and #frames > 0 then
-                    local idx = math.min(#frames, math.floor((eff.elapsed / eff.duration) * #frames) + 1)
-                    local fx, fy = worldToScreenXY(eff.gx, eff.gy, scaleX)
-                    local eScale = scaleX * (eff.scale or 1)
-                    local elev = getTileElevation(math.floor(eff.gx), math.floor(eff.gy))
-                    love.graphics.setColor(1, 1, 1, 1)
-                    drawAtlasQuad(
-                        atlas, frames[idx],
-                        fx - eff.pivotX * eScale,
-                        fy - eff.pivotY * eScale - elev * scaleX,
-                        eScale
-                    )
-                end
+            local frames = quads and quads[eff.landingKey]
+            if frames and #frames > 0 then
+                local idx = math.min(#frames, math.floor((eff.elapsed / math.max(0.01, eff.duration)) * #frames) + 1)
+                local fx, fy = worldToScreenXY(eff.gx, eff.gy, scaleX)
+                local eScale = scaleX * (eff.scale or 1)
+                local elev = getTileElevation(math.floor(eff.gx), math.floor(eff.gy))
+                love.graphics.setColor(1, 1, 1, 1)
+                drawAtlasQuad(
+                    atlas, frames[idx],
+                    fx - eff.pivotX * eScale,
+                    fy - eff.pivotY * eScale + elev * scaleX,
+                    eScale
+                )
             end
         end
         love.graphics.setColor(1, 1, 1, 1)
