@@ -1,5 +1,19 @@
 local Object = require("objects.Object")
 local ReligionController = require("objects.Controllers.ReligionController")
+local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
+
+local HIT_SFX_THROTTLE = 0.4
+
+local function getStructureHitSfxKey(target)
+    local name = target.class and target.class.name or ""
+    if string.find(name, "Stone") or string.find(name, "Keep")
+        or string.find(name, "Fortress") or string.find(name, "Stronghold")
+        or string.find(name, "Quarry") or (string.find(name, "Tower") and not string.find(name, "Wooden")) then
+        return "mason_chip1"
+    end
+    return "woodhit_01"
+end
 
 ---@class Structure : Object
 ---@field animation table
@@ -11,8 +25,51 @@ function Structure:initialize(gx, gy, type)
     Object.initialize(self, gx, gy, type)
     self.sleeping = false
     self.restoreExitPoint = false
+    self.faction = self.faction ~= nil and self.faction or Factions.PLAYER
+    self.health = self.health or 100
+    self.maxHealth = self.maxHealth or self.health
+    self.lastHitSfxTime = -math.huge
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
     self.lastBlessed = -ReligionController.class.static.BLESSING_DURATION - 1
+end
+
+---@param amount number
+---@param attacker table|nil
+---@return number damageDealt
+function Structure:takeDamage(amount, attacker)
+    local target = self.parent or self
+    if target and target["_ref"] and _G.state and _G.state.dereferenceObject then
+        target = _G.state:dereferenceObject(target)
+    end
+    if not target or not target.class or not target.class.DESTRUCTIBLE then
+        return 0
+    end
+    if target.toBeDeleted or (target.health or 0) <= 0 then
+        return 0
+    end
+    if not target.maxHealth or target.maxHealth < target.health then
+        target.maxHealth = target.health
+    end
+    local damage = math.max(0, amount or 0)
+    if damage <= 0 then
+        return 0
+    end
+    target.health = math.max(0, target.health - damage)
+    if _G.bus then
+        _G.bus.emit(Events.OnStructureDamaged, target, damage, attacker, target.health, target.maxHealth)
+    end
+    local now = (_G.state and _G.state.gameTime) or 0
+    if now - (target.lastHitSfxTime or -math.huge) >= HIT_SFX_THROTTLE then
+        target.lastHitSfxTime = now
+        local sfxKey = getStructureHitSfxKey(target)
+        if _G.playSfx and _G.fx and _G.fx[sfxKey] then
+            _G.playSfx(target, _G.fx[sfxKey])
+        end
+    end
+    if target.health <= 0 and _G.DestructionController then
+        _G.DestructionController:destroyAtLocation(target.gx, target.gy, false, false, true)
+    end
+    return damage
 end
 
 ---@param self Object|Structure
@@ -160,6 +217,9 @@ function Structure:serialize()
         data.sleeping = self.sleeping
         data.restoreExitPoint = self.restoreExitPoint
         data.lastBlessed = self.lastBlessed
+        data.faction = self.faction
+        data.health = self.health
+        data.maxHealth = self.maxHealth
     end
     return data
 end
@@ -324,6 +384,12 @@ function Structure:load(data)
         data.float = nil
     end
     self.lastBlessed = data.lastBlessed or (-ReligionController.class.static.BLESSING_DURATION - 1)
+    self.faction = data.faction ~= nil and data.faction or Factions.PLAYER
+    if data.health ~= nil then
+        self.health = data.health
+    end
+    self.maxHealth = data.maxHealth or self.health or 100
+    self.lastHitSfxTime = -math.huge
 end
 
 return Structure

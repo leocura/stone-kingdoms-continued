@@ -18,6 +18,10 @@ function Lord:initialize(gx, gy, faction)
     self.armor = stats.armor
     self.meleeDamage = stats.meleeDamage
     self.attackRange = stats.attackRange
+    self.aggroRange = stats.aggroRange
+    self.attackCooldown = stats.attackCooldown
+    self.attackTimer = 0
+    self.target = nil
     self.isDead = false
     local palette = Factions.getDefaultPalette(self.faction)
     if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][tostring(palette)] then
@@ -58,6 +62,10 @@ function Lord:load(data)
     self.armor = data.armor ~= nil and data.armor or stats.armor
     self.meleeDamage = stats.meleeDamage
     self.attackRange = stats.attackRange
+    self.aggroRange = stats.aggroRange
+    self.attackCooldown = stats.attackCooldown
+    self.attackTimer = 0
+    self.target = nil
     self.isDead = (self.health <= 0 or self.state == "Dying")
     if self.isDead then
         self:finishDeath()
@@ -81,8 +89,77 @@ function Lord:takeDamage(amount, attacker)
     self.health = math.max(0, self.health - damage)
     if self.health <= 0 then
         self:die(attacker)
+    elseif attacker and not self.target and Factions.isHostile(self, attacker) then
+        self.target = attacker
     end
     return damage
+end
+
+function Lord:findAdjacentHostile()
+    local candidates = _G.state and _G.state.combatants
+    if not candidates then
+        return nil
+    end
+    local range = self.attackRange or 1.5
+    local best = nil
+    local bestDist = math.huge
+    for _, obj in ipairs(candidates) do
+        if obj ~= self and Factions.isHostile(self, obj) then
+            local dx = obj.gx - self.gx
+            local dy = obj.gy - self.gy
+            local dist = math.sqrt(dx * dx + dy * dy)
+            if dist <= range and dist < bestDist then
+                best = obj
+                bestDist = dist
+            end
+        end
+    end
+    return best
+end
+
+function Lord:performMeleeAttack(target)
+    if not Factions.isHostile(self, target) then
+        return false
+    end
+    local dx = target.gx - self.gx
+    local dy = target.gy - self.gy
+    if dx ~= 0 or dy ~= 0 then
+        local angle = math.atan2(dy, dx)
+        if angle < 0 then
+            angle = angle + 2 * math.pi
+        end
+        local deg = math.floor(angle * (180 / math.pi) + 0.5)
+        if deg >= 157 and deg <= 203 then
+            self.moveDir = "west"
+        elseif deg > 113 and deg < 157 then
+            self.moveDir = "southwest"
+        elseif deg > 203 and deg < 247 then
+            self.moveDir = "northwest"
+        elseif deg >= 247 and deg <= 293 then
+            self.moveDir = "north"
+        elseif deg >= 67 and deg <= 113 then
+            self.moveDir = "south"
+        elseif deg >= 337 or deg <= 23 then
+            self.moveDir = "east"
+        elseif deg > 23 and deg < 67 then
+            self.moveDir = "southeast"
+        else
+            self.moveDir = "northeast"
+        end
+        self.previousDir = self.moveDir
+    end
+    self.swordOut = true
+    local attackAnim = self:getDirectionalAnimation("body_lord_attack_1", 0.06, function()
+        if not self.isDead and self.state ~= "Dying" then
+            self:doIdle(0, self.moveDir or "south")
+        end
+    end, self.moveDir or "south")
+    if attackAnim then
+        self.animation = attackAnim
+    end
+    target:takeDamage(self.meleeDamage, self)
+    self.attackTimer = self.attackCooldown or 0.9
+    return true
 end
 
 function Lord:finishDeath()
@@ -111,6 +188,10 @@ function Lord:die(killer)
     self.pathState = "none"
     if _G.bus then
         _G.bus.emit(Events.OnUnitKilled, self, killer)
+        _G.bus.emit(Events.OnLordDied, self, killer)
+        if self.faction == Factions.PLAYER then
+            _G.bus.emit(Events.OnMissionFailed, "lord_died", self, killer)
+        end
     end
     if _G.fx and _G.fx["lorddie_01"] and _G.playSfx then
         _G.playSfx(self, _G.fx["lorddie_01"])
@@ -220,8 +301,39 @@ function Lord:chooseNewTask()
     end
 end
 
-function Lord:update()
+function Lord:update(dt)
+    dt = dt or _G.dt or 0
     if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
+    if self.attackTimer and self.attackTimer > 0 then
+        self.attackTimer = math.max(0, self.attackTimer - dt)
+    end
+    local range = self.attackRange or 1.5
+    local combatTarget = nil
+    if self.target and Factions.isHostile(self, self.target) then
+        local dx = self.target.gx - self.gx
+        local dy = self.target.gy - self.gy
+        if math.sqrt(dx * dx + dy * dy) <= range then
+            combatTarget = self.target
+        else
+            self.target = nil
+        end
+    else
+        self.target = nil
+    end
+    if not combatTarget then
+        combatTarget = self:findAdjacentHostile()
+        if combatTarget then
+            self.target = combatTarget
+        end
+    end
+    if combatTarget then
+        self:clearPath()
+        self.pathState = "none"
+        if (self.attackTimer or 0) <= 0 then
+            self:performMeleeAttack(combatTarget)
+        end
         return
     end
     if self.pathState == "Waiting for path" then
@@ -282,8 +394,8 @@ function Lord:doIdle(idle_count, direction)
     self.animation = self:getDirectionalAnimation("body_lord_idle_stand", idle_frame_delay, doActionCallback, direction)
 end
 
-function Lord:animate()
-    self:update()
+function Lord:animate(dt)
+    self:update(dt)
     Unit.animate(self)
 end
 

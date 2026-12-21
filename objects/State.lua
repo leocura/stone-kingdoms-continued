@@ -165,6 +165,9 @@ function State:destroy()
     _G.ReligionController:initialize()
     _G.TaxController:initialize()
     _G.TimeController:initialize()
+    if _G.WaveController then
+        _G.WaveController:initialize()
+    end
     _G.MissionController:initialize()
     _G.PopularityController:initialize()
     _G.ScribeController:initialize()
@@ -443,6 +446,9 @@ function State:serialize()
     data.jobController = _G.JobController:serialize()
     data.taxController = _G.TaxController:serialize()
     data.timeController = _G.TimeController:serialize()
+    if _G.WaveController then
+        data.waveController = _G.WaveController:serialize()
+    end
     data.buildingManager = _G.BuildingManager:serialize()
     local RationController = require("objects.Controllers.RationController")
     data.rationController = RationController:serialize()
@@ -529,6 +535,9 @@ function State:deserialize(load)
         _G.BuildingManager:deserialize(load.buildingManager)
         _G.foodpile:deserialize(load.foodController)
         _G.TimeController:deserialize(load.timeController)
+        if _G.WaveController then
+            _G.WaveController:deserialize(load.waveController)
+        end
         _G.ReligionController:deserialize(load.religionController)
         _G.HerdController:deserialize(load.herdController)
         if load.weaponController then

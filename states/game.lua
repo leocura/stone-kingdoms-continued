@@ -47,6 +47,7 @@ local function delayedInit()
     _G.HerdController = require("objects.Controllers.HerdController")
     _G.TaxController = require("objects.Controllers.TaxController")
     _G.TimeController = require("objects.Controllers.TimeController")
+    _G.WaveController = require("objects.Controllers.WaveController")
     _G.MissionController = require("objects.Controllers.MissionController")
     _G.PopularityController = require("objects.Controllers.PopularityController")
     _G.ScribeController = require("objects.Controllers.ScribeController")
@@ -161,6 +162,7 @@ function game:update(dt)
                 _G.ScribeController:update()
                 _G.DestructionController:update()
                 _G.SleepController:update()
+                _G.WaveController:update(dt)
                 _G.MissionStart = true
                 if (loveframes.GetState() == states.STATE_ARMOURY) then
                     ArmouryUI.DisplayCurrentStock()
@@ -428,5 +430,11 @@ function game:keyreleased(key, scancode)
     end
     -- end
 end
+
+console.addCommand("spawnRaid", function()
+    if _G.WaveController then
+        _G.WaveController:spawnRaid()
+    end
+end, "Spawn an enemy raiding party immediately.")
 
 return game

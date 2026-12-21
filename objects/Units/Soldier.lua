@@ -265,6 +265,9 @@ function Soldier:distanceTo(target)
 end
 
 function Soldier:isValidTarget(target)
+    if target and target.class and target.class.DESTRUCTIBLE == false then
+        return false
+    end
     return Factions.isHostile(self, target)
 end
 
@@ -337,6 +340,12 @@ end
 function Soldier:attackTarget(target)
     if self.isDead or self.state == "Dying" or self.toBeDeleted then
         return false
+    end
+    if target and target.parent then
+        target = target.parent
+        if target["_ref"] and _G.state and _G.state.dereferenceObject then
+            target = _G.state:dereferenceObject(target)
+        end
     end
     if not self:isValidTarget(target) then
         return false

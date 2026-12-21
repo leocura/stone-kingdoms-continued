@@ -126,7 +126,9 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                     end
                 end
 
-                _G.playSfx(structure, _G.fx["buildingwreck_01"])
+                if _G.playSfx and _G.fx and _G.fx["buildingwreck_01"] then
+                    _G.playSfx(structure, _G.fx["buildingwreck_01"])
+                end
             end
         end
     end

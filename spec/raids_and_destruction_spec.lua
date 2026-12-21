@@ -1,0 +1,311 @@
+local b = require("busted")
+local assert = require("luassert")
+
+local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
+
+local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
+local State = require("objects.State")
+local MissionController = require("objects.Controllers.MissionController")
+local WaveController = require("objects.Controllers.WaveController")
+local WoodenWall = require("objects.Structures.WoodenWall")
+local StoneWall = require("objects.Structures.StoneWall")
+local WoodenGate = require("objects.Structures.WoodenGate")
+local SaxonHall = require("objects.Structures.SaxonHall")
+local Spearman = require("objects.Units.Spearman")
+local Lord = require("objects.Units.Lord")
+local bitser = require("libraries.bitser")
+
+describe("raids, destructible structures, and defeat conditions", function()
+    local savedMissionController
+    local savedWaveController
+    local savedDestructionController
+    local savedFinder
+    local savedPlaySfx
+    local savedDt
+    local lordDiedEvents
+    local failedEvents
+    local waveEvents
+    local structureDamagedEvents
+    local onLordDied
+    local onMissionFailed
+    local onWaveSpawned
+    local onStructureDamaged
+
+    before_each(function()
+        savedMissionController = _G.MissionController
+        savedWaveController = _G.WaveController
+        savedDestructionController = _G.DestructionController
+        savedFinder = _G.finder
+        savedPlaySfx = _G.playSfx
+        savedDt = _G.dt
+
+        _G.state = State:new()
+        _G.state.Terrain:genTerrain(0, 0)
+        _G.channel.mapUpdate:push("final")
+        _G.channel2.mapUpdate:push("final")
+        _G.dt = 0.016
+        _G.playSfx = function() end
+        _G.BuildingManager:initialize()
+        _G.MissionController = MissionController
+        _G.WaveController = WaveController
+        _G.MissionController:initialize()
+        _G.WaveController:initialize()
+
+        lordDiedEvents = {}
+        failedEvents = {}
+        waveEvents = {}
+        structureDamagedEvents = {}
+
+        onLordDied = function(lord, killer)
+            lordDiedEvents[#lordDiedEvents + 1] = { lord = lord, killer = killer }
+        end
+        onMissionFailed = function(reason, lord, killer)
+            failedEvents[#failedEvents + 1] = { reason = reason, lord = lord, killer = killer }
+        end
+        onWaveSpawned = function(wave, units, msg)
+            waveEvents[#waveEvents + 1] = { wave = wave, units = units, msg = msg }
+        end
+        onStructureDamaged = function(target, damage, attacker, health, maxHealth)
+            structureDamagedEvents[#structureDamagedEvents + 1] = {
+                target = target,
+                damage = damage,
+                attacker = attacker,
+                health = health,
+                maxHealth = maxHealth,
+            }
+        end
+
+        _G.bus.on(Events.OnLordDied, onLordDied)
+        _G.bus.on(Events.OnMissionFailed, onMissionFailed)
+        _G.bus.on(Events.OnWaveSpawned, onWaveSpawned)
+        _G.bus.on(Events.OnStructureDamaged, onStructureDamaged)
+    end)
+
+    after_each(function()
+        _G.bus.off(Events.OnLordDied, onLordDied)
+        _G.bus.off(Events.OnMissionFailed, onMissionFailed)
+        _G.bus.off(Events.OnWaveSpawned, onWaveSpawned)
+        _G.bus.off(Events.OnStructureDamaged, onStructureDamaged)
+
+        _G.MissionController = savedMissionController
+        _G.WaveController = savedWaveController
+        _G.DestructionController = savedDestructionController
+        _G.finder = savedFinder
+        _G.playSfx = savedPlaySfx
+        _G.dt = savedDt
+        if _G.state then
+            _G.state:destroy()
+        end
+    end)
+
+    describe("Structure:takeDamage", function()
+        it("delegates alias damage to parent, reduces HP, and destroys with noRefund = true", function()
+            local destroyCalls = {}
+            _G.DestructionController = {
+                destroyAtLocation = function(_, gx, gy, force, targetAlias, noRefund)
+                    destroyCalls[#destroyCalls + 1] = {
+                        gx = gx,
+                        gy = gy,
+                        force = force,
+                        targetAlias = targetAlias,
+                        noRefund = noRefund,
+                    }
+                    return true
+                end,
+            }
+
+            _G.state.gold = 500
+            _G.state.resources.wood = 20
+
+            local wall = WoodenWall:new(10, 10)
+            local alias = {
+                parent = wall,
+                gx = 10,
+                gy = 10,
+                class = wall.class,
+                health = wall.health,
+                takeDamage = wall.takeDamage,
+            }
+
+            local initialHp = wall.health
+            local dealt = alias:takeDamage(30, nil)
+            assert.are.equal(30, dealt)
+            assert.are.equal(initialHp - 30, wall.health)
+            assert.are.equal(1, #structureDamagedEvents)
+            assert.are.equal(wall, structureDamagedEvents[1].target)
+            assert.are.equal(0, #destroyCalls)
+
+            alias:takeDamage(initialHp, nil)
+            assert.are.equal(0, wall.health)
+            assert.are.equal(1, #destroyCalls)
+            assert.are.equal(wall.gx, destroyCalls[1].gx)
+            assert.are.equal(wall.gy, destroyCalls[1].gy)
+            assert.is_true(destroyCalls[1].noRefund)
+            assert.are.equal(500, _G.state.gold)
+            assert.are.equal(20, _G.state.resources.wood)
+        end)
+
+        it("ignores damage on non-destructible structures like SaxonHall", function()
+            local keep = SaxonHall:new(15, 15)
+            local initialHp = keep.health
+            assert.are.equal(0, keep:takeDamage(50, nil))
+            assert.are.equal(initialHp, keep.health)
+            assert.are.equal(0, #structureDamagedEvents)
+        end)
+    end)
+
+    describe("Lord death and defeat condition", function()
+        it("emits OnLordDied and triggers MissionController defeat state at 0 HP", function()
+            local lord = Lord:new(12, 12, Factions.PLAYER)
+            local enemy = Spearman:new(13, 12, Factions.ENEMY)
+            _G.WaveController:setWaves({
+                {
+                    triggerTime = 100,
+                    spawnEdge = "north",
+                    units = { { type = "Spearman", count = 1 } },
+                },
+            })
+
+            lord:takeDamage(999, enemy)
+
+            assert.are.equal(0, lord.health)
+            assert.is_true(lord.isDead)
+            assert.are.equal(1, #lordDiedEvents)
+            assert.are.equal(lord, lordDiedEvents[1].lord)
+            assert.are.equal(1, #failedEvents)
+            assert.are.equal("lord_died", failedEvents[1].reason)
+            assert.is_true(_G.MissionController.youLose)
+            assert.are.equal("DEFEATED! Your Lord has fallen.", _G.MissionController.goalsList)
+            assert.is_true(_G.WaveController.stopped)
+        end)
+    end)
+
+    describe("WaveController spawning and activeRaiders cleanup", function()
+        it("triggers waves at triggerTime, spawns exact enemy counts, and cleans up dead raiders", function()
+            _G.WaveController:setWaves({
+                {
+                    triggerTime = 30,
+                    spawnEdge = { gx = 10, gy = 10 },
+                    units = {
+                        { type = "Spearman", count = 3 },
+                        { type = "Archer", count = 2 },
+                    },
+                    message = "Test raid incoming!",
+                },
+            })
+
+            _G.state.gameTime = 29
+            _G.WaveController:update(0.5)
+            assert.are.equal(0, #_G.WaveController.activeRaiders)
+            assert.are.equal(0, #waveEvents)
+
+            _G.state.gameTime = 30
+            _G.WaveController:update(0.5)
+            assert.are.equal(5, #_G.WaveController.activeRaiders)
+            assert.are.equal(1, #waveEvents)
+            assert.are.equal("Test raid incoming!", waveEvents[1].msg)
+
+            local counts = { Spearman = 0, Archer = 0 }
+            for _, raider in ipairs(_G.WaveController.activeRaiders) do
+                assert.are.equal(Factions.ENEMY, raider.faction)
+                counts[raider.class.name] = (counts[raider.class.name] or 0) + 1
+            end
+            assert.are.equal(3, counts.Spearman)
+            assert.are.equal(2, counts.Archer)
+
+            -- Kill raiders one by one and confirm cleanup
+            local first = _G.WaveController.activeRaiders[1]
+            first:takeDamage(999)
+            assert.are.equal(4, _G.WaveController:getActiveRaiderCount())
+
+            while #_G.WaveController.activeRaiders > 0 do
+                _G.WaveController.activeRaiders[1]:takeDamage(999)
+            end
+            assert.are.equal(0, _G.WaveController:getActiveRaiderCount())
+            assert.is_true(_G.WaveController:allWavesCleared())
+        end)
+    end)
+
+    describe("blocked-path fallback AI", function()
+        it("targets the nearest blocking gate or wall when no path exists to Keep", function()
+            local keep = SaxonHall:new(20, 20)
+            _G.BuildingManager:add(keep)
+            _G.state.keepX = keep.gx
+            _G.state.keepY = keep.gy
+
+            local nearWall = WoodenWall:new(15, 20)
+            local farWall = StoneWall:new(18, 20)
+            _G.BuildingManager:add(nearWall)
+            _G.BuildingManager:add(farWall)
+
+            local raider = Spearman:new(10, 20, Factions.ENEMY)
+            raider.pathState = "No path"
+            _G.WaveController.activeRaiders = { raider }
+
+            _G.WaveController:updateRaiderAI()
+            assert.are.equal(nearWall, raider.target)
+            assert.are.equal("Attacking", raider.state)
+        end)
+
+        it("targets a blocking WoodenGate when path to Keep is blocked", function()
+            local keep = SaxonHall:new(20, 20)
+            _G.BuildingManager:add(keep)
+            _G.state.keepX = keep.gx
+            _G.state.keepY = keep.gy
+
+            local gate = WoodenGate:new(13, 18, "east")
+            gate:toggleGate()
+
+            local raider = Spearman:new(8, 20, Factions.ENEMY)
+            raider.pathState = "No path"
+            _G.WaveController.activeRaiders = { raider }
+
+            _G.WaveController:updateRaiderAI()
+            assert.are.equal(gate, raider.target)
+            assert.are.equal("Attacking", raider.state)
+        end)
+    end)
+
+    describe("WaveController serialization", function()
+        it("preserves remaining waves, counters, timers, and stopped state across serialize/deserialize", function()
+            _G.WaveController:setWaves({
+                {
+                    triggerTime = 10,
+                    spawnEdge = "north",
+                    units = { { type = "Spearman", count = 2 } },
+                    message = "Wave 1",
+                },
+                {
+                    triggerTime = 45,
+                    spawnEdge = "west",
+                    units = { { type = "Archer", count = 3 } },
+                    message = "Wave 2",
+                },
+            })
+
+            _G.state.gameTime = 10
+            _G.WaveController:update(0.4)
+            assert.are.equal(1, #_G.WaveController.waves)
+            assert.are.equal(1, _G.WaveController.spawnedWavesCount)
+
+            local raw = _G.WaveController:serialize()
+            local roundTripped = bitser.loads(bitser.dumps(raw))
+
+            local restored = WaveController.class:new()
+            restored:deserialize(roundTripped)
+
+            assert.are.equal(2, restored.totalWaves)
+            assert.are.equal(1, restored.spawnedWavesCount)
+            assert.are.equal(1, #restored.waves)
+            assert.are.equal(45, restored.waves[1].triggerTime)
+            assert.are.equal("west", restored.waves[1].spawnEdge)
+            assert.are.equal("Archer", restored.waves[1].units[1].type)
+            assert.are.equal(3, restored.waves[1].units[1].count)
+            assert.are.equal("Wave 2", restored.waves[1].message)
+            assert.are.equal("Wave 1", restored.lastMessage)
+            assert.is_false(restored.stopped)
+            assert.is_true(math.abs(restored.aiTimer - 0.4) < 0.001)
+        end)
+    end)
+end)

@@ -34,7 +34,12 @@ function MissionController:initialize()
     self.goldFromTrade = 0
     self.startGold = 1000
     self.youWin = false
+    self.youLose = false
+    self.failReason = nil
+    self.winOnAllWavesCleared = false
+    self.waves = nil
     self.startPopulation = 0
+    saved = false
     self.startResources = {
         [RESOURCES.wood] = 0,
         [RESOURCES.hop] = 0,
@@ -77,13 +82,18 @@ function MissionController:setMissionState(name)
     self.missionName = name
     mission = require("saves.Missions." .. name)
     missionNumber = tonumber(name:gsub("%D", ""))
-    print("Mission number: " .. missionNumber)
+    if missionNumber then
+        print("Mission number: " .. missionNumber)
+    else
+        print("Mission: " .. name)
+    end
     _G.state.gold = mission.startGold
-    self.goals = mission.goals
+    self.goals = mission.goals or {}
     self.startDate = mission.startDate.year
     TimeController:setCurrentDate(mission.startDate.month, mission.startDate.year)
-    if mission.timeLimit > 0 then
+    if mission.timeLimit and mission.timeLimit > 0 then
         self.timeLimit = mission.startDate.year + mission.timeLimit
+        self.NoTimeLimit = false
     else
         self.timeLimit = 0
         self.NoTimeLimit = true
@@ -94,7 +104,40 @@ function MissionController:setMissionState(name)
     self.lockedTradeFood = mission.lockedTradeFood
     self.lockedTradeWeapons = mission.lockedTradeWeapons
     self.lockedBuildings = mission.lockedBuildings
+    self.youWin = false
+    self.youLose = false
+    self.failReason = nil
+    self.winOnAllWavesCleared = mission.winOnAllWavesCleared == true
+    self.waves = mission.waves
+    if _G.WaveController and _G.WaveController.setWaves then
+        _G.WaveController:setWaves(mission.waves or {})
+    end
     saved = false
+end
+
+function MissionController:fail(reason)
+    if self.youWin or self.youLose then
+        return false
+    end
+    self.youLose = true
+    self.failReason = reason or "failed"
+    if self.failReason == "lord_died" then
+        self.goalsList = "DEFEATED! Your Lord has fallen."
+    else
+        self.goalsList = "DEFEATED!"
+    end
+    if _G.WaveController and _G.WaveController.stop then
+        _G.WaveController:stop()
+    end
+    return true
+end
+
+function MissionController:win()
+    if self.youLose or self.youWin then
+        return false
+    end
+    self.youWin = true
+    return true
 end
 
 function MissionController:setGoods()
@@ -139,6 +182,14 @@ end)
 
 function MissionController:Display()
     if not _G.state.missionNr then return end
+    if self.youLose then
+        if self.failReason == "lord_died" then
+            self.goalsList = "DEFEATED! Your Lord has fallen."
+        else
+            self.goalsList = "DEFEATED!"
+        end
+        return
+    end
     if self.youWin == false then
         self.goalsList = "Tasks: "
         for key, value in pairs(self.goals) do
@@ -238,12 +289,26 @@ function MissionController:Display()
                 "Time Left : " .. tostring(self.timeLimit - TimeController:getCurrentYear()) .. " years"
         end
 
-        for key, value in pairs(self.goals) do
-            if value["taskDone"] == false then
-                self.youWin = false
-                break
+        local goalsMet = false
+        if next(self.goals) ~= nil then
+            goalsMet = true
+            for key, value in pairs(self.goals) do
+                if value["taskDone"] == false then
+                    goalsMet = false
+                    break
+                end
             end
-            self.youWin = true
+        end
+        if self.winOnAllWavesCleared then
+            local allCleared = _G.WaveController and _G.WaveController.allWavesCleared
+                and _G.WaveController:allWavesCleared() or false
+            if next(self.goals) ~= nil then
+                self.youWin = goalsMet and allCleared
+            else
+                self.youWin = allCleared
+            end
+        else
+            self.youWin = goalsMet
         end
     end
 
@@ -258,7 +323,9 @@ function MissionController:Display()
             else
                 print("No campaign progress yet!")
             end
-            missionsCompletedLoaded[missionNumber + 1] = true
+            if missionNumber then
+                missionsCompletedLoaded[missionNumber + 1] = true
+            end
             local campaignData = {
                 currentMission = self.missionName,
                 missionsCompleted = missionsCompletedLoaded,
@@ -268,10 +335,16 @@ function MissionController:Display()
             saved = true
             _G.bus.emit(Events.OnMissionCompleted, self.missionName)
         end
-    end
-    if self.timeLimit - TimeController:getCurrentYear() <= 0 and self.NoTimeLimit == false then
-        self.goalsList = "DEFEATED!"
+    elseif self.timeLimit - TimeController:getCurrentYear() <= 0 and self.NoTimeLimit == false then
+        self:fail("time_limit")
+        _G.bus.emit(Events.OnMissionFailed, "time_limit")
     end
 end
 
-return MissionController:new()
+local instance = MissionController:new()
+
+_G.bus.on(Events.OnMissionFailed, function(reason)
+    instance:fail(reason)
+end)
+
+return instance

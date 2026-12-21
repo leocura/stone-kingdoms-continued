@@ -23,6 +23,10 @@ local EVENTS = {
     OnUnitsDeselected = 21,
     OnUnitDetailsSelected = 22,
     OnUnitKilled = 23,
+    OnStructureDamaged = 24,
+    OnLordDied = 25,
+    OnWaveSpawned = 26,
+    OnMissionFailed = 27,
 }
 
 return EVENTS

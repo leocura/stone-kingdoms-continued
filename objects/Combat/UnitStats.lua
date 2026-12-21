@@ -110,7 +110,7 @@ local UnitStats = {
         isRanged = false,
     },
     Lord = {
-        maxHealth = 350,
+        maxHealth = 400,
         meleeDamage = 32,
         rangedDamage = 0,
         armor = 10,
