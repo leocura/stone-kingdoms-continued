@@ -597,13 +597,17 @@ function State:deserialize(load)
     if not self.newGame and _G.AleController and _G.AleController.deserialize then
         _G.AleController:deserialize(load.aleController)
     end
+    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+    local AgronomySystem = require("objects.Economy.AgronomySystem")
     if not self.newGame then
-        local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
         FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
-        local FeudalLevyController = require("objects.Economy.FeudalLevyController")
         FeudalLevyController.deserialize(load.feudalLevies)
-        local AgronomySystem = require("objects.Economy.AgronomySystem")
         AgronomySystem.deserialize(load.agronomySystem)
+    else
+        FiefTradeNetwork.reset()
+        FeudalLevyController.reset()
+        AgronomySystem.reset("grasslands")
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview

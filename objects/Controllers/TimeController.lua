@@ -47,11 +47,14 @@ function TimeController:deserialize(data)
     for k, v in pairs(data) do
         self[k] = v
     end
-    local rawMonth = tonumber(self.month) or 1
+    local rawMonth = tonumber(self.month)
+    if not rawMonth or rawMonth ~= rawMonth or rawMonth == math.huge or rawMonth == -math.huge then
+        rawMonth = 1
+    end
     self.month = ((math.floor(rawMonth) - 1) % 12) + 1
     self.year = self.year or 1000
     self.timer = self.timer or 0
-    self.currentMonth = self.currentMonth or self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
+    self.currentMonth = self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
     if type(data.activeShock) == "string"
         and SeasonCalendar.getShockDefinition(data.activeShock)
         and SeasonCalendar.isShockValidForSeason(data.activeShock, self:getSeason()) then

@@ -10,6 +10,16 @@ local function isFinitePositive(n)
     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
 end
 
+local function isFiniteNonNegative(n)
+    return type(n) == "number" and n == n and n >= 0 and n ~= math.huge
+end
+
+local VALID_STATUSES = {
+    pending = true,
+    fulfilled = true,
+    overdue = true,
+}
+
 function FeudalLevyController.reset()
     levies = {}
     nextId = 1
@@ -23,12 +33,19 @@ function FeudalLevyController.scheduleLevy(spec)
     if type(spec) ~= "table" then
         return nil, "invalid_spec"
     end
-    local gold = spec.gold or 0
+    local gold = spec.gold ~= nil and spec.gold or 0
     local variantId = spec.variantId
-    local amount = spec.amount or 0
-    local monthsDue = spec.monthsDue or 3
-    if gold < 0 or amount < 0 or (gold == 0 and amount == 0) then
+    local amount = spec.amount ~= nil and spec.amount or 0
+    local monthsDue = spec.monthsDue ~= nil and spec.monthsDue or 3
+    local penalty = spec.penalty ~= nil and spec.penalty or 2
+    if not isFiniteNonNegative(gold) or not isFiniteNonNegative(amount) or (gold == 0 and amount == 0) then
         return nil, "invalid_obligation"
+    end
+    if not isFiniteNonNegative(penalty) then
+        return nil, "invalid_penalty"
+    end
+    if variantId == nil and amount > 0 then
+        return nil, "invalid_variant_obligation"
     end
     if variantId ~= nil then
         if not VariantRegistry.hasVariant(variantId) or not isFinitePositive(amount) then
@@ -46,7 +63,7 @@ function FeudalLevyController.scheduleLevy(spec)
         variantId = variantId,
         amount = amount,
         monthsRemaining = math.floor(monthsDue),
-        penalty = type(spec.penalty) == "number" and spec.penalty or 2,
+        penalty = penalty,
         status = "pending", -- "pending" | "fulfilled" | "overdue"
     }
     nextId = nextId + 1
@@ -182,28 +199,39 @@ function FeudalLevyController.deserialize(data)
     if type(data) ~= "table" then
         return
     end
-    if type(data.nextId) == "number" and data.nextId >= 1 then
-        nextId = math.floor(data.nextId)
-    end
-    if type(data.overduePenalty) == "number" and data.overduePenalty >= 0 then
-        overduePenalty = data.overduePenalty
-    end
+    local maxSeenId = 0
+    local computedPenalty = 0
     if type(data.levies) == "table" then
         for _, l in ipairs(data.levies) do
-            if type(l) == "table" and type(l.id) == "number" then
-                levies[#levies + 1] = {
-                    id = l.id,
-                    label = type(l.label) == "string" and l.label or ("Royal Levy #" .. l.id),
-                    gold = type(l.gold) == "number" and l.gold or 0,
-                    variantId = l.variantId,
-                    amount = type(l.amount) == "number" and l.amount or 0,
-                    monthsRemaining = type(l.monthsRemaining) == "number" and l.monthsRemaining or 0,
-                    penalty = type(l.penalty) == "number" and l.penalty or 2,
-                    status = l.status or "pending",
+            if type(l) == "table" and isFinitePositive(l.id) then
+                local lid = math.floor(l.id)
+                local status = VALID_STATUSES[l.status] and l.status or "pending"
+                local pen = isFiniteNonNegative(l.penalty) and l.penalty or 2
+                local entry = {
+                    id = lid,
+                    label = type(l.label) == "string" and l.label or ("Royal Levy #" .. lid),
+                    gold = isFiniteNonNegative(l.gold) and l.gold or 0,
+                    variantId = (type(l.variantId) == "string" and VariantRegistry.hasVariant(l.variantId))
+                        and l.variantId or nil,
+                    amount = isFiniteNonNegative(l.amount) and l.amount or 0,
+                    monthsRemaining = isFiniteNonNegative(l.monthsRemaining)
+                        and math.floor(l.monthsRemaining) or 0,
+                    penalty = pen,
+                    status = status,
                 }
+                levies[#levies + 1] = entry
+                if lid > maxSeenId then
+                    maxSeenId = lid
+                end
+                if status == "overdue" then
+                    computedPenalty = computedPenalty + pen
+                end
             end
         end
     end
+    local savedNext = isFinitePositive(data.nextId) and math.floor(data.nextId) or 1
+    nextId = math.max(savedNext, maxSeenId + 1)
+    overduePenalty = computedPenalty
 end
 
 FeudalLevyController.reset()

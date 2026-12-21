@@ -154,29 +154,35 @@ function FiefTradeNetwork.getUnitPrice(fiefId, variantId, side)
     local supplyStock = f.stock[variantId] or 0
 
     local mult = f.priceModifier or 1.0
+    local isDemanded = isCategoryInList(category, f.demand)
     if side == "buy" then
         if category == f.specialty then
             mult = mult * 0.85
-        elseif isCategoryInList(category, f.demand) then
+        elseif isDemanded then
             mult = mult * 1.25
         end
         if supplyStock < 10 then
             mult = mult * 1.2
-        elseif supplyStock > 40 then
+        elseif supplyStock > 40 and not isDemanded then
             mult = mult * 0.9
         end
         return math.max(1, math.floor((base * mult) + 0.5))
     end
 
-    -- sell side
-    if isCategoryInList(category, f.demand) then
+    -- sell side (always strictly below buy price when buy > 1 to prevent same-fief arbitrage)
+    if isDemanded then
         mult = mult * 1.15
     elseif category == f.specialty then
         mult = mult * 0.70
     else
         mult = mult * 0.85
     end
-    return math.max(1, math.floor((base * mult) + 0.5))
+    local sellPrice = math.max(1, math.floor((base * mult) + 0.5))
+    local buyPrice = FiefTradeNetwork.getUnitPrice(fiefId, variantId, "buy")
+    if buyPrice and buyPrice > 1 and sellPrice >= buyPrice then
+        sellPrice = buyPrice - 1
+    end
+    return sellPrice
 end
 
 ---Executes an atomic trade order between the player (gold + ledger) and an off-map fief.
@@ -237,7 +243,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
         end
         targetState.gold = currentGold - totalPrice
         f.stock[variantId] = (fiefStock - qty) > 0 and (fiefStock - qty) or nil
-    elseif side == "sell" then
+    else
         if targetLedger:getBalance(variantId) < qty then
             return false, "insufficient_balance"
         end
@@ -247,8 +253,6 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
         end
         targetState.gold = currentGold + totalPrice
         f.stock[variantId] = (f.stock[variantId] or 0) + qty
-    else
-        return false, "invalid_side"
     end
 
     local receipt = {
@@ -266,7 +270,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
     return true, receipt
 end
 
----Slowly restocks specialty goods and relaxes price drift once per month.
+---Slowly restocks depleted goods back toward baseline stock once per month.
 function FiefTradeNetwork.tickMonth()
     for _, def in ipairs(DEFAULT_FIEFS) do
         local f = fiefs[def.id]
@@ -329,9 +333,7 @@ function FiefTradeNetwork.deserialize(data)
                 if type(saved.stock) == "table" then
                     fiefs[id].stock = cloneStock(saved.stock)
                 end
-                if type(saved.priceModifier) == "number"
-                    and saved.priceModifier > 0
-                    and saved.priceModifier == saved.priceModifier then
+                if isFinitePositive(saved.priceModifier) then
                     fiefs[id].priceModifier = saved.priceModifier
                 end
             end
@@ -340,7 +342,13 @@ function FiefTradeNetwork.deserialize(data)
     if type(data.history) == "table" then
         tradeHistory = {}
         for _, item in ipairs(data.history) do
-            if type(item) == "table" and type(item.fiefId) == "string" then
+            if type(item) == "table"
+                and type(item.fiefId) == "string"
+                and type(item.variantId) == "string"
+                and (item.side == "buy" or item.side == "sell")
+                and isFinitePositive(item.quantity)
+                and isFinitePositive(item.unitPrice)
+                and isFinitePositive(item.totalPrice) then
                 tradeHistory[#tradeHistory + 1] = {
                     fiefId = item.fiefId,
                     variantId = item.variantId,
@@ -349,6 +357,9 @@ function FiefTradeNetwork.deserialize(data)
                     unitPrice = item.unitPrice,
                     totalPrice = item.totalPrice,
                 }
+                if #tradeHistory > maxHistory then
+                    table.remove(tradeHistory, 1)
+                end
             end
         end
     end

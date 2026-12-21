@@ -1,0 +1,434 @@
+diff --git a/objects/Controllers/TimeController.lua b/objects/Controllers/TimeController.lua
+index 25e1664..9fa03fb 100644
+--- a/objects/Controllers/TimeController.lua
++++ b/objects/Controllers/TimeController.lua
+@@ -47,11 +47,14 @@ function TimeController:deserialize(data)
+     for k, v in pairs(data) do
+         self[k] = v
+     end
+-    local rawMonth = tonumber(self.month) or 1
++    local rawMonth = tonumber(self.month)
++    if not rawMonth or rawMonth ~= rawMonth or rawMonth == math.huge or rawMonth == -math.huge then
++        rawMonth = 1
++    end
+     self.month = ((math.floor(rawMonth) - 1) % 12) + 1
+     self.year = self.year or 1000
+     self.timer = self.timer or 0
+-    self.currentMonth = self.currentMonth or self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
++    self.currentMonth = self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
+     if type(data.activeShock) == "string"
+         and SeasonCalendar.getShockDefinition(data.activeShock)
+         and SeasonCalendar.isShockValidForSeason(data.activeShock, self:getSeason()) then
+diff --git a/objects/Economy/FeudalLevyController.lua b/objects/Economy/FeudalLevyController.lua
+index 32bea2b..c96d0fb 100644
+--- a/objects/Economy/FeudalLevyController.lua
++++ b/objects/Economy/FeudalLevyController.lua
+@@ -10,6 +10,16 @@ local function isFinitePositive(n)
+     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
+ end
+ 
++local function isFiniteNonNegative(n)
++    return type(n) == "number" and n == n and n >= 0 and n ~= math.huge
++end
++
++local VALID_STATUSES = {
++    pending = true,
++    fulfilled = true,
++    overdue = true,
++}
++
+ function FeudalLevyController.reset()
+     levies = {}
+     nextId = 1
+@@ -23,13 +33,20 @@ function FeudalLevyController.scheduleLevy(spec)
+     if type(spec) ~= "table" then
+         return nil, "invalid_spec"
+     end
+-    local gold = spec.gold or 0
++    local gold = spec.gold ~= nil and spec.gold or 0
+     local variantId = spec.variantId
+-    local amount = spec.amount or 0
+-    local monthsDue = spec.monthsDue or 3
+-    if gold < 0 or amount < 0 or (gold == 0 and amount == 0) then
++    local amount = spec.amount ~= nil and spec.amount or 0
++    local monthsDue = spec.monthsDue ~= nil and spec.monthsDue or 3
++    local penalty = spec.penalty ~= nil and spec.penalty or 2
++    if not isFiniteNonNegative(gold) or not isFiniteNonNegative(amount) or (gold == 0 and amount == 0) then
+         return nil, "invalid_obligation"
+     end
++    if not isFiniteNonNegative(penalty) then
++        return nil, "invalid_penalty"
++    end
++    if variantId == nil and amount > 0 then
++        return nil, "invalid_variant_obligation"
++    end
+     if variantId ~= nil then
+         if not VariantRegistry.hasVariant(variantId) or not isFinitePositive(amount) then
+             return nil, "invalid_variant_obligation"
+@@ -46,7 +63,7 @@ function FeudalLevyController.scheduleLevy(spec)
+         variantId = variantId,
+         amount = amount,
+         monthsRemaining = math.floor(monthsDue),
+-        penalty = type(spec.penalty) == "number" and spec.penalty or 2,
++        penalty = penalty,
+         status = "pending", -- "pending" | "fulfilled" | "overdue"
+     }
+     nextId = nextId + 1
+@@ -182,28 +199,39 @@ function FeudalLevyController.deserialize(data)
+     if type(data) ~= "table" then
+         return
+     end
+-    if type(data.nextId) == "number" and data.nextId >= 1 then
+-        nextId = math.floor(data.nextId)
+-    end
+-    if type(data.overduePenalty) == "number" and data.overduePenalty >= 0 then
+-        overduePenalty = data.overduePenalty
+-    end
++    local maxSeenId = 0
++    local computedPenalty = 0
+     if type(data.levies) == "table" then
+         for _, l in ipairs(data.levies) do
+-            if type(l) == "table" and type(l.id) == "number" then
+-                levies[#levies + 1] = {
+-                    id = l.id,
+-                    label = type(l.label) == "string" and l.label or ("Royal Levy #" .. l.id),
+-                    gold = type(l.gold) == "number" and l.gold or 0,
+-                    variantId = l.variantId,
+-                    amount = type(l.amount) == "number" and l.amount or 0,
+-                    monthsRemaining = type(l.monthsRemaining) == "number" and l.monthsRemaining or 0,
+-                    penalty = type(l.penalty) == "number" and l.penalty or 2,
+-                    status = l.status or "pending",
++            if type(l) == "table" and isFinitePositive(l.id) then
++                local lid = math.floor(l.id)
++                local status = VALID_STATUSES[l.status] and l.status or "pending"
++                local pen = isFiniteNonNegative(l.penalty) and l.penalty or 2
++                local entry = {
++                    id = lid,
++                    label = type(l.label) == "string" and l.label or ("Royal Levy #" .. lid),
++                    gold = isFiniteNonNegative(l.gold) and l.gold or 0,
++                    variantId = (type(l.variantId) == "string" and VariantRegistry.hasVariant(l.variantId))
++                        and l.variantId or nil,
++                    amount = isFiniteNonNegative(l.amount) and l.amount or 0,
++                    monthsRemaining = isFiniteNonNegative(l.monthsRemaining)
++                        and math.floor(l.monthsRemaining) or 0,
++                    penalty = pen,
++                    status = status,
+                 }
++                levies[#levies + 1] = entry
++                if lid > maxSeenId then
++                    maxSeenId = lid
++                end
++                if status == "overdue" then
++                    computedPenalty = computedPenalty + pen
++                end
+             end
+         end
+     end
++    local savedNext = isFinitePositive(data.nextId) and math.floor(data.nextId) or 1
++    nextId = math.max(savedNext, maxSeenId + 1)
++    overduePenalty = computedPenalty
+ end
+ 
+ FeudalLevyController.reset()
+diff --git a/objects/Economy/FiefTradeNetwork.lua b/objects/Economy/FiefTradeNetwork.lua
+index c387df4..b181407 100644
+--- a/objects/Economy/FiefTradeNetwork.lua
++++ b/objects/Economy/FiefTradeNetwork.lua
+@@ -154,29 +154,35 @@ function FiefTradeNetwork.getUnitPrice(fiefId, variantId, side)
+     local supplyStock = f.stock[variantId] or 0
+ 
+     local mult = f.priceModifier or 1.0
++    local isDemanded = isCategoryInList(category, f.demand)
+     if side == "buy" then
+         if category == f.specialty then
+             mult = mult * 0.85
+-        elseif isCategoryInList(category, f.demand) then
++        elseif isDemanded then
+             mult = mult * 1.25
+         end
+         if supplyStock < 10 then
+             mult = mult * 1.2
+-        elseif supplyStock > 40 then
++        elseif supplyStock > 40 and not isDemanded then
+             mult = mult * 0.9
+         end
+         return math.max(1, math.floor((base * mult) + 0.5))
+     end
+ 
+-    -- sell side
+-    if isCategoryInList(category, f.demand) then
++    -- sell side (always strictly below buy price when buy > 1 to prevent same-fief arbitrage)
++    if isDemanded then
+         mult = mult * 1.15
+     elseif category == f.specialty then
+         mult = mult * 0.70
+     else
+         mult = mult * 0.85
+     end
+-    return math.max(1, math.floor((base * mult) + 0.5))
++    local sellPrice = math.max(1, math.floor((base * mult) + 0.5))
++    local buyPrice = FiefTradeNetwork.getUnitPrice(fiefId, variantId, "buy")
++    if buyPrice and buyPrice > 1 and sellPrice >= buyPrice then
++        sellPrice = buyPrice - 1
++    end
++    return sellPrice
+ end
+ 
+ ---Executes an atomic trade order between the player (gold + ledger) and an off-map fief.
+@@ -237,7 +243,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
+         end
+         targetState.gold = currentGold - totalPrice
+         f.stock[variantId] = (fiefStock - qty) > 0 and (fiefStock - qty) or nil
+-    elseif side == "sell" then
++    else
+         if targetLedger:getBalance(variantId) < qty then
+             return false, "insufficient_balance"
+         end
+@@ -247,8 +253,6 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
+         end
+         targetState.gold = currentGold + totalPrice
+         f.stock[variantId] = (f.stock[variantId] or 0) + qty
+-    else
+-        return false, "invalid_side"
+     end
+ 
+     local receipt = {
+@@ -266,7 +270,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
+     return true, receipt
+ end
+ 
+----Slowly restocks specialty goods and relaxes price drift once per month.
++---Slowly restocks depleted goods back toward baseline stock once per month.
+ function FiefTradeNetwork.tickMonth()
+     for _, def in ipairs(DEFAULT_FIEFS) do
+         local f = fiefs[def.id]
+@@ -329,9 +333,7 @@ function FiefTradeNetwork.deserialize(data)
+                 if type(saved.stock) == "table" then
+                     fiefs[id].stock = cloneStock(saved.stock)
+                 end
+-                if type(saved.priceModifier) == "number"
+-                    and saved.priceModifier > 0
+-                    and saved.priceModifier == saved.priceModifier then
++                if isFinitePositive(saved.priceModifier) then
+                     fiefs[id].priceModifier = saved.priceModifier
+                 end
+             end
+@@ -340,7 +342,13 @@ function FiefTradeNetwork.deserialize(data)
+     if type(data.history) == "table" then
+         tradeHistory = {}
+         for _, item in ipairs(data.history) do
+-            if type(item) == "table" and type(item.fiefId) == "string" then
++            if type(item) == "table"
++                and type(item.fiefId) == "string"
++                and type(item.variantId) == "string"
++                and (item.side == "buy" or item.side == "sell")
++                and isFinitePositive(item.quantity)
++                and isFinitePositive(item.unitPrice)
++                and isFinitePositive(item.totalPrice) then
+                 tradeHistory[#tradeHistory + 1] = {
+                     fiefId = item.fiefId,
+                     variantId = item.variantId,
+@@ -349,6 +357,9 @@ function FiefTradeNetwork.deserialize(data)
+                     unitPrice = item.unitPrice,
+                     totalPrice = item.totalPrice,
+                 }
++                if #tradeHistory > maxHistory then
++                    table.remove(tradeHistory, 1)
++                end
+             end
+         end
+     end
+diff --git a/objects/State.lua b/objects/State.lua
+index 5c3fd87..92aa8ac 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -597,13 +597,17 @@ function State:deserialize(load)
+     if not self.newGame and _G.AleController and _G.AleController.deserialize then
+         _G.AleController:deserialize(load.aleController)
+     end
++    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
++    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
++    local AgronomySystem = require("objects.Economy.AgronomySystem")
+     if not self.newGame then
+-        local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+         FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
+-        local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+         FeudalLevyController.deserialize(load.feudalLevies)
+-        local AgronomySystem = require("objects.Economy.AgronomySystem")
+         AgronomySystem.deserialize(load.agronomySystem)
++    else
++        FiefTradeNetwork.reset()
++        FeudalLevyController.reset()
++        AgronomySystem.reset("grasslands")
+     end
+     self.scaleX = load.scaleX
+     self.viewXview = load.viewXview
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index fbb9cee..6e25be7 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -34,6 +34,7 @@ require("spec.seasons_spoilage_spec")
+ require("spec.stratified_rations_spec")
+ require("spec.fief_trade_levies_spec")
+ require("spec.biomes_agronomy_chains_spec")
++require("spec.stage7_hardening_spec")
+ require("spec.phase8_content_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+diff --git a/spec/stage7_hardening_spec.lua b/spec/stage7_hardening_spec.lua
+new file mode 100644
+index 0000000..2e3f187
+--- /dev/null
++++ b/spec/stage7_hardening_spec.lua
+@@ -0,0 +1,151 @@
++local b = require 'busted'
++local assert = require 'luassert'
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
++local FeudalLevyController = require("objects.Economy.FeudalLevyController")
++local ExtendedChains = require("objects.Economy.ExtendedChains")
++local LedgerController = require("objects.Controllers.LedgerController")
++local TimeController = require("objects.Controllers.TimeController")
++
++describe("Stage 7 hardening regressions", function()
++    before_each(function()
++        VariantRegistry.reset()
++        ExtendedChains.registerVariants()
++        FiefTradeNetwork.reset()
++        FeudalLevyController.reset()
++        LedgerController:initialize()
++        _G.LedgerController = LedgerController
++        TimeController:initialize()
++    end)
++
++    after_each(function()
++        VariantRegistry.reset()
++        ExtendedChains.registerVariants()
++        FiefTradeNetwork.reset()
++        FeudalLevyController.reset()
++        LedgerController:initialize()
++        TimeController:initialize()
++    end)
++
++    it("prevents same-fief buy/sell arbitrage on high-stock demanded goods", function()
++        FiefTradeNetwork.deserialize({
++            fiefs = {
++                vale_do_trigo = {
++                    stock = { strong_ale = 100 },
++                    priceModifier = 1.0,
++                },
++            },
++            history = {},
++        })
++        local buyPrice = FiefTradeNetwork.getUnitPrice("vale_do_trigo", "strong_ale", "buy")
++        local sellPrice = FiefTradeNetwork.getUnitPrice("vale_do_trigo", "strong_ale", "sell")
++        assert.is_number(buyPrice)
++        assert.is_number(sellPrice)
++        assert.is_true(buyPrice > sellPrice)
++    end)
++
++    it("ignores non-finite priceModifier and validates/caps trade history on deserialize", function()
++        local history = {}
++        for i = 1, 40 do
++            history[i] = {
++                fiefId = "vale_do_trigo",
++                variantId = "rye",
++                side = "buy",
++                quantity = 1,
++                unitPrice = 4,
++                totalPrice = 4,
++            }
++        end
++        history[#history + 1] = {
++            fiefId = "vale_do_trigo",
++            variantId = "rye",
++            side = "invalid_side",
++            quantity = 1,
++            unitPrice = 4,
++            totalPrice = 4,
++        }
++        FiefTradeNetwork.deserialize({
++            fiefs = {
++                vale_do_trigo = {
++                    stock = { rye = 25 },
++                    priceModifier = math.huge,
++                },
++            },
++            history = history,
++        })
++        local fief = FiefTradeNetwork.getFief("vale_do_trigo")
++        assert.are.equal(1.0, fief.priceModifier)
++        local restored = FiefTradeNetwork.getHistory()
++        assert.are.equal(32, #restored)
++    end)
++
++    it("rejects NaN/inf obligations, invalid penalty, and variant-less amount in FeudalLevyController", function()
++        local levy1, err1 = FeudalLevyController.scheduleLevy({ gold = 0 / 0 })
++        assert.is_nil(levy1)
++        assert.are.equal("invalid_obligation", err1)
++
++        local levy2, err2 = FeudalLevyController.scheduleLevy({ gold = math.huge })
++        assert.is_nil(levy2)
++        assert.are.equal("invalid_obligation", err2)
++
++        local levy3, err3 = FeudalLevyController.scheduleLevy({ gold = 10, penalty = 0 / 0 })
++        assert.is_nil(levy3)
++        assert.are.equal("invalid_penalty", err3)
++
++        local levy4, err4 = FeudalLevyController.scheduleLevy({ amount = 5 })
++        assert.is_nil(levy4)
++        assert.are.equal("invalid_variant_obligation", err4)
++    end)
++
++    it("recomputes overduePenalty and advances nextId past max id on FeudalLevyController deserialize", function()
++        FeudalLevyController.deserialize({
++            nextId = 1,
++            overduePenalty = 999,
++            levies = {
++                { id = 5, gold = 10, monthsRemaining = 0, penalty = 3, status = "overdue" },
++                { id = 12, gold = 20, monthsRemaining = 2, penalty = 4, status = "pending" },
++                { id = 15, gold = 5, monthsRemaining = 0, penalty = 2, status = "bogus" },
++            },
++        })
++        assert.are.equal(3, FeudalLevyController.getOverduePenalty())
++        local added = FeudalLevyController.scheduleLevy({ gold = 15, monthsDue = 2 })
++        assert.is_table(added)
++        assert.are.equal(16, added.id)
++    end)
++
++    it("guards TimeController:deserialize against NaN/inf month and refreshes currentMonth", function()
++        TimeController.month = 6
++        TimeController.currentMonth = TimeController.class.TIME_MONTHS[6]
++
++        TimeController:deserialize({ month = 0 / 0 })
++        assert.are.equal(1, TimeController.month)
++        assert.are.equal(TimeController.class.TIME_MONTHS[1], TimeController.currentMonth)
++
++        TimeController:deserialize({ month = math.huge })
++        assert.are.equal(1, TimeController.month)
++        assert.are.equal(TimeController.class.TIME_MONTHS[1], TimeController.currentMonth)
++
++        TimeController:deserialize({ month = 4 })
++        assert.are.equal(4, TimeController.month)
++        assert.are.equal(TimeController.class.TIME_MONTHS[4], TimeController.currentMonth)
++    end)
++
++    it("rejects invalid batches and rolls back extractHoneyAndWax on insufficient honeycomb", function()
++        local ok1, err1 = ExtendedChains.weaveLinen(0, LedgerController)
++        assert.is_false(ok1)
++        assert.are.equal("invalid_amount", err1)
++
++        local ok2, err2 = ExtendedChains.weaveWool(0 / 0, LedgerController)
++        assert.is_false(ok2)
++        assert.are.equal("invalid_amount", err2)
++
++        LedgerController:deposit("honeycomb", 2)
++        local ok3 = ExtendedChains.extractHoneyAndWax(5, LedgerController)
++        assert.is_false(ok3)
++        assert.are.equal(2, LedgerController:getBalance("honeycomb"))
++        assert.are.equal(0, LedgerController:getBalance("honey"))
++        assert.are.equal(0, LedgerController:getBalance("beeswax"))
++    end)
++end)
