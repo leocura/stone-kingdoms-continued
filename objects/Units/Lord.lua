@@ -166,6 +166,13 @@ function Lord:finishDeath()
     if self.toBeDeleted then
         return
     end
+    if _G.state and _G.state.combatants then
+        for i = #_G.state.combatants, 1, -1 do
+            if _G.state.combatants[i] == self then
+                table.remove(_G.state.combatants, i)
+            end
+        end
+    end
     if self.faction == Factions.PLAYER then
         Unit.die(self)
     else

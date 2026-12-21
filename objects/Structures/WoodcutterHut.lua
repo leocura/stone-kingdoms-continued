@@ -240,7 +240,7 @@ end
 
 function WoodcutterHutSawing:animate()
     local prevPosition = self.animation.position
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
     if prevPosition ~= newPosition then
         if self.animation.position == 8 or self.animation.position == 21 then

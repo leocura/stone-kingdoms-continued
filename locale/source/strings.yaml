@@ -261,6 +261,12 @@ buildings:
     largeGarden:
         name: Large Garden
         description: A large garden.
+    gallows:
+        name: Gallows
+        description: A grim gallows. Lowers popularity (-1 Fear Factor) but boosts worker productivity.
+    gibbet:
+        name: Gibbet
+        description: An iron cage for criminals. Lowers popularity (-1 Fear Factor) but boosts worker productivity.
     stable:
         name: Stable
         descriptin: Produces horses

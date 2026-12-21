@@ -85,7 +85,7 @@ function ApothecaryCooking:brewCallback_1()
 end
 
 function ApothecaryCooking:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
 end
 
 function ApothecaryCooking:activate()

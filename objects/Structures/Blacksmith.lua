@@ -185,7 +185,7 @@ end
 
 function SwordCrafting:animate()
     local prevPosition = self.animation.position
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
     if self.animation.status == "playing" and prevPosition ~= newPosition then
         if self.animation.animationIdentifier == ANIM_CRAFTING_SWORD then

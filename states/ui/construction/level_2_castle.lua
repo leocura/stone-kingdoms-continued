@@ -53,16 +53,11 @@ tunnelersGuildButton:setOnClick(
         ActionBar:selectButton(tunnelersGuildButton)
     end)
 
+local STABLE_DISABLED_TEXT = "Coming soon — Stables and Knights are not yet implemented."
 local stableButton = ActionBarButton:new(love.graphics.newImage("assets/ui/stable_ab.png"),
-    states.STATE_INGAME_CONSTRUCTION, 8, false, nil)
-stableButton:setOnClick(
-    function(self)
-        _G.BuildController:set(
-            "Stable", function()
-                stableButton:unselect()
-            end)
-        ActionBar:selectButton(stableButton)
-    end)
+    states.STATE_INGAME_CONSTRUCTION, 8, false, nil, true)
+stableButton:setOnClick(function() end)
+stableButton:setTooltip(SID.buildings.stable.name, STABLE_DISABLED_TEXT)
 
 local woodenBuildings = ActionBarButton:new(love.graphics.newImage('assets/ui/fortifications/wooden/wooden_wall_ab.png'),
     states.STATE_INGAME_CONSTRUCTION, 2, true)
@@ -108,6 +103,8 @@ local function displayTooltips()
     }
 
     disableUnavailableButtons(buttonList)
+    stableButton:disable()
+    stableButton:setTooltip(SID.buildings.stable.name, STABLE_DISABLED_TEXT)
 end
 
 _G.bus.on(Events.OnResourceStore, displayTooltips)

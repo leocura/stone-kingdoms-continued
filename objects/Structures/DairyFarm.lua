@@ -76,7 +76,7 @@ function CheeseCrafting.static:deserialize(data)
 end
 
 function CheeseCrafting:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
 end
 
 function CheeseCrafting:activate()
@@ -147,7 +147,7 @@ function CowMilking.static:deserialize(data)
 end
 
 function CowMilking:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
 end
 
 function CowMilking:activate()
@@ -218,7 +218,7 @@ function CowMilkingFarmer.static:deserialize(data)
 end
 
 function CowMilkingFarmer:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
 end
 
 function CowMilkingFarmer:activate()

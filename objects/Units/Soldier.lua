@@ -467,6 +467,14 @@ function Soldier:findAdjacentWalkableTile(target)
     return bestX, bestY
 end
 
+function Soldier:getEffectiveDamage(baseDamage)
+    local dmg = baseDamage or 0
+    if self.faction == Factions.PLAYER and _G.PopularityController and _G.PopularityController.getCombatStrengthMultiplier then
+        dmg = dmg * _G.PopularityController:getCombatStrengthMultiplier()
+    end
+    return dmg
+end
+
 function Soldier:performMeleeAttack(target)
     if not self:isValidTarget(target) then
         return false
@@ -474,7 +482,7 @@ function Soldier:performMeleeAttack(target)
     self:faceTarget(target)
     self:playAttackAnimation()
     playSoundList(self, self.class.ATTACK_SOUNDS)
-    target:takeDamage(self.meleeDamage, self)
+    target:takeDamage(self:getEffectiveDamage(self.meleeDamage), self)
     self.attackTimer = self.attackCooldown
     return true
 end
@@ -486,17 +494,23 @@ function Soldier:performRangedAttack(target)
     self:faceTarget(target)
     self:playAttackAnimation()
     playSoundList(self, self.class.ATTACK_SOUNDS)
-    local damage = self.rangedDamage
+    local damage = self:getEffectiveDamage(self.rangedDamage)
     local hitSounds = self.class.HIT_SOUNDS
     local attacker = self
     if _G.ArrowController and _G.ArrowController.shootArrow then
-        local tx, ty = math.floor(target.gx + 0.5), math.floor(target.gy + 0.5)
+        local tx, ty
+        if target.class and target.class.WIDTH and target.class.LENGTH then
+            tx = math.floor(math.max(target.gx, math.min(self.gx, target.gx + target.class.WIDTH - 1)) + 0.5)
+            ty = math.floor(math.max(target.gy, math.min(self.gy, target.gy + target.class.LENGTH - 1)) + 0.5)
+        else
+            tx = math.floor(target.gx + 0.5)
+            ty = math.floor(target.gy + 0.5)
+        end
         _G.ArrowController:shootArrow(self, tx, ty, function()
             if Factions.isAlive(target) then
                 local finalDamage = damage
                 if _G.ArrowController and _G.ArrowController.modifyDamageForTile then
-                    finalDamage = _G.ArrowController:modifyDamageForTile(
-                        damage, math.floor(target.gx + 0.5), math.floor(target.gy + 0.5))
+                    finalDamage = _G.ArrowController:modifyDamageForTile(damage, tx, ty)
                 end
                 target:takeDamage(finalDamage, attacker)
                 playSoundList(target, hitSounds)

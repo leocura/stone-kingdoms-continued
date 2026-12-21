@@ -75,6 +75,14 @@ function BuildingManager:getCountOfPositiveBuildings()
     return count
 end
 
+---@return integer negativeBuildings count of player owned negative (Fear) buildings
+function BuildingManager:getCountOfNegativeBuildings()
+    local count = 0
+    count = count + #self:getPlayerBuildings("Gallows")
+    count = count + #self:getPlayerBuildings("Gibbet")
+    return count
+end
+
 ---@return table listOfBuildings list of all player owned buildings
 function BuildingManager:getAllPlayerBuildings()
     local list = {}

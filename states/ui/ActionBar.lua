@@ -313,11 +313,12 @@ function ActionBar:updatePopularityCount()
     elseif effects.rations > 0 then
         rationColor = good
     end
-    if effects.positiveBuildings < 0 then
+    local fearFactor = effects.fearFactor ~= nil and effects.fearFactor or (effects.positiveBuildings or 0)
+    if fearFactor < 0 then
         fearColor = bad
-    elseif effects.positiveBuildings == 0 then
+    elseif fearFactor == 0 then
         fearColor = neutral
-    elseif effects.positiveBuildings > 0 then
+    elseif fearFactor > 0 then
         fearColor = good
     end
     if effects.ale == 0 then
@@ -330,7 +331,7 @@ function ActionBar:updatePopularityCount()
     elseif effects.religion > 0 then
         religionColor = good
     end
-    local total = effects.tax + effects.rations + effects.positiveBuildings + effects.ale + effects.religion
+    local total = effects.tax + effects.rations + fearFactor + effects.ale + effects.religion
     if total < 0 then
         totalColor = bad
     elseif total == 0 then
@@ -344,7 +345,7 @@ function ActionBar:updatePopularityCount()
         rationColor, ("\tRations: %d\n"):format(effects.rations),
         aleColor, ("\tAle: %d\n"):format(effects.ale),
         religionColor, ("\tReligion: %d\n"):format(effects.religion),
-        fearColor, ("\tFear factor: %d\n"):format(effects.positiveBuildings),
+        fearColor, ("\tFear factor: %d\n"):format(fearFactor),
         totalColor, ("\n\tTotal: %s"):format(tostring(total)),
     }
 

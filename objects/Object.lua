@@ -231,6 +231,8 @@ function Object:serialize()
         data.className ~= "EngineersGuildAlias" and
         data.className ~= "FlatAlias" and
         data.className ~= "FletcherAlias" and
+        data.className ~= "GallowsAlias" and
+        data.className ~= "GibbetAlias" and
         data.className ~= "GranaryAlias" and
         data.className ~= "HopsFarmAlias" and
         data.className ~= "HouseAlias" and

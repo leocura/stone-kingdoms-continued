@@ -14,10 +14,12 @@ function PopularityController:initialize()
     self.moodTaxFactor = _G.TaxController.moodFactor
     self.speedPopModifier = 2
     self.previousSpeedPopModifier = 2
+    self.fearFactor = 0
     self.effects = {
         tax = 0,
         rations = 0,
         positiveBuildings = 0,
+        fearFactor = 0,
         ale = 0,
         religion = 0
     }
@@ -28,6 +30,7 @@ function PopularityController:serialize()
 
     data.moodFoodFactor = self.moodFoodFactor
     data.moodTaxFactor = self.moodTaxFactor
+    data.fearFactor = self.fearFactor
 
     return data
 end
@@ -36,24 +39,59 @@ function PopularityController:deserialize(data)
     for k, v in pairs(data) do
         self[k] = v
     end
+    self.fearFactor = data.fearFactor or 0
     self.effects = {
         tax = 0,
         rations = 0,
-        positiveBuildings = 0,
+        positiveBuildings = self.fearFactor,
+        fearFactor = self.fearFactor,
         ale = 0,
         religion = 0
     }
     self.timer = self.class.POPULARITY_INTERVAL
 end
 
-function PopularityController:calculatePositiveBuildingPopularity()
-    local positiveBuildingFactor = _G.BuildingManager:getCountOfPositiveBuildings() - math.abs((math.ceil(_G.state.population / 16) - 1))
-    if positiveBuildingFactor > 5 then
-        positiveBuildingFactor = 5
-    elseif positiveBuildingFactor < 0 then
-        positiveBuildingFactor = 0
+function PopularityController:calculateFearFactor()
+    if not _G.BuildingManager or not _G.state then
+        return self.fearFactor or 0
     end
-    return positiveBuildingFactor
+    local positiveCount = _G.BuildingManager:getCountOfPositiveBuildings()
+    local negativeCount = _G.BuildingManager.getCountOfNegativeBuildings and
+        _G.BuildingManager:getCountOfNegativeBuildings() or 0
+    local net = positiveCount - negativeCount
+    if net > 0 then
+        local popPenalty = math.max(0, math.ceil((_G.state.population or 0) / 16) - 1)
+        return clamp(math.max(0, net - popPenalty), 0, 5)
+    elseif net < 0 then
+        return clamp(net, -5, 0)
+    end
+    return 0
+end
+
+function PopularityController:calculatePositiveBuildingPopularity()
+    return self:calculateFearFactor()
+end
+
+function PopularityController:getFearFactor()
+    if _G.BuildingManager and _G.state then
+        self.fearFactor = self:calculateFearFactor()
+    end
+    return self.fearFactor or 0
+end
+
+function PopularityController:getProductivityMultiplier()
+    local fear = self:getFearFactor()
+    if fear > 0 then
+        return 1.0 - (0.05 * fear)
+    elseif fear < 0 then
+        return 1.0 - (0.10 * fear)
+    end
+    return 1.0
+end
+
+function PopularityController:getCombatStrengthMultiplier()
+    local fear = self:getFearFactor()
+    return 1.0 + (0.05 * fear)
 end
 
 function PopularityController:update()
@@ -65,11 +103,13 @@ function PopularityController:update()
         local rations = RationController:getMoodLevel()
         local _, ale = _G.AleController:getAleCoverageStats()
         local _, religion = _G.ReligionController:getCoverageStats()
-        local positiveBuildings = math.floor(self:calculatePositiveBuildingPopularity())
-        local rate = tax + rations + positiveBuildings + ale + religion
+        local fearFactor = math.floor(self:calculateFearFactor())
+        self.fearFactor = fearFactor
+        local rate = tax + rations + fearFactor + ale + religion
         self.effects["tax"] = tax
         self.effects["rations"] = rations
-        self.effects["positiveBuildings"] = positiveBuildings
+        self.effects["positiveBuildings"] = fearFactor
+        self.effects["fearFactor"] = fearFactor
         self.effects["ale"] = ale
         self.effects["religion"] = religion
         _G.state.popularity = clamp(_G.state.popularity + rate, 0, 100)

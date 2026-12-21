@@ -200,7 +200,7 @@ end
 
 function BakeryCooking:animate()
     local prevPosition = self.animation.position
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
     if self.animation.status == "playing" and self.animation.animationIdentifier == ANIM_BAKING_BREAD then
         if (self.animation.position == 8 or (prevPosition < 8 and newPosition > 8)) then

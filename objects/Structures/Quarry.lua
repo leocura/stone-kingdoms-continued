@@ -294,7 +294,7 @@ end
 
 function QuarryShaper:animate(dt)
     local prevPosition = self.animation.position
-    Structure.animate(self, dt, true)
+    Structure.animateProduction(self, dt, true)
     local newPosition = self.animation.position
     if self.animation.status == "playing" and prevPosition ~= newPosition then
         if (self.animation.position == 43 or (prevPosition < 43 and newPosition > 43)) or

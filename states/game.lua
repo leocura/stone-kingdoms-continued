@@ -437,4 +437,11 @@ console.addCommand("spawnRaid", function()
     end
 end, "Spawn an enemy raiding party immediately.")
 
+console.addCommand("startRaidMission", function()
+    _G.state.missionNr = "mission_raid_test"
+    if _G.MissionController then
+        _G.MissionController:setMissionState("mission_raid_test")
+    end
+end, "Start the raid test mission.")
+
 return game

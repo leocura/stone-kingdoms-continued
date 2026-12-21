@@ -148,7 +148,7 @@ function WindmillFilling:findWorkerExitPointAndSendToStockpile()
 end
 
 function WindmillFilling:animate(dt)
-    Structure.animate(self, dt, true)
+    Structure.animateProduction(self, dt, true)
 end
 
 function WindmillFilling:activate()

@@ -1,4 +1,3 @@
-local FoodController = require("objects.Controllers.FoodController")
 local FOOD = require("objects.Enums.Food")
 
 local colorRed = {200 / 255, 90 / 255, 90 / 255, 1}
@@ -16,6 +15,7 @@ for _, v in pairs(FOOD) do
     gameFoodsCount = gameFoodsCount + 1
     integerToFoodType[gameFoodsCount] = v
 end
+table.sort(integerToFoodType)
 
 RationController.static.RATION_LEVELS = {
     NoRations = 0,
@@ -35,6 +35,7 @@ RationController.static.FOOD_DIVERSITY = {
     0, 0, 1, 3, 5
 }
 RationController.static.RATION_INTERVAL = 30
+RationController.static.RECENT_FOOD_WINDOW = gameFoodsCount
 function RationController:initialize()
     self.rationLevel = self.class.RATION_LEVELS.NormalRations
     self.timer = 0
@@ -42,6 +43,7 @@ function RationController:initialize()
     self.granaries = {}
     self.previousConsumedFoods = 1
     self.consumedFoodsMood = 0
+    self.recentConsumedFoods = {}
 end
 
 function RationController:serialize()
@@ -52,6 +54,11 @@ function RationController:serialize()
     data.moodFoodFactor = self.moodFoodFactor
     data.previousConsumedFoods = self.previousConsumedFoods
     data.consumedFoodsMood = self.consumedFoodsMood
+    local recent = {}
+    for i, foodType in ipairs(self.recentConsumedFoods or {}) do
+        recent[i] = foodType
+    end
+    data.recentConsumedFoods = recent
     return data
 end
 
@@ -59,6 +66,23 @@ function RationController:deserialize(data)
     for k, v in pairs(data) do
         self[k] = v
     end
+    self.previousConsumedFoods = self.previousConsumedFoods or 0
+    self.consumedFoodsMood = self.consumedFoodsMood or 0
+    if type(self.recentConsumedFoods) ~= "table" then
+        self.recentConsumedFoods = {}
+    end
+end
+
+function RationController:getConsumedFoodVarietyCount()
+    local seen = {}
+    local count = 0
+    for _, foodType in ipairs(self.recentConsumedFoods or {}) do
+        if foodType and not seen[foodType] then
+            seen[foodType] = true
+            count = count + 1
+        end
+    end
+    return count
 end
 
 function RationController:setRationLevel(level)
@@ -118,8 +142,8 @@ function RationController:setGranaryToFadeOut(granary)
 end
 
 function RationController:update()
-    local consumedFoods = FoodController:foodsConsumed()
     local ateFood = false
+    local eatenFoodType = nil
 
     --Scaling with population (Temporary solution for balancing.)
     local multiplier
@@ -138,9 +162,9 @@ function RationController:update()
         -- Ration loop, checks if food is available and then eats it. Otherwise break and no food available.
         while ateFood == false do
             local foodType = integerToFoodType[curFood]
-            if _G.state.food[foodType] > 0 then
-                _G.foodpile:take(foodType, 1)
+            if (_G.state.food[foodType] or 0) > 0 and _G.foodpile:take(foodType, 1) then
                 ateFood = true
+                eatenFoodType = foodType
             else
                 -- No food found, check next food.
                 curFood = curFood + 1
@@ -160,13 +184,26 @@ function RationController:update()
             curFood = 1
         end
 
-        -- TODO: Change it to only add a food variety bonus after having ate actual foods.
-        if self.previousConsumedFoods ~= consumedFoods then
-            self.consumedFoodsMood = self.class.FOOD_DIVERSITY[consumedFoods + 1]
+        if ateFood and eatenFoodType then
+            if type(self.recentConsumedFoods) ~= "table" then
+                self.recentConsumedFoods = {}
+            end
+            table.insert(self.recentConsumedFoods, eatenFoodType)
+            local windowSize = self.class.RECENT_FOOD_WINDOW or gameFoodsCount
+            while #self.recentConsumedFoods > windowSize do
+                table.remove(self.recentConsumedFoods, 1)
+            end
+            local uniqueCount = self:getConsumedFoodVarietyCount()
+            local diversityIndex = math.min(uniqueCount + 1, #self.class.FOOD_DIVERSITY)
+            self.consumedFoodsMood = self.class.FOOD_DIVERSITY[diversityIndex] or 0
+            self.previousConsumedFoods = uniqueCount
+        else
+            self.recentConsumedFoods = {}
+            self.consumedFoodsMood = 0
+            self.previousConsumedFoods = 0
         end
 
         self.timer = 0
-        self.previousConsumedFoods = consumedFoods
     end
 
     for granary, timeLeft in pairs(self.granaries) do

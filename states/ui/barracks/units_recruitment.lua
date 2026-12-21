@@ -14,6 +14,39 @@ local group = {}
 
 local previouslyRecruitedType = nil
 
+local UNIT_COSTS = {
+    Archer = {
+        gold = 12,
+        weapons = { WEAPON.bow },
+    },
+    Spearman = {
+        gold = 8,
+        weapons = { WEAPON.spear },
+    },
+    Maceman = {
+        gold = 20,
+        weapons = { WEAPON.mace, WEAPON.leatherArmor },
+    },
+    Crossbowman = {
+        gold = 20,
+        weapons = { WEAPON.crossbow, WEAPON.leatherArmor },
+    },
+    Pikeman = {
+        gold = 20,
+        weapons = { WEAPON.pike, WEAPON.shield },
+    },
+    Swordsman = {
+        gold = 40,
+        weapons = { WEAPON.sword, WEAPON.shield },
+    },
+    Knight = {
+        gold = 40,
+        weapons = { WEAPON.sword, WEAPON.shield },
+        requiresHorse = true,
+    },
+}
+group.UNIT_COSTS = UNIT_COSTS
+
 local ActionBarButton = require("states.ui.ActionBarButton")
 local backButton = ActionBarButton:new(love.graphics.newImage("assets/ui/back_ab.png"), states.STATE_BARRACKS, 12)
 backButton:setOnClick(function(self)
@@ -326,6 +359,69 @@ local function makeSoldier(soldierType)
     previouslyRecruitedType = soldierType
 end
 
+local function hasRequiredWeapons(unitType)
+    local cost = UNIT_COSTS[unitType]
+    if not cost or cost.requiresHorse then
+        return false
+    end
+    local needed = {}
+    for _, weapon in ipairs(cost.weapons) do
+        needed[weapon] = (needed[weapon] or 0) + 1
+    end
+    for weapon, count in pairs(needed) do
+        if (_G.state.weapons[weapon] or 0) < count then
+            return false
+        end
+    end
+    return true
+end
+
+local function canAffordGold(unitType)
+    local cost = UNIT_COSTS[unitType]
+    if not cost then
+        return false
+    end
+    return (_G.state.gold or 0) >= cost.gold
+end
+
+function group.canRecruit(unitType)
+    return hasRequiredWeapons(unitType) and canAffordGold(unitType) and hasAvailablePeasants()
+end
+
+function group.tryRecruit(unitType)
+    local cost = UNIT_COSTS[unitType]
+    if not cost or cost.requiresHorse then
+        return false
+    end
+    if not hasRequiredWeapons(unitType) then
+        _G.playSpeech("weapons_needed")
+        return false
+    end
+    if not hasAvailablePeasants() then
+        _G.playSpeech("recruits_needed")
+        return false
+    end
+    if not canAffordGold(unitType) then
+        return false
+    end
+    local taken = {}
+    for _, weapon in ipairs(cost.weapons) do
+        if _G.weaponpile:take(weapon) == false then
+            for i = #taken, 1, -1 do
+                _G.weaponpile:store(taken[i])
+            end
+            _G.playSpeech("weapons_needed")
+            return false
+        end
+        taken[#taken + 1] = weapon
+    end
+    _G.state.gold = _G.state.gold - cost.gold
+    local ActionBar = require("states.ui.ActionBar")
+    ActionBar:updateGoldCount()
+    makeSoldier(unitType)
+    return true
+end
+
 archerIconButton:SetState(states.STATE_BARRACKS)
 archerIconButton:SetImage(archerIconNotAvailable)
 archerIconButton:SetScaleX(frArcherButton.width / archerIconButton:GetImageWidth())
@@ -337,7 +433,7 @@ archerIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "12 " .. SID.gold })
+    }, UNIT_COSTS.Archer.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.archer })
@@ -348,23 +444,13 @@ archerIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "12 " .. SID.gold })
+    }, UNIT_COSTS.Archer.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.archer })
 end
 archerIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.bow] > 0 and _G.state.gold > 12 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.bow)
-        _G.state.gold = _G.state.gold - 12
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Archer")
-    elseif _G.state.weapons[WEAPON.bow] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Archer")
 end
 archerIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -388,7 +474,7 @@ spearmanIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "8 " .. SID.gold })
+    }, UNIT_COSTS.Spearman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.spearman })
@@ -399,23 +485,13 @@ spearmanIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "8 " .. SID.gold })
+    }, UNIT_COSTS.Spearman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.spearman })
 end
 spearmanIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.spear] > 0 and _G.state.gold > 8 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.spear)
-        _G.state.gold = _G.state.gold - 8
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Spearman")
-    elseif _G.state.weapons[WEAPON.spear] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Spearman")
 end
 spearmanIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -441,7 +517,7 @@ macemanIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Maceman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.maceman })
@@ -454,24 +530,13 @@ macemanIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Maceman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.maceman })
 end
 macemanIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.mace] > 0 and _G.state.weapons[WEAPON.leatherArmor] > 0 and _G.state.gold > 20 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.mace)
-        _G.weaponpile:take(WEAPON.leatherArmor)
-        _G.state.gold = _G.state.gold - 20
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Maceman")
-    elseif _G.state.weapons[WEAPON.mace] == 0 or _G.state.weapons[WEAPON.leatherArmor] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Maceman")
 end
 macemanIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -498,7 +563,7 @@ crossbowmanIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Crossbowman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.crossbowman })
@@ -511,24 +576,13 @@ crossbowmanIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Crossbowman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.crossbowman })
 end
 crossbowmanIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.crossbow] > 0 and _G.state.weapons[WEAPON.leatherArmor] > 0 and _G.state.gold > 20 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.crossbow)
-        _G.weaponpile:take(WEAPON.leatherArmor)
-        _G.state.gold = _G.state.gold - 20
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Crossbowman")
-    elseif _G.state.weapons[WEAPON.crossbow] == 0 or _G.state.weapons[WEAPON.leatherArmor] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Crossbowman")
 end
 crossbowmanIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -555,7 +609,7 @@ pikemanIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Pikeman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.pikeman })
@@ -568,24 +622,13 @@ pikemanIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "20 " .. SID.gold })
+    }, UNIT_COSTS.Pikeman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.pikeman })
 end
 pikemanIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.pike] > 0 and _G.state.weapons[WEAPON.leatherArmor] > 0 and _G.state.gold > 20 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.pike)
-        _G.weaponpile:take(WEAPON.leatherArmor)
-        _G.state.gold = _G.state.gold - 20
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Pikeman")
-    elseif _G.state.weapons[WEAPON.pike] == 0 or _G.state.weapons[WEAPON.leatherArmor] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Pikeman")
 end
 pikemanIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -612,7 +655,7 @@ swordsmanIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "40 " .. SID.gold })
+    }, UNIT_COSTS.Swordsman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.swordsman })
@@ -625,24 +668,13 @@ swordsmanIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "40 " .. SID.gold })
+    }, UNIT_COSTS.Swordsman.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
     }, SID.recruitment.swordsman })
 end
 swordsmanIconButton.OnClick = function(self)
-    if _G.state.weapons[WEAPON.shield] > 0 and _G.state.weapons[WEAPON.sword] > 0 and _G.state.gold > 40 and hasAvailablePeasants() then
-        _G.weaponpile:take(WEAPON.shield)
-        _G.weaponpile:take(WEAPON.sword)
-        _G.state.gold = _G.state.gold - 40
-        local ActionBar = require("states.ui.ActionBar")
-        ActionBar:updateGoldCount()
-        makeSoldier("Swordsman")
-    elseif _G.state.weapons[WEAPON.shield] == 0 or _G.state.weapons[WEAPON.sword] == 0 then
-        _G.playSpeech("weapons_needed")
-    elseif not hasAvailablePeasants() then
-        _G.playSpeech("recruits_needed")
-    end
+    group.tryRecruit("Swordsman")
 end
 swordsmanIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -656,11 +688,13 @@ swordsmanIconButton.OnMouseExit = function(self)
     }, "" })
 end
 
+local KNIGHT_DISABLED_TEXT = "Coming soon — Knights and Stables are not yet implemented."
 knightIconButton:SetState(states.STATE_BARRACKS)
 knightIconButton:SetImage(knightIconNotAvailable)
 knightIconButton:SetScaleX(frKnightButton.width / knightIconButton:GetImageWidth())
 knightIconButton:SetScaleY(knightIconButton:GetScaleX())
 knightIconButton:SetPos(frKnightButton.x, frKnightButton.y)
+knightIconButton:setTooltip(SID.recruitment.knight, KNIGHT_DISABLED_TEXT)
 knightIconButton.OnMouseEnter = function(self)
     hoverIcon:SetPos(frSwordButton.x + 1, frSwordButton.y + 6)
     hoverIcon:SetVisible(true)
@@ -671,13 +705,13 @@ knightIconButton.OnMouseEnter = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "40 " .. SID.gold })
+    }, UNIT_COSTS.Knight.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, SID.recruitment.knight })
+    }, SID.recruitment.knight .. " (Coming soon)" })
 end
 knightIconButton.OnMouseDown = function(self)
-    hoverIcon:SetPos(frSwordButton.x + 1, frPikeButton.y + 6)
+    hoverIcon:SetPos(frSwordButton.x + 1, frSwordButton.y + 6)
     hoverIcon:SetVisible(true)
     hoverIcon_2:SetPos(frArmorButton.x + 1, frLeatherButton.y + 6)
     hoverIcon_2:SetVisible(true)
@@ -686,13 +720,13 @@ knightIconButton.OnMouseDown = function(self)
     goldIcon:SetVisible(true)
     currentCost:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, "40 " .. SID.gold })
+    }, UNIT_COSTS.Knight.gold .. " " .. SID.gold })
     currentName:SetText({ {
         color = { 0.99, 0.96, 0.78, 1 }
-    }, SID.recruitment.knight })
+    }, SID.recruitment.knight .. " (Coming soon)" })
 end
 knightIconButton.OnClick = function(self)
-    -- create knight unit
+    -- Knights are gated until Stables/horses are implemented
 end
 knightIconButton.OnMouseExit = function(self)
     hoverIcon:SetVisible(false)
@@ -741,43 +775,41 @@ function group.DisplayCurrentStock()
     end
 
     if _G.state.weapons[WEAPON.bow] > 0 then
-        if hasAvailablePeasants() then
-            archerIconButton:SetImage(archerIconAvailable)
-        else
-            archerIconButton:SetImage(archerIconNotAvailable)
-        end
         bowIconButton:SetImage(bowIconAvailable)
     else
-        archerIconButton:SetImage(archerIconNotAvailable)
         bowIconButton:SetImage(bowIconNormal)
     end
+    if group.canRecruit("Archer") then
+        archerIconButton:SetImage(archerIconAvailable)
+    else
+        archerIconButton:SetImage(archerIconNotAvailable)
+    end
     if _G.state.weapons[WEAPON.spear] > 0 then
-        if hasAvailablePeasants() then
-            spearmanIconButton:SetImage(spearmanIconAvailable)
-        else
-            spearmanIconButton:SetImage(spearmanIconNotAvailable)
-        end
         spearIconButton:SetImage(spearIconAvailable)
     else
-        spearmanIconButton:SetImage(spearmanIconNotAvailable)
         spearIconButton:SetImage(spearIconNormal)
     end
-    if _G.state.weapons[WEAPON.mace] > 0 and _G.state.weapons[WEAPON.leatherArmor] > 0 and hasAvailablePeasants() then
+    if group.canRecruit("Spearman") then
+        spearmanIconButton:SetImage(spearmanIconAvailable)
+    else
+        spearmanIconButton:SetImage(spearmanIconNotAvailable)
+    end
+    if group.canRecruit("Maceman") then
         macemanIconButton:SetImage(macemanIconAvailable)
     else
         macemanIconButton:SetImage(macemanIconNotAvailable)
     end
-    if _G.state.weapons[WEAPON.crossbow] > 0 and _G.state.weapons[WEAPON.leatherArmor] > 0 and hasAvailablePeasants() then
+    if group.canRecruit("Crossbowman") then
         crossbowmanIconButton:SetImage(crossbowmanIconAvailable)
     else
         crossbowmanIconButton:SetImage(crossbowmanIconNotAvailable)
     end
-    if _G.state.weapons[WEAPON.pike] > 0 and _G.state.weapons[WEAPON.shield] > 0 and hasAvailablePeasants() then
+    if group.canRecruit("Pikeman") then
         pikemanIconButton:SetImage(pikemanIconAvailable)
     else
         pikemanIconButton:SetImage(pikemanIconNotAvailable)
     end
-    if _G.state.weapons[WEAPON.sword] > 0 and _G.state.weapons[WEAPON.shield] > 0 and hasAvailablePeasants() then
+    if group.canRecruit("Swordsman") then
         swordsmanIconButton:SetImage(swordsmanIconAvailable)
     else
         swordsmanIconButton:SetImage(swordsmanIconNotAvailable)

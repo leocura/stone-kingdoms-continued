@@ -43,4 +43,18 @@ You are working in the `stone-kingdoms-continued` LÖVE2D (Lua) repository. Clos
   - When `findExitPointTo` cannot reach `"Stockpile"`, `"Granary"`, or `"Armoury"`, emit a throttled warning (via `Events` or `ScribeController` / warning tooltip) instead of failing silently.
 
 ### 4. Clean Up Stubbed Buildings (`Apothecary`, `Stable`)
-- **Apothecary / Healer**: Give `objects/Units/Healer.lua` a real, simple effect when wandering—periodically heal injured nearby player `Soldier`s (and `Lord`) within a small tile radius (e.g., `+5 HP` every `3s` within 4 tiles) so the Apothecary has
+- **Apothecary / Healer**: Give `objects/Units/Healer.lua` a real, simple effect when wandering—periodically heal injured nearby player `Soldier`s (and `Lord`) within a small tile radius (e.g., `+5 HP` every `3s` within 4 tiles) so the Apothecary has genuine gameplay value immediately.
+- **Stable**: Either cleanly gate `Stable` (and the unimplemented Knight button in `units_recruitment.lua`) behind a visible disabled tooltip ("Coming soon" / locked) so players cannot spend resources on a no-op building, OR make `Stable` track up to 4 horses as a resource for future Knight recruitment. Choose the minimal, zero-dead-end approach (gating with clear UI feedback is preferred unless Knight sprites/animations are already complete).
+
+## Guardrails & Non-Goals
+- Do NOT introduce new resource types, plagues/fire disasters, or cavalry/mounted combat in this task.
+- Keep `PopularityController` and `RationController` serialization backward-compatible with existing save files (default missing fields cleanly in `deserialize`).
+
+## Tests & Verification
+- Add `spec/economy_loops_spec.lua` and register `require("spec.economy_loops_spec")` in `spec/objects_spec.lua`.
+- Cover with Busted tests:
+  1. Recruitment rules: exact-gold (`==`) succeeds, Pikeman consumes `pike` + `shield` (not `leatherArmor`), and failed recruitment never partially deducts weapons or gold.
+  2. `PopularityController` Fear Factor: net positive/negative building counts clamp to `[-5, +5]`, adjust popularity rate correctly, and produce the expected `getProductivityMultiplier()` and `getCombatStrengthMultiplier()` values.
+  3. `RationController`: food variety bonus only applies for food types actually consumed (`ateFood == true`) and resets to `0` when granary is empty.
+  4. `Healer` passive heal restores HP up to `maxHealth` for nearby injured player units and ignores full-HP or hostile units.
+- Ensure `luacheck` passes cleanly and all existing specs in `spec/` remain green.

@@ -460,6 +460,7 @@ function WaveController:findBlockingStructure(raider, target)
                     for _, obj in ipairs(objs) do
                         local struct = resolveStructureTarget(obj)
                         if struct and struct.class and BLOCKING_STRUCTURE_NAMES[struct.class.name]
+                            and struct.isOpen ~= true
                             and isAliveDestructibleStructure(struct) then
                             return struct
                         end
@@ -476,6 +477,7 @@ function WaveController:findBlockingStructure(raider, target)
         local bestScore = math.huge
         for _, building in ipairs(buildings) do
             if building.class and BLOCKING_STRUCTURE_NAMES[building.class.name]
+                and building.isOpen ~= true
                 and isAliveDestructibleStructure(building) then
                 local bx, by = structureCenter(building)
                 local lineDist = pointToSegmentDistance(bx, by, sx, sy, gx1, gy1)
@@ -561,6 +563,7 @@ function WaveController:orderRaiderToTarget(raider, target, keep)
                     return raider:attackTarget(blocker)
                 end
             else
+                raider.attackMoveDestination = { gx = tx, gy = ty }
                 raider.state = "Attack moving"
                 return true
             end

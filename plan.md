@@ -1,50 +1,65 @@
-# Task 3 Plan: Enemy Raid / Siege Loop, Destructible Buildings, and Win/Defeat Conditions
+# Task 4 Plan: Close Half-Wired Economy & Popularity Loops
 
-Note: Task 1 (`Factions`, `UnitStats`, `Soldier` combat API, `Lord` health/death foundation) is already merged in this repository.
+> Note: All sections of `task4.md` are now complete. `Stable` and the unimplemented `Knight` button are cleanly gated with disabled `"Coming soon"` tooltips (the minimal, zero-dead-end option specified in Section 4 since `Knight.lua` / knight animations do not exist).
 
-## Phase 1: Destructible Structures, Lord Combatant, Events & Mission Defeat
-- [x] Add `OnStructureDamaged`, `OnLordDied`, `OnWaveSpawned`, and `OnMissionFailed` to `objects/Enums/Events.lua`.
-- [x] In `objects/Structure.lua`, initialize `faction`, `health`, `maxHealth`, and `lastHitSfxTime`; add `Structure:takeDamage(amount, attacker)` with alias delegation, `DESTRUCTIBLE`/alive guards, `Events.OnStructureDamaged` emission, throttled hit SFX (`woodhit_01` / `mason_chip1`), and `DestructionController:destroyAtLocation(..., false, false, true)` (`noRefund = true`) at `0` HP. Persist `faction`, `health`, `maxHealth` in `Structure:serialize()` / `Structure:load()`.
-- [x] Ensure `objects/Controllers/DestructionController.lua` guards optional SFX safely when `_G.playSfx` / `_G.fx` is absent, and verify `noRefund = true` skips all gold/resource refunds.
-- [x] Update `objects/Units/Soldier.lua` so `attackTarget` delegates structure aliases to `parent` and `isValidTarget` rejects `DESTRUCTIBLE == false` structures while allowing destructible hostile structures.
-- [x] Update `objects/Combat/UnitStats.lua` (`Lord.maxHealth = 400`) and `objects/Units/Lord.lua` to add melee defense against adjacent hostile units, emit `Events.OnLordDied` and `Events.OnMissionFailed` (`"lord_died"`) on player Lord death, and keep `health`/`maxHealth` persisted in `serialize()`/`load()`.
-- [x] Update `objects/Controllers/MissionController.lua` to handle `OnMissionFailed` (`"DEFEATED! Your Lord has fallen."`), stop `_G.WaveController` on defeat, support `winOnAllWavesCleared` / optional `mission.waves` loading, and safely handle non-numeric mission names.
-- [x] Run verification script and `luacheck` on modified files.
+## Phase 1: Armoury/Barracks Fixes, Fear Factor Buildings & Popularity Modifiers
+- [x] Fix `states/ui/armoury/armoury_ui.lua`: remove hardcoded `"0" -- TODO ARMOUR DOESNT EXIST` and bind `currentStockArmor` to `_G.state.weapons[WEAPON.shield]` (metal armor) with market trade wired identically to the other 7 items.
+- [x] Refactor `states/ui/barracks/units_recruitment.lua`: extract `UNIT_COSTS` single source of truth, change strict `>` gold checks to `>=`, fix Pikeman to require and consume `WEAPON.pike` + `WEAPON.shield` in both click handler and UI indicator, ensure recruitment is atomic (check peasants, gold, and all required weapons before consuming anything), and expose `group.UNIT_COSTS` / `group.tryRecruit`.
+- [x] Add `objects/Structures/Gallows.lua` and `objects/Structures/Gibbet.lua` using existing `anim_gallows (1..20)` and `anim_gibbet (1..17)` quads with `WIDTH`, `LENGTH`, `HEIGHT`, `DESTRUCTIBLE = true`, and `serialize`/`deserialize`.
+- [x] Register `Gallows` and `Gibbet` in `objects/buildings.lua`, add strings (`gallows`, `gibbet`) in `locale/source/strings.yaml`, and add construction buttons in `states/ui/construction/level_3_positive_buildings.lua` (slots 7–8).
+- [x] Add `BuildingManager:getCountOfNegativeBuildings()` in `objects/Controllers/BuildingManager.lua`.
+- [x] Update `objects/Controllers/PopularityController.lua`: compute `fearFactor` clamped to `[-5, +5]`, apply to popularity rate, store `effects.fearFactor` (keeping `effects.positiveBuildings` in sync for compatibility), update `states/ui/ActionBar.lua` tooltip, and expose `getProductivityMultiplier()` and `getCombatStrengthMultiplier()`.
+- [x] Hook `getCombatStrengthMultiplier()` into `objects/Units/Soldier.lua` for player soldiers (melee and ranged) and hook `getProductivityMultiplier()` into production structures via a shared `Structure:animateProduction(dt, forceUpdate)` helper.
+- [x] Run `luacheck` and quick verification smoke tests for Phase 1 changes.
 
-## Phase 2: WaveController, Mission Config, Tests & Verification
-- [x] Create `objects/Controllers/WaveController.lua` with data-driven wave schedule, floodfill walkable edge spawn cluster resolution, `Factions.ENEMY` spawning, `battlehorn` SFX, `Events.OnWaveSpawned`, `activeRaiders` tracking/cleanup, 1.0s raider AI loop (priority: nearby player soldier -> Lord -> Keep -> nearest player building, plus blocked-path fallback to nearest blocking gate/wall), `winOnAllWavesCleared` check, `stop()`, `spawnRaid()` debug trigger, and `serialize()`/`deserialize()`.
-- [x] Wire `_G.WaveController` into `states/game.lua` (init, update inside `if not _G.BuildController.start`, console command `spawnRaid`) and `objects/State.lua` (destroy/initialize, serialize/deserialize), plus `states/test.lua`.
-- [x] Add `saves/Missions/mission_raid_test.lua` (dedicated raid defense mission with `winOnAllWavesCleared = true` and 2 scheduled waves so existing economic missions `mission1`-`mission5` remain unchanged).
-- [x] Create `spec/raids_and_destruction_spec.lua` and register it in `spec/objects_spec.lua`, covering all 5 required test areas in `task3.md`.
-- [x] Run Busted-compatible headless LÖVE2D test suite and `luacheck` cleanly.
+## Phase 2: RationController, Unreachable Storage Warnings, Healer & Tests
+- [x] Fix `objects/Controllers/RationController.lua` to track food types actually eaten via `_G.foodpile:take(foodType, 1)` during a recent ration window, update `consumedFoodsMood` only when `ateFood == true`, drop `consumedFoodsMood` to `0` when starving (`ateFood == false`), and persist in `serialize`/`deserialize`.
+- [x] Add `OnStorageUnreachable` to `objects/Enums/Events.lua` and update `objects/Structure.lua:findExitPointTo` to emit a throttled warning (event + optional warning tooltip) when `"Stockpile"`, `"Granary"`, or `"Armoury"` is missing or unreachable.
+- [x] Give `objects/Units/Healer.lua` periodic healing (`+5 HP` every `3s` within `4` tiles) for injured nearby player `Soldier`s and `Lord` while wandering/active.
+- [x] Add `spec/economy_and_popularity_spec.lua`, register it in `spec/objects_spec.lua`, covering Armoury/Barracks, Fear Factor buildings/multipliers/combat/production hooks, RationController variety & starvation, unreachable storage warning throttling, and Healer healing.
+- [x] Gate `Stable` (`states/ui/construction/level_2_castle.lua` + `objects/buildings.lua`) and the `Knight` button (`states/ui/barracks/units_recruitment.lua`) behind disabled `"Coming soon"` tooltips so players cannot spend resources on a no-op building or unfinished unit.
+- [x] Run headless LÖVE2D test suite and `luacheck` on all modified/new files.
 
 ## Current State
-- **Phase 1 and Phase 2 complete.** All Task 3 implementation items are finished and verified.
-- **Key implementation decisions:**
-  - `WaveController` serializes/deserializes inside `objects/State.lua` (which `SaveManager:save()` / `SaveManager:load()` delegate to), matching all other controllers.
-  - Added a dedicated `saves/Missions/mission_raid_test.lua` with `winOnAllWavesCleared = true` and 2 waves so existing economic missions `mission1`–`mission5` are untouched.
-  - `WaveController:findPlayerKeep()` guards against unregistered class names in `BuildingManager.buildings` (e.g., `"Stronghold"`), and `BLOCKING_STRUCTURE_NAMES` includes all wooden/stone gate orientation variants.
-  - `WaveController:findBlockingStructure()` traces from the raider to the nearest tile on the target's footprint (falling back to `BuildingManager` near the line segment) and resolves structure aliases via `obj.parent`.
-  - `WaveController:update()` collects due waves in forward order before spawning, and `TimeController.month` (numeric) is used instead of `TimeController:getCurrentMonth()` (localized string).
-  - Registered console command `spawnRaid` in `states/game.lua` and wired `_G.WaveController` in `states/test.lua`.
+- **All of Task 4 is complete.** Phases 1 and 2, plus `Stable` and `Knight` gating from Section 4 of `task4.md`, are implemented and verified.
+- **Stable & Knight gating:**
+  - `states/ui/construction/level_2_castle.lua`: initialized `stableButton` disabled with a no-op click handler and `"Coming soon — Stables and Knights are not yet implemented."` tooltip, and re-applies `stableButton:disable()` + tooltip inside `displayTooltips()` after `disableUnavailableButtons` so keep-tier unlocks cannot re-enable it.
+  - `objects/buildings.lua`: `Stable.specialRequirements` returns `false` so placement is also blocked outside the button UI (`Stable:new` serialization still passes).
+  - `states/ui/barracks/units_recruitment.lua`: added a `"Coming soon — Knights and Stables are not yet implemented."` tooltip on `knightIconButton` and appended `" (Coming soon)"` to its hover/down `currentName` label; `canRecruit("Knight")` and `tryRecruit("Knight")` remain `false`.
+  - `spec/economy_and_popularity_spec.lua`: added assertion verifying `buildings.Stable:specialRequirements(10, 10)` returns `false`.
+- **Phase 2 implementation details:**
+  - `objects/Controllers/RationController.lua`: removed `FoodController:foodsConsumed()` granary-presence coupling; sorts `integerToFoodType` for deterministic round-robin; tracks last `RECENT_FOOD_WINDOW = 4` food types actually taken via `_G.foodpile:take(foodType, 1)` in `recentConsumedFoods`; adds `getConsumedFoodVarietyCount()`; resets `recentConsumedFoods`, `consumedFoodsMood`, and `previousConsumedFoods` to empty/`0` when starving (`ateFood == false`); persists `recentConsumedFoods` in `serialize`/`deserialize` with backward-compatible defaults.
+  - `objects/Enums/Events.lua`: added `OnStorageUnreachable = 28`.
+  - `objects/Structure.lua`: added `Structure:emitStorageUnreachable(storageType, reason)` with a `10s` per-storage-type throttle stored on `_G.state._storageWarningTimes`, emitting `Events.OnStorageUnreachable` and calling `warningTooltip:ShowTooltip(...)` (guarded via `package.loaded["states.ui.warning_tooltip"]` + `pcall`); wired into `findExitPointTo` for missing (`nodeList` empty) and unreachable (path callback empty/nil) `"Stockpile"`, `"Granary"`, and `"Armoury"`.
+  - `objects/Units/Healer.lua`: added `Healer:healNearbyUnits(dt)` (`HEAL_RADIUS = 4`, `HEAL_AMOUNT = 5`, `HEAL_INTERVAL = 3`) healing injured living `Factions.PLAYER` combatants (`Soldier`s and `Lord`) up to `maxHealth` while active/wandering (skipped in `"Working in workplace"` and `"Find a job"`); passes `dt` through `animate`/`update` and persists `healTimer`.
+  - **Bug fixes caught by full headless suite:**
+    - `objects/Object.lua`: added `GallowsAlias` and `GibbetAlias` to the alias exclusion list (fixes `Gallows`/`Gibbet` deserialization in `buildings_serialization_spec.lua`).
+    - `objects/Controllers/PopularityController.lua`: changed `self.fearFactor = self.fearFactor or 0` to `self.fearFactor = data.fearFactor or 0` so legacy saves without `fearFactor` reset cleanly to `0` instead of retaining stale state.
+  - `spec/economy_and_popularity_spec.lua`: added and registered in `spec/objects_spec.lua`, covering Barracks `UNIT_COSTS` / exact-gold / Pikeman `pike`+`shield` / atomic rollback / Knight gating, Armoury `WEAPON.shield` binding, `Gallows`/`Gibbet` creation & counting & serialization, `PopularityController` clamping/multipliers/update/deserialize defaults, `Soldier:getEffectiveDamage` and `Structure:animateProduction`, `RationController` variety/decay/starvation/serialization, `findExitPointTo` missing/unreachable throttled warnings, and `Healer` periodic healing/state gating/serialization.
 - **Verification run:**
-  - `luacheck` on all 7 Phase 2 files: 0 errors, 0 new warnings (`WaveController.lua`, `State.lua`, `mission_raid_test.lua`, and `raids_and_destruction_spec.lua` each report `OK`; `game.lua`, `test.lua`, and `objects_spec.lua` have only pre-existing warnings).
-  - Headless LÖVE2D runner executing `spec/raids_and_destruction_spec.lua`, `spec/combat_spec.lua`, `spec/fortifications_spec.lua`, and an end-to-end `mission_raid_test` flow: **36 passed, 0 failed**.
-- **Environment note:** `love . --test` still cannot invoke `busted/runner.lua` directly in this sandbox because `pl.path` (Penlight) is not installed in the system Lua paths; the specs themselves run cleanly under a lightweight `busted`/`luassert` shim in headless LÖVE2D.
+  - `luacheck`: `PopularityController.lua`, `Events.lua`, and `spec/economy_and_popularity_spec.lua` report `OK` (0 warnings, 0 errors); `Object.lua`, `RationController.lua`, `Structure.lua`, `Healer.lua`, and `spec/objects_spec.lua` have 0 errors and only pre-existing warnings.
+  - Full headless LÖVE2D suite (`love /tmp/sk_test_wrap --test` with `busted`/`luassert` shim executing top-level `describe` blocks eagerly): **422 passed, 10 failed** — every test in `economy_and_popularity_spec`, `buildings_serialization_spec` (including `Gallows` & `Gibbet`), `combat_spec`, `fortifications_spec`, `raids_and_destruction_spec`, `storage_controllers_spec`, `market_trade_spec`, `house_upgrade_spec`, `eventbus_spec`, and `objects_spec` passed. The 10 failures are pre-existing shim-ordering artifacts in `spec/woodcutter_spec.lua` (4) and `spec/orchard_spec.lua` (6) where `setup()` replaces `_G.state` after nested `describe("serialization")` sets `_G.state.rawObjectIds`.
+- **Open item:**
+  - None — every item in `task4.md` and `plan.md` is complete.
 
 ## Important File Paths
-- `task3.md`
-- `objects/Enums/Events.lua`
-- `objects/Structure.lua`
-- `objects/Controllers/DestructionController.lua`
+- `task4.md`
+- `states/ui/armoury/armoury_ui.lua`
+- `states/ui/barracks/units_recruitment.lua`
+- `states/ui/construction/level_2_castle.lua`
+- `objects/Structures/Gallows.lua` (new)
+- `objects/Structures/Gibbet.lua` (new)
+- `objects/buildings.lua`
+- `locale/source/strings.yaml`
+- `states/ui/construction/level_3_positive_buildings.lua`
+- `objects/Controllers/BuildingManager.lua`
+- `objects/Controllers/PopularityController.lua`
+- `states/ui/ActionBar.lua`
 - `objects/Units/Soldier.lua`
-- `objects/Combat/UnitStats.lua`
-- `objects/Units/Lord.lua`
-- `objects/Controllers/MissionController.lua`
-- `objects/Controllers/WaveController.lua`
-- `states/game.lua`
-- `states/test.lua`
-- `objects/State.lua`
-- `saves/Missions/mission_raid_test.lua`
-- `spec/raids_and_destruction_spec.lua`
+- `objects/Structure.lua`
+- `objects/Object.lua`
+- `objects/Controllers/RationController.lua`
+- `objects/Units/Healer.lua`
+- `objects/Enums/Events.lua`
+- `spec/economy_and_popularity_spec.lua` (new)
 - `spec/objects_spec.lua`

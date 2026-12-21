@@ -41,7 +41,7 @@ function HunterHutCrafting:initialize(gx, gy, parent)
 end
 
 function HunterHutCrafting:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
 end
 
 function HunterHutCrafting:activate()

@@ -99,7 +99,7 @@ end
 
 function ShieldCrafting:animate()
     local prevPosition = self.animation.position
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
     if self.animation.status == "playing" and self.animation.animationIdentifier == ANIM_CRAFTING_SHIELD and prevPosition ~= newPosition then
         if (self.animation.position == 6 or (prevPosition < 6 and newPosition > 6)) then

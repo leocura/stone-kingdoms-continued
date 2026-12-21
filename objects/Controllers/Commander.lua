@@ -60,6 +60,7 @@ function Commander:initialize()
     self.centerPosition = nil
     self.waypointFloats = {}
     self.commandMode = nil
+    self.damagedStructures = {}
 end
 
 ---removes dead or deleted units from the current selection
@@ -466,8 +467,47 @@ function Commander:drawMouse()
     end
 end
 
+---draws a single healthbar above a world coordinate
+---@param gx number
+---@param gy number
+---@param health number
+---@param maxHealth number
+function Commander:drawHealthbar(gx, gy, health, maxHealth)
+    local tileGX, tileGY = math.floor(gx + 0.5), math.floor(gy + 0.5)
+    local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(tileGX, tileGY)
+    local walkingHeight = 0
+    if _G.state.map.walkingHeightmap and _G.state.map.walkingHeightmap[tileGX] then
+        walkingHeight = _G.state.map.walkingHeightmap[tileGX][tileGY] or 0
+    end
+    local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - walkingHeight
+    local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+    local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+    local safeMax = (maxHealth and maxHealth > 0) and maxHealth or 100
+    local ratio = health / safeMax
+    local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil(ratio * #HEALTHBARS.REGULAR)))
+
+    love.graphics.draw(
+        HEALTHBARS.REGULAR[barIndex],
+        fx,
+        fy + (-elevationOffsetY - 50) * _G.state.scaleX,
+        0, _G.state.scaleX
+    )
+end
+
 ---draws the healthbars in relative position
 function Commander:draw()
+    for struct in pairs(self.damagedStructures) do
+        if struct.toBeDeleted or not struct.health or struct.health <= 0
+            or not struct.maxHealth or struct.health >= struct.maxHealth then
+            self.damagedStructures[struct] = nil
+        else
+            local w = (struct.class and struct.class.WIDTH) or 1
+            local l = (struct.class and struct.class.LENGTH) or 1
+            local centerGX = struct.gx + (w - 1) * 0.5
+            local centerGY = struct.gy + (l - 1) * 0.5
+            self:drawHealthbar(centerGX, centerGY, struct.health, struct.maxHealth)
+        end
+    end
     if #self.selectedUnits == 0 then
         return
     end
@@ -476,29 +516,18 @@ function Commander:draw()
     end
     for _, unit in ipairs(self.selectedUnits) do
         if Factions.isAlive(unit) then
-            local gx, gy = unit.gx, unit.gy
-            local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
-            local walkingHeight = 0
-            if _G.state.map.walkingHeightmap then
-                walkingHeight = _G.state.map.walkingHeightmap[math.floor(gx + 0.5)][math.floor(gy + 0.5)] or 0
-            end
-            local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - walkingHeight
-            local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-            local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
-            local maxHealth = (unit.maxHealth and unit.maxHealth > 0) and unit.maxHealth or 100
-            local ratio = unit.health / maxHealth
-            local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil(ratio * #HEALTHBARS.REGULAR)))
-
-            love.graphics.draw(
-                HEALTHBARS.REGULAR[barIndex],
-                fx,
-                fy + (-elevationOffsetY - 50) * _G.state.scaleX,
-                0, _G.state.scaleX
-            )
+            self:drawHealthbar(unit.gx, unit.gy, unit.health, unit.maxHealth)
         end
     end
 end
 
 ---@type Commander
 local commander = Commander:new()
+_G.bus.on(Events.OnStructureDamaged, function(target, _, _, health, maxHealth)
+    if target and not target.toBeDeleted and health and maxHealth and health > 0 and health < maxHealth then
+        commander.damagedStructures[target] = true
+    elseif target then
+        commander.damagedStructures[target] = nil
+    end
+end)
 return commander

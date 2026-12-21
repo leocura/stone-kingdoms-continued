@@ -4,6 +4,28 @@ local Events = require("objects.Enums.Events")
 local Factions = require("objects.Enums.Factions")
 
 local HIT_SFX_THROTTLE = 0.4
+local STORAGE_WARNING_THROTTLE = 10
+local fallbackStorageWarningTimes = {}
+
+local function getStorageWarningNow()
+    if _G.state and _G.state.gameTime ~= nil then
+        return _G.state.gameTime
+    end
+    if love and love.timer and love.timer.getTime then
+        return love.timer.getTime()
+    end
+    return os.clock()
+end
+
+local function getStorageWarningTimes()
+    if _G.state then
+        if not _G.state._storageWarningTimes then
+            _G.state._storageWarningTimes = {}
+        end
+        return _G.state._storageWarningTimes
+    end
+    return fallbackStorageWarningTimes
+end
 
 local function getStructureHitSfxKey(target)
     local name = target.class and target.class.name or ""
@@ -148,6 +170,14 @@ function Structure:shadeFromTerrain()
     end
 end
 
+function Structure:animateProduction(dt, forceUpdate)
+    local mult = 1.0
+    if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
+        mult = _G.PopularityController:getProductivityMultiplier()
+    end
+    return self:animate((dt or _G.dt) * mult, forceUpdate)
+end
+
 function Structure:animate(dt, forceUpdate)
     dt = dt or _G.dt
     if not self.animation or not self.animated then
@@ -246,6 +276,33 @@ function Structure:respawnWorker(worker, state)
     return true
 end
 
+function Structure:emitStorageUnreachable(storageType, reason)
+    if storageType ~= "Stockpile" and storageType ~= "Granary" and storageType ~= "Armoury" then
+        return false
+    end
+    local times = getStorageWarningTimes()
+    local now = getStorageWarningNow()
+    local last = times[storageType]
+    if last ~= nil and now >= last and (now - last) < STORAGE_WARNING_THROTTLE then
+        return false
+    end
+    times[storageType] = now
+    if _G.bus and _G.bus.emit then
+        _G.bus.emit(Events.OnStorageUnreachable, storageType, self, reason)
+    end
+    local warningTooltip = package.loaded["states.ui.warning_tooltip"]
+    if warningTooltip and warningTooltip.ShowTooltip then
+        local msg
+        if reason == "missing" then
+            msg = "No " .. storageType .. " available!"
+        else
+            msg = storageType .. " is unreachable!"
+        end
+        pcall(warningTooltip.ShowTooltip, warningTooltip, msg)
+    end
+    return true
+end
+
 function Structure:findExitPointTo(structure, foundCallback)
     local entryPoints = {}
     if structure == "Stockpile" then
@@ -253,7 +310,7 @@ function Structure:findExitPointTo(structure, foundCallback)
             entryPoints[#entryPoints + 1] = { x = v.gx, y = v.gy }
         end
         if not next(entryPoints) then
-            -- TODO: Stockpile is unreachable, do something about it!
+            self:emitStorageUnreachable("Stockpile", "missing")
             foundCallback(false)
             return
         end
@@ -262,7 +319,7 @@ function Structure:findExitPointTo(structure, foundCallback)
             entryPoints[#entryPoints + 1] = { x = v.gx, y = v.gy }
         end
         if not next(entryPoints) then
-            -- TODO: Granary is unreachable, do something about it!
+            self:emitStorageUnreachable("Granary", "missing")
             foundCallback(false)
             return
         end
@@ -271,7 +328,7 @@ function Structure:findExitPointTo(structure, foundCallback)
             entryPoints[#entryPoints + 1] = { x = v.gx, y = v.gy }
         end
         if not next(entryPoints) then
-            -- TODO: Granary is unreachable, do something about it!
+            self:emitStorageUnreachable("Armoury", "missing")
             foundCallback(false)
             return
         end
@@ -289,8 +346,10 @@ function Structure:findExitPointTo(structure, foundCallback)
                 self:setSpawnPoint(path[1][1], path[1][2])
                 foundCallback(true, path)
             else
-                -- TODO: handle this better
                 self:setSpawnPoint(-1, -1)
+                if structure == "Stockpile" or structure == "Granary" or structure == "Armoury" then
+                    self:emitStorageUnreachable(structure, "unreachable")
+                end
                 foundCallback(false)
             end
             self.restoreExitPoint = false

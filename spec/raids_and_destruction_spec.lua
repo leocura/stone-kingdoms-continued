@@ -11,9 +11,15 @@ local WaveController = require("objects.Controllers.WaveController")
 local WoodenWall = require("objects.Structures.WoodenWall")
 local StoneWall = require("objects.Structures.StoneWall")
 local WoodenGate = require("objects.Structures.WoodenGate")
+local WoodenGateEast = require("objects.Structures.WoodenGateEast")
+local StoneGate = require("objects.Structures.StoneGate")
+local StoneGateEast = require("objects.Structures.StoneGateEast")
 local SaxonHall = require("objects.Structures.SaxonHall")
+local Campfire = require("objects.Structures.Campfire")
 local Spearman = require("objects.Units.Spearman")
+local Archer = require("objects.Units.Archer")
 local Lord = require("objects.Units.Lord")
+local ArrowController = require("objects.Controllers.ArrowController")
 local bitser = require("libraries.bitser")
 
 describe("raids, destructible structures, and defeat conditions", function()
@@ -179,6 +185,24 @@ describe("raids, destructible structures, and defeat conditions", function()
             assert.are.equal("DEFEATED! Your Lord has fallen.", _G.MissionController.goalsList)
             assert.is_true(_G.WaveController.stopped)
         end)
+
+        it("removes the Lord from _G.state.combatants after finishDeath()", function()
+            local lord = Lord:new(12, 12, Factions.PLAYER)
+            local foundBefore = false
+            for _, unit in ipairs(_G.state.combatants) do
+                if unit == lord then
+                    foundBefore = true
+                end
+            end
+            assert.is_true(foundBefore)
+
+            lord:takeDamage(999, nil)
+            lord:finishDeath()
+
+            for _, unit in ipairs(_G.state.combatants) do
+                assert.are_not.equal(lord, unit)
+            end
+        end)
     end)
 
     describe("WaveController spawning and activeRaiders cleanup", function()
@@ -265,6 +289,176 @@ describe("raids, destructible structures, and defeat conditions", function()
             assert.are.equal(gate, raider.target)
             assert.are.equal("Attacking", raider.state)
         end)
+
+        it("skips open WoodenGate and StoneGate in both line-walk and BuildingManager fallback", function()
+            local keep = SaxonHall:new(30, 20)
+            _G.BuildingManager:add(keep)
+            _G.state.keepX = keep.gx
+            _G.state.keepY = keep.gy
+
+            local openWoodenGate = WoodenGateEast:new(12, 18, "east")
+            local openStoneGate = StoneGateEast:new(18, 18, "east")
+            assert.is_true(openWoodenGate.isOpen)
+            assert.is_true(openStoneGate.isOpen)
+            _G.BuildingManager:add(openWoodenGate)
+            _G.BuildingManager:add(openStoneGate)
+
+            local raider = Spearman:new(8, 20, Factions.ENEMY)
+            assert.is_nil(_G.WaveController:findBlockingStructure(raider, keep))
+
+            local wall = WoodenWall:new(25, 20)
+            _G.BuildingManager:add(wall)
+            assert.are.equal(wall, _G.WaveController:findBlockingStructure(raider, keep))
+
+            -- Also verify BuildingManager fallback skips open gates when line-walk misses them
+            local savedLookup = _G.allObjectsFromSubclassAtGlobal
+            _G.allObjectsFromSubclassAtGlobal = function() return {} end
+            local ok, result = pcall(function()
+                return _G.WaveController:findBlockingStructure(raider, keep)
+            end)
+            _G.allObjectsFromSubclassAtGlobal = savedLookup
+            assert.is_true(ok)
+            assert.are.equal(wall, result)
+        end)
+
+        it("sets attackMoveDestination when ordering a raider toward the Keep", function()
+            local keep = SaxonHall:new(20, 20)
+            _G.BuildingManager:add(keep)
+            _G.state.keepX = keep.gx
+            _G.state.keepY = keep.gy
+
+            local raider = Spearman:new(10, 20, Factions.ENEMY)
+            raider.findAdjacentWalkableTile = function() return 19, 20 end
+            raider.requestPath = function() return true end
+
+            local ordered = _G.WaveController:orderRaiderToTarget(raider, keep, keep)
+            assert.is_true(ordered)
+            assert.are.equal("Attack moving", raider.state)
+            assert.is_not_nil(raider.attackMoveDestination)
+            assert.are.equal(19, raider.attackMoveDestination.gx)
+            assert.are.equal(20, raider.attackMoveDestination.gy)
+        end)
+    end)
+
+    describe("ranged attacks on multi-tile structures", function()
+        it("clamps Archer ranged shots and damage tile check to the nearest StoneGate footprint tile", function()
+            local gate = StoneGate:new(10, 10, "east")
+            assert.are.equal(5, gate.class.WIDTH)
+            assert.are.equal(5, gate.class.LENGTH)
+            -- SE corner of 5x5 gate at (10,10) is (14,14). Place Archer just within attackRange of (14,14)
+            -- but out of range of the NW origin (10,10).
+            local archer = Archer:new(24, 24, Factions.ENEMY)
+            archer.attackRange = 16
+            local distToNearest = archer:distanceTo(gate)
+            assert.is_true(distToNearest <= archer.attackRange)
+
+            local savedArrowController = _G.ArrowController
+            local capturedShot = nil
+            local capturedModTile = nil
+            local capturedCallback = nil
+            _G.ArrowController = {
+                shootArrow = function(_, unit, tx, ty, cb)
+                    capturedShot = { unit = unit, tx = tx, ty = ty }
+                    capturedCallback = cb
+                    return { flying = true }
+                end,
+                modifyDamageForTile = function(_, damage, tx, ty)
+                    capturedModTile = { damage = damage, tx = tx, ty = ty }
+                    return damage
+                end,
+            }
+
+            local ok, fired = pcall(function()
+                local didFire = archer:performRangedAttack(gate)
+                if capturedCallback then
+                    capturedCallback()
+                end
+                return didFire
+            end)
+            _G.ArrowController = savedArrowController
+            assert.is_true(ok, fired)
+            assert.is_true(fired)
+            assert.is_not_nil(capturedShot)
+            assert.are.equal(14, capturedShot.tx)
+            assert.are.equal(14, capturedShot.ty)
+            assert.is_not_nil(capturedCallback)
+            assert.is_not_nil(capturedModTile)
+            assert.are.equal(14, capturedModTile.tx)
+            assert.are.equal(14, capturedModTile.ty)
+        end)
+
+        it("actually spawns a flying Arrow via real ArrowController from within range of SE corner", function()
+            local savedArrowController = _G.ArrowController
+            _G.ArrowController = ArrowController
+            local gate = StoneGate:new(10, 10, "east")
+            local archer = Archer:new(25, 25, Factions.ENEMY)
+            archer.attackRange = 16
+            _G.state.projectiles = {}
+
+            local ok, fired = pcall(function()
+                return archer:performRangedAttack(gate)
+            end)
+            _G.ArrowController = savedArrowController
+            assert.is_true(ok)
+            assert.is_true(fired)
+            assert.are.equal(1, #_G.state.projectiles)
+            assert.is_true(_G.state.projectiles[1].flying)
+        end)
+    end)
+
+    describe("MissionController victory without missionNr", function()
+        it("sets youWin = true when clearing mission_raid_test waves with _G.state.missionNr == nil", function()
+            local savedDump = bitser.dumpLoveFile
+            local savedGetInfo = love.filesystem.getInfo
+            bitser.dumpLoveFile = function() end
+            love.filesystem.getInfo = function() return nil end
+
+            local ok, err = pcall(function()
+                _G.state.missionNr = nil
+                _G.MissionController:setMissionState("mission_raid_test")
+                assert.is_true(_G.MissionController.winOnAllWavesCleared)
+                assert.is_false(_G.MissionController.youWin)
+
+                -- Clear all waves immediately
+                _G.WaveController.waves = {}
+                _G.WaveController.activeRaiders = {}
+                _G.WaveController.spawnedWavesCount = _G.WaveController.totalWaves
+
+                _G.WaveController:update(0.016)
+                assert.is_true(_G.MissionController.youWin)
+            end)
+
+            bitser.dumpLoveFile = savedDump
+            love.filesystem.getInfo = savedGetInfo
+            assert.is_true(ok, err)
+        end)
+    end)
+
+    describe("Commander damaged structure healthbars", function()
+        it("draws a healthbar for a damaged structure even with no selected units", function()
+            local savedDraw = love.graphics.draw
+            local drawCount = 0
+            love.graphics.draw = function()
+                drawCount = drawCount + 1
+            end
+
+            local ok, err = pcall(function()
+                _G.Commander.selectedUnits = {}
+                local wall = WoodenWall:new(12, 12)
+                wall:takeDamage(30, nil)
+                _G.Commander:draw()
+                assert.are.equal(1, drawCount)
+
+                -- Prune once destroyed
+                wall.toBeDeleted = true
+                drawCount = 0
+                _G.Commander:draw()
+                assert.are.equal(0, drawCount)
+            end)
+
+            love.graphics.draw = savedDraw
+            assert.is_true(ok, err)
+        end)
     end)
 
     describe("WaveController serialization", function()
@@ -306,6 +500,60 @@ describe("raids, destructible structures, and defeat conditions", function()
             assert.are.equal("Wave 1", restored.lastMessage)
             assert.is_false(restored.stopped)
             assert.is_true(math.abs(restored.aiTimer - 0.4) < 0.001)
+        end)
+
+        it("restores live activeRaiders across full State serialize/deserialize round-trip", function()
+            local savedBuildStart = _G.BuildController.start
+            local savedCampfire = _G.campfire
+            local savedSpawnX, savedSpawnY = _G.spawnPointX, _G.spawnPointY
+            _G.BuildController.start = false
+            _G.spawnPointX, _G.spawnPointY = 15, 15
+            _G.campfire = Campfire:new(15, 15)
+
+            _G.WaveController:setWaves({
+                {
+                    triggerTime = 10,
+                    spawnEdge = { gx = 10, gy = 10 },
+                    units = {
+                        { type = "Spearman", count = 2 },
+                    },
+                    message = "Mid-raid wave",
+                },
+            })
+            _G.state.gameTime = 10
+            _G.WaveController:update(0.1)
+            assert.are.equal(2, _G.WaveController:getActiveRaiderCount())
+            assert.is_false(_G.WaveController:allWavesCleared())
+
+            local ok, err = pcall(function()
+                local data = _G.state:serialize()
+                local roundTripped = bitser.loads(bitser.dumps(data))
+
+                _G.state:destroy()
+                _G.state = State:new()
+                _G.state.newGame = false
+                _G.state.Terrain:genTerrain(0, 0)
+                _G.channel.mapUpdate:push("final")
+                _G.channel2.mapUpdate:push("final")
+                _G.WaveController = WaveController
+                _G.WaveController:initialize()
+
+                _G.state:deserialize(roundTripped)
+
+                assert.are.equal(2, _G.WaveController:getActiveRaiderCount())
+                assert.is_false(_G.WaveController:allWavesCleared())
+
+                while #_G.WaveController.activeRaiders > 0 do
+                    _G.WaveController.activeRaiders[1]:takeDamage(999)
+                end
+                assert.are.equal(0, _G.WaveController:getActiveRaiderCount())
+                assert.is_true(_G.WaveController:allWavesCleared())
+            end)
+
+            _G.BuildController.start = savedBuildStart
+            _G.campfire = savedCampfire
+            _G.spawnPointX, _G.spawnPointY = savedSpawnX, savedSpawnY
+            assert.is_true(ok, err)
         end)
     end)
 end)

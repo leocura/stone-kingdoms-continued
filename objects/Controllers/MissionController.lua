@@ -181,7 +181,7 @@ _G.bus.on(Events.OnTaxCollected, function(moodFactor, goldFactor, taxAmount)
 end)
 
 function MissionController:Display()
-    if not _G.state.missionNr then return end
+    if not _G.state.missionNr and not self.missionName and not self.youLose and not self.winOnAllWavesCleared then return end
     if self.youLose then
         if self.failReason == "lord_died" then
             self.goalsList = "DEFEATED! Your Lord has fallen."

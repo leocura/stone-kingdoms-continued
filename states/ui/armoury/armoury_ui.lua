@@ -130,7 +130,7 @@ currentStockArmor:SetFont(loveframes.font_times_new_normal_large)
 currentStockArmor:SetPos(frArmourButton.x + (frArmourButton.width / 2), frArmourButton.y + 48)
 currentStockArmor:SetText({ {
     color = { 0, 0, 0, 1 }
-}, "0" }) -- TODO ARMOUR DOESNT EXIST
+}, tostring((_G.state and _G.state.weapons and _G.state.weapons[WEAPON.shield]) or 0) })
 currentStockArmor:SetShadow(false)
 local noMarketInfo = loveframes.Create("text")
 noMarketInfo:SetState(states.STATE_ARMOURY)
@@ -174,7 +174,7 @@ end
 function group.DisplayCurrentStock()
     currentStockArmor:SetText({ {
         color = { 0, 0, 0, 1 }
-    }, _G.state.weapons[WEAPON.shield] })
+    }, tostring((_G.state and _G.state.weapons and _G.state.weapons[WEAPON.shield]) or 0) })
     currentStockLeather:SetText({ {
         color = { 0, 0, 0, 1 }
     }, _G.state.weapons[WEAPON.leatherArmor] })

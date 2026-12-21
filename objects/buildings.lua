@@ -57,6 +57,8 @@ local LargePond = require("objects.Structures.LargePond")
 local SmallGarden = require("objects.Structures.SmallGarden")
 local MediumGarden = require("objects.Structures.MediumGarden")
 local LargeGarden = require("objects.Structures.LargeGarden")
+local Gallows = require("objects.Structures.Gallows")
+local Gibbet = require("objects.Structures.Gibbet")
 local EngineersGuild = require("objects.Structures.EngineersGuild")
 local TunnelersGuild = require("objects.Structures.TunnelersGuild")
 local PerimeterTower = require("objects.Structures.PerimeterTower")
@@ -1178,7 +1180,7 @@ local buildings = {
             Stable:new(gx, gy)
         end,
         specialRequirements = function(self, _, _)
-            return true
+            return false
         end
     },
     [OxTether.name] = {
@@ -1388,6 +1390,40 @@ local buildings = {
         },
         build = function(self, gx, gy, currentSprite)
             LargeGarden:new(gx, gy, currentSprite)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Gallows"] = {
+        quad = tileQuads["anim_gallows (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 44,
+        cost = {
+            ["wood"] = 5,
+            ["gold"] = 50
+        },
+        build = function(self, gx, gy)
+            Gallows:new(gx, gy)
+        end,
+        specialRequirements = function(self, _, _)
+            return true
+        end
+    },
+    ["Gibbet"] = {
+        quad = tileQuads["anim_gibbet (1)"],
+        w = 2,
+        h = 2,
+        offsetX = 0,
+        offsetY = 44,
+        cost = {
+            ["wood"] = 5,
+            ["gold"] = 50
+        },
+        build = function(self, gx, gy)
+            Gibbet:new(gx, gy)
         end,
         specialRequirements = function(self, _, _)
             return true

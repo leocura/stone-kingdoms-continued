@@ -21,6 +21,7 @@ require("spec.market_trade_spec")
 require("spec.combat_spec")
 require("spec.fortifications_spec")
 require("spec.raids_and_destruction_spec")
+require("spec.economy_and_popularity_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

@@ -406,7 +406,7 @@ end
 
 function MinePourer:animate(dt)
     local prevPosition = self.animation.position
-    Structure.animate(self, dt, true)
+    Structure.animateProduction(self, dt, true)
     local newPosition = self.animation.position
     if self.animation.status == "playing" and self.animation.animationIdentifier == ANIM_POURING and prevPosition ~= newPosition then
         if (self.animation.position == 13 or (prevPosition < 13 and newPosition > 13)) then

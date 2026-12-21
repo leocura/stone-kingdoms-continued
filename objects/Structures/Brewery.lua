@@ -112,7 +112,7 @@ function BreweryCooking:findWorkerExitPointAndSendToStockpile()
 end
 
 function BreweryCooking:animate()
-    Structure.animate(self, _G.dt, true)
+    Structure.animateProduction(self, _G.dt, true)
     if self.animation.status == "playing" and (self.animation.animationIdentifier == ANIM_BREWING_BEER
             or self.animation.animationIdentifier == ANIM_BREWING_BEER_PART2) and self.animation.position == 1 then
         _G.playSfx(self, breweryFx["Stir"])

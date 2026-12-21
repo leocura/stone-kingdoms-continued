@@ -2,6 +2,7 @@ local _, _ = ...
 local Worker = require("objects.Units.Worker")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
+local Factions = require("objects.Enums.Factions")
 
 local fr_walking_healer_walk_east = _G.indexQuads("body_healer_walk_e", 16)
 local fr_walking_healer_walk_north = _G.indexQuads("body_healer_walk_n", 16)
@@ -65,20 +66,65 @@ local an = {
 
 local SEARCH_RADIUS = 90
 local WORK_DURATION = 12
+local HEAL_RADIUS = 4
+local HEAL_AMOUNT = 5
+local HEAL_INTERVAL = 3
 
 local Healer = _G.class('Healer', Worker)
+Healer.static.HEAL_RADIUS = HEAL_RADIUS
+Healer.static.HEAL_AMOUNT = HEAL_AMOUNT
+Healer.static.HEAL_INTERVAL = HEAL_INTERVAL
 
 function Healer:initialize(gx, gy, type)
     Worker.initialize(self, gx, gy, type)
     self.workplace = nil
     self.state = 'Find a job'
     self.waitTimer = 0
+    self.healTimer = 0
     self.offsetX = -5
     self.offsetY = -10
     self.buildingsInArea = {}
     self.count = 1
     self.healedStructures = 1
     self.animation = anim.newAnimation(an[WALKING_healer_WEST], 10, nil, WALKING_healer_WEST)
+end
+
+function Healer:healNearbyUnits(dt)
+    dt = dt or _G.dt or 0
+    if self.toBeDeleted then
+        return 0
+    end
+    self.healTimer = (self.healTimer or 0) + dt
+    if self.healTimer < HEAL_INTERVAL then
+        return 0
+    end
+    self.healTimer = 0
+    local candidates = _G.state and _G.state.combatants
+    if not candidates then
+        return 0
+    end
+    local healedCount = 0
+    local radiusSq = HEAL_RADIUS * HEAL_RADIUS
+    for _, unit in ipairs(candidates) do
+        if unit
+            and not unit.toBeDeleted
+            and not unit.isDead
+            and unit.state ~= "Dying"
+            and unit.faction == Factions.PLAYER
+            and unit.health
+            and unit.maxHealth
+            and unit.health > 0
+            and unit.health < unit.maxHealth
+        then
+            local dx = (unit.gx or 0) - (self.gx or 0)
+            local dy = (unit.gy or 0) - (self.gy or 0)
+            if (dx * dx + dy * dy) <= radiusSq then
+                unit.health = math.min(unit.maxHealth, unit.health + HEAL_AMOUNT)
+                healedCount = healedCount + 1
+            end
+        end
+    end
+    return healedCount
 end
 
 function Healer:getRandomBuildingInArea()
@@ -173,14 +219,17 @@ function Healer:findStructures()
     end
 end
 
-function Healer:update()
+function Healer:update(dt)
+    local delta = dt or _G.dt or 0
     if self.state == "Working in workplace" then
-        self.waitTimer = self.waitTimer + _G.dt
+        self.waitTimer = self.waitTimer + delta
         if self.waitTimer > WORK_DURATION then
             self.state = "Looking to heal"
             self.waitTimer = 0
             return
         end
+    elseif self.state ~= "Find a job" then
+        self:healNearbyUnits(delta)
     end
     if self.pathState == "Waiting for path" then
         self:pathfind()
@@ -253,14 +302,15 @@ function Healer:onNoPathToWorkplace()
     end
 end
 
-function Healer:animate()
-    self:update()
+function Healer:animate(dt)
+    self:update(dt)
     Worker.animate(self)
 end
 
 function Healer:load(data)
     Object.deserialize(self, data)
     Worker.load(self, data)
+    self.healTimer = data.healTimer or 0
     self:getRandomBuildingInArea()
     local anData = data.animation
     if anData then
@@ -286,6 +336,7 @@ function Healer:serialize()
     end
     data.state = self.state
     data.waitTimer = self.waitTimer
+    data.healTimer = self.healTimer or 0
     data.offsetY = self.offsetY
     data.offsetX = self.offsetX
     data.count = self.count

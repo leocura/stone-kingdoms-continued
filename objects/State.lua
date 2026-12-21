@@ -535,9 +535,6 @@ function State:deserialize(load)
         _G.BuildingManager:deserialize(load.buildingManager)
         _G.foodpile:deserialize(load.foodController)
         _G.TimeController:deserialize(load.timeController)
-        if _G.WaveController then
-            _G.WaveController:deserialize(load.waveController)
-        end
         _G.ReligionController:deserialize(load.religionController)
         _G.HerdController:deserialize(load.herdController)
         if load.weaponController then
@@ -550,6 +547,9 @@ function State:deserialize(load)
     self:deserializeChunkObjects(load.chunkObjects)
     self.object = self:deserializeObjects(load.object)
     _G.state:processLazyReferences()
+    if not self.newGame and _G.WaveController then
+        _G.WaveController:deserialize(load.waveController)
+    end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview
     self.viewYview = load.viewYview

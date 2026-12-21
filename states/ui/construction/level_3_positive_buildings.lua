@@ -4,6 +4,23 @@ local states = require('states.ui.states')
 local ActionBarButton = require('states.ui.ActionBarButton')
 local ActionBar = require('states.ui.ActionBar')
 local SID = require("objects.Controllers.LanguageController").lines
+local tileQuads = require("objects.object_quads")
+
+local function createQuadIcon(quadName, fallbackPath)
+    local quad = tileQuads[quadName]
+    if _G.objectAtlas and quad and love.graphics.newCanvas then
+        local _, _, qw, qh = quad:getViewport()
+        local size = math.max(qw, qh)
+        local canvas = love.graphics.newCanvas(size, size)
+        local prevCanvas = love.graphics.getCanvas()
+        love.graphics.setCanvas(canvas)
+        love.graphics.clear(0, 0, 0, 0)
+        love.graphics.draw(_G.objectAtlas, quad, math.floor((size - qw) / 2), math.floor((size - qh) / 2))
+        love.graphics.setCanvas(prevCanvas)
+        return canvas
+    end
+    return love.graphics.newImage(fallbackPath)
+end
 
 local maypoleButton = ActionBarButton:new(love.graphics.newImage("assets/ui/maypole_ab.png"), states.STATE_INGAME_CONSTRUCTION, 1, false, nil)
 maypoleButton:disable()
@@ -78,13 +95,39 @@ largeGardenButton:setOnClick(
     end
 )
 
+local gallowsButton = ActionBarButton:new(createQuadIcon("anim_gallows (1)", "assets/ui/maypole_ab.png"), states.STATE_INGAME_CONSTRUCTION, 7, false, nil)
+gallowsButton:setOnClick(
+    function(self)
+        _G.BuildController:set(
+            "Gallows", function()
+                gallowsButton:unselect()
+            end
+        )
+        ActionBar:selectButton(gallowsButton)
+    end
+)
+
+local gibbetButton = ActionBarButton:new(createQuadIcon("anim_gibbet (1)", "assets/ui/maypole_ab.png"), states.STATE_INGAME_CONSTRUCTION, 8, false, nil)
+gibbetButton:setOnClick(
+    function(self)
+        _G.BuildController:set(
+            "Gibbet", function()
+                gibbetButton:unselect()
+            end
+        )
+        ActionBar:selectButton(gibbetButton)
+    end
+)
+
 local buildings = {
     { button = maypoleButton,      id = "Maypole",      name = SID.buildings.maypole.name,      description = SID.buildings.maypole.description,      tier = 4 },
     { button = smallPondButton,    id = "SmallPond",    name = SID.buildings.smallPond.name,    description = SID.buildings.smallPond.description,    tier = 4 },
     { button = largePondButton,    id = "LargePond",    name = SID.buildings.largePond.name,    description = SID.buildings.largePond.description,    tier = 4 },
     { button = smallGardenButton,  id = "SmallGarden",  name = SID.buildings.smallGarden.name,  description = SID.buildings.smallGarden.description,  tier = 4 },
     { button = mediumGardenButton, id = "MediumGarden", name = SID.buildings.mediumGarden.name, description = SID.buildings.mediumGarden.description, tier = 4 },
-    { button = largeGardenButton,  id = "LargeGarden",  name = SID.buildings.largeGarden.name,  description = SID.buildings.largeGarden.description,  tier = 4 }
+    { button = largeGardenButton,  id = "LargeGarden",  name = SID.buildings.largeGarden.name,  description = SID.buildings.largeGarden.description,  tier = 4 },
+    { button = gallowsButton,      id = "Gallows",      name = SID.buildings.gallows.name,      description = SID.buildings.gallows.description,      tier = 4 },
+    { button = gibbetButton,       id = "Gibbet",       name = SID.buildings.gibbet.name,       description = SID.buildings.gibbet.description,       tier = 4 }
 }
 
 local function displayTooltips()
@@ -101,5 +144,5 @@ _G.bus.on(Events.OnTierUpgraded, displayTooltips)
 
 local createBackButton = require("states.ui.construction.back_button_factory")
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
-ActionBar:registerGroup("positiveBuildings", { maypoleButton, smallPondButton, largePondButton, smallGardenButton, mediumGardenButton, largeGardenButton, createBackButton(), createDestroyButton() },
+ActionBar:registerGroup("positiveBuildings", { maypoleButton, smallPondButton, largePondButton, smallGardenButton, mediumGardenButton, largeGardenButton, gallowsButton, gibbetButton, createBackButton(), createDestroyButton() },
     displayTooltips)
