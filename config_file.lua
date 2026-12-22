@@ -25,7 +25,8 @@ local defaultConfig = {
         fullscreen = true,
         borderless = false,
         display = 1,
-        fullscreenType = "desktop"
+        fullscreenType = "desktop",
+        useNewTerrainRenderer = true,
     },
     sound = {
         master = 100,
@@ -111,6 +112,10 @@ function config:new()
     elseif config.sound.speech > 100 or config.sound.speech < 0 then
         print("Config Parameter sound.speech is out of range (must be betweeen 1 and 100). Using default value.")
         config.sound.speech = defaultConfig.sound.speech
+    end
+
+    if type(config.video.useNewTerrainRenderer) ~= "boolean" then
+        config.video.useNewTerrainRenderer = defaultConfig.video.useNewTerrainRenderer
     end
 
     local dataConfig = {}

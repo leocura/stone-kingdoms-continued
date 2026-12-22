@@ -114,6 +114,7 @@ function State:initialize()
     self:allocateMeshes()
     local Terrain = require("terrain.terrain")
     self.Terrain = Terrain:new(self)
+    _G.TerrainRenderer = _G.TerrainRenderer or require("terrain.TerrainRenderer")
     function _G.getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
         return self.Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
     end
@@ -182,6 +183,9 @@ function State:destroy()
     end
     if _G.AmbienceController and _G.AmbienceController.clear then
         _G.AmbienceController:clear()
+    end
+    if _G.TerrainRenderer and _G.TerrainRenderer.clear then
+        _G.TerrainRenderer:clear()
     end
     if _G.ScribeController and _G.ScribeController.clear then
         _G.ScribeController:clear()

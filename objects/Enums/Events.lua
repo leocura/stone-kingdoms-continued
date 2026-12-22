@@ -30,6 +30,10 @@ local EVENTS = {
     OnStorageUnreachable = 28,
     OnWallBreached = 29,
     OnDiplomacyMessage = 30,
+    OnSeasonChanged = 31,
+    OnWeatherShock = 32,
+    season_changed = 31,
+    weather_shock = 32,
 }
 
 return EVENTS

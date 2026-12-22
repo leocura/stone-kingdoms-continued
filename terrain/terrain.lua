@@ -1082,6 +1082,59 @@ end
 --- Also referred as to the third pass of terrain updates.
 ---@param chunkX integer Chunk X
 ---@param chunkY integer Chunk Y
+function Terrain:syncTileGameplayState(cx, cy, i, o)
+    if not self.terrain[cx] or not self.terrain[cx][cy] or not self.terrain[cx][cy][i]
+        or self.terrain[cx][cy][i][o] == _G.terrainBiome.none then
+        return
+    end
+    if self.tertiaryTilesToUpdateInChunk[cx][cy][i][o] ~= true then
+        return
+    end
+    local gx = chunkWidth * cx + i
+    local gy = chunkWidth * cy + o
+    local elevationOffsetY = self.heightmap[cx][cy][i][o] or 0
+    local elevationValue = 75 * elevationOffsetY / (40 + elevationOffsetY)
+    local shadowValue = self.state.map.shadowmap[cx][cy][i][o] or 0
+    local thisTileheight = self.tileheight[cx][cy][i][o] or 0
+    local isInShadow = shadowValue > elevationOffsetY or shadowValue > elevationValue
+    if thisTileheight > 0 then
+        isInShadow = true
+    end
+    self:tileShouldBeCliff(gx, gy)
+    if not self:tileShouldBeCliff(gx, gy, true) then
+        if _G.shouldTileBeWalkable(gx, gy) and self.state.map:getWalkable(gx, gy) == 1 then
+            self.state.map:setWalkable(gx, gy, 0)
+        end
+    end
+    if isInShadow then
+        local isIron = _G.objectFromClassAtGlobal(gx, gy, "Iron")
+        local isStone = _G.objectFromClassAtGlobal(gx, gy, "Stone")
+        local isTree = _G.objectFromClassAtGlobal(gx, gy, "PineTree")
+        if isIron then isIron:shadeFromTerrain() end
+        if isStone then isStone:shadeFromTerrain() end
+        if isTree then isTree:shadeFromTerrain() end
+    end
+end
+
+function Terrain:clearLegacyTerrainVertices()
+    for cx = 0, _G.chunksWide - 1 do
+        for cy = 0, _G.chunksHigh - 1 do
+            local tk = self.state.tileKeeper and self.state.tileKeeper[cx] and self.state.tileKeeper[cx][cy]
+            local ck = self.state.cliffKeeper and self.state.cliffKeeper[cx] and self.state.cliffKeeper[cx][cy]
+            for i = 0, chunkWidth - 1 do
+                for o = 0, chunkWidth - 1 do
+                    if tk and tk.tiles and tk.tiles[i] and tk.tiles[i][o] then
+                        _G.freeTerrainVertex(tk.tiles[i][o], cx, cy)
+                    end
+                    if ck and ck.tiles and ck.tiles[i] and ck.tiles[i][o] then
+                        _G.freeChevronVertexLeft(ck.tiles[i][o], cx, cy)
+                    end
+                end
+            end
+        end
+    end
+end
+
 function Terrain:refreshTerrain(chunkX, chunkY)
     local cx = chunkX or _G.currentChunkX
     local cy = chunkY or _G.currentChunkY
@@ -1091,6 +1144,31 @@ function Terrain:refreshTerrain(chunkX, chunkY)
     end
 
     self.tilesToUpdateInChunk[cx][cy] = nil
+    if _G.USE_NEW_TERRAIN_RENDERER then
+        for i = 0, chunkWidth - 1, 1 do
+            for o = 0, chunkWidth - 1, 1 do
+                self:syncTileGameplayState(cx, cy, o, i)
+            end
+        end
+        local renderer = _G.TerrainRenderer or require("terrain.TerrainRenderer")
+        _G.TerrainRenderer = renderer
+        renderer:markChunkDirty(cx, cy)
+        if _G.isChunkCoordinateInsideMap(cx - 1, cy) then
+            renderer:markChunkDirty(cx - 1, cy)
+        end
+        if _G.isChunkCoordinateInsideMap(cx + 1, cy) then
+            renderer:markChunkDirty(cx + 1, cy)
+        end
+        if _G.isChunkCoordinateInsideMap(cx, cy - 1) then
+            renderer:markChunkDirty(cx, cy - 1)
+        end
+        if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
+            renderer:markChunkDirty(cx, cy + 1)
+        end
+        self.tertiaryTilesToUpdateInChunk[cx][cy] = nil
+        return
+    end
+
     for i = 0, chunkWidth - 1, 1 do
         for o = 0, chunkWidth - 1, 1 do
             self:refreshTile(cx, cy, o, i)
@@ -1183,8 +1261,10 @@ function Terrain:terrainSetTileAt(gx, gy, biome, from, force)
             if force or self.state.map.terrain[cx][cy][i][o] ~= _G.terrainBiome.none then
                 self.state.map.terrain[cx][cy][i][o] = biome
                 self:scheduleTerrainUpdate(cx, cy, i, o)
-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
-                _G.state.objectMesh[cx][cy]:setVertex(vertId)
+                if not _G.USE_NEW_TERRAIN_RENDERER then
+                    local vertId = _G.getTerrainVertex(cx, cy, i, o)
+                    _G.state.objectMesh[cx][cy]:setVertex(vertId)
+                end
             end
         end
     end

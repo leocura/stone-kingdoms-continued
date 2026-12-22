@@ -112,6 +112,13 @@ local function delayedInit()
     ActionBar:updateGoldCount()
     ActionBar:updatePopularityCount()
     _G.state:shadeBuildings()
+    if _G.AmbienceController and _G.AmbienceController.setBiome then
+        local AgronomySystem = require("objects.Economy.AgronomySystem")
+        _G.AmbienceController:setBiome(AgronomySystem.getActiveBiome())
+        if _G.AmbienceController.syncFromWorld then
+            _G.AmbienceController:syncFromWorld(true)
+        end
+    end
     if _G.AmbienceController and _G.AmbienceController.spawnAmbientBirds then
         local birdX, birdY = _G.state.viewXview or 0, _G.state.viewYview or 0
         if _G.spawnPointX and _G.spawnPointY and _G.IsoToScreenX and _G.IsoToScreenY then
@@ -163,6 +170,9 @@ function game:update(dt)
             objects.update(dt)
             prof.pop("objects")
             _G.state.Terrain:update()
+            if _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.update then
+                _G.TerrainRenderer:update(dt)
+            end
             prof.push("bcontr")
             HighlightView:update()
             _G.BuildController:update()
@@ -261,6 +271,9 @@ function game:draw()
             end
             love.graphics.push()
             love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
+            if _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.draw then
+                _G.TerrainRenderer:draw()
+            end
             if _G.DefenseController then
                 if _G.DefenseController.drawGround then
                     _G.DefenseController:drawGround()
@@ -539,10 +552,39 @@ console.addCommand("setWeather", function(mode)
     end
 end, "Set weather overlay (clear, rain, snow, fog, autumn).")
 
+console.addCommand("setSeason", function(seasonId, shockId)
+    if _G.AmbienceController and _G.AmbienceController.setSeason then
+        local ok = _G.AmbienceController:setSeason(seasonId or "Spring", shockId or "none", true)
+        if not ok then
+            print("Valid seasons: Spring, Summer, Autumn, Winter")
+        end
+    end
+end, "Set season atmosphere (Spring, Summer, Autumn, Winter) and optional shock.")
+
 console.addCommand("toggleWeather", function()
     if _G.AmbienceController then
         _G.AmbienceController:setWeatherEnabled(not _G.AmbienceController:isWeatherEnabled())
     end
 end, "Toggle weather ambience overlay on or off.")
+
+console.addCommand("toggleTerrainRenderer", function()
+    _G.USE_NEW_TERRAIN_RENDERER = not _G.USE_NEW_TERRAIN_RENDERER
+    if _G.USE_NEW_TERRAIN_RENDERER then
+        if _G.state and _G.state.Terrain and _G.state.Terrain.clearLegacyTerrainVertices then
+            _G.state.Terrain:clearLegacyTerrainVertices()
+        end
+        if _G.TerrainRenderer and _G.TerrainRenderer.markAllDirty then
+            _G.TerrainRenderer:markAllDirty()
+        end
+    else
+        if _G.state and _G.state.map and _G.state.map.forceRefresh then
+            _G.state.map:forceRefresh()
+        end
+        if _G.state and _G.state.Terrain and _G.state.Terrain.update then
+            _G.state.Terrain:update()
+        end
+    end
+    print("USE_NEW_TERRAIN_RENDERER = " .. tostring(_G.USE_NEW_TERRAIN_RENDERER))
+end, "Toggle between new TerrainRenderer (Pass C) and legacy objectMesh terrain.")
 
 return game

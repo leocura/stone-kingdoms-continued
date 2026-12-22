@@ -87,12 +87,22 @@ function TimeController:setSeasonalShock(shockId)
     if resolved ~= "none" and not SeasonCalendar.isShockValidForSeason(resolved, season) then
         return false, "shock_season_mismatch"
     end
+    local prevShock = self.activeShock or "none"
     self.activeShock = resolved
+    if prevShock ~= resolved and _G.bus and _G.bus.emit then
+        local Events = require("objects.Enums.Events")
+        _G.bus.emit(Events.OnWeatherShock, resolved, season)
+    end
     return true
 end
 
 function TimeController:clearSeasonalShock()
+    local prevShock = self.activeShock or "none"
     self.activeShock = "none"
+    if prevShock ~= "none" and _G.bus and _G.bus.emit then
+        local Events = require("objects.Enums.Events")
+        _G.bus.emit(Events.OnWeatherShock, "none", self:getSeason())
+    end
 end
 
 function TimeController:setMonth(month)
@@ -145,6 +155,8 @@ end
 function TimeController:update()
     self.timer = self.timer + _G.dt
     if self.timer >= self.class.TIME_INTERVAL then
+        local prevSeason = self:getSeason()
+        local prevShock = self.activeShock or "none"
         self:setMonth(self.month + 1)
         self:setCurrentMonth(self.month)
         if self.month > 12 then
@@ -153,9 +165,17 @@ function TimeController:update()
             self:setCurrentYear(self.year + 1)
         end
 
+        local newSeason = self:getSeason()
         if self.activeShock and self.activeShock ~= "none"
-            and not SeasonCalendar.isShockValidForSeason(self.activeShock, self:getSeason()) then
+            and not SeasonCalendar.isShockValidForSeason(self.activeShock, newSeason) then
             self.activeShock = "none"
+        end
+        local Events = require("objects.Enums.Events")
+        if newSeason ~= prevSeason and _G.bus and _G.bus.emit then
+            _G.bus.emit(Events.OnSeasonChanged, newSeason, self.month, self.year)
+        end
+        if (self.activeShock or "none") ~= prevShock and _G.bus and _G.bus.emit then
+            _G.bus.emit(Events.OnWeatherShock, self.activeShock or "none", newSeason)
         end
 
         if _G.LedgerController and _G.LedgerController.applySpoilage then
@@ -181,7 +201,6 @@ function TimeController:update()
         end
 
         -- Dispatch in-game time changed event
-        local Events = require "objects.Enums.Events"
         _G.bus.emit(Events.OnInGameTimeChanged, self.year, self.month)
 
         -- Reset timer

@@ -31,6 +31,7 @@ _G.CURRENT_MUSIC_MOOD = nil
 _G.speedModifier = 1
 _G.quadOffset = {}
 _G.soldiers = 0
+_G.USE_NEW_TERRAIN_RENDERER = (config.video == nil) or (config.video.useNewTerrainRenderer ~= false)
 
 local sentryDsn = os.getenv("STONE_KINGDOMS_SENTRY_DSN") or (config.general and config.general.sentryDsn)
 if type(sentryDsn) == "string" and #sentryDsn > 0 then
