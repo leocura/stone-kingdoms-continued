@@ -40,6 +40,7 @@ require("spec.economy_wiring_agronomy_spec")
 require("spec.economy_wiring_levies_spec")
 require("spec.economy_wiring_trade_spec")
 require("spec.pass1_security_and_correctness_spec")
+require("spec.pass2_state_economy_and_performance_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

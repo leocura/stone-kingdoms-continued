@@ -211,17 +211,60 @@ function _G.string.endsWith(str, ending)
     return ending == "" or str:sub(- #ending) == ending
 end
 
+local MAX_CLONED_SOURCES_PER_SFX = 8
+local activeClonedSfx = setmetatable({}, { __mode = "k" })
+
+local function acquireClonedSfxSource(baseSfx)
+    local pool = activeClonedSfx[baseSfx]
+    if not pool then
+        pool = {}
+        activeClonedSfx[baseSfx] = pool
+    end
+    local writeIdx = 1
+    local reusable = nil
+    for i = 1, #pool do
+        local src = pool[i]
+        if src then
+            local ok, playing = pcall(src.isPlaying, src)
+            if ok and playing then
+                pool[writeIdx] = src
+                writeIdx = writeIdx + 1
+            elseif not reusable then
+                reusable = src
+            end
+        end
+    end
+    for i = writeIdx, #pool do
+        pool[i] = nil
+    end
+    if reusable then
+        pool[#pool + 1] = reusable
+        return reusable
+    end
+    if #pool >= MAX_CLONED_SOURCES_PER_SFX then
+        return nil
+    end
+    local cloned = baseSfx:clone()
+    pool[#pool + 1] = cloned
+    return cloned
+end
+_G.MAX_CLONED_SOURCES_PER_SFX = MAX_CLONED_SOURCES_PER_SFX
+_G.acquireClonedSfxSource = acquireClonedSfxSource
+
 --- Play a sound from the origin of an object.
 --- @param obj table
 --- @param sfx table
 --- @param disallowMultipleSources? boolean Allow multiple effects to play simultaneously
 function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
-    if type(sfx) == "table" then
+    if type(sfx) == "table" and #sfx > 0 then
         sfx = sfx[math.random(#sfx)]
     end
     local _, volumeLimit = sfx:getVolumeLimits()
     if not disallowMultipleSources then
-        sfx = sfx:clone()
+        sfx = acquireClonedSfxSource(sfx)
+        if not sfx then
+            return
+        end
     end
     sfx:setVolume((_G.OPTIONS.SFX_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
     sfx:setRelative(false)
@@ -236,12 +279,15 @@ end
 --- @param pitchNum? number
 --- @param disallowMultipleSources? boolean Forbid multiple effect so play simultaneously
 function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
-    if type(sfx) == "table" then
+    if type(sfx) == "table" and #sfx > 0 then
         sfx = sfx[math.random(#sfx)]
     end
     local _, volumeLimit = sfx:getVolumeLimits()
     if not disallowMultipleSources then
-        sfx = sfx:clone()
+        sfx = acquireClonedSfxSource(sfx)
+        if not sfx then
+            return
+        end
     end
     sfx:setVolume((_G.OPTIONS.SFX_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
     sfx:setPitch(pitchNum or (1 + love.math.random(-10, 10) / 100))

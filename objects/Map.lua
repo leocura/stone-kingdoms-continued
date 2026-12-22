@@ -65,6 +65,9 @@ function Map:setWalkable(gx, gy, walkable)
         _G.channel.mapUpdate:push({ gx, gy, walkable })
         _G.channel2.mapUpdate:push({ gx, gy, walkable })
         self.collisionMap[gx][gy] = walkable
+        if _G.finder and _G.finder.invalidateCache then
+            _G.finder:invalidateCache()
+        end
     else
         -- print("Trying to set out of bounds as walkable..", gx, gy)
     end
@@ -99,6 +102,9 @@ function Map:setWalkingHeight(gx, gy, height)
         _G.channel.mapUpdate:push({ "height", gx, gy, height })
         _G.channel2.mapUpdate:push({ "height", gx, gy, height })
         self.walkingHeightmap[gx][gy] = height
+        if _G.finder and _G.finder.invalidateCache then
+            _G.finder:invalidateCache()
+        end
     end
 end
 

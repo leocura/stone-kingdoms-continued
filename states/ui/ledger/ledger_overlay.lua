@@ -51,6 +51,14 @@ local ICON_PATHS_BY_CATEGORY = {
 local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "ale" }
 
 local iconCache = {}
+local iconPathCache = {}
+
+local function refreshActionBarGoldSafe()
+    local ok, ActionBar = pcall(require, "states.ui.ActionBar")
+    if ok and type(ActionBar) == "table" and type(ActionBar.updateGoldCount) == "function" then
+        pcall(ActionBar.updateGoldCount, ActionBar)
+    end
+end
 
 local function pointInRect(px, py, rect)
     if not rect then
@@ -86,19 +94,33 @@ local function loadIconSafe(path)
     return nil
 end
 
+---Clears the memoized variant icon path cache (primarily for tests).
+function LedgerOverlay.clearIconPathCache()
+    iconPathCache = {}
+end
+
 ---Resolves the tinted/sliced overlay icon path for a variant, falling back to base market icon.
 ---@param variantId string
 ---@return string|nil
 function LedgerOverlay.getIconPath(variantId)
+    if type(variantId) ~= "string" then
+        return nil
+    end
+    local cached = iconPathCache[variantId]
+    if cached ~= nil then
+        return cached or nil
+    end
     local def = VariantRegistry.getVariant(variantId)
     if not def then
         return nil
     end
+    local resolved = ICON_PATHS_BY_CATEGORY[def.category]
     local slicedPath = "assets/ui/ledger/" .. variantId .. "_icon.png"
     if love and love.filesystem and love.filesystem.getInfo and love.filesystem.getInfo(slicedPath) then
-        return slicedPath
+        resolved = slicedPath
     end
-    return ICON_PATHS_BY_CATEGORY[def.category]
+    iconPathCache[variantId] = resolved or false
+    return resolved
 end
 
 function LedgerOverlay.toggle()
@@ -340,8 +362,13 @@ function LedgerOverlay.handleAction(action, state, ledger)
         LedgerOverlay.setTab("levies")
         return true
     elseif action.type == "fulfill_levy" then
+        if _G.paused then
+            LedgerOverlay.statusMessage = "Game is paused"
+            return false, "game_paused"
+        end
         local ok, err = FeudalLevyController.fulfillLevy(action.levyId, state, ledger)
         if ok then
+            refreshActionBarGoldSafe()
             LedgerOverlay.statusMessage = "Levy fulfilled"
             return true
         end
@@ -351,6 +378,10 @@ function LedgerOverlay.handleAction(action, state, ledger)
         local ok = LedgerOverlay.setSelectedFief(action.fiefId)
         return ok, ok and nil or "unknown_fief"
     elseif action.type == "trade" then
+        if _G.paused then
+            LedgerOverlay.statusMessage = "Game is paused"
+            return false, "game_paused"
+        end
         if not LedgerOverlay.hasMarket() then
             LedgerOverlay.statusMessage = TRADE_ERROR_MESSAGES.market_required
             return false, "market_required"
@@ -359,6 +390,7 @@ function LedgerOverlay.handleAction(action, state, ledger)
         local qty = action.quantity or 5
         local ok, res = FiefTradeNetwork.executeOrder(fiefId, action.variantId, action.side, qty, state, ledger)
         if ok then
+            refreshActionBarGoldSafe()
             local def = VariantRegistry.getVariant(action.variantId)
             local label = def and def.name or tostring(action.variantId)
             local verb = action.side == "buy" and "Bought" or "Sold"

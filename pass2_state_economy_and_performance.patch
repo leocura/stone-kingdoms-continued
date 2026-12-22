@@ -1,0 +1,1118 @@
+diff --git a/global.lua b/global.lua
+index c729579..8079567 100644
+--- a/global.lua
++++ b/global.lua
+@@ -211,17 +211,60 @@ function _G.string.endsWith(str, ending)
+     return ending == "" or str:sub(- #ending) == ending
+ end
+ 
++local MAX_CLONED_SOURCES_PER_SFX = 8
++local activeClonedSfx = setmetatable({}, { __mode = "k" })
++
++local function acquireClonedSfxSource(baseSfx)
++    local pool = activeClonedSfx[baseSfx]
++    if not pool then
++        pool = {}
++        activeClonedSfx[baseSfx] = pool
++    end
++    local writeIdx = 1
++    local reusable = nil
++    for i = 1, #pool do
++        local src = pool[i]
++        if src then
++            local ok, playing = pcall(src.isPlaying, src)
++            if ok and playing then
++                pool[writeIdx] = src
++                writeIdx = writeIdx + 1
++            elseif not reusable then
++                reusable = src
++            end
++        end
++    end
++    for i = writeIdx, #pool do
++        pool[i] = nil
++    end
++    if reusable then
++        pool[#pool + 1] = reusable
++        return reusable
++    end
++    if #pool >= MAX_CLONED_SOURCES_PER_SFX then
++        return nil
++    end
++    local cloned = baseSfx:clone()
++    pool[#pool + 1] = cloned
++    return cloned
++end
++_G.MAX_CLONED_SOURCES_PER_SFX = MAX_CLONED_SOURCES_PER_SFX
++_G.acquireClonedSfxSource = acquireClonedSfxSource
++
+ --- Play a sound from the origin of an object.
+ --- @param obj table
+ --- @param sfx table
+ --- @param disallowMultipleSources? boolean Allow multiple effects to play simultaneously
+ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
+-    if type(sfx) == "table" then
++    if type(sfx) == "table" and #sfx > 0 then
+         sfx = sfx[math.random(#sfx)]
+     end
+     local _, volumeLimit = sfx:getVolumeLimits()
+     if not disallowMultipleSources then
+-        sfx = sfx:clone()
++        sfx = acquireClonedSfxSource(sfx)
++        if not sfx then
++            return
++        end
+     end
+     sfx:setVolume((_G.OPTIONS.SFX_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
+     sfx:setRelative(false)
+@@ -236,12 +279,15 @@ end
+ --- @param pitchNum? number
+ --- @param disallowMultipleSources? boolean Forbid multiple effect so play simultaneously
+ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
+-    if type(sfx) == "table" then
++    if type(sfx) == "table" and #sfx > 0 then
+         sfx = sfx[math.random(#sfx)]
+     end
+     local _, volumeLimit = sfx:getVolumeLimits()
+     if not disallowMultipleSources then
+-        sfx = sfx:clone()
++        sfx = acquireClonedSfxSource(sfx)
++        if not sfx then
++            return
++        end
+     end
+     sfx:setVolume((_G.OPTIONS.SFX_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
+     sfx:setPitch(pitchNum or (1 + love.math.random(-10, 10) / 100))
+diff --git a/objects/Controllers/DiplomacyController.lua b/objects/Controllers/DiplomacyController.lua
+index 939b60a..c5bab41 100644
+--- a/objects/Controllers/DiplomacyController.lua
++++ b/objects/Controllers/DiplomacyController.lua
+@@ -287,6 +287,7 @@ end
+ function DiplomacyController:deserialize(data)
+     if not data then
+         self.activeLordId = AILordProfiles.getDefaultProfile().id
++        self:subscribe()
+         return
+     end
+     if data.activeLordId and AILordProfiles.getProfile(data.activeLordId) then
+@@ -298,6 +299,7 @@ function DiplomacyController:deserialize(data)
+     self.lineCounters = data.lineCounters or {}
+     self.currentNotification = nil
+     self.notificationQueue = {}
++    self:subscribe()
+ end
+ 
+ return DiplomacyController:new()
+diff --git a/objects/Controllers/PathController.lua b/objects/Controllers/PathController.lua
+index eb7371b..36b0315 100644
+--- a/objects/Controllers/PathController.lua
++++ b/objects/Controllers/PathController.lua
+@@ -2,10 +2,82 @@ local bitser = require("libraries.bitser")
+ local lume = require("lume")
+ 
+ local PathController = _G.class('PathController')
++PathController.static.MAX_CACHED_PATHS = 512
++
++local function pathKey(sx, sy, ex, ey)
++    return tostring(sx) .. ":" .. tostring(sy) .. ":" .. tostring(ex) .. ":" .. tostring(ey)
++end
++
+ function PathController:initialize()
+     self.paths = newAutotable(4)
+     self.onPathFoundCallbacks = {}
+     self.rememberedPaths = {}
++    self.rememberedKeys = {}
++    self.rememberedHead = 1
++    self.rememberedTail = 0
++    self.rememberedCount = 0
++    self.framesPassed = 0
++    self.cacheGeneration = 0
++end
++
++function PathController:invalidateCache()
++    self.cacheGeneration = (self.cacheGeneration or 0) + 1
++    if self.rememberedCount == 0 and next(self.paths) == nil then
++        self.framesPassed = 0
++        return
++    end
++    self.paths = newAutotable(4)
++    self.rememberedPaths = {}
++    self.rememberedKeys = {}
++    self.rememberedHead = 1
++    self.rememberedTail = 0
++    self.rememberedCount = 0
++    self.framesPassed = 0
++end
++
++function PathController:_evictOldest()
++    while self.rememberedHead <= self.rememberedTail do
++        local entry = self.rememberedPaths[self.rememberedHead]
++        self.rememberedPaths[self.rememberedHead] = nil
++        self.rememberedHead = self.rememberedHead + 1
++        if entry then
++            local key = entry[5]
++            self.rememberedKeys[key] = nil
++            self.rememberedCount = math.max(0, self.rememberedCount - 1)
++            local t1 = rawget(self.paths, entry[1])
++            local t2 = t1 and rawget(t1, entry[2])
++            local t3 = t2 and rawget(t2, entry[3])
++            if t3 then
++                t3[entry[4]] = nil
++            end
++            if self.rememberedCount == 0 then
++                self.rememberedHead = 1
++                self.rememberedTail = 0
++            end
++            return true
++        end
++    end
++    self.rememberedHead = 1
++    self.rememberedTail = 0
++    self.rememberedCount = 0
++    return false
++end
++
++function PathController:_rememberPath(sx, sy, ex, ey)
++    local key = pathKey(sx, sy, ex, ey)
++    if self.rememberedKeys[key] then
++        return
++    end
++    local maxPaths = self.maxCachedPaths or self.class.MAX_CACHED_PATHS
++    while self.rememberedCount >= maxPaths do
++        if not self:_evictOldest() then
++            break
++        end
++    end
++    self.rememberedTail = self.rememberedTail + 1
++    self.rememberedPaths[self.rememberedTail] = { sx, sy, ex, ey, key }
++    self.rememberedKeys[key] = true
++    self.rememberedCount = self.rememberedCount + 1
+ end
+ 
+ function PathController:requestPath(startx, starty, endx, endy)
+@@ -40,19 +112,16 @@ function PathController:requestPathToMultipleGoalsWithWalkableTargetArea(centerx
+     self.onPathFoundCallbacks[uuid] = onPathFoundCallback
+ end
+ 
+-local framesPassed = 0
+-
+ function PathController:update()
+     local pathdata
+-    if #self.rememberedPaths > 1 then
+-        framesPassed = framesPassed + 1
++    if self.rememberedCount > 1 then
++        self.framesPassed = self.framesPassed + 1
+     end
+-    if framesPassed > 250 then
+-        if #self.rememberedPaths > 1 then
+-            local pathToForget = table.remove(self.rememberedPaths)
+-            self.paths[pathToForget[1]][pathToForget[2]][pathToForget[3]][pathToForget[4]] = nil
++    if self.framesPassed > 250 then
++        if self.rememberedCount > 1 then
++            self:_evictOldest()
+         end
+-        framesPassed = 0
++        self.framesPassed = 0
+     end
+     repeat
+         pathdata = _G.channel.receive:pop()
+@@ -63,6 +132,7 @@ function PathController:update()
+                     self.onPathFoundCallbacks[pathdata.uuid](false)
+                     self.onPathFoundCallbacks[pathdata.uuid] = nil
+                 else
++                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
+                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
+                 end
+             else
+@@ -70,6 +140,7 @@ function PathController:update()
+                     self.onPathFoundCallbacks[pathdata.uuid](pathdata.nodes)
+                     self.onPathFoundCallbacks[pathdata.uuid] = nil
+                 else
++                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
+                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
+                 end
+             end
+@@ -80,14 +151,16 @@ function PathController:update()
+ end
+ 
+ function PathController:getPath(startx, starty, endx, endy)
+-    if self.paths[startx][starty][endx][endy] then
+-        if self.paths[startx][starty][endx][endy] == 1 then
++    local t1 = rawget(self.paths, startx)
++    local t2 = t1 and rawget(t1, starty)
++    local t3 = t2 and rawget(t2, endx)
++    local cached = t3 and rawget(t3, endy)
++    if cached then
++        if cached == 1 then
+             return 2
+-        elseif type(self.paths[startx][starty][endx][endy]) == 'table' then
+-            local returnval = self.paths[startx][starty][endx][endy]
+-            self.rememberedPaths[#self.rememberedPaths + 1] = { startx, starty, endx, endy }
+-            -- self.paths[startx][starty][endx][endy] = nil temporarily disabled
+-            return returnval
++        elseif type(cached) == 'table' then
++            self:_rememberPath(startx, starty, endx, endy)
++            return cached
+         end
+     end
+     return false
+diff --git a/objects/Controllers/RationController.lua b/objects/Controllers/RationController.lua
+index 819c778..7f7ad95 100644
+--- a/objects/Controllers/RationController.lua
++++ b/objects/Controllers/RationController.lua
+@@ -94,6 +94,8 @@ function RationController:initialize()
+         garrison = "NormalRations",
+         elite = "NormalRations",
+     }
++    self._lastMoodLevel = nil
++    self:updateUI(true)
+ end
+ 
+ function RationController:serialize()
+@@ -174,6 +176,8 @@ function RationController:deserialize(data)
+         self.rationLevel = self.class.RATION_LEVELS[commonerKey]
+         self.moodFoodFactor = self.class.MOOD_LEVELS[commonerKey]
+     end
++    self._lastMoodLevel = nil
++    self:updateUI(true)
+ end
+ 
+ function RationController:setTierRationLevel(tier, level)
+@@ -235,6 +239,29 @@ function RationController:getTierProductivityDelta()
+     return cDelta + eDelta
+ end
+ 
++function RationController:getEffectiveConsumptionMultiplier()
++    local commonerKey = self:getTierRationLevel("commoners")
++    local garrisonKey = self:getTierRationLevel("garrison")
++    local eliteKey = self:getTierRationLevel("elite")
++    local commonerLevel = self.class.RATION_LEVELS[commonerKey]
++    if commonerLevel == nil then
++        commonerLevel = self.rationLevel or 1
++    end
++    local garrisonLevel = self.class.RATION_LEVELS[garrisonKey]
++    if garrisonLevel == nil then
++        garrisonLevel = 1
++    end
++    local eliteLevel = self.class.RATION_LEVELS[eliteKey]
++    if eliteLevel == nil then
++        eliteLevel = 1
++    end
++    local effective = commonerLevel + (garrisonLevel - 1) * 0.20 + (eliteLevel - 1) * 0.10
++    if effective < 0 then
++        return 0
++    end
++    return effective
++end
++
+ function RationController:recordConsumedFoodVariant(foodType, amount)
+     local qty = amount or 1
+     if foodType ~= FOOD.bread or not _G.LedgerController then
+@@ -347,11 +374,21 @@ end
+ 
+ -- Returns progress to next ration handout
+ function RationController:getRationProgress()
+-    return math.round((self.timer * 100) / self.class.RATION_INTERVAL, 2)
++    local pct = ((self.timer or 0) * 100) / counter
++    if pct < 0 then
++        pct = 0
++    elseif pct > 100 then
++        pct = 100
++    end
++    return math.floor(pct * 100 + 0.5) / 100
+ end
+ 
+-function RationController:updateUI()
++function RationController:updateUI(force)
+     local moodLevel = self:getMoodLevel()
++    if not force and self._lastMoodLevel == moodLevel then
++        return
++    end
++    self._lastMoodLevel = moodLevel
+     if moodLevel == 0 then
+         moodImage:SetNeutralMood()
+         moodText:SetText({{
+@@ -387,8 +424,9 @@ function RationController:update()
+     else
+         multiplier = 1.05
+     end
+-    -- Count the timer to deltatime multiplied by the amount of people, temporary multiplier and the ration level.
+-    self.timer = (self.timer + (_G.dt * _G.state.population * multiplier) * self.rationLevel)
++    -- Count the timer to deltatime multiplied by population, scaling multiplier, and effective tier ration level.
++    local consumptionMultiplier = self:getEffectiveConsumptionMultiplier()
++    self.timer = (self.timer + (_G.dt * _G.state.population * multiplier) * consumptionMultiplier)
+     -- If the timer reaches 100, initiate eating of 1 food.
+     if self.timer >= counter then
+         local loopTime = 1
+@@ -450,7 +488,10 @@ function RationController:update()
+             self.granaries[granary] = nil
+         end
+     end
+-    self:updateUI()
++    local moodLevel = self:getMoodLevel()
++    if moodLevel ~= self._lastMoodLevel then
++        self:updateUI()
++    end
+ end
+ 
+ return RationController:new()
+diff --git a/objects/Economy/FeudalLevyController.lua b/objects/Economy/FeudalLevyController.lua
+index c96d0fb..430f10b 100644
+--- a/objects/Economy/FeudalLevyController.lua
++++ b/objects/Economy/FeudalLevyController.lua
+@@ -2,10 +2,36 @@ local VariantRegistry = require("objects.Economy.VariantRegistry")
+ 
+ local FeudalLevyController = {}
+ 
++local MAX_FULFILLED_HISTORY = 20
++FeudalLevyController.MAX_FULFILLED_HISTORY = MAX_FULFILLED_HISTORY
++
+ local levies = {}
+ local nextId = 1
+ local overduePenalty = 0
+ 
++local function pruneFulfilledHistory()
++    local fulfilledCount = 0
++    for i = 1, #levies do
++        if levies[i].status == "fulfilled" then
++            fulfilledCount = fulfilledCount + 1
++        end
++    end
++    if fulfilledCount <= MAX_FULFILLED_HISTORY then
++        return
++    end
++    local toDrop = fulfilledCount - MAX_FULFILLED_HISTORY
++    local kept = {}
++    for i = 1, #levies do
++        local entry = levies[i]
++        if entry.status == "fulfilled" and toDrop > 0 then
++            toDrop = toDrop - 1
++        else
++            kept[#kept + 1] = entry
++        end
++    end
++    levies = kept
++end
++
+ local function isFinitePositive(n)
+     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
+ end
+@@ -68,6 +94,7 @@ function FeudalLevyController.scheduleLevy(spec)
+     }
+     nextId = nextId + 1
+     levies[#levies + 1] = levy
++    pruneFulfilledHistory()
+     return levy
+ end
+ 
+@@ -149,6 +176,7 @@ function FeudalLevyController.fulfillLevy(levyId, state, ledger)
+         overduePenalty = math.max(0, overduePenalty - (found.penalty or 0))
+     end
+     found.status = "fulfilled"
++    pruneFulfilledHistory()
+     return true
+ end
+ 
+@@ -232,6 +260,7 @@ function FeudalLevyController.deserialize(data)
+     local savedNext = isFinitePositive(data.nextId) and math.floor(data.nextId) or 1
+     nextId = math.max(savedNext, maxSeenId + 1)
+     overduePenalty = computedPenalty
++    pruneFulfilledHistory()
+ end
+ 
+ FeudalLevyController.reset()
+diff --git a/objects/Economy/VariantRegistry.lua b/objects/Economy/VariantRegistry.lua
+index 7099429..d1ca2b7 100644
+--- a/objects/Economy/VariantRegistry.lua
++++ b/objects/Economy/VariantRegistry.lua
+@@ -263,8 +263,38 @@ local function insertVariant(variantId, def)
+     end
+ end
+ 
+----Resets the registry back to built-in resource variants.
+-function VariantRegistry.reset()
++---Returns true if `variantId` is one of the canonical built-in variants.
++---@param variantId string
++---@return boolean
++function VariantRegistry.isBuiltin(variantId)
++    return BUILTIN_VARIANTS[variantId] ~= nil
++end
++
++---Resets the registry back to canonical built-in resource variants.
++---Pass `preserveCustom = true` (used by `State:destroy()`) to restore built-in
++---definitions while keeping non-builtin custom/extension variants intact.
++---@param preserveCustom? boolean|table
++function VariantRegistry.reset(preserveCustom)
++    local keepCustom = preserveCustom == true
++        or (type(preserveCustom) == "table" and preserveCustom.preserveCustom == true)
++    local preservedCustom = {}
++    local preservedDefaults = {}
++    if keepCustom then
++        for _, cat in ipairs(categoryOrder) do
++            local list = categoryIndex[cat]
++            if list then
++                for _, id in ipairs(list) do
++                    if not BUILTIN_VARIANTS[id] and variants[id] then
++                        preservedCustom[#preservedCustom + 1] = cloneVariant(variants[id])
++                    end
++                end
++            end
++            if not BUILTIN_DEFAULT_VARIANTS[cat] and defaultVariants[cat] then
++                preservedDefaults[cat] = defaultVariants[cat]
++            end
++        end
++    end
++
+     variants = {}
+     categoryIndex = {}
+     categoryOrder = {}
+@@ -289,6 +319,17 @@ function VariantRegistry.reset()
+     for _, id in ipairs(orderedIds) do
+         insertVariant(id, BUILTIN_VARIANTS[id])
+     end
++
++    if keepCustom then
++        for _, def in ipairs(preservedCustom) do
++            insertVariant(def.id, def)
++        end
++        for cat, defaultId in pairs(preservedDefaults) do
++            if variants[defaultId] then
++                defaultVariants[cat] = defaultId
++            end
++        end
++    end
+ end
+ 
+ ---Registers or updates a variant definition.
+diff --git a/objects/Map.lua b/objects/Map.lua
+index 51f2ce0..9d4ea93 100644
+--- a/objects/Map.lua
++++ b/objects/Map.lua
+@@ -65,6 +65,9 @@ function Map:setWalkable(gx, gy, walkable)
+         _G.channel.mapUpdate:push({ gx, gy, walkable })
+         _G.channel2.mapUpdate:push({ gx, gy, walkable })
+         self.collisionMap[gx][gy] = walkable
++        if _G.finder and _G.finder.invalidateCache then
++            _G.finder:invalidateCache()
++        end
+     else
+         -- print("Trying to set out of bounds as walkable..", gx, gy)
+     end
+@@ -99,6 +102,9 @@ function Map:setWalkingHeight(gx, gy, height)
+         _G.channel.mapUpdate:push({ "height", gx, gy, height })
+         _G.channel2.mapUpdate:push({ "height", gx, gy, height })
+         self.walkingHeightmap[gx][gy] = height
++        if _G.finder and _G.finder.invalidateCache then
++            _G.finder:invalidateCache()
++        end
+     end
+ end
+ 
+diff --git a/objects/State.lua b/objects/State.lua
+index 948de66..cad6a2f 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -122,6 +122,10 @@ function State:initialize()
+         return self.Terrain:terrainSetTileAt(gx, gy, biome, from, force)
+     end
+ 
++    if _G.DiplomacyController and _G.DiplomacyController.subscribe then
++        _G.DiplomacyController:subscribe()
++    end
++
+     self:updateKeepUpgradeButton()
+ end
+ 
+@@ -192,6 +196,17 @@ function State:destroy()
+     if _G.LedgerController and _G.LedgerController.initialize then
+         _G.LedgerController:initialize()
+     end
++    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
++    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
++    local AgronomySystem = require("objects.Economy.AgronomySystem")
++    local VariantRegistry = require("objects.Economy.VariantRegistry")
++    FiefTradeNetwork.reset()
++    FeudalLevyController.reset()
++    AgronomySystem.reset(self.biome or (self.map and self.map.biome) or "grasslands")
++    VariantRegistry.reset(true)
++    if _G.finder and _G.finder.invalidateCache then
++        _G.finder:invalidateCache()
++    end
+ 
+     self.vertexKeeper = {}
+     self.tileKeeper = {}
+@@ -593,8 +608,12 @@ function State:deserialize(load)
+     if not self.newGame and _G.WaveController then
+         _G.WaveController:deserialize(load.waveController)
+     end
+-    if not self.newGame and _G.DiplomacyController and _G.DiplomacyController.deserialize then
+-        _G.DiplomacyController:deserialize(load.diplomacyController)
++    if _G.DiplomacyController then
++        if not self.newGame and _G.DiplomacyController.deserialize then
++            _G.DiplomacyController:deserialize(load.diplomacyController)
++        elseif _G.DiplomacyController.subscribe then
++            _G.DiplomacyController:subscribe()
++        end
+     end
+     if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
+         _G.AmbienceController:deserialize(load.ambienceController)
+@@ -615,7 +634,7 @@ function State:deserialize(load)
+     else
+         FiefTradeNetwork.reset()
+         FeudalLevyController.reset()
+-        AgronomySystem.reset("grasslands")
++        AgronomySystem.reset(load.biome or (self.map and self.map.biome) or "grasslands")
+     end
+     self.scaleX = load.scaleX
+     self.viewXview = load.viewXview
+@@ -624,6 +643,9 @@ function State:deserialize(load)
+     collectgarbage()
+     _G.channel.mapUpdate:push("final")
+     _G.channel2.mapUpdate:push("final")
++    if _G.finder and _G.finder.invalidateCache then
++        _G.finder:invalidateCache()
++    end
+     self:updateKeepUpgradeButton()
+ end
+ 
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index b752942..cfdcc4b 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -40,6 +40,7 @@ require("spec.economy_wiring_agronomy_spec")
+ require("spec.economy_wiring_levies_spec")
+ require("spec.economy_wiring_trade_spec")
+ require("spec.pass1_security_and_correctness_spec")
++require("spec.pass2_state_economy_and_performance_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+     setup(function()
+diff --git a/spec/pass2_state_economy_and_performance_spec.lua b/spec/pass2_state_economy_and_performance_spec.lua
+new file mode 100644
+index 0000000..69c2d0e
+--- /dev/null
++++ b/spec/pass2_state_economy_and_performance_spec.lua
+@@ -0,0 +1,435 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local State = require("objects.State")
++local Events = require("objects.Enums.Events")
++local VariantRegistry = require("objects.Economy.VariantRegistry")
++local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
++local FeudalLevyController = require("objects.Economy.FeudalLevyController")
++local AgronomySystem = require("objects.Economy.AgronomySystem")
++local DiplomacyController = require("objects.Controllers.DiplomacyController")
++local RationController = require("objects.Controllers.RationController")
++local LedgerController = require("objects.Controllers.LedgerController")
++local PathController = require("objects.Controllers.PathController")
++local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
++
++describe("Pass 2 state lifecycle, economy integrity, and hot-path performance", function()
++    describe("State:destroy() lifecycle, DiplomacyController re-subscription, and VariantRegistry", function()
++        local origState
++        local origDiplomacy
++        local origFinder
++        local createdState
++
++        before_each(function()
++            origState = _G.state
++            origDiplomacy = _G.DiplomacyController
++            origFinder = _G.finder
++            createdState = nil
++            VariantRegistry.reset()
++        end)
++
++        after_each(function()
++            if createdState then
++                createdState:destroy()
++                createdState = nil
++            end
++            VariantRegistry.reset()
++            FiefTradeNetwork.reset()
++            FeudalLevyController.reset()
++            AgronomySystem.reset("grasslands")
++            _G.DiplomacyController = origDiplomacy
++            _G.finder = origFinder
++            _G.state = origState
++        end)
++
++        it("resets FiefTradeNetwork, FeudalLevyController, and AgronomySystem on State:destroy()", function()
++            local s = State:new()
++            createdState = s
++            _G.state = s
++            _G.finder = PathController
++
++            -- Dirty economy modules
++            local ledger = LedgerController.class:new()
++            ledger:deposit("rye", 20)
++            s.gold = 500
++            local okTrade = FiefTradeNetwork.executeOrder("vale_do_trigo", "rye", "buy", 5, s, ledger)
++            assert.is_true(okTrade)
++            assert.is_true(#FiefTradeNetwork.getHistory() > 0)
++
++            local levy = FeudalLevyController.scheduleLevy({ gold = 50, monthsDue = 2 })
++            assert.is_not_nil(levy)
++            assert.are.equal(1, #FeudalLevyController.getActiveLevies())
++
++            AgronomySystem.reset("highlands")
++            AgronomySystem.recordHarvest("plot_destroy_test", "rye")
++            assert.are.equal("highlands", AgronomySystem.getActiveBiome())
++
++            -- Register a custom variant to verify State:destroy() preserves custom variants
++            local okCustom = VariantRegistry.registerVariant("custom_spelt", {
++                name = "Custom Spelt",
++                category = "grain",
++                baseValue = 5,
++            })
++            assert.is_true(okCustom)
++            assert.is_false(VariantRegistry.isBuiltin("custom_spelt"))
++            assert.is_true(VariantRegistry.isBuiltin("rye"))
++
++            -- Cache a path to verify State:destroy() invalidates PathController cache
++            PathController:initialize()
++            PathController.paths[1][1][5][5] = { { 1, 1 }, { 5, 5 } }
++            assert.is_table(PathController:getPath(1, 1, 5, 5))
++
++            s:destroy()
++            createdState = nil
++
++            assert.are.equal(0, #FiefTradeNetwork.getHistory())
++            assert.are.equal(0, #FeudalLevyController.getActiveLevies())
++            assert.are.equal("grasslands", AgronomySystem.getActiveBiome())
++            assert.is_nil(AgronomySystem.getPlotState("plot_destroy_test").lastCrop)
++            assert.is_true(VariantRegistry.hasVariant("rye"))
++            assert.is_true(VariantRegistry.hasVariant("custom_spelt"))
++            assert.is_false(PathController:getPath(1, 1, 5, 5))
++        end)
++
++        it("re-subscribes DiplomacyController after clear() when State initializes or deserializes", function()
++            _G.DiplomacyController = DiplomacyController
++            DiplomacyController:clear()
++            assert.is_false(DiplomacyController.subscribed)
++
++            local s = State:new()
++            createdState = s
++            _G.state = s
++            assert.is_true(DiplomacyController.subscribed)
++
++            -- Emit an event and verify DiplomacyController hears it
++            DiplomacyController.currentNotification = nil
++            _G.bus.emit(Events.OnWaveSpawned, { lordId = "baron_rickard" }, {}, "Raid!")
++            assert.is_not_nil(DiplomacyController:getCurrentNotification())
++
++            -- Clear via destroy(), then deserialize DiplomacyController directly
++            s:destroy()
++            createdState = nil
++            assert.is_false(DiplomacyController.subscribed)
++            DiplomacyController:deserialize(nil)
++            assert.is_true(DiplomacyController.subscribed)
++        end)
++    end)
++
++    describe("RationController progress, tier consumption scaling, and UI caching", function()
++        local origState
++        local origDt
++
++        before_each(function()
++            origState = _G.state
++            origDt = _G.dt
++            _G.state = {
++                population = 10,
++                food = {},
++            }
++            _G.dt = 1
++            RationController:initialize()
++        end)
++
++        after_each(function()
++            RationController:initialize()
++            _G.state = origState
++            _G.dt = origDt
++        end)
++
++        it("computes getRationProgress() against counter (100) and clamps to [0, 100]", function()
++            RationController.timer = 0
++            assert.are.equal(0, RationController:getRationProgress())
++
++            RationController.timer = 50
++            assert.are.equal(50, RationController:getRationProgress())
++
++            RationController.timer = 100
++            assert.are.equal(100, RationController:getRationProgress())
++
++            RationController.timer = 150
++            assert.are.equal(100, RationController:getRationProgress())
++
++            RationController.timer = -10
++            assert.are.equal(0, RationController:getRationProgress())
++        end)
++
++        it("scales food consumption multiplier with garrison and elite tiers while preserving defaults", function()
++            -- Default all-NormalRations preserves exact 1.0 multiplier
++            assert.are.equal(1.0, RationController:getEffectiveConsumptionMultiplier())
++
++            -- Raising garrison and elite tiers increases food consumption
++            assert.is_true(RationController:setTierRationLevel("garrison", "LargeRations"))
++            local withGarrison = RationController:getEffectiveConsumptionMultiplier()
++            assert.is_true(withGarrison > 1.0)
++
++            assert.is_true(RationController:setTierRationLevel("elite", "LargeRations"))
++            local withBoth = RationController:getEffectiveConsumptionMultiplier()
++            assert.is_true(withBoth > withGarrison)
++
++            -- Verify timer advances faster than baseline when tiers are boosted
++            RationController.timer = 0
++            RationController:update()
++            local boostedTimer = RationController.timer
++
++            RationController:initialize()
++            RationController.timer = 0
++            RationController:update()
++            local baselineTimer = RationController.timer
++
++            assert.is_true(boostedTimer > baselineTimer)
++        end)
++
++        it("caches _lastMoodLevel so update() does not call updateUI() when mood is unchanged", function()
++            local uiCalls = 0
++            local origUpdateUI = RationController.updateUI
++            RationController.updateUI = function(self, force)
++                uiCalls = uiCalls + 1
++                return origUpdateUI(self, force)
++            end
++
++            RationController.timer = 0
++            RationController:update()
++            RationController:update()
++            RationController:update()
++            assert.are.equal(0, uiCalls)
++
++            -- Changing elite tier alters mood -> triggers UI update once
++            RationController:setTierRationLevel("elite", "LargeRations")
++            assert.are.equal(1, uiCalls)
++
++            RationController:update()
++            assert.are.equal(1, uiCalls)
++
++            RationController.updateUI = origUpdateUI
++        end)
++    end)
++
++    describe("LedgerOverlay pause gating, ActionBar sync, and getIconPath memoization", function()
++        local origPaused
++        local origBuildingManager
++        local origGetInfo
++
++        before_each(function()
++            origPaused = _G.paused
++            origBuildingManager = _G.BuildingManager
++            origGetInfo = love.filesystem.getInfo
++            _G.paused = false
++            VariantRegistry.reset()
++            FiefTradeNetwork.reset()
++            FeudalLevyController.reset()
++            LedgerOverlay.statusMessage = nil
++            LedgerOverlay.setVisible(true)
++            LedgerOverlay.setTab("ledger")
++            LedgerOverlay.clearIconPathCache()
++        end)
++
++        after_each(function()
++            _G.paused = origPaused
++            _G.BuildingManager = origBuildingManager
++            love.filesystem.getInfo = origGetInfo
++            LedgerOverlay.clearIconPathCache()
++            LedgerOverlay.setVisible(false)
++            FiefTradeNetwork.reset()
++            FeudalLevyController.reset()
++        end)
++
++        it("blocks trade and fulfill_levy while _G.paused == true but allows read-only tab/fief navigation", function()
++            local fakeState = { gold = 500 }
++            local ledger = LedgerController.class:new()
++            ledger:deposit("rye", 50)
++            _G.BuildingManager = {
++                buildings = { Market = {} },
++                count = function(_, name) return name == "Market" and 1 or 0 end,
++            }
++            local levy = FeudalLevyController.scheduleLevy({ gold = 50, monthsDue = 3 })
++
++            _G.paused = true
++
++            -- Read-only actions still work while paused
++            local okTab = LedgerOverlay.handleAction({ type = "select_tab", tab = "trade" })
++            assert.is_true(okTab)
++            assert.are.equal("trade", LedgerOverlay.getTab())
++
++            local okFief = LedgerOverlay.handleAction({ type = "select_fief", fiefId = "abadia_dourada" })
++            assert.is_true(okFief)
++
++            local okOpen = LedgerOverlay.handleAction({ type = "open_levies" })
++            assert.is_true(okOpen)
++            assert.are.equal("levies", LedgerOverlay.getTab())
++
++            -- Mutating economy actions are blocked
++            local okLevy, errLevy = LedgerOverlay.handleAction(
++                { type = "fulfill_levy", levyId = levy.id },
++                fakeState,
++                ledger
++            )
++            assert.is_false(okLevy)
++            assert.are.equal("game_paused", errLevy)
++            assert.are.equal("Game is paused", LedgerOverlay.statusMessage)
++            assert.are.equal(500, fakeState.gold)
++
++            local okTrade, errTrade = LedgerOverlay.handleAction(
++                { type = "trade", fiefId = "vale_do_trigo", variantId = "rye", side = "buy", quantity = 5 },
++                fakeState,
++                ledger
++            )
++            assert.is_false(okTrade)
++            assert.are.equal("game_paused", errTrade)
++            assert.are.equal("Game is paused", LedgerOverlay.statusMessage)
++            assert.are.equal(500, fakeState.gold)
++
++            -- Unpausing allows them to succeed
++            _G.paused = false
++            local okUnpaused = LedgerOverlay.handleAction(
++                { type = "fulfill_levy", levyId = levy.id },
++                fakeState,
++                ledger
++            )
++            assert.is_true(okUnpaused)
++            assert.are.equal(450, fakeState.gold)
++        end)
++
++        it("memoizes LedgerOverlay.getIconPath so love.filesystem.getInfo runs at most once per variant", function()
++            local infoCalls = 0
++            love.filesystem.getInfo = function(path)
++                infoCalls = infoCalls + 1
++                return origGetInfo(path)
++            end
++
++            local first = LedgerOverlay.getIconPath("rye")
++            local second = LedgerOverlay.getIconPath("rye")
++            local third = LedgerOverlay.getIconPath("rye")
++            assert.is_not_nil(first)
++            assert.are.equal(first, second)
++            assert.are.equal(first, third)
++            assert.are.equal(1, infoCalls)
++        end)
++    end)
++
++    describe("PathController bounded FIFO eviction and cache invalidation", function()
++        before_each(function()
++            PathController:initialize()
++        end)
++
++        after_each(function()
++            PathController.maxCachedPaths = nil
++            PathController:initialize()
++        end)
++
++        it("deduplicates rememberedPaths and evicts oldest entries FIFO when cap is exceeded", function()
++            PathController.maxCachedPaths = 3
++
++            for i = 1, 3 do
++                PathController.paths[1][1][i][i] = { { 1, 1 }, { i, i } }
++                -- Repeated hits on the same path must not create duplicates
++                assert.is_table(PathController:getPath(1, 1, i, i))
++                assert.is_table(PathController:getPath(1, 1, i, i))
++            end
++            assert.are.equal(3, PathController.rememberedCount)
++
++            -- Adding a 4th path evicts the oldest (1,1 -> 1,1)
++            PathController.paths[1][1][4][4] = { { 1, 1 }, { 4, 4 } }
++            assert.is_table(PathController:getPath(1, 1, 4, 4))
++            assert.are.equal(3, PathController.rememberedCount)
++            assert.is_false(PathController:getPath(1, 1, 1, 1))
++            assert.is_table(PathController:getPath(1, 1, 2, 2))
++            assert.is_table(PathController:getPath(1, 1, 4, 4))
++        end)
++
++        it("clears all cached paths on invalidateCache()", function()
++            PathController.paths[2][2][8][8] = { { 2, 2 }, { 8, 8 } }
++            assert.is_table(PathController:getPath(2, 2, 8, 8))
++            assert.are.equal(1, PathController.rememberedCount)
++
++            PathController:invalidateCache()
++            assert.are.equal(0, PathController.rememberedCount)
++            assert.is_false(PathController:getPath(2, 2, 8, 8))
++        end)
++    end)
++
++    describe("FeudalLevyController history pruning and SFX clone capping", function()
++        before_each(function()
++            FeudalLevyController.reset()
++        end)
++
++        after_each(function()
++            FeudalLevyController.reset()
++        end)
++
++        it("prunes old fulfilled levies past cap while keeping pending and overdue levies", function()
++            local fakeState = { gold = 100000 }
++            local cap = FeudalLevyController.MAX_FULFILLED_HISTORY
++
++            -- Create 1 overdue and 1 pending levy first
++            local overdueLevy = FeudalLevyController.scheduleLevy({ gold = 10, monthsDue = 1, penalty = 2 })
++            FeudalLevyController.tickMonth()
++            local pendingLevy = FeudalLevyController.scheduleLevy({ gold = 10, monthsDue = 5, penalty = 2 })
++
++            -- Create and fulfill cap + 10 levies
++            for _ = 1, cap + 10 do
++                local l = FeudalLevyController.scheduleLevy({ gold = 5, monthsDue = 3 })
++                assert.is_true(FeudalLevyController.fulfillLevy(l.id, fakeState))
++            end
++
++            local saved = FeudalLevyController.serialize()
++            local fulfilledCount = 0
++            local sawOverdue = false
++            local sawPending = false
++            for _, l in ipairs(saved.levies) do
++                if l.status == "fulfilled" then
++                    fulfilledCount = fulfilledCount + 1
++                elseif l.id == overdueLevy.id and l.status == "overdue" then
++                    sawOverdue = true
++                elseif l.id == pendingLevy.id and l.status == "pending" then
++                    sawPending = true
++                end
++            end
++
++            assert.are.equal(cap, fulfilledCount)
++            assert.is_true(sawOverdue)
++            assert.is_true(sawPending)
++        end)
++
++        it("caps concurrent cloned SFX sources and reuses stopped clones via acquireClonedSfxSource", function()
++            local cloneCount = 0
++            local playCount = 0
++            local clones = {}
++
++            local fakeBaseSfx = {
++                clone = function()
++                    cloneCount = cloneCount + 1
++                    local c = {
++                        playing = false,
++                        isPlaying = function(self) return self.playing end,
++                        play = function(self)
++                            self.playing = true
++                            playCount = playCount + 1
++                        end,
++                    }
++                    clones[#clones + 1] = c
++                    return c
++                end,
++            }
++
++            local cap = _G.MAX_CLONED_SOURCES_PER_SFX or 8
++            for _ = 1, cap + 12 do
++                local src = _G.acquireClonedSfxSource(fakeBaseSfx)
++                if src then
++                    src:play()
++                end
++            end
++
++            assert.are.equal(cap, cloneCount)
++            assert.are.equal(cap, playCount)
++
++            -- Mark one clone as stopped and verify it is reused without creating a new clone
++            clones[1].playing = false
++            local reused = _G.acquireClonedSfxSource(fakeBaseSfx)
++            assert.are.equal(clones[1], reused)
++            reused:play()
++            assert.are.equal(cap, cloneCount)
++            assert.are.equal(cap + 1, playCount)
++        end)
++    end)
++end)
+diff --git a/states/ui/ledger/ledger_overlay.lua b/states/ui/ledger/ledger_overlay.lua
+index f883c87..4b501aa 100644
+--- a/states/ui/ledger/ledger_overlay.lua
++++ b/states/ui/ledger/ledger_overlay.lua
+@@ -51,6 +51,14 @@ local ICON_PATHS_BY_CATEGORY = {
+ local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "ale" }
+ 
+ local iconCache = {}
++local iconPathCache = {}
++
++local function refreshActionBarGoldSafe()
++    local ok, ActionBar = pcall(require, "states.ui.ActionBar")
++    if ok and type(ActionBar) == "table" and type(ActionBar.updateGoldCount) == "function" then
++        pcall(ActionBar.updateGoldCount, ActionBar)
++    end
++end
+ 
+ local function pointInRect(px, py, rect)
+     if not rect then
+@@ -86,19 +94,33 @@ local function loadIconSafe(path)
+     return nil
+ end
+ 
++---Clears the memoized variant icon path cache (primarily for tests).
++function LedgerOverlay.clearIconPathCache()
++    iconPathCache = {}
++end
++
+ ---Resolves the tinted/sliced overlay icon path for a variant, falling back to base market icon.
+ ---@param variantId string
+ ---@return string|nil
+ function LedgerOverlay.getIconPath(variantId)
++    if type(variantId) ~= "string" then
++        return nil
++    end
++    local cached = iconPathCache[variantId]
++    if cached ~= nil then
++        return cached or nil
++    end
+     local def = VariantRegistry.getVariant(variantId)
+     if not def then
+         return nil
+     end
++    local resolved = ICON_PATHS_BY_CATEGORY[def.category]
+     local slicedPath = "assets/ui/ledger/" .. variantId .. "_icon.png"
+     if love and love.filesystem and love.filesystem.getInfo and love.filesystem.getInfo(slicedPath) then
+-        return slicedPath
++        resolved = slicedPath
+     end
+-    return ICON_PATHS_BY_CATEGORY[def.category]
++    iconPathCache[variantId] = resolved or false
++    return resolved
+ end
+ 
+ function LedgerOverlay.toggle()
+@@ -340,8 +362,13 @@ function LedgerOverlay.handleAction(action, state, ledger)
+         LedgerOverlay.setTab("levies")
+         return true
+     elseif action.type == "fulfill_levy" then
++        if _G.paused then
++            LedgerOverlay.statusMessage = "Game is paused"
++            return false, "game_paused"
++        end
+         local ok, err = FeudalLevyController.fulfillLevy(action.levyId, state, ledger)
+         if ok then
++            refreshActionBarGoldSafe()
+             LedgerOverlay.statusMessage = "Levy fulfilled"
+             return true
+         end
+@@ -351,6 +378,10 @@ function LedgerOverlay.handleAction(action, state, ledger)
+         local ok = LedgerOverlay.setSelectedFief(action.fiefId)
+         return ok, ok and nil or "unknown_fief"
+     elseif action.type == "trade" then
++        if _G.paused then
++            LedgerOverlay.statusMessage = "Game is paused"
++            return false, "game_paused"
++        end
+         if not LedgerOverlay.hasMarket() then
+             LedgerOverlay.statusMessage = TRADE_ERROR_MESSAGES.market_required
+             return false, "market_required"
+@@ -359,6 +390,7 @@ function LedgerOverlay.handleAction(action, state, ledger)
+         local qty = action.quantity or 5
+         local ok, res = FiefTradeNetwork.executeOrder(fiefId, action.variantId, action.side, qty, state, ledger)
+         if ok then
++            refreshActionBarGoldSafe()
+             local def = VariantRegistry.getVariant(action.variantId)
+             local label = def and def.name or tostring(action.variantId)
+             local verb = action.side == "buy" and "Bought" or "Sold"

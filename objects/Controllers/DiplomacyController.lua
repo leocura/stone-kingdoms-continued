@@ -287,6 +287,7 @@ end
 function DiplomacyController:deserialize(data)
     if not data then
         self.activeLordId = AILordProfiles.getDefaultProfile().id
+        self:subscribe()
         return
     end
     if data.activeLordId and AILordProfiles.getProfile(data.activeLordId) then
@@ -298,6 +299,7 @@ function DiplomacyController:deserialize(data)
     self.lineCounters = data.lineCounters or {}
     self.currentNotification = nil
     self.notificationQueue = {}
+    self:subscribe()
 end
 
 return DiplomacyController:new()

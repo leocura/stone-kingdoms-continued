@@ -122,6 +122,10 @@ function State:initialize()
         return self.Terrain:terrainSetTileAt(gx, gy, biome, from, force)
     end
 
+    if _G.DiplomacyController and _G.DiplomacyController.subscribe then
+        _G.DiplomacyController:subscribe()
+    end
+
     self:updateKeepUpgradeButton()
 end
 
@@ -191,6 +195,17 @@ function State:destroy()
     _G.weaponpile:initialize() --WeaponController
     if _G.LedgerController and _G.LedgerController.initialize then
         _G.LedgerController:initialize()
+    end
+    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+    local AgronomySystem = require("objects.Economy.AgronomySystem")
+    local VariantRegistry = require("objects.Economy.VariantRegistry")
+    FiefTradeNetwork.reset()
+    FeudalLevyController.reset()
+    AgronomySystem.reset(self.biome or (self.map and self.map.biome) or "grasslands")
+    VariantRegistry.reset(true)
+    if _G.finder and _G.finder.invalidateCache then
+        _G.finder:invalidateCache()
     end
 
     self.vertexKeeper = {}
@@ -593,8 +608,12 @@ function State:deserialize(load)
     if not self.newGame and _G.WaveController then
         _G.WaveController:deserialize(load.waveController)
     end
-    if not self.newGame and _G.DiplomacyController and _G.DiplomacyController.deserialize then
-        _G.DiplomacyController:deserialize(load.diplomacyController)
+    if _G.DiplomacyController then
+        if not self.newGame and _G.DiplomacyController.deserialize then
+            _G.DiplomacyController:deserialize(load.diplomacyController)
+        elseif _G.DiplomacyController.subscribe then
+            _G.DiplomacyController:subscribe()
+        end
     end
     if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
         _G.AmbienceController:deserialize(load.ambienceController)
@@ -615,7 +634,7 @@ function State:deserialize(load)
     else
         FiefTradeNetwork.reset()
         FeudalLevyController.reset()
-        AgronomySystem.reset("grasslands")
+        AgronomySystem.reset(load.biome or (self.map and self.map.biome) or "grasslands")
     end
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview
@@ -624,6 +643,9 @@ function State:deserialize(load)
     collectgarbage()
     _G.channel.mapUpdate:push("final")
     _G.channel2.mapUpdate:push("final")
+    if _G.finder and _G.finder.invalidateCache then
+        _G.finder:invalidateCache()
+    end
     self:updateKeepUpgradeButton()
 end
 

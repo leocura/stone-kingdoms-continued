@@ -2,10 +2,82 @@ local bitser = require("libraries.bitser")
 local lume = require("lume")
 
 local PathController = _G.class('PathController')
+PathController.static.MAX_CACHED_PATHS = 512
+
+local function pathKey(sx, sy, ex, ey)
+    return tostring(sx) .. ":" .. tostring(sy) .. ":" .. tostring(ex) .. ":" .. tostring(ey)
+end
+
 function PathController:initialize()
     self.paths = newAutotable(4)
     self.onPathFoundCallbacks = {}
     self.rememberedPaths = {}
+    self.rememberedKeys = {}
+    self.rememberedHead = 1
+    self.rememberedTail = 0
+    self.rememberedCount = 0
+    self.framesPassed = 0
+    self.cacheGeneration = 0
+end
+
+function PathController:invalidateCache()
+    self.cacheGeneration = (self.cacheGeneration or 0) + 1
+    if self.rememberedCount == 0 and next(self.paths) == nil then
+        self.framesPassed = 0
+        return
+    end
+    self.paths = newAutotable(4)
+    self.rememberedPaths = {}
+    self.rememberedKeys = {}
+    self.rememberedHead = 1
+    self.rememberedTail = 0
+    self.rememberedCount = 0
+    self.framesPassed = 0
+end
+
+function PathController:_evictOldest()
+    while self.rememberedHead <= self.rememberedTail do
+        local entry = self.rememberedPaths[self.rememberedHead]
+        self.rememberedPaths[self.rememberedHead] = nil
+        self.rememberedHead = self.rememberedHead + 1
+        if entry then
+            local key = entry[5]
+            self.rememberedKeys[key] = nil
+            self.rememberedCount = math.max(0, self.rememberedCount - 1)
+            local t1 = rawget(self.paths, entry[1])
+            local t2 = t1 and rawget(t1, entry[2])
+            local t3 = t2 and rawget(t2, entry[3])
+            if t3 then
+                t3[entry[4]] = nil
+            end
+            if self.rememberedCount == 0 then
+                self.rememberedHead = 1
+                self.rememberedTail = 0
+            end
+            return true
+        end
+    end
+    self.rememberedHead = 1
+    self.rememberedTail = 0
+    self.rememberedCount = 0
+    return false
+end
+
+function PathController:_rememberPath(sx, sy, ex, ey)
+    local key = pathKey(sx, sy, ex, ey)
+    if self.rememberedKeys[key] then
+        return
+    end
+    local maxPaths = self.maxCachedPaths or self.class.MAX_CACHED_PATHS
+    while self.rememberedCount >= maxPaths do
+        if not self:_evictOldest() then
+            break
+        end
+    end
+    self.rememberedTail = self.rememberedTail + 1
+    self.rememberedPaths[self.rememberedTail] = { sx, sy, ex, ey, key }
+    self.rememberedKeys[key] = true
+    self.rememberedCount = self.rememberedCount + 1
 end
 
 function PathController:requestPath(startx, starty, endx, endy)
@@ -40,19 +112,16 @@ function PathController:requestPathToMultipleGoalsWithWalkableTargetArea(centerx
     self.onPathFoundCallbacks[uuid] = onPathFoundCallback
 end
 
-local framesPassed = 0
-
 function PathController:update()
     local pathdata
-    if #self.rememberedPaths > 1 then
-        framesPassed = framesPassed + 1
+    if self.rememberedCount > 1 then
+        self.framesPassed = self.framesPassed + 1
     end
-    if framesPassed > 250 then
-        if #self.rememberedPaths > 1 then
-            local pathToForget = table.remove(self.rememberedPaths)
-            self.paths[pathToForget[1]][pathToForget[2]][pathToForget[3]][pathToForget[4]] = nil
+    if self.framesPassed > 250 then
+        if self.rememberedCount > 1 then
+            self:_evictOldest()
         end
-        framesPassed = 0
+        self.framesPassed = 0
     end
     repeat
         pathdata = _G.channel.receive:pop()
@@ -63,6 +132,7 @@ function PathController:update()
                     self.onPathFoundCallbacks[pathdata.uuid](false)
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
                 else
+                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
                 end
             else
@@ -70,6 +140,7 @@ function PathController:update()
                     self.onPathFoundCallbacks[pathdata.uuid](pathdata.nodes)
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
                 else
+                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
                 end
             end
@@ -80,14 +151,16 @@ function PathController:update()
 end
 
 function PathController:getPath(startx, starty, endx, endy)
-    if self.paths[startx][starty][endx][endy] then
-        if self.paths[startx][starty][endx][endy] == 1 then
+    local t1 = rawget(self.paths, startx)
+    local t2 = t1 and rawget(t1, starty)
+    local t3 = t2 and rawget(t2, endx)
+    local cached = t3 and rawget(t3, endy)
+    if cached then
+        if cached == 1 then
             return 2
-        elseif type(self.paths[startx][starty][endx][endy]) == 'table' then
-            local returnval = self.paths[startx][starty][endx][endy]
-            self.rememberedPaths[#self.rememberedPaths + 1] = { startx, starty, endx, endy }
-            -- self.paths[startx][starty][endx][endy] = nil temporarily disabled
-            return returnval
+        elseif type(cached) == 'table' then
+            self:_rememberPath(startx, starty, endx, endy)
+            return cached
         end
     end
     return false

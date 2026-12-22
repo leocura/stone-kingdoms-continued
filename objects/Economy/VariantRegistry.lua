@@ -263,8 +263,38 @@ local function insertVariant(variantId, def)
     end
 end
 
----Resets the registry back to built-in resource variants.
-function VariantRegistry.reset()
+---Returns true if `variantId` is one of the canonical built-in variants.
+---@param variantId string
+---@return boolean
+function VariantRegistry.isBuiltin(variantId)
+    return BUILTIN_VARIANTS[variantId] ~= nil
+end
+
+---Resets the registry back to canonical built-in resource variants.
+---Pass `preserveCustom = true` (used by `State:destroy()`) to restore built-in
+---definitions while keeping non-builtin custom/extension variants intact.
+---@param preserveCustom? boolean|table
+function VariantRegistry.reset(preserveCustom)
+    local keepCustom = preserveCustom == true
+        or (type(preserveCustom) == "table" and preserveCustom.preserveCustom == true)
+    local preservedCustom = {}
+    local preservedDefaults = {}
+    if keepCustom then
+        for _, cat in ipairs(categoryOrder) do
+            local list = categoryIndex[cat]
+            if list then
+                for _, id in ipairs(list) do
+                    if not BUILTIN_VARIANTS[id] and variants[id] then
+                        preservedCustom[#preservedCustom + 1] = cloneVariant(variants[id])
+                    end
+                end
+            end
+            if not BUILTIN_DEFAULT_VARIANTS[cat] and defaultVariants[cat] then
+                preservedDefaults[cat] = defaultVariants[cat]
+            end
+        end
+    end
+
     variants = {}
     categoryIndex = {}
     categoryOrder = {}
@@ -288,6 +318,17 @@ function VariantRegistry.reset()
     }
     for _, id in ipairs(orderedIds) do
         insertVariant(id, BUILTIN_VARIANTS[id])
+    end
+
+    if keepCustom then
+        for _, def in ipairs(preservedCustom) do
+            insertVariant(def.id, def)
+        end
+        for cat, defaultId in pairs(preservedDefaults) do
+            if variants[defaultId] then
+                defaultVariants[cat] = defaultId
+            end
+        end
     end
 end
 

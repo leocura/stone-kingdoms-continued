@@ -94,6 +94,8 @@ function RationController:initialize()
         garrison = "NormalRations",
         elite = "NormalRations",
     }
+    self._lastMoodLevel = nil
+    self:updateUI(true)
 end
 
 function RationController:serialize()
@@ -174,6 +176,8 @@ function RationController:deserialize(data)
         self.rationLevel = self.class.RATION_LEVELS[commonerKey]
         self.moodFoodFactor = self.class.MOOD_LEVELS[commonerKey]
     end
+    self._lastMoodLevel = nil
+    self:updateUI(true)
 end
 
 function RationController:setTierRationLevel(tier, level)
@@ -233,6 +237,29 @@ function RationController:getTierProductivityDelta()
     local cDelta = self.class.TIER_PRODUCTIVITY_DELTAS[commonerLevel] or 0
     local eDelta = (self.class.TIER_PRODUCTIVITY_DELTAS[eliteLevel] or 0) * 0.5
     return cDelta + eDelta
+end
+
+function RationController:getEffectiveConsumptionMultiplier()
+    local commonerKey = self:getTierRationLevel("commoners")
+    local garrisonKey = self:getTierRationLevel("garrison")
+    local eliteKey = self:getTierRationLevel("elite")
+    local commonerLevel = self.class.RATION_LEVELS[commonerKey]
+    if commonerLevel == nil then
+        commonerLevel = self.rationLevel or 1
+    end
+    local garrisonLevel = self.class.RATION_LEVELS[garrisonKey]
+    if garrisonLevel == nil then
+        garrisonLevel = 1
+    end
+    local eliteLevel = self.class.RATION_LEVELS[eliteKey]
+    if eliteLevel == nil then
+        eliteLevel = 1
+    end
+    local effective = commonerLevel + (garrisonLevel - 1) * 0.20 + (eliteLevel - 1) * 0.10
+    if effective < 0 then
+        return 0
+    end
+    return effective
 end
 
 function RationController:recordConsumedFoodVariant(foodType, amount)
@@ -347,11 +374,21 @@ end
 
 -- Returns progress to next ration handout
 function RationController:getRationProgress()
-    return math.round((self.timer * 100) / self.class.RATION_INTERVAL, 2)
+    local pct = ((self.timer or 0) * 100) / counter
+    if pct < 0 then
+        pct = 0
+    elseif pct > 100 then
+        pct = 100
+    end
+    return math.floor(pct * 100 + 0.5) / 100
 end
 
-function RationController:updateUI()
+function RationController:updateUI(force)
     local moodLevel = self:getMoodLevel()
+    if not force and self._lastMoodLevel == moodLevel then
+        return
+    end
+    self._lastMoodLevel = moodLevel
     if moodLevel == 0 then
         moodImage:SetNeutralMood()
         moodText:SetText({{
@@ -387,8 +424,9 @@ function RationController:update()
     else
         multiplier = 1.05
     end
-    -- Count the timer to deltatime multiplied by the amount of people, temporary multiplier and the ration level.
-    self.timer = (self.timer + (_G.dt * _G.state.population * multiplier) * self.rationLevel)
+    -- Count the timer to deltatime multiplied by population, scaling multiplier, and effective tier ration level.
+    local consumptionMultiplier = self:getEffectiveConsumptionMultiplier()
+    self.timer = (self.timer + (_G.dt * _G.state.population * multiplier) * consumptionMultiplier)
     -- If the timer reaches 100, initiate eating of 1 food.
     if self.timer >= counter then
         local loopTime = 1
@@ -450,7 +488,10 @@ function RationController:update()
             self.granaries[granary] = nil
         end
     end
-    self:updateUI()
+    local moodLevel = self:getMoodLevel()
+    if moodLevel ~= self._lastMoodLevel then
+        self:updateUI()
+    end
 end
 
 return RationController:new()

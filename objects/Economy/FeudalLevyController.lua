@@ -2,9 +2,35 @@ local VariantRegistry = require("objects.Economy.VariantRegistry")
 
 local FeudalLevyController = {}
 
+local MAX_FULFILLED_HISTORY = 20
+FeudalLevyController.MAX_FULFILLED_HISTORY = MAX_FULFILLED_HISTORY
+
 local levies = {}
 local nextId = 1
 local overduePenalty = 0
+
+local function pruneFulfilledHistory()
+    local fulfilledCount = 0
+    for i = 1, #levies do
+        if levies[i].status == "fulfilled" then
+            fulfilledCount = fulfilledCount + 1
+        end
+    end
+    if fulfilledCount <= MAX_FULFILLED_HISTORY then
+        return
+    end
+    local toDrop = fulfilledCount - MAX_FULFILLED_HISTORY
+    local kept = {}
+    for i = 1, #levies do
+        local entry = levies[i]
+        if entry.status == "fulfilled" and toDrop > 0 then
+            toDrop = toDrop - 1
+        else
+            kept[#kept + 1] = entry
+        end
+    end
+    levies = kept
+end
 
 local function isFinitePositive(n)
     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
@@ -68,6 +94,7 @@ function FeudalLevyController.scheduleLevy(spec)
     }
     nextId = nextId + 1
     levies[#levies + 1] = levy
+    pruneFulfilledHistory()
     return levy
 end
 
@@ -149,6 +176,7 @@ function FeudalLevyController.fulfillLevy(levyId, state, ledger)
         overduePenalty = math.max(0, overduePenalty - (found.penalty or 0))
     end
     found.status = "fulfilled"
+    pruneFulfilledHistory()
     return true
 end
 
@@ -232,6 +260,7 @@ function FeudalLevyController.deserialize(data)
     local savedNext = isFinitePositive(data.nextId) and math.floor(data.nextId) or 1
     nextId = math.max(savedNext, maxSeenId + 1)
     overduePenalty = computedPenalty
+    pruneFulfilledHistory()
 end
 
 FeudalLevyController.reset()
