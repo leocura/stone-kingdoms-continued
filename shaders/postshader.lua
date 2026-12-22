@@ -87,6 +87,70 @@ love.postshader.draw = function()
     end
 end
 
+
+local LOVE_POSTSHADER_POST_GRADE = nil
+local LOVE_POSTSHADER_LUTS = nil
+
+local function ensurePostGradeResources()
+    if LOVE_POSTSHADER_POST_GRADE == nil then
+        local okSh, sh = pcall(love.graphics.newShader, "shaders/post_grade.glsl")
+        LOVE_POSTSHADER_POST_GRADE = okSh and sh or false
+    end
+    if LOVE_POSTSHADER_LUTS == nil then
+        LOVE_POSTSHADER_LUTS = {}
+        local okMan, manifest = pcall(require, "assets.tiles.terrain_v2_manifest")
+        if okMan and manifest and manifest.luts then
+            for season, path in pairs(manifest.luts) do
+                local okImg, img = pcall(love.graphics.newImage, path)
+                if okImg and img then
+                    if img.setFilter then img:setFilter("linear", "linear") end
+                    if img.setWrap then img:setWrap("clamp", "clamp") end
+                    LOVE_POSTSHADER_LUTS[season] = img
+                end
+            end
+        end
+    end
+end
+
+love.postshader.applyPostGrade = function(seasonName, snowAmount)
+    if not LOVE_POSTSHADER_LAST_BUFFER then
+        return
+    end
+    ensurePostGradeResources()
+    love.graphics.setBackgroundColor(26 / 255, 26 / 255, 26 / 255, 1)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setCanvas()
+    love.graphics.setColor(1, 1, 1, 1)
+    if LOVE_POSTSHADER_POST_GRADE then
+        local sh = LOVE_POSTSHADER_POST_GRADE
+        local lut = LOVE_POSTSHADER_LUTS and LOVE_POSTSHADER_LUTS[seasonName or "Spring"]
+        local snow = tonumber(snowAmount) or 0.0
+        local function sendSafe(name, val)
+            if val ~= nil and ((not sh.hasUniform) or sh:hasUniform(name)) then
+                pcall(sh.send, sh, name, val)
+            end
+        end
+        sendSafe("u_hasLut", lut and 1.0 or 0.0)
+        if lut then
+            sendSafe("u_lutTex", lut)
+        end
+        sendSafe("u_lutStrength", 0.55)
+        sendSafe("u_exposure", 1.04)
+        sendSafe("u_hazeStrength", 0.03)
+        sendSafe("u_hazeColor", {
+            0.74 + 0.14 * snow,
+            0.79 + 0.12 * snow,
+            0.86 + 0.10 * snow,
+        })
+        love.graphics.setShader(sh)
+        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
+        love.graphics.setShader()
+    else
+        love.graphics.setShader()
+        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
+    end
+end
+
 love.postshader.refreshScreenSize = function()
     if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
         LOVE_POSTSHADER_BUFFER_RENDER:release()

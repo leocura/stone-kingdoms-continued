@@ -266,7 +266,8 @@ function game:draw()
     if not _G.testMode then
         if _G.loaded then
             local HighlightView = require("objects.Controllers.HighlightView")
-            if _G.state.scaleX >= 2.1 or _G.paused then
+            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and love.postshader and love.postshader.applyPostGrade
+            if _G.state.scaleX >= 2.1 or _G.paused or usePostGrade then
                 love.postshader.setBuffer("render")
             end
             love.graphics.push()
@@ -310,7 +311,17 @@ function game:draw()
                 love.postshader.draw()
             elseif _G.state.scaleX >= 2.1 then
                 love.postshader.addTiltshift(4)
-                love.postshader.draw()
+                if usePostGrade then
+                    local season = _G.AmbienceController and _G.AmbienceController.season or "Spring"
+                    local trU = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
+                    love.postshader.applyPostGrade(season, trU and trU.u_snowAmount or 0.0)
+                else
+                    love.postshader.draw()
+                end
+            elseif usePostGrade then
+                local season = _G.AmbienceController and _G.AmbienceController.season or "Spring"
+                local trU = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
+                love.postshader.applyPostGrade(season, trU and trU.u_snowAmount or 0.0)
             end
             core.draw()
             prof.push("ui_draw")
@@ -391,6 +402,10 @@ function game:keypressed(key, scancode, isRepeat)
     end
     if console.isEnabled() then
         console.keypressed(key, scancode, isRepeat)
+        return
+    end
+    if key == "f7" and not isRepeat and _G.TerrainRenderer and _G.TerrainRenderer.cycleDebugMode then
+        _G.TerrainRenderer:cycleDebugMode()
         return
     end
     if key == "l" and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
@@ -586,5 +601,23 @@ console.addCommand("toggleTerrainRenderer", function()
     end
     print("USE_NEW_TERRAIN_RENDERER = " .. tostring(_G.USE_NEW_TERRAIN_RENDERER))
 end, "Toggle between new TerrainRenderer (Pass C) and legacy objectMesh terrain.")
+
+console.addCommand("setTerrainDebugMode", function(mode)
+    if _G.TerrainRenderer and _G.TerrainRenderer.setDebugMode then
+        local m = _G.TerrainRenderer:setDebugMode(mode)
+        print("TerrainRenderer u_debugMode = " .. tostring(m))
+    end
+end, "Set Pass C9 terrain shader debug mode (0=final, 1=normals, 2=shadow, 3=AO, 4=SDF, 5=weights).")
+
+console.addCommand("gotoTerrainBookmark", function(idx)
+    local bms = _G.TerrainRenderer and _G.TerrainRenderer.VERIFICATION_BOOKMARKS
+    local bm = bms and bms[tonumber(idx) or 1]
+    if bm and _G.state then
+        _G.state.viewXview = bm.x
+        _G.state.viewYview = bm.y
+        _G.state.scaleX = bm.scale
+        print(string.format("Bookmark %d (%s): x=%d y=%d scale=%.2f", bm.id, bm.name, bm.x, bm.y, bm.scale))
+    end
+end, "Jump camera to deterministic Pass C9 verification bookmark (1..4) on map_fernhaven.bin.")
 
 return game

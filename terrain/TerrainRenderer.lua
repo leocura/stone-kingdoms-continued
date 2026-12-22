@@ -1,5 +1,6 @@
 local bit = _G.bit or require("bit")
 local manifest = require("assets.tiles.terrain_v2_manifest")
+local TerrainBake = require("terrain.TerrainBake")
 
 local TerrainRenderer = _G.class("TerrainRenderer")
 
@@ -87,6 +88,8 @@ local INSTANCE_FORMAT = {
     { "CornerHeights", "float", 4 },
     { "CornerShades", "float", 4 },
     { "CornerSlopes", "float", 4 },
+    { "TileGridPos", "float", 4 },
+    { "CliffNormalXY", "float", 4 },
 }
 
 TerrainRenderer.TILE_TYPE_LAND = TILE_TYPE_LAND
@@ -97,6 +100,14 @@ TerrainRenderer.TILE_TYPE_FOAM = TILE_TYPE_FOAM
 TerrainRenderer.TILE_TYPE_TRANSITION = TILE_TYPE_TRANSITION
 TerrainRenderer.CLIFF_DROP_THRESHOLD = CLIFF_DROP_THRESHOLD
 TerrainRenderer.VISUAL_CLIFF_THRESHOLD = VISUAL_CLIFF_THRESHOLD
+TerrainRenderer.DEBUG_MODE_MAX = 5
+-- Phase 0 deterministic verification bookmarks on saves/map_fernhaven.bin
+TerrainRenderer.VERIFICATION_BOOKMARKS = {
+    { id = 1, name = "plateau_junction", x = -320, y = 1480, scale = 1.0, note = "Plateau edge + slope" },
+    { id = 2, name = "resource_patch", x = -780, y = 1720, scale = 1.25, note = "Valley ore/stone patch" },
+    { id = 3, name = "basin_cliff_base", x = 160, y = 1920, scale = 1.0, note = "Dark basin floor + cliff base" },
+    { id = 4, name = "pine_snow_slope", x = 440, y = 1360, scale = 1.25, note = "Pines on snow slope" },
+}
 
 --- Pure walkability/cliff predicate (no setWalkable side effects).
 --- Matches terrain.lua heightCuttoff = 8 for gameplay/walkability and elevated water banks.
@@ -348,8 +359,67 @@ end
 
 TerrainRenderer.computeCornerData = computeCornerData
 
+--- Phase 3: Contour-smoothed horizontal unit normal XY from 8-neighbor Sobel height gradient.
+--- Eliminates sawtooth light/dark strobing across alternating left/right sheer cliff faces.
+---@param map table
+---@param vx integer
+---@param vy integer
+---@return number nx, number ny
+local function computeSmoothedNormalXY(map, vx, vy)
+    local hTL = safeGetHeight(map, vx - 1, vy - 1)
+    local hTC = safeGetHeight(map, vx, vy - 1)
+    local hTR = safeGetHeight(map, vx + 1, vy - 1)
+    local hML = safeGetHeight(map, vx - 1, vy)
+    local hMR = safeGetHeight(map, vx + 1, vy)
+    local hBL = safeGetHeight(map, vx - 1, vy + 1)
+    local hBC = safeGetHeight(map, vx, vy + 1)
+    local hBR = safeGetHeight(map, vx + 1, vy + 1)
+
+    local dhdx = (hTR + 2 * hMR + hBR) - (hTL + 2 * hML + hBL)
+    local dhdy = (hBL + 2 * hBC + hBR) - (hTL + 2 * hTC + hTR)
+    -- Map grid gradient into isometric screen-aligned normal XY
+    local nx = (dhdy - dhdx)
+    local ny = -(dhdx + dhdy)
+    local len = math.sqrt(nx * nx + ny * ny)
+    if len > 0.0001 then
+        return nx / len, ny / len
+    end
+    return 0.0, 0.0
+end
+
+TerrainRenderer.computeSmoothedNormalXY = computeSmoothedNormalXY
+
+--- Computes smooth directional cliff shade from contour-smoothed normal XY aligned to TerrainBake.SUN_DIR.
+local function computeCliffCornerShade(nx, ny, terrainShadow)
+    local sun = TerrainBake.SUN_DIR
+    local ndotl = nx * sun.x + ny * sun.y
+    local factor = math.max(0.70, math.min(1.10, 0.90 + ndotl * 0.16))
+    return factor * terrainShadow
+end
+
+--- Computes talus toe weight [0..1] for lower tiles adjacent to sheer cliffs or >= 24 junctions.
+local function computeAdjacentTalusWeight(map, gx, gy, h)
+    local maxDrop = 0
+    local n1 = safeGetHeight(map, gx - 1, gy) - h
+    local n2 = safeGetHeight(map, gx, gy - 1) - h
+    local n3 = safeGetHeight(map, gx + 1, gy) - h
+    local n4 = safeGetHeight(map, gx, gy + 1) - h
+    if n1 > maxDrop then maxDrop = n1 end
+    if n2 > maxDrop then maxDrop = n2 end
+    if n3 > maxDrop then maxDrop = n3 end
+    if n4 > maxDrop then maxDrop = n4 end
+    if maxDrop >= CLIFF_DROP_THRESHOLD then
+        return math.min(1.0, (maxDrop - CLIFF_DROP_THRESHOLD) / (VISUAL_CLIFF_THRESHOLD - CLIFF_DROP_THRESHOLD + 4.0))
+    end
+    return 0.0
+end
+
 function TerrainRenderer:initialize()
     self.atlas = nil
+    self.detailAtlas = nil
+    self.cloudTex = nil
+    self.bake = TerrainBake:new()
+    self.bakeReady = false
     self.shader = nil
     self.chunkGroundMeshes = {}
     self.chunkGroundQuadMeshes = {}
@@ -377,6 +447,7 @@ function TerrainRenderer:initialize()
         u_seasonTint = { 1.00, 1.00, 1.00 },
         u_snowAmount = 0.0,
         u_droughtAmount = 0.0,
+        u_debugMode = 0,
     }
 end
 
@@ -406,6 +477,30 @@ function TerrainRenderer:ensureResources()
             return false
         end
         self.shader = sh
+    end
+    if not self.detailAtlas and manifest.detailAtlasPath then
+        local okDet, detImg = pcall(love.graphics.newImage, manifest.detailAtlasPath)
+        if okDet and detImg then
+            if detImg.setFilter then
+                detImg:setFilter("nearest", "nearest")
+            end
+            if detImg.setWrap then
+                detImg:setWrap("clampzero", "clampzero")
+            end
+            self.detailAtlas = detImg
+        end
+    end
+    if not self.cloudTex and manifest.macroCloudPath then
+        local okCloud, cImg = pcall(love.graphics.newImage, manifest.macroCloudPath)
+        if okCloud and cImg then
+            if cImg.setFilter then
+                cImg:setFilter("linear", "linear")
+            end
+            if cImg.setWrap then
+                cImg:setWrap("repeat", "repeat")
+            end
+            self.cloudTex = cImg
+        end
     end
     return true
 end
@@ -453,6 +548,48 @@ function TerrainRenderer:clear()
     self.chunkInstances = {}
     self.dirtyChunks = {}
     self.elapsedTime = 0
+    if self.bake and self.bake.clear then
+        self.bake:clear()
+    end
+    self.bakeReady = false
+end
+
+function TerrainRenderer:setDebugMode(mode)
+    local m = math.floor(tonumber(mode) or 0)
+    if m < 0 then m = 0 end
+    if m > TerrainRenderer.DEBUG_MODE_MAX then m = 0 end
+    self.uniforms.u_debugMode = m
+    return m
+end
+
+function TerrainRenderer:getDebugMode()
+    return self.uniforms.u_debugMode or 0
+end
+
+function TerrainRenderer:cycleDebugMode()
+    local nextMode = ((self.uniforms.u_debugMode or 0) + 1) % (TerrainRenderer.DEBUG_MODE_MAX + 1)
+    self.uniforms.u_debugMode = nextMode
+    return nextMode
+end
+
+function TerrainRenderer:ensureBake(map)
+    local targetMap = map or (_G.state and _G.state.map)
+    if not targetMap or not self.bake then
+        return false
+    end
+    if not self.bakeReady then
+        self.bakeReady = self.bake:bakeFull(targetMap)
+    end
+    return self.bakeReady
+end
+
+function TerrainRenderer:rebakeRegion(minX, minY, maxX, maxY, map)
+    local targetMap = map or (_G.state and _G.state.map)
+    if not targetMap or not self.bake then
+        return false
+    end
+    self.bakeReady = self.bake:updateRegion(targetMap, minX, minY, maxX, maxY)
+    return self.bakeReady
 end
 
 function TerrainRenderer:setUniforms(params)
@@ -519,7 +656,8 @@ end
 
 local function emitInstance(
     list, x, y, z, rect, quadW, quadH, shade, maskRect, tileType, faceSkew, steepness,
-    c1, c2, c3, c4, s1, s2, s3, s4, sl1, sl2, sl3, sl4
+    c1, c2, c3, c4, s1, s2, s3, s4, sl1, sl2, sl3, sl4,
+    gx, gy, crestOrRes, talusMask, nx1, ny1, nx2, ny2
 )
     if not rect then
         return
@@ -537,6 +675,8 @@ local function emitInstance(
         c1 or 0, c2 or 0, c3 or 0, c4 or 0,
         s1 or 0, s2 or 0, s3 or 0, s4 or 0,
         sl1 or 0, sl2 or 0, sl3 or 0, sl4 or 0,
+        gx or 0, gy or 0, crestOrRes or 0, talusMask or 0,
+        nx1 or 0, ny1 or 0, nx2 or 0, ny2 or 0,
     }
 end
 
@@ -630,6 +770,22 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     baseRect = pickVariant(groundList, hash)
                 end
 
+                local resFlag = 0
+                local tileTalus = 0.0
+                local gNx1, gNy1, gNx2, gNy2 = 0.0, 0.0, 0.0, 0.0
+                if not isWater then
+                    if _G.objectFromClassAtGlobal then
+                        if _G.objectFromClassAtGlobal(gx, gy, "Iron") then
+                            resFlag = 1
+                        elseif _G.objectFromClassAtGlobal(gx, gy, "Stone") then
+                            resFlag = 2
+                        end
+                    end
+                    tileTalus = computeAdjacentTalusWeight(map, gx, gy, h)
+                    gNx1, gNy1 = computeSmoothedNormalXY(map, gx, gy)
+                    gNx2, gNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                end
+
                 emitInstance(
                     targetGround,
                     tileX, tileY, zBase,
@@ -639,7 +795,9 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     tileType, SKEW_NONE, steepness,
                     hT, hR, hB, hL,
                     sT, sR, sB, sL,
-                    slT, slR, slB, slL
+                    slT, slR, slB, slL,
+                    gx, gy, resFlag, tileTalus,
+                    gNx1, gNy1, gNx2, gNy2
                 )
 
                 -- 1b. Priority-ordered biome transition overlays (land) or shoreline foam (water)
@@ -671,6 +829,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             TILE_TYPE_FOAM, SKEW_NONE, 0,
                             hT, hR, hB, hL,
                             sT, sR, sB, sL,
+                            0, 0, 0, 0,
+                            gx, gy, 0, 0,
                             0, 0, 0, 0
                         )
                     end
@@ -715,7 +875,9 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                     TILE_TYPE_TRANSITION, SKEW_NONE, steepness,
                                     hT, hR, hB, hL,
                                     sT, sR, sB, sL,
-                                    slT, slR, slB, slL
+                                    slT, slR, slB, slL,
+                                    gx, gy, resFlag, tileTalus,
+                                    gNx1, gNy1, gNx2, gNy2
                                 )
                             end
                             for _, corner in ipairs(ov.corners) do
@@ -729,7 +891,9 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                     TILE_TYPE_TRANSITION, SKEW_NONE, steepness,
                                     hT, hR, hB, hL,
                                     sT, sR, sB, sL,
-                                    slT, slR, slB, slL
+                                    slT, slR, slB, slL,
+                                    gx, gy, resFlag, tileTalus,
+                                    gNx1, gNy1, gNx2, gNy2
                                 )
                             end
                         end
@@ -757,9 +921,13 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 local emitRight = isWater and TerrainRenderer.isCliffDrop(deltaR)
                     or ((not isWater) and TerrainRenderer.isSheerCliff(deltaR))
 
-                -- Left cliff face (southwest, cool shadow-side lighting: 0.78..0.85 * terrainShadow)
+                -- Left cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
                 if emitLeft then
-                    local leftShade = (0.78 + ((hash % 8) / 100)) * terrainShadow
+                    local lNx1, lNy1 = computeSmoothedNormalXY(map, gx, gy + 1)
+                    local lNx2, lNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                    local ls1 = computeCliffCornerShade(lNx1, lNy1, terrainShadow)
+                    local ls2 = computeCliffCornerShade(lNx2, lNy2, terrainShadow)
+                    local leftShade = (ls1 + ls2) * 0.5
                     local botLeft = math.min(hL, computeCornerData(map, gx, gy + 1, 4) * 2)
                     local botRight = math.min(hB, computeCornerData(map, gx + 1, gy + 1, 3) * 2)
                     local maxSpanL = math.max(hL - botLeft, hB - botRight)
@@ -773,12 +941,17 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 leftShade,
                                 nil,
                                 TILE_TYPE_CLIFF, SKEW_LEFT, 1.0,
-                                hL, hB, botLeft, botRight
+                                hL, hB, botLeft, botRight,
+                                ls1, ls2, ls1 * 0.94, ls2 * 0.94,
+                                1, 1, 1, 1,
+                                gx, gy, 0.0, 0.35,
+                                lNx1, lNy1, lNx2, lNy2
                             )
                         end
                     elseif maxSpanL >= 3.0 then
                         drewLeftCliff = true
                         leftBotRight = botRight
+                        local crestW = hasGrassLip and math.min(1.0, maxSpanL / 18.0) or 0.35
                         local strataRect = isIron and manifest.cliffs.leftIron
                             or pickVariant(manifest.cliffs.left, hash)
                         emitInstance(
@@ -788,9 +961,13 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             leftShade,
                             nil,
                             TILE_TYPE_CLIFF, SKEW_LEFT, 1.0,
-                            hL, hB, botLeft, botRight
+                            hL, hB, botLeft, botRight,
+                            ls1, ls2, ls1 * 0.92, ls2 * 0.92,
+                            1, 1, 1, 1,
+                            gx, gy, crestW, 0.85,
+                            lNx1, lNy1, lNx2, lNy2
                         )
-                        -- Biome-aware grass overhang lip scaled cleanly to cliff height (skip tiny tapered tips)
+                        -- Beveled crest overhang lip scaled cleanly to cliff height
                         if hasGrassLip and maxSpanL >= 6.0 then
                             local lipH = math.min(6, math.max(2, maxSpanL * 0.32))
                             local lipRect = pickVariant(manifest.cliffs.lipLeft, hash)
@@ -801,7 +978,11 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 leftShade * 1.03,
                                 nil,
                                 TILE_TYPE_SLOPE, SKEW_LEFT, 0.4,
-                                hL, hB, math.max(botLeft, hL - lipH), math.max(botRight, hB - lipH)
+                                hL, hB, math.max(botLeft, hL - lipH), math.max(botRight, hB - lipH),
+                                ls1 * 1.03, ls2 * 1.03, ls1, ls2,
+                                0.2, 0.2, 0.4, 0.4,
+                                gx, gy, 1.0, 0.0,
+                                lNx1, lNy1, lNx2, lNy2
                             )
                         end
                         -- Base talus skirt anchoring into lower ground
@@ -814,14 +995,22 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             leftShade * 0.94,
                             nil,
                             TILE_TYPE_SLOPE, SKEW_LEFT, 1.0,
-                            math.min(hL, botLeft + talusH), math.min(hB, botRight + talusH), botLeft, botRight
+                            math.min(hL, botLeft + talusH), math.min(hB, botRight + talusH), botLeft, botRight,
+                            ls1 * 0.96, ls2 * 0.96, ls1 * 0.90, ls2 * 0.90,
+                            0.65, 0.65, 0.45, 0.45,
+                            gx, gy, 0.0, 1.0,
+                            lNx1, lNy1, lNx2, lNy2
                         )
                     end
                 end
 
-                -- Right cliff face (southeast, warm sun-side lighting: 0.94..1.01 * terrainShadow)
+                -- Right cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
                 if emitRight then
-                    local rightShade = (0.94 + (((hash + 7) % 8) / 100)) * terrainShadow
+                    local rNx1, rNy1 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                    local rNx2, rNy2 = computeSmoothedNormalXY(map, gx + 1, gy)
+                    local rs1 = computeCliffCornerShade(rNx1, rNy1, terrainShadow)
+                    local rs2 = computeCliffCornerShade(rNx2, rNy2, terrainShadow)
+                    local rightShade = (rs1 + rs2) * 0.5
                     local botLeft = math.min(hB, computeCornerData(map, gx + 1, gy + 1, 2) * 2)
                     local botRight = math.min(hR, computeCornerData(map, gx + 1, gy, 4) * 2)
                     local maxSpanR = math.max(hB - botLeft, hR - botRight)
@@ -835,12 +1024,17 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 rightShade,
                                 nil,
                                 TILE_TYPE_CLIFF, SKEW_RIGHT, 1.0,
-                                hB, hR, botLeft, botRight
+                                hB, hR, botLeft, botRight,
+                                rs1, rs2, rs1 * 0.94, rs2 * 0.94,
+                                1, 1, 1, 1,
+                                gx, gy, 0.0, 0.35,
+                                rNx1, rNy1, rNx2, rNy2
                             )
                         end
                     elseif maxSpanR >= 3.0 then
                         drewRightCliff = true
                         rightBotLeft = botLeft
+                        local crestW = hasGrassLip and math.min(1.0, maxSpanR / 18.0) or 0.35
                         local strataRect = isIron and manifest.cliffs.rightIron
                             or pickVariant(manifest.cliffs.right, hash)
                         emitInstance(
@@ -850,7 +1044,11 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             rightShade,
                             nil,
                             TILE_TYPE_CLIFF, SKEW_RIGHT, 1.0,
-                            hB, hR, botLeft, botRight
+                            hB, hR, botLeft, botRight,
+                            rs1, rs2, rs1 * 0.92, rs2 * 0.92,
+                            1, 1, 1, 1,
+                            gx, gy, crestW, 0.85,
+                            rNx1, rNy1, rNx2, rNy2
                         )
                         if hasGrassLip and maxSpanR >= 6.0 then
                             local lipH = math.min(6, math.max(2, maxSpanR * 0.32))
@@ -862,7 +1060,11 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 rightShade * 1.01,
                                 nil,
                                 TILE_TYPE_SLOPE, SKEW_RIGHT, 0.4,
-                                hB, hR, math.max(botLeft, hB - lipH), math.max(botRight, hR - lipH)
+                                hB, hR, math.max(botLeft, hB - lipH), math.max(botRight, hR - lipH),
+                                rs1 * 1.02, rs2 * 1.02, rs1, rs2,
+                                0.2, 0.2, 0.4, 0.4,
+                                gx, gy, 1.0, 0.0,
+                                rNx1, rNy1, rNx2, rNy2
                             )
                         end
                         local talusH = math.min(7, math.max(2, maxSpanR * 0.34))
@@ -874,7 +1076,11 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             rightShade * 0.94,
                             nil,
                             TILE_TYPE_SLOPE, SKEW_RIGHT, 1.0,
-                            math.min(hB, botLeft + talusH), math.min(hR, botRight + talusH), botLeft, botRight
+                            math.min(hB, botLeft + talusH), math.min(hR, botRight + talusH), botLeft, botRight,
+                            rs1 * 0.96, rs2 * 0.96, rs1 * 0.90, rs2 * 0.90,
+                            0.65, 0.65, 0.45, 0.45,
+                            gx, gy, 0.0, 1.0,
+                            rNx1, rNy1, rNx2, rNy2
                         )
                     end
                 end
@@ -884,15 +1090,21 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     local cornerBot = math.max(leftBotRight or 0, rightBotLeft or 0)
                     local cornerH = hB - cornerBot
                     if cornerH >= 4.0 then
+                        local cNx, cNy = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                        local cShade = computeCliffCornerShade(cNx, cNy, terrainShadow)
                         local cornerRect = pickVariant(manifest.cliffs.corner, hash)
                         emitInstance(
                             cliffInstances,
                             tileX + 13, tileY + 16 - hB, zBase - 0.00004,
                             cornerRect, 6, cornerH,
-                            terrainShadow * 0.90,
+                            cShade,
                             nil,
                             TILE_TYPE_CLIFF, SKEW_NONE, 1.0,
-                            hB, hB, cornerBot, cornerBot
+                            hB, hB, cornerBot, cornerBot,
+                            cShade, cShade, cShade * 0.92, cShade * 0.92,
+                            1, 1, 1, 1,
+                            gx, gy, hasGrassLip and 0.65 or 0.25, 0.75,
+                            cNx, cNy, cNx, cNy
                         )
                     end
                 end
@@ -930,6 +1142,8 @@ local function attachAttributes(quadMesh, instMesh)
     quadMesh:attachAttribute("CornerHeights", instMesh, "perinstance")
     quadMesh:attachAttribute("CornerShades", instMesh, "perinstance")
     quadMesh:attachAttribute("CornerSlopes", instMesh, "perinstance")
+    quadMesh:attachAttribute("TileGridPos", instMesh, "perinstance")
+    quadMesh:attachAttribute("CliffNormalXY", instMesh, "perinstance")
 end
 
 local function uploadBucket(atlas, instances, verts, meshTable, quadTable, cx, cy)
@@ -1002,11 +1216,35 @@ function TerrainRenderer:sendShaderUniforms()
     if not self.shader or not self.shader.send then
         return
     end
-    local hasUniform = self.shader.hasUniform
-    for name, val in pairs(self.uniforms) do
-        if (not hasUniform) or self.shader:hasUniform(name) then
-            pcall(self.shader.send, self.shader, name, val)
+    local sh = self.shader
+    local function sendSafe(name, val)
+        if val == nil then
+            return
         end
+        if (not sh.hasUniform) or sh:hasUniform(name) then
+            pcall(sh.send, sh, name, val)
+        end
+    end
+    for name, val in pairs(self.uniforms) do
+        sendSafe(name, val)
+    end
+    local bakeTex = self.bake and self.bake:getTexture() or nil
+    local bw, bh = 1, 1
+    if self.bake then
+        bw, bh = self.bake:getDimensions()
+    end
+    sendSafe("u_mapSize", { math.max(1, bw), math.max(1, bh) })
+    sendSafe("u_hasBake", bakeTex and 1.0 or 0.0)
+    if bakeTex then
+        sendSafe("u_bakeTex", bakeTex)
+    end
+    sendSafe("u_hasDetail", self.detailAtlas and 1.0 or 0.0)
+    if self.detailAtlas then
+        sendSafe("u_detailAtlas", self.detailAtlas)
+    end
+    sendSafe("u_hasCloud", self.cloudTex and 1.0 or 0.0)
+    if self.cloudTex then
+        sendSafe("u_cloudTex", self.cloudTex)
     end
 end
 
@@ -1014,6 +1252,7 @@ function TerrainRenderer:draw()
     if _G.testMode or not _G.state or not self:ensureResources() then
         return
     end
+    self:ensureBake(_G.state.map)
 
     local chunkWidth = _G.chunkWidth or 64
     local chunkHeight = _G.chunkHeight or 64

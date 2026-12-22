@@ -568,6 +568,22 @@ if not _G.testMode then
     shader = love.graphics.newShader("shaders/main.glsl")
     shader:send("colortables", colortableVolume)
 end
+local spriteGroundingShader = nil
+local spriteGroundingInit = false
+
+local function ensureSpriteGroundingShader()
+    if not spriteGroundingInit then
+        spriteGroundingInit = true
+        if not _G.testMode and love and love.graphics then
+            local okSh, sh = pcall(love.graphics.newShader, "shaders/sprite_grounding.glsl")
+            if okSh and sh then
+                spriteGroundingShader = sh
+            end
+        end
+    end
+    return spriteGroundingShader
+end
+
 local function drawObject()
     local tileStartX, tileStartY, tileEndX, tileEndY = _G.state.topLeftChunkX - 1, _G.state.topLeftChunkY,
         _G.state.bottomRightChunkX + 1, _G.state.bottomRightChunkY
@@ -578,9 +594,60 @@ local function drawObject()
     local firstColumn = math.min(tileStartX - tileStartY, tileEndX - tileEndY)
     local lastColumn = math.max(tileStartX - tileStartY, tileEndX - tileEndY)
 
+    local trUniforms = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
+    local snowAmt = trUniforms and trUniforms.u_snowAmount or 0.0
+    local shadowTint = trUniforms and trUniforms.u_shadowTint or { 0.58, 0.66, 0.80 }
+    local cloudTex = _G.TerrainRenderer and _G.TerrainRenderer.cloudTex or nil
+    local elapsedTime = trUniforms and trUniforms.u_time or 0.0
+
+    -- Phase 6: GPU-instanced directional sprite shadows + contact AO aligned to TerrainBake.SUN_DIR
+    local gShader = _G.USE_NEW_TERRAIN_RENDERER and ensureSpriteGroundingShader() or nil
+    if gShader then
+        love.graphics.setDepthMode("greater", false)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setShader(gShader)
+        pcall(gShader.send, gShader, "u_shadowTint", shadowTint)
+        pcall(gShader.send, gShader, "u_shadowAlpha", 0.24)
+        pcall(gShader.send, gShader, "u_sunSkew", { 0.42, 0.22 })
+        for row = firstRow, lastRow do
+            local shift = bit.band(bit.bxor(row, firstColumn), 1)
+            for column = firstColumn + shift, lastColumn, 2 do
+                local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+                if _G.state.objectBatch[xx][yy] ~= nil then
+                    local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
+                        tileWidth * 0.5 + 0.5)
+                    local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
+                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
+                    love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
+                        drawX, drawY, 0,
+                        _G.state.scaleX, _G.state.scaleX)
+                end
+            end
+        end
+    end
+
     love.graphics.setDepthMode("greater", true)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setShader(shader)
+    if shader and shader.send then
+        local function sendMain(name, val)
+            if val ~= nil and ((not shader.hasUniform) or shader:hasUniform(name)) then
+                pcall(shader.send, shader, name, val)
+            end
+        end
+        sendMain("u_snowAmount", snowAmt)
+        sendMain("u_groundFootTint", {
+            0.42 + 0.44 * snowAmt,
+            0.48 + 0.42 * snowAmt,
+            0.34 + 0.61 * snowAmt,
+        })
+        sendMain("u_time", elapsedTime)
+        sendMain("u_hasCloud", cloudTex and 1.0 or 0.0)
+        if cloudTex then
+            sendMain("u_cloudTex", cloudTex)
+        end
+    end
     for row = firstRow, lastRow do
         local shift = bit.band(bit.bxor(row, firstColumn), 1)
         for column = firstColumn + shift, lastColumn, 2 do

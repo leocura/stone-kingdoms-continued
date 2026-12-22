@@ -17,13 +17,21 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ATLAS_SIZE = 1024
+DETAIL_ATLAS_W = 1024
+DETAIL_ATLAS_H = 512
+MATERIAL_SIZE = 256
 GUTTER = 1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SOURCES_DIR = REPO_ROOT / "assets" / "tiles" / "terrain_v2_sources"
 OUT_PNG = REPO_ROOT / "assets" / "tiles" / "terrain_v2_atlas.png"
+OUT_DETAIL_PNG = REPO_ROOT / "assets" / "tiles" / "terrain_v2_detail_atlas.png"
+OUT_CONTACT_AO_PNG = REPO_ROOT / "assets" / "tiles" / "terrain_v2_sprite_contact_ao.png"
+OUT_MACRO_CLOUD_PNG = REPO_ROOT / "assets" / "tiles" / "terrain_v2_macro_cloud.png"
+OUT_LUT_DIR = REPO_ROOT / "assets" / "tiles"
 OUT_LUA = REPO_ROOT / "assets" / "tiles" / "terrain_v2_manifest.lua"
 
 
@@ -514,6 +522,264 @@ def format_rect(rect: Tuple[int, int, int, int]) -> str:
     return f"{{ x = {rect[0]}, y = {rect[1]}, w = {rect[2]}, h = {rect[3]} }}"
 
 
+
+# ---------------------------------------------------------------------------
+# Pass C9 Material Processing, Detail-Normal Derivation, Grounding & LUTs
+# ---------------------------------------------------------------------------
+
+def _box_blur_periodic(arr: np.ndarray, radius: int) -> np.ndarray:
+    """Fast periodic box blur (2-pass separable) for lighting neutralization."""
+    k = 2 * radius + 1
+    out = arr.astype(np.float32)
+    for axis in (0, 1):
+        pad_width = [(0, 0)] * out.ndim
+        pad_width[axis] = (radius, radius)
+        padded = np.pad(out, pad_width, mode="wrap")
+        csum = np.cumsum(padded, axis=axis)
+        if axis == 0:
+            zero = np.zeros((1,) + padded.shape[1:], dtype=np.float32)
+            csum = np.concatenate([zero, csum], axis=0)
+            out = (csum[k:] - csum[:-k]) / float(k)
+        else:
+            zero = np.zeros((padded.shape[0], 1) + padded.shape[2:], dtype=np.float32)
+            csum = np.concatenate([zero, csum], axis=1)
+            out = (csum[:, k:] - csum[:, :-k]) / float(k)
+    return out
+
+
+def neutralize_lighting_and_wrap(rgb: np.ndarray, strength: float = 0.55) -> np.ndarray:
+    """Remove low-frequency illumination drift and enforce seamless periodic borders."""
+    f = rgb.astype(np.float32)
+    h, w, _ = f.shape
+    # High-pass mean-luminance normalization (periodic low-pass subtraction)
+    luma = 0.299 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.114 * f[:, :, 2]
+    low_luma = _box_blur_periodic(luma, max(8, w // 12))
+    mean_luma = float(np.mean(luma))
+    delta = (mean_luma - low_luma) * strength
+    f = np.clip(f + delta[:, :, None], 0.0, 255.0)
+
+    # Periodic 50%-offset edge cross-fade over a narrow 10% border band
+    half_h, half_w = h // 2, w // 2
+    rolled = np.roll(np.roll(f, half_h, axis=0), half_w, axis=1)
+    band = max(8, int(w * 0.10))
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    dx = np.minimum(xx, (w - 1) - xx) / float(band)
+    dy = np.minimum(yy, (h - 1) - yy) / float(band)
+    wx = np.clip(dx, 0.0, 1.0)
+    wy = np.clip(dy, 0.0, 1.0)
+    # Smoothstep inward weight (0 at outer edge, 1 inside interior)
+    wx = wx * wx * (3.0 - 2.0 * wx)
+    wy = wy * wy * (3.0 - 2.0 * wy)
+    interior = np.minimum(wx, wy)
+    # Blend only near the outer seam toward the 50%-offset interior
+    seam_blend = 0.5 * (1.0 - interior)
+    f = f * (1.0 - seam_blend[:, :, None]) + rolled * seam_blend[:, :, None]
+    return np.clip(f, 0.0, 255.0).astype(np.uint8)
+
+
+def derive_micro_height_and_detail(
+    rgb: np.ndarray,
+    normal_strength: float = 2.4,
+    sparkle_bias: float = 0.0,
+    is_cutout: bool = False,
+    alpha_mask: np.ndarray | None = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute micro-height [0..255] and tangent-space detail normal RGBA [RG=Nxy, B=roughness/sparkle, A=cavity/height]."""
+    f = rgb.astype(np.float32) / 255.0
+    luma = 0.299 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.114 * f[:, :, 2]
+    local_mean = _box_blur_periodic(luma, 5)
+    local_contrast = luma - local_mean
+
+    # Micro-height: combine broad elevation cues (luma) + sharp micro-relief (local contrast)
+    height = luma * 0.62 + np.clip(local_contrast * 2.2 + 0.5, 0.0, 1.0) * 0.38
+    h_min = float(np.percentile(height, 2))
+    h_max = float(np.percentile(height, 98))
+    if h_max > h_min + 1e-4:
+        height = np.clip((height - h_min) / (h_max - h_min), 0.0, 1.0)
+    else:
+        height = np.full_like(luma, 0.5)
+
+    # Periodic Sobel derivative for tangent-space detail normal
+    p = np.pad(height, 1, mode="wrap")
+    gx = (
+        (p[:-2, 2:] + 2.0 * p[1:-1, 2:] + p[2:, 2:])
+        - (p[:-2, :-2] + 2.0 * p[1:-1, :-2] + p[2:, :-2])
+    )
+    gy = (
+        (p[2:, :-2] + 2.0 * p[2:, 1:-1] + p[2:, 2:])
+        - (p[:-2, :-2] + 2.0 * p[:-2, 1:-1] + p[:-2, 2:])
+    )
+    nx = -gx * normal_strength
+    ny = -gy * normal_strength
+    nz = np.ones_like(nx)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nx *= inv_len
+    ny *= inv_len
+
+    # Roughness / sparkle channel (B): higher on bright micro-facets for snow/ice, matte for rock/turf
+    rough_or_sparkle = np.clip(
+        sparkle_bias + np.maximum(0.0, local_contrast * 3.5) * (0.45 + 0.55 * sparkle_bias),
+        0.0,
+        1.0,
+    )
+
+    # Cavity / micro-height backup (A): cavity AO for seamless materials, micro-height for alpha cutouts
+    if is_cutout:
+        detail_a = height
+        if alpha_mask is not None:
+            m = alpha_mask.astype(np.float32) / 255.0
+            detail_a = detail_a * m
+    else:
+        cavity = np.clip(0.55 + local_contrast * 2.5, 0.15, 1.0)
+        detail_a = cavity
+
+    detail = np.zeros((rgb.shape[0], rgb.shape[1], 4), dtype=np.uint8)
+    detail[:, :, 0] = np.clip((nx * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    detail[:, :, 1] = np.clip((ny * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    detail[:, :, 2] = np.clip(rough_or_sparkle * 255.0, 0, 255).astype(np.uint8)
+    detail[:, :, 3] = np.clip(detail_a * 255.0, 0, 255).astype(np.uint8)
+
+    micro_h_u8 = np.clip(height * 255.0, 0, 255).astype(np.uint8)
+    return micro_h_u8, detail
+
+
+def load_or_synthesize_material(
+    name: str,
+    filename: str,
+    fallback_rgb: Tuple[int, int, int],
+    is_cutout: bool,
+    normal_strength: float,
+    sparkle_bias: float,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Load generated 1K material sheet, neutralize/wrap/downsample to 256x256, and derive micro-height + detail."""
+    src_path = SOURCES_DIR / filename
+    if src_path.exists():
+        im = Image.open(src_path)
+        im = im.convert("RGBA" if is_cutout else "RGB")
+        im = im.resize((MATERIAL_SIZE, MATERIAL_SIZE), Image.Resampling.LANCZOS)
+        # Subtle unsharp mask so brush grain matches sprite texel density at 1.0x zoom
+        if is_cutout:
+            rgb_im = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.0, percent=65, threshold=2))
+            rgb = np.array(rgb_im, dtype=np.uint8)
+            alpha = np.array(im.getchannel("A"), dtype=np.uint8)
+        else:
+            rgb_im = im.filter(ImageFilter.UnsharpMask(radius=1.0, percent=55, threshold=2))
+            rgb = neutralize_lighting_and_wrap(np.array(rgb_im, dtype=np.uint8))
+            alpha = None
+    else:
+        rng = np.random.default_rng(abs(hash(name)) % (2**31))
+        base = np.array(fallback_rgb, dtype=np.float32)
+        noise = rng.normal(0.0, 12.0, size=(MATERIAL_SIZE, MATERIAL_SIZE, 3))
+        rgb = np.clip(base[None, None, :] + noise, 0, 255).astype(np.uint8)
+        if is_cutout:
+            yy, xx = np.mgrid[0:MATERIAL_SIZE, 0:MATERIAL_SIZE].astype(np.float32)
+            dist = np.hypot((xx - 127.5) / 100.0, (yy - 127.5) / 100.0)
+            alpha = np.clip((1.0 - dist) * 255.0, 0, 255).astype(np.uint8)
+        else:
+            alpha = None
+
+    micro_h, detail = derive_micro_height_and_detail(
+        rgb,
+        normal_strength=normal_strength,
+        sparkle_bias=sparkle_bias,
+        is_cutout=is_cutout,
+        alpha_mask=alpha,
+    )
+    albedo_rgba = np.zeros((MATERIAL_SIZE, MATERIAL_SIZE, 4), dtype=np.uint8)
+    albedo_rgba[:, :, :3] = rgb
+    albedo_rgba[:, :, 3] = alpha if is_cutout and alpha is not None else micro_h
+    return albedo_rgba, detail
+
+
+def generate_sprite_contact_ao(path: Path, size: int = 64) -> None:
+    """Generate 64x64 soft elliptical radial contact AO puddle for grounded sprites."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    u = (xx - (size - 1) * 0.5) / (size * 0.46)
+    v = (yy - (size - 1) * 0.5) / (size * 0.28)
+    r = np.sqrt(u * u + v * v)
+    falloff = np.clip(1.0 - r, 0.0, 1.0)
+    alpha = (falloff * falloff * (3.0 - 2.0 * falloff)) * 0.72
+    img = np.zeros((size, size, 4), dtype=np.uint8)
+    img[:, :, 0] = 28
+    img[:, :, 1] = 36
+    img[:, :, 2] = 52
+    img[:, :, 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+    Image.fromarray(img, mode="RGBA").save(path, optimize=True)
+
+
+def generate_macro_cloud_variation(path: Path, size: int = 256) -> None:
+    """Generate 256x256 seamless periodic low-frequency cloud/albedo variation noise."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    tx = (xx / float(size)) * (2.0 * math.pi)
+    ty = (yy / float(size)) * (2.0 * math.pi)
+    field = (
+        0.42 * np.sin(tx * 1.0 + ty * 1.0 + 0.4) * np.cos(tx * 1.0 - ty * 2.0 + 1.1)
+        + 0.28 * np.sin(tx * 2.0 - ty * 1.0 + 2.3) * np.cos(tx * 3.0 + ty * 2.0 + 0.7)
+        + 0.18 * np.sin(tx * 4.0 + ty * 3.0 + 1.9) * np.cos(tx * 2.0 - ty * 5.0 + 2.8)
+        + 0.12 * np.sin(tx * 6.0 - ty * 5.0 + 0.2)
+    )
+    norm = np.clip(field * 0.52 + 0.5, 0.0, 1.0)
+    v = np.clip(norm * 255.0, 0, 255).astype(np.uint8)
+    img = np.stack([v, v, v, np.full_like(v, 255)], axis=-1)
+    Image.fromarray(img, mode="RGBA").save(path, optimize=True)
+
+
+def generate_seasonal_luts(out_dir: Path) -> Dict[str, str]:
+    """Generate four 256x16 (16x16x16 3D strip) seasonal color-grading LUTs."""
+    lut_specs = {
+        "Winter": {
+            "filename": "terrain_v2_lut_winter.png",
+            "lift": np.array([-0.015, -0.005, 0.020]),
+            "gain": np.array([1.01, 1.02, 1.05]),
+            "sat": 0.94,
+            "contrast": 1.05,
+        },
+        "Spring": {
+            "filename": "terrain_v2_lut_spring.png",
+            "lift": np.array([0.000, 0.006, 0.002]),
+            "gain": np.array([1.01, 1.03, 0.99]),
+            "sat": 1.05,
+            "contrast": 1.03,
+        },
+        "Summer": {
+            "filename": "terrain_v2_lut_summer.png",
+            "lift": np.array([0.008, 0.004, -0.008]),
+            "gain": np.array([1.04, 1.02, 0.96]),
+            "sat": 1.06,
+            "contrast": 1.04,
+        },
+        "Autumn": {
+            "filename": "terrain_v2_lut_autumn.png",
+            "lift": np.array([0.010, -0.002, -0.014]),
+            "gain": np.array([1.06, 0.99, 0.91]),
+            "sat": 1.02,
+            "contrast": 1.06,
+        },
+    }
+    paths: Dict[str, str] = {}
+    size = 16
+    for season, cfg in lut_specs.items():
+        strip = np.zeros((size, size * size, 4), dtype=np.uint8)
+        for b in range(size):
+            for g in range(size):
+                for r in range(size):
+                    col = np.array([r, g, b], dtype=np.float32) / float(size - 1)
+                    # Gentle S-curve contrast around mid-grey
+                    col = np.clip((col - 0.5) * cfg["contrast"] + 0.5, 0.0, 1.0)
+                    # Saturation adjustment
+                    luma = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2]
+                    col = luma + (col - luma) * cfg["sat"]
+                    # Lift & Gain
+                    col = np.clip(col * cfg["gain"] + cfg["lift"], 0.0, 1.0)
+                    x = b * size + r
+                    strip[g, x, :3] = np.clip(col * 255.0 + 0.5, 0, 255).astype(np.uint8)
+                    strip[g, x, 3] = 255
+        out_path = out_dir / cfg["filename"]
+        Image.fromarray(strip, mode="RGBA").save(out_path, optimize=True)
+        paths[season] = f"assets/tiles/{cfg['filename']}"
+    return paths
+
+
 def build_atlas() -> None:
     packer = AtlasPacker(ATLAS_SIZE, GUTTER)
 
@@ -588,9 +854,46 @@ def build_atlas() -> None:
     slope_dirt_left = [packer.add(make_slope_skirt("dirt", "left", seed=6200 + v)) for v in range(4)]
     slope_dirt_right = [packer.add(make_slope_skirt("dirt", "right", seed=6300 + v)) for v in range(4)]
 
-    # Save PNG
+    # 6. Pass C9 seamless 256x256 material sheets + native-alpha resource overlays + detail atlas
+    assert packer.cursor_y + packer.row_h <= 256, (
+        f"Legacy tiles exceeded y=256 ({packer.cursor_y + packer.row_h})"
+    )
+    detail_canvas = np.zeros((DETAIL_ATLAS_H, DETAIL_ATLAS_W, 4), dtype=np.uint8)
+    material_specs = [
+        ("snow_wind_ripples", "snow_wind_ripples.jpg", (232, 237, 242), False, 2.0, 0.65),
+        ("slate_cliff_rock", "slate_cliff_rock.jpg", (76, 70, 64), False, 3.2, 0.10),
+        ("talus_scree_rubble", "talus_scree_rubble.jpg", (102, 89, 74), False, 2.8, 0.12),
+        ("basin_ice_floor", "basin_ice_floor.jpg", (48, 82, 98), False, 2.2, 0.72),
+        ("temperate_turf_soil", "temperate_turf_soil.jpg", (96, 126, 66), False, 2.1, 0.08),
+        ("ore_iron_cluster", "ore_iron_cluster.png", (72, 76, 84), True, 3.0, 0.28),
+        ("stone_boulder_cluster", "stone_boulder_cluster.png", (166, 162, 152), True, 2.8, 0.14),
+    ]
+    material_rects: Dict[str, Tuple[Tuple[int, int, int, int], Tuple[int, int, int, int], int]] = {}
+    for idx, (m_name, fname, fb_rgb, is_cutout, n_str, sp_bias) in enumerate(material_specs):
+        albedo_rgba, detail_rgba = load_or_synthesize_material(
+            m_name, fname, fb_rgb, is_cutout, n_str, sp_bias
+        )
+        col_i = idx % 4
+        row_i = idx // 4
+        ax = col_i * MATERIAL_SIZE
+        ay = 256 + row_i * MATERIAL_SIZE
+        dx = col_i * MATERIAL_SIZE
+        dy = row_i * MATERIAL_SIZE
+        packer.canvas[ay : ay + MATERIAL_SIZE, ax : ax + MATERIAL_SIZE] = albedo_rgba
+        detail_canvas[dy : dy + MATERIAL_SIZE, dx : dx + MATERIAL_SIZE] = detail_rgba
+        material_rects[m_name] = (
+            (ax, ay, MATERIAL_SIZE, MATERIAL_SIZE),
+            (dx, dy, MATERIAL_SIZE, MATERIAL_SIZE),
+            idx + 1,
+        )
+
+    # Save PNGs
     OUT_PNG.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(packer.canvas, mode="RGBA").save(OUT_PNG, optimize=True)
+    Image.fromarray(detail_canvas, mode="RGBA").save(OUT_DETAIL_PNG, optimize=True)
+    generate_sprite_contact_ao(OUT_CONTACT_AO_PNG)
+    generate_macro_cloud_variation(OUT_MACRO_CLOUD_PNG)
+    lut_paths = generate_seasonal_luts(OUT_LUT_DIR)
 
     # Emit Lua manifest
     lines: List[str] = [
@@ -599,6 +902,11 @@ def build_atlas() -> None:
         '    atlasPath = "assets/tiles/terrain_v2_atlas.png",',
         f"    atlasWidth = {ATLAS_SIZE},",
         f"    atlasHeight = {ATLAS_SIZE},",
+        '    detailAtlasPath = "assets/tiles/terrain_v2_detail_atlas.png",',
+        f"    detailAtlasWidth = {DETAIL_ATLAS_W},",
+        f"    detailAtlasHeight = {DETAIL_ATLAS_H},",
+        '    contactAoPath = "assets/tiles/terrain_v2_sprite_contact_ao.png",',
+        '    macroCloudPath = "assets/tiles/terrain_v2_macro_cloud.png",',
         f"    gutter = {GUTTER},",
         "    ground = {",
     ]
@@ -657,6 +965,20 @@ def build_atlas() -> None:
     emit_list("        ", "grassRight", slope_grass_right)
     emit_list("        ", "dirtLeft", slope_dirt_left)
     emit_list("        ", "dirtRight", slope_dirt_right)
+    lines.append("    },")
+
+    lines.append("    materials = {")
+    for m_name, (a_rect, d_rect, mat_id) in material_rects.items():
+        lines.append(f'        ["{m_name}"] = {{')
+        lines.append(f"            id = {mat_id},")
+        lines.append(f"            albedo = {format_rect(a_rect)},")
+        lines.append(f"            detail = {format_rect(d_rect)},")
+        lines.append("        },")
+    lines.append("    },")
+
+    lines.append("    luts = {")
+    for season, lpath in lut_paths.items():
+        lines.append(f'        ["{season}"] = "{lpath}",')
     lines.append("    },")
     lines.append("}")
     lines.append("")

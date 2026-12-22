@@ -3,7 +3,15 @@ varying vec2 uvoff;
 varying vec2 imgdim;
 varying float imgshd;
 varying float pallete;
+varying vec2 v_worldPos;
 extern VolumeImage colortables;
+
+// Phase 6 Pass C9 sprite grounding & macro cloud uniforms
+uniform float u_snowAmount;
+uniform vec3 u_groundFootTint;
+uniform float u_time;
+uniform Image u_cloudTex;
+uniform float u_hasCloud;
 
 #ifdef VERTEX
 attribute vec3 InstancePosition;
@@ -30,8 +38,9 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     vertex_position.xy *= ImageDim;
     vertex_position.xy *= imgscale;
     vertex_position.xy += InstancePosition.xy;
-    vertex_position.z = 1.0-InstancePosition.z;
-	return transform_projection * vertex_position;
+    v_worldPos = vertex_position.xy;
+    vertex_position.z = 1.0 - InstancePosition.z;
+    return transform_projection * vertex_position;
 }
 #endif
 
@@ -47,7 +56,7 @@ ivec2 redGreenToPosition(float redValue, float greenValue) {
     return ivec2(x, y);
 }
 
-vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords )
+vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
 {
     color.xyz *= imgshd;
     vec2 maxUv = max(uvoff, uvoff + imgdim - vec2(1.0));
@@ -56,13 +65,32 @@ vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords )
     if (texcolor.a < 1.0) {
         discard;
     }
-    if (pallete > 0) {
+    vec4 baseCol;
+    if (pallete > 0.0) {
         vec2 ct = redGreenToPosition(texcolor.x, texcolor.y);
         if (ct.x == 0 && ct.y == 0) {
-            return vec4(0,0,0,0);
+            return vec4(0.0, 0.0, 0.0, 0.0);
         }
-        return texelFetch(colortables, ivec3(int(ct.x), int(ct.y), int(floor(pallete-1))), 0) * color;
+        baseCol = texelFetch(colortables, ivec3(int(ct.x), int(ct.y), int(floor(pallete - 1.0))), 0) * color;
+    } else {
+        baseCol = texcolor * color;
     }
-    return texcolor * color;
+
+    // Phase 6: Subtle 2-4 px vertical foot tint so trunks/tufts sit in snow/ground rather than floating
+    float pxFromBottom = (1.0 - texture_coords.y) * max(1.0, imgdim.y);
+    float footBlend = (1.0 - smoothstep(0.5, 4.0, pxFromBottom)) * (0.14 + 0.28 * clamp(u_snowAmount, 0.0, 1.0));
+    vec3 footTint = (dot(u_groundFootTint, u_groundFootTint) > 0.01)
+        ? u_groundFootTint
+        : mix(vec3(0.42, 0.48, 0.34), vec3(0.86, 0.90, 0.95), clamp(u_snowAmount, 0.0, 1.0));
+    baseCol.rgb = mix(baseCol.rgb, footTint * imgshd, footBlend);
+
+    // Phase 6: World-space macro cloud variation (+-8% value) synced with terrain.glsl
+    if (u_hasCloud > 0.5) {
+        vec2 cloudUv = fract(v_worldPos * 0.00055 + vec2(u_time * 0.0055, u_time * 0.0022));
+        float cloudVal = Texel(u_cloudTex, cloudUv).r;
+        baseCol.rgb *= mix(0.92, 1.08, cloudVal);
+    }
+
+    return baseCol;
 }
 #endif

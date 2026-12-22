@@ -47,6 +47,7 @@ require("spec.pass_b_generated_assets_spec")
 require("spec.pass_c1_terrain_renderer_spec")
 require("spec.pass_c2_transitions_water_spec")
 require("spec.pass_c3_season_biome_atmosphere_spec")
+require("spec.pass_c9_terrain_revamp_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

@@ -10,6 +10,10 @@ varying vec2 v_worldPos;
 varying float v_cliffV;
 varying float v_elevation;
 varying float v_slope;
+varying vec2 v_gridPos;
+varying float v_crestMask;
+varying float v_talusMask;
+varying vec2 v_smoothNormalXY;
 
 uniform float u_time;
 uniform vec3 u_biomeTint;
@@ -18,6 +22,16 @@ uniform vec3 u_seasonTint;
 uniform float u_snowAmount;
 uniform float u_droughtAmount;
 uniform vec3 u_shadowTint;
+
+// Pass C9 uniforms (3 extra texture samplers <= 4 budget)
+uniform Image u_detailAtlas;
+uniform Image u_bakeTex;
+uniform Image u_cloudTex;
+uniform vec2 u_mapSize;
+uniform int u_debugMode; // 0=final, 1=normals, 2=horizonShadow, 3=curvatureAO, 4=shoreSDF, 5=materialWeights
+uniform float u_hasBake;
+uniform float u_hasDetail;
+uniform float u_hasCloud;
 
 #ifdef VERTEX
 attribute vec3 InstancePosition;
@@ -35,6 +49,10 @@ attribute vec4 CornerHeights;
 attribute vec4 CornerShades;
 // Smooth per-corner normalized 3D slope magnitude (slTop, slRight, slBottom, slLeft) in [0, 1]
 attribute vec4 CornerSlopes;
+// Pass C9: (gx, gy, crestOrResourceMask, talusMask)
+attribute vec4 TileGridPos;
+// Pass C9: contour-smoothed horizontal normal XY at left/right cliff corners or top/bottom diamond corners
+attribute vec4 CliffNormalXY;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -47,6 +65,9 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     v_cliffV = vertex_position.y;
     v_elevation = 0.0;
     v_slope = TileMeta.z;
+    v_crestMask = TileGridPos.z;
+    v_talusMask = TileGridPos.w;
+    v_smoothNormalXY = vec2(0.0, 0.0);
 
     vec2 qdim = QuadDim;
     if (abs(qdim.x) < 0.0001) {
@@ -62,49 +83,72 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 
     if (!isCliffFace) {
         // Diamond vertex displacement: corners are at (0.5,0)=Top, (1,0.5)=Right, (0.5,1)=Bottom, (0,0.5)=Left
-        // Works identically for both Top-Bottom (DIAMOND_VERTS) and Left-Right (DIAMOND_VERTS_ALT) split strips.
         float hDisp = 0.0;
         float cShade = ImageShade;
         float cSlope = TileMeta.z;
+        vec2 gridOff = vec2(0.5, 0.5);
         if (localUnit.y < 0.25) {
-            hDisp = CornerHeights.x; // Top
+            hDisp = CornerHeights.x; // Top (gx, gy)
             if (CornerShades.x > 0.001) cShade = CornerShades.x;
             cSlope = CornerSlopes.x;
+            gridOff = vec2(0.0, 0.0);
+            v_smoothNormalXY = CliffNormalXY.xy;
         } else if (localUnit.x > 0.75) {
-            hDisp = CornerHeights.y; // Right
+            hDisp = CornerHeights.y; // Right (gx+1, gy)
             if (CornerShades.y > 0.001) cShade = CornerShades.y;
             cSlope = CornerSlopes.y;
+            gridOff = vec2(1.0, 0.0);
+            v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, 0.5);
         } else if (localUnit.y > 0.75) {
-            hDisp = CornerHeights.z; // Bottom
+            hDisp = CornerHeights.z; // Bottom (gx+1, gy+1)
             if (CornerShades.z > 0.001) cShade = CornerShades.z;
             cSlope = CornerSlopes.z;
+            gridOff = vec2(1.0, 1.0);
+            v_smoothNormalXY = CliffNormalXY.zw;
         } else {
-            hDisp = CornerHeights.w; // Left
+            hDisp = CornerHeights.w; // Left (gx, gy+1)
             if (CornerShades.w > 0.001) cShade = CornerShades.w;
             cSlope = CornerSlopes.w;
+            gridOff = vec2(0.0, 1.0);
+            v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, 0.5);
         }
+        v_gridPos = TileGridPos.xy + gridOff;
         v_shade = cShade;
         v_elevation = hDisp;
         v_slope = cSlope;
         vertex_position.xy = localUnit * qdim;
         vertex_position.y -= hDisp;
     } else if (abs(TileMeta.y) > 0.5) {
-        // Sheer cliff/lip/base face conforming seamlessly to upper & lower corner heights
+        // Sheer cliff / beveled crest lip / talus toe skirt conforming to upper & lower corner heights
         float hTop = mix(CornerHeights.x, CornerHeights.y, localUnit.x);
         float hBot = mix(CornerHeights.z, CornerHeights.w, localUnit.x);
         float hCur = mix(hTop, hBot, localUnit.y);
         v_elevation = hCur;
-        v_slope = (tileType > 2.5 && TileMeta.z < 0.8) ? 0.15 : 1.0;
+        v_slope = (tileType > 2.5 && TileMeta.z < 0.8) ? 0.18 : 1.0;
+        // Interpolate contour-smoothed horizontal normal across cliff width
+        v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, localUnit.x);
+        // Interpolate per-corner cliff shading when provided
+        float topS = (CornerShades.x > 0.001 && CornerShades.y > 0.001)
+            ? mix(CornerShades.x, CornerShades.y, localUnit.x)
+            : ImageShade;
+        float botS = (CornerShades.z > 0.001 && CornerShades.w > 0.001)
+            ? mix(CornerShades.z, CornerShades.w, localUnit.x)
+            : topS;
+        v_shade = mix(topS, botS, localUnit.y);
+        vec2 edgeGrid = (TileMeta.y < -0.5)
+            ? mix(vec2(0.0, 1.0), vec2(1.0, 1.0), localUnit.x)
+            : mix(vec2(1.0, 1.0), vec2(1.0, 0.0), localUnit.x);
+        v_gridPos = TileGridPos.xy + edgeGrid;
         vertex_position.x = localUnit.x * qdim.x;
-        // Isometric diagonal edge slope: left face slopes down-right (+x*8), right face slopes up-right (+(1-x)*8)
         float diagY = (TileMeta.y < -0.5) ? (localUnit.x * 8.0) : ((1.0 - localUnit.x) * 8.0);
         vertex_position.y = diagY - hCur;
-        // Override v_quaddim.y with actual vertical span for seamless vertical strata tiling
         v_quaddim.y = max(1.0, abs(hTop - hBot));
     } else {
         // Vertical outer corner ridge strip
         v_elevation = mix(CornerHeights.x, CornerHeights.z, localUnit.y);
         v_slope = 1.0;
+        v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, localUnit.x);
+        v_gridPos = TileGridPos.xy + vec2(1.0, 1.0);
         vertex_position.xy = localUnit * qdim;
     }
 
@@ -116,6 +160,8 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 #endif
 
 #ifdef PIXEL
+const vec3 SUN_DIR = normalize(vec3(0.78, -0.62, 0.65));
+
 float hash21(vec2 p)
 {
     p = fract(p * vec2(123.34, 456.21));
@@ -144,97 +190,52 @@ float fbmNoise(vec2 p)
     return v;
 }
 
-// Lightweight 2D Voronoi rock-facet heightfield (returns vec3(f1, edgeDist = f2 - f1, cellId))
-vec3 voronoiRock(vec2 p)
+// Phase 4: Core height-masked painterly blend helper (depth in [0.10, 0.14])
+float heightLerp(float weight, float hA, float hB, float depth)
 {
-    vec2 n = floor(p);
-    vec2 f = fract(p);
-    float f1 = 8.0;
-    float f2 = 8.0;
-    float cid = 0.0;
-    for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
-            vec2 o = vec2(
-                hash21(n + g),
-                hash21(n + g + vec2(37.2, 17.9))
-            );
-            vec2 r = g + o * 0.85 - f;
-            float d = dot(r, r);
-            if (d < f1) {
-                f2 = f1;
-                f1 = d;
-                cid = o.x;
-            } else if (d < f2) {
-                f2 = d;
-            }
-        }
+    return clamp((weight - (1.0 - weight) + (hB - hA)) / depth + 0.5, 0.0, 1.0);
+}
+
+// Sample a 256x256 seamless material from terrain_v2_atlas.png (albedo RGB + micro-height A)
+// with bilinear filtering wrapped cleanly inside its 256x256 cell.
+vec4 sampleMaterialCell(Image atlasTex, vec2 cellOriginPx, vec2 worldUvPx)
+{
+    vec2 wrapped = mod(worldUvPx, 256.0);
+    vec2 f = fract(wrapped);
+    vec2 p0 = floor(wrapped);
+    vec2 p1 = mod(p0 + 1.0, 256.0);
+    ivec2 c00 = ivec2(cellOriginPx + vec2(p0.x, p0.y));
+    ivec2 c10 = ivec2(cellOriginPx + vec2(p1.x, p0.y));
+    ivec2 c01 = ivec2(cellOriginPx + vec2(p0.x, p1.y));
+    ivec2 c11 = ivec2(cellOriginPx + vec2(p1.x, p1.y));
+    vec4 s00 = texelFetch(atlasTex, c00, 0);
+    vec4 s10 = texelFetch(atlasTex, c10, 0);
+    vec4 s01 = texelFetch(atlasTex, c01, 0);
+    vec4 s11 = texelFetch(atlasTex, c11, 0);
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+}
+
+// Sample a 256x256 detail cell from terrain_v2_detail_atlas.png (RG=Nxy, B=sparkle/rough, A=cavity/height)
+vec4 sampleDetailCell(vec2 cellOriginPx, vec2 worldUvPx)
+{
+    if (u_hasDetail < 0.5) {
+        return vec4(0.5, 0.5, 0.1, 0.75);
     }
-    float s1 = sqrt(f1);
-    float s2 = sqrt(f2);
-    return vec3(s1, s2 - s1, cid);
+    return sampleMaterialCell(u_detailAtlas, cellOriginPx, worldUvPx);
 }
 
-// Ridged multifractal rock crag height for directional normal perturbation
-float rockHeight(vec2 p)
+// Sample a non-wrapping cutout resource cluster (ore_iron_cluster / stone_boulder_cluster)
+vec4 sampleCutoutCell(Image atlasTex, vec2 cellOriginPx, vec2 normUv)
 {
-    float n1 = 1.0 - abs(valueNoise(p * vec2(0.085, 0.145)) * 2.0 - 1.0);
-    float n2 = 1.0 - abs(valueNoise(p * vec2(0.19, 0.31) + vec2(13.7, 29.3)) * 2.0 - 1.0);
-    float strata = sin(p.y * 0.38 + (valueNoise(p * 0.05) - 0.5) * 3.2) * 0.5 + 0.5;
-    return n1 * 0.48 + n2 * 0.27 + strata * 0.25;
-}
-
-// Unified world-space geological rock synthesis (shared by R3 steep slopes and R2 sheer cliffs).
-// Uses combined horizontal projection (worldX + worldY) x elevation so N-S and E-W slopes never stretch.
-vec3 sampleGeologicalRock(vec2 worldPos, float elevation, out float strataShelf, out float cragShade)
-{
-    // Isometric-balanced horizontal axis avoids vertical ribbon stretching on N-S faces
-    float horiz = worldPos.x * 0.52 + worldPos.y * 0.38;
-    vec2 rockCoord = vec2(horiz, elevation * 1.12);
-
-    // Domain warp breaks up geometric regularity into natural fractured strata
-    float warpX = (fbmNoise(rockCoord * 0.032 + vec2(4.2, 9.1)) - 0.5) * 16.0;
-    float warpY = (fbmNoise(rockCoord * 0.028 + vec2(19.7, 3.4)) - 0.5) * 12.0;
-    vec2 warped = rockCoord + vec2(warpX, warpY);
-
-    // Directional finite-difference crag normal from ridged rock heightfield (sun from upper-right)
-    float hC = rockHeight(warped);
-    float hR = rockHeight(warped + vec2(2.4, 0.0));
-    float hU = rockHeight(warped + vec2(0.0, 2.2));
-    float dX = (hC - hR) * 2.6;
-    float dY = (hC - hU) * 2.4;
-
-    // Subtle domain-warped Voronoi rock planes (no cartoon black cobblestone outlines!)
-    vec3 vor = voronoiRock(warped * vec2(0.045, 0.095));
-    float planeTilt = (vor.z - 0.5) * 0.28;
-    // Broken intermittent vertical/diagonal rock crevices (gated by noise so cracks break naturally)
-    float crackMask = smoothstep(0.42, 0.72, fbmNoise(warped * 0.075));
-    float fissure = mix(1.0, smoothstep(0.015, 0.11, vor.y), crackMask * 0.58);
-
-    // Horizontal sedimentary strata shelves & recessed grooves
-    float strataWave = sin(warped.y * 0.44 + (vor.z - 0.5) * 1.4);
-    strataShelf = smoothstep(0.30, 0.85, strataWave);
-    float strataGroove = smoothstep(-0.85, -0.30, strataWave);
-
-    // Painterly micro-chisel pixel grain matching the 32x16 atlas aesthetic
-    float pixelGrain = valueNoise(floor(rockCoord * 0.85)) - 0.5;
-    float macro = fbmNoise(rockCoord * 0.018) - 0.5;
-
-    // Combine directional crag normal + strata shelf + Voronoi plane tilt
-    cragShade = clamp(0.96 + dX * 0.45 + dY * 0.35 + planeTilt + strataShelf * 0.14 - (1.0 - strataGroove) * 0.12, 0.58, 1.32);
-
-    // Warm slate/limestone palette matching build_terrain_atlas.py cliff strata
-    vec3 rockDark = vec3(0.25, 0.23, 0.20);
-    vec3 rockMid = vec3(0.41, 0.37, 0.32);
-    vec3 rockLight = vec3(0.57, 0.52, 0.45);
-
-    float tone = clamp(0.38 + hC * 0.34 + strataShelf * 0.16 + pixelGrain * 0.18, 0.0, 1.0);
-    vec3 rockCol = mix(rockDark, rockMid, smoothstep(0.0, 0.55, tone));
-    rockCol = mix(rockCol, rockLight, smoothstep(0.45, 1.0, tone));
-
-    vec3 mineralTint = vec3(1.0 + macro * 0.09, 1.0 + macro * 0.04, 1.0 - macro * 0.07);
-    rockCol *= mineralTint * cragShade * fissure;
-    return rockCol;
+    vec2 clamped = clamp(normUv, vec2(0.0), vec2(0.996)) * 255.0;
+    vec2 f = fract(clamped);
+    vec2 p0 = floor(clamped);
+    vec2 p1 = min(p0 + 1.0, vec2(255.0));
+    vec4 s00 = texelFetch(atlasTex, ivec2(cellOriginPx + vec2(p0.x, p0.y)), 0);
+    vec4 s10 = texelFetch(atlasTex, ivec2(cellOriginPx + vec2(p1.x, p0.y)), 0);
+    vec4 s01 = texelFetch(atlasTex, ivec2(cellOriginPx + vec2(p0.x, p1.y)), 0);
+    vec4 s11 = texelFetch(atlasTex, ivec2(cellOriginPx + vec2(p1.x, p1.y)), 0);
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 }
 
 vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
@@ -251,14 +252,12 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     bool isLand = (!isWater) && (!isFoam) && (!isCliff);
 
     if (isCliff) {
-        // Vertically tileable cliff strata strip
         localPx = vec2(texture_coords.x * v_imgdim.x, mod(texture_coords.y * v_quaddim.y, v_imgdim.y));
     } else if (isWater) {
-        // Animated water: dual-frequency sinusoidal UV shimmer
         vec2 basePx = texture_coords * v_imgdim;
         float w1 = sin(v_worldPos.x * 0.14 + v_worldPos.y * 0.09 + u_time * 2.2);
         float w2 = cos(v_worldPos.x * 0.08 - v_worldPos.y * 0.19 - u_time * 1.5);
-        vec2 shimmer = vec2((w1 + w2) * 0.85, (w1 - w2) * 0.45);
+        vec2 shimmer = vec2((w1 + w2) * 0.85, (w1 - w2) * 0.45) * (1.0 - u_snowAmount * 0.75);
         localPx = basePx + shimmer;
     } else {
         localPx = texture_coords * v_imgdim;
@@ -268,8 +267,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     ivec2 textr = ivec2(clamp(floor(v_uvoff + localPx), v_uvoff, maxUv));
     vec4 texcolor = texelFetch(tex, textr, 0);
 
-    // Watertight diamond coverage: DIAMOND_VERTS already defines the exact diamond geometry,
-    // so nudge any 1-px rasterization edge sample inward to prevent pinholes on sloped hills.
+    // Watertight diamond coverage
     if ((tileType < 0.5 || isWater || isTransition) && texcolor.a < 0.5) {
         vec2 nudged = mix(localPx, v_imgdim * 0.5, 0.15);
         ivec2 safeCoord = ivec2(clamp(floor(v_uvoff + nudged), v_uvoff, maxUv));
@@ -283,9 +281,8 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         vec4 maskSample = texelFetch(tex, maskCoord, 0);
         float mAlpha = maskSample.a;
         if (isTransition && mAlpha > 0.001 && mAlpha < 0.999) {
-            // World-space organic breakup so adjacent biome borders never look stamped
             float edgeNoise = fbmNoise(v_worldPos * 0.12) - 0.5;
-            mAlpha = clamp(mAlpha + edgeNoise * 0.34, 0.0, 1.0);
+            mAlpha = clamp(mAlpha + edgeNoise * 0.36, 0.0, 1.0);
         }
         texcolor.a *= mAlpha;
     }
@@ -304,65 +301,126 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         discard;
     }
 
-    vec3 rgb = texcolor.rgb;
-    float strataShelf = 0.0;
-    float cragShade = 1.0;
-    float rockMask = 0.0;
-
-    // Subtle animated specular glints on water
-    if (isWater) {
-        float g1 = sin(v_worldPos.x * 0.27 + u_time * 2.8) * cos(v_worldPos.y * 0.31 - u_time * 1.9);
-        float glint = smoothstep(0.84, 0.99, g1) * 0.18;
-        rgb += vec3(glint * 0.75, glint * 0.92, glint);
+    // Sample Phase 2 baked spatial texture (R=horizonShadow, G=curvatureAO, B=shoreSDF, A=macroSlope)
+    vec4 bakeSample = vec4(1.0, 0.5, 1.0, v_slope);
+    if (u_hasBake > 0.5 && u_mapSize.x > 0.5 && u_mapSize.y > 0.5) {
+        vec2 bakeUv = clamp((v_gridPos + vec2(0.5)) / u_mapSize, vec2(0.0), vec2(1.0));
+        bakeSample = Texel(u_bakeTex, bakeUv);
     }
+    float horizonShadow = bakeSample.r;
+    float curvatureAO = bakeSample.g;
+    float shoreSDF = bakeSample.b;
+    float macroSlope = bakeSample.a;
 
-    // Macro-scale world-space painterly landscape variation + Pass C8b geological rock & scree
+    // World-space UV coordinates matched to sprite texel density (~1.15x world pixels)
+    vec2 planarUv = v_worldPos * 1.15;
+    vec2 cliffUv = vec2(v_worldPos.x * 0.72 + v_worldPos.y * 0.54, v_elevation * 1.55);
+
+    // Sample packed Pass C9 material sheets (albedo RGB + micro-height A) & detail normals
+    vec4 turfMat = sampleMaterialCell(tex, vec2(0.0, 512.0), planarUv);
+    vec4 turfDet = sampleDetailCell(vec2(0.0, 256.0), planarUv);
+
+    vec4 screeMat = sampleMaterialCell(tex, vec2(512.0, 256.0), planarUv * 1.1);
+    vec4 screeDet = sampleDetailCell(vec2(512.0, 0.0), planarUv * 1.1);
+
+    vec4 rockMat = sampleMaterialCell(tex, vec2(256.0, 256.0), cliffUv);
+    vec4 rockDet = sampleDetailCell(vec2(256.0, 0.0), cliffUv);
+
+    vec4 snowMat = sampleMaterialCell(tex, vec2(0.0, 256.0), planarUv * 0.95);
+    vec4 snowDet = sampleDetailCell(vec2(0.0, 0.0), planarUv * 0.95);
+
+    vec3 rgb = texcolor.rgb;
+    float surfHeight = turfMat.a;
+    vec2 detailNxy = (turfDet.rg - 0.5) * 2.0;
+    float detailSparkle = turfDet.b;
+    float detailCavity = turfDet.a;
+
+    float rockWeight = 0.0;
+    float screeWeight = 0.0;
+    float snowWeight = 0.0;
+
+    // Phase 4: Height-Lerp material splatting & detail grain
     if (isLand) {
-        float macro = fbmNoise(v_worldPos * 0.011) - 0.5;
-        float midDetail = fbmNoise(v_worldPos * 0.032) - 0.5;
-        float valShift = 1.0 + macro * 0.14 + midDetail * 0.06;
-        vec3 warmShift = vec3(1.0 + macro * 0.05, 1.0 + macro * 0.02, 1.0 - macro * 0.06);
-        rgb *= valShift * warmShift;
+        // Blend legacy biome swatch hue with high-detail painterly turf grain so biome identity is preserved
+        vec3 baseTurf = mix(texcolor.rgb, texcolor.rgb * (turfMat.rgb / max(vec3(0.18), vec3(0.36, 0.45, 0.25))), 0.42);
+        rgb = mix(baseTurf, turfMat.rgb, 0.24);
+        surfHeight = turfMat.a;
 
-        // Pass C8b: Slope-driven grass -> scree -> elevation-projected geological rock (R3 steep slopes)
-        if (!isSlopeStrip && v_slope > 0.10) {
-            float slopePerturb = (fbmNoise(v_worldPos * 0.045) - 0.5) * 0.16;
-            float effSlope = v_slope + slopePerturb;
+        // Combine local vertex slope, baked smoothed macro slope, and Phase 3 cliff-toe talus mask
+        float effSlope = max(v_slope, macroSlope * 0.82) + (fbmNoise(v_worldPos * 0.045) - 0.5) * 0.12;
+        float screeTarget = clamp(smoothstep(0.18, 0.42, effSlope) + v_talusMask * 0.85, 0.0, 1.0);
+        if (isSlopeStrip && v_crestMask > 0.3) {
+            screeTarget *= 0.25; // Keep beveled grass/snow crest lips clean
+        }
+        screeWeight = heightLerp(screeTarget, surfHeight, screeMat.a, 0.12);
+        rgb = mix(rgb, screeMat.rgb, screeWeight);
+        surfHeight = mix(surfHeight, screeMat.a, screeWeight);
+        detailNxy = mix(detailNxy, (screeDet.rg - 0.5) * 2.0, screeWeight);
+        detailSparkle = mix(detailSparkle, screeDet.b, screeWeight);
+        detailCavity = mix(detailCavity, screeDet.a, screeWeight);
 
-            // Intermediate scree/talus dirt apron (#5a4e40..#706251) between grass and bare rock
-            float screeIn = smoothstep(0.18, 0.34, effSlope);
-            if (screeIn > 0.001) {
-                float screeGrit = valueNoise(floor(v_worldPos * 0.75)) * 0.55 + fbmNoise(v_worldPos * 0.16) * 0.45;
-                vec3 screeCol = mix(vec3(0.353, 0.306, 0.251), vec3(0.439, 0.384, 0.318), screeGrit);
-                rgb = mix(rgb, screeCol, screeIn * 0.85);
-            }
+        // Steep alpine rock band via heightLerp (zero soft airbrushed gradients)
+        float rockTarget = (isSlopeStrip && v_crestMask > 0.3)
+            ? 0.0
+            : smoothstep(0.32, 0.62, effSlope);
+        rockWeight = heightLerp(rockTarget, surfHeight, rockMat.a, 0.11);
+        rgb = mix(rgb, rockMat.rgb, rockWeight);
+        surfHeight = mix(surfHeight, rockMat.a, rockWeight);
+        detailNxy = mix(detailNxy, (rockDet.rg - 0.5) * 2.0, rockWeight);
+        detailSparkle = mix(detailSparkle, rockDet.b, rockWeight);
+        detailCavity = mix(detailCavity, rockDet.a, rockWeight);
 
-            // Steep alpine rock band (> 0.28..0.58) sampled in world-space x elevation (zero UV stretch!)
-            rockMask = smoothstep(0.28, 0.58, effSlope);
-            if (rockMask > 0.001) {
-                vec3 geoRock = sampleGeologicalRock(v_worldPos, v_elevation, strataShelf, cragShade);
-                rgb = mix(rgb, geoRock, rockMask);
-            }
+        // Unclipping resource deposits (iron = 1, stone = 2 encoded in TileGridPos.z on land tiles)
+        if (!isSlopeStrip && v_crestMask > 0.5) {
+            vec2 resOrigin = (v_crestMask < 1.5) ? vec2(256.0, 512.0) : vec2(512.0, 512.0);
+            vec2 resDetOrigin = (v_crestMask < 1.5) ? vec2(256.0, 256.0) : vec2(512.0, 256.0);
+            vec2 resUv = fract(v_worldPos * 0.0135 + vec2(fbmNoise(v_worldPos * 0.03) - 0.5) * 0.18);
+            vec4 resCol = sampleCutoutCell(tex, resOrigin, resUv);
+            vec4 resDet = sampleCutoutCell(u_detailAtlas, resDetOrigin, resUv);
+            float resHeight = resDet.a;
+            float noiseOffset = (fbmNoise(v_worldPos * 0.09) - 0.5) * 0.28;
+            float resMask = heightLerp(clamp(resCol.a + noiseOffset, 0.0, 1.0), surfHeight, resHeight, 0.10);
+            rgb = mix(rgb, resCol.rgb, resMask);
+            surfHeight = mix(surfHeight, resHeight, resMask);
+            detailNxy = mix(detailNxy, (resDet.rg - 0.5) * 2.0, resMask);
+            detailSparkle = mix(detailSparkle, resDet.b, resMask);
         }
     } else if (isCliff) {
-        // Unified world-space geological rock & crag normal shading on sheer cliff walls (R2)
-        vec3 geoRock = sampleGeologicalRock(v_worldPos, v_elevation, strataShelf, cragShade);
-        float atlasLuma = dot(rgb, vec3(0.299, 0.587, 0.114));
-        vec3 cliffMod = mix(rgb * clamp(cragShade, 0.72, 1.18), geoRock, 0.46);
-        // Retain bright metallic/iron accents if present in atlas swatch
-        rgb = mix(cliffMod, rgb * clamp(cragShade, 0.78, 1.14), smoothstep(0.48, 0.72, atlasLuma) * 0.35);
+        // Unified stratified slate rock on sheer cliff walls
+        rockWeight = 1.0;
+        float atlasLuma = dot(texcolor.rgb, vec3(0.299, 0.587, 0.114));
+        rgb = mix(rockMat.rgb, texcolor.rgb, smoothstep(0.52, 0.78, atlasLuma) * 0.25);
+        surfHeight = rockMat.a;
+        detailNxy = (rockDet.rg - 0.5) * 2.0;
+        detailSparkle = rockDet.b;
+        detailCavity = rockDet.a;
 
-        // Vertical ambient occlusion: lip overhang shadow at top + grounded base shadow at bottom
-        float topAO = mix(0.84, 1.0, smoothstep(0.0, 0.14, v_cliffV));
-        float botAO = mix(1.0, 0.72, smoothstep(0.68, 1.0, v_cliffV));
-        rgb *= topAO * botAO;
+        // Phase 3: Beveled crest lip cornice overhang at top of cliff + talus toe skirt at bottom
+        if (v_crestMask > 0.01 && v_cliffV < 0.26) {
+            float lipFactor = (1.0 - smoothstep(0.04, 0.24, v_cliffV)) * v_crestMask;
+            float lipBlend = heightLerp(lipFactor, surfHeight, turfMat.a, 0.12);
+            rgb = mix(rgb, turfMat.rgb, lipBlend);
+            surfHeight = mix(surfHeight, turfMat.a, lipBlend);
+            rockWeight *= (1.0 - lipBlend);
+        }
+        if (v_talusMask > 0.01 && v_cliffV > 0.68) {
+            float toeFactor = smoothstep(0.68, 1.0, v_cliffV) * v_talusMask;
+            float toeBlend = heightLerp(toeFactor, surfHeight, screeMat.a, 0.12);
+            rgb = mix(rgb, screeMat.rgb, toeBlend);
+            screeWeight = max(screeWeight, toeBlend);
+        }
+
+        // Vertical cliff cavity AO
+        float topAO = mix(0.86, 1.0, smoothstep(0.0, 0.14, v_cliffV));
+        float botAO = mix(1.0, 0.72, smoothstep(0.70, 1.0, v_cliffV));
+        detailCavity *= topAO * botAO;
     }
 
     // Drought parched ochre shift on grassy land tiles (skip bare rock)
-    if (u_droughtAmount > 0.001 && isLand && rockMask < 0.85) {
+    if (u_droughtAmount > 0.001 && isLand && rockWeight < 0.85) {
         float greenness = clamp((rgb.g - max(rgb.r, rgb.b)) * 3.2, 0.0, 1.0);
         vec3 parched = vec3(0.76, 0.64, 0.38);
-        rgb = mix(rgb, parched, u_droughtAmount * greenness * 0.75 * (1.0 - rockMask));
+        rgb = mix(rgb, parched, u_droughtAmount * greenness * 0.72 * (1.0 - rockWeight));
     }
 
     // Biome palette saturation & tint + seasonal tint
@@ -370,26 +428,100 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     rgb = mix(vec3(luma), rgb, u_saturation);
     rgb *= u_biomeTint * u_seasonTint;
 
-    // Organic painterly winter snowdrifts on flat & rolling hills (plus grass cliff lips);
-    // steep rocky slopes shed snow naturally while horizontal strata shelves catch thin snow ledges.
-    if (u_snowAmount > 0.001 && isLand && steepness < 0.95) {
-        float drift = fbmNoise(v_worldPos * 0.028);
-        float grain = fbmNoise(v_worldPos * 0.14);
-        float slopePenalty = smoothstep(0.20, 0.56, v_slope) * 0.82;
-        float shelfCatch = strataShelf * smoothstep(0.24, 0.52, v_slope) * 0.26;
-        float shadeSlope = clamp(abs(v_shade - 1.0) * 1.4, 0.0, 0.35);
-        float snowSignal = u_snowAmount * 1.15 + (drift - 0.5) * 0.42 - slopePenalty - shadeSlope * 0.25 + shelfCatch;
-        float snowMask = smoothstep(0.18, 0.78, snowSignal);
-        vec3 snowCol = mix(vec3(0.84, 0.89, 0.94), vec3(0.95, 0.97, 0.99), grain);
-        rgb = mix(rgb, snowCol, snowMask * 0.88);
+    // Phase 4: Height-lerp winter snow settling physically in crevices, flat ground & crest cornices
+    if (u_snowAmount > 0.001 && !isWater && !isFoam) {
+        float drift = fbmNoise(v_worldPos * 0.026);
+        float slopePenalty = smoothstep(0.22, 0.62, max(v_slope, macroSlope * 0.75)) * 0.88;
+        float crestBoost = (isCliff || isSlopeStrip) ? (v_crestMask * (1.0 - smoothstep(0.0, 0.28, v_cliffV)) * 0.65) : 0.0;
+        float cliffPenalty = isCliff ? (0.85 - crestBoost) : 0.0;
+        float snowSignal = u_snowAmount * 1.12 + (drift - 0.5) * 0.32 - slopePenalty - cliffPenalty;
+        float snowTarget = clamp(snowSignal, 0.0, 1.0);
+        snowWeight = heightLerp(snowTarget, surfHeight, snowMat.a, 0.12);
+        rgb = mix(rgb, snowMat.rgb, snowWeight * 0.94);
+        detailNxy = mix(detailNxy, (snowDet.rg - 0.5) * 2.0, snowWeight);
+        detailSparkle = mix(detailSparkle, snowDet.b, snowWeight);
     }
 
-    // Cool blue-violet ambient shadow tinting + smooth Gouraud directional hill lighting
-    float shade = clamp(v_shade, 0.32, 1.18);
-    float shadowMix = clamp(1.0 - shade, 0.0, 1.0);
-    vec3 shadowCol = mix(vec3(1.0), u_shadowTint, shadowMix);
-    vec3 lit = rgb * shadowCol * shade;
+    // Phase 5: Distance-Field Basin & Shoreline Pass (ShoreSDF < 0.55 or water tile)
+    bool inBasin = isWater || (shoreSDF < 0.55 && !isCliff);
+    if (inBasin && !isFoam) {
+        float shoreNoise = (fbmNoise(v_worldPos * 0.075) - 0.5) * 0.055;
+        float effSDF = shoreSDF + shoreNoise;
 
+        vec2 iceDrift = (u_snowAmount < 0.5) ? vec2(u_time * 4.5, u_time * 2.2) : vec2(0.0);
+        vec4 iceMat = sampleMaterialCell(tex, vec2(768.0, 256.0), planarUv * 0.9 + iceDrift);
+        vec4 iceDet = sampleDetailCell(vec2(768.0, 0.0), planarUv * 0.9 + iceDrift);
+
+        // Depth absorption: translucent icy teal-slate near shore -> deep charcoal-navy in deep basin
+        float depthT = clamp((0.50 - effSDF) / 0.45, 0.0, 1.0);
+        vec3 shallowTint = mix(vec3(0.26, 0.45, 0.53), vec3(0.32, 0.50, 0.58), u_snowAmount);
+        vec3 deepTint = vec3(0.08, 0.15, 0.22);
+        vec3 basinBase = mix(shallowTint, deepTint, smoothstep(0.0, 1.0, depthT));
+        vec3 basinSurface = mix(basinBase, basinBase * (iceMat.rgb * 1.85), 0.58);
+
+        // Directional specular glint aligned to sunDir
+        vec3 iceN = normalize(vec3((iceDet.rg - 0.5) * 1.4, 1.0));
+        vec3 halfVec = normalize(SUN_DIR + vec3(0.0, 0.0, 1.0));
+        float spec = pow(max(dot(iceN, halfVec), 0.0), 22.0) * (0.28 + iceDet.b * 0.35);
+        basinSurface += vec3(0.85, 0.93, 1.0) * spec * horizonShadow;
+
+        if (isWater) {
+            rgb = basinSurface;
+            detailNxy = (iceDet.rg - 0.5) * 1.6;
+        } else {
+            // Smooth shoreline transition into basin
+            float waterFill = 1.0 - smoothstep(0.46, 0.52, effSDF);
+            rgb = mix(rgb, basinSurface, waterFill * 0.85);
+        }
+
+        // Frosty snow-crust / slush shoreline rim band (effSDF in [0.46, 0.54])
+        float rimBand = 1.0 - smoothstep(0.0, 0.045, abs(effSDF - 0.50));
+        vec3 rimCol = mix(vec3(0.58, 0.54, 0.45), vec3(0.86, 0.92, 0.96), u_snowAmount);
+        rgb = mix(rgb, rimCol, rimBand * (0.35 + 0.40 * u_snowAmount));
+    }
+
+    // Construct smoothed world-space normal perturbed by tangent-space detail normal
+    vec3 baseN = isCliff
+        ? normalize(vec3(v_smoothNormalXY * 0.92, 0.42))
+        : normalize(vec3(v_smoothNormalXY * 0.65, 1.0));
+    vec3 finalN = normalize(baseN + vec3(detailNxy * 0.34, 0.0));
+
+    // Phase 0 Debug inspection modes (u_debugMode 1..5)
+    if (u_debugMode == 1) {
+        return vec4(finalN * 0.5 + 0.5, texcolor.a);
+    } else if (u_debugMode == 2) {
+        return vec4(vec3(horizonShadow), texcolor.a);
+    } else if (u_debugMode == 3) {
+        return vec4(vec3(curvatureAO), texcolor.a);
+    } else if (u_debugMode == 4) {
+        return vec4(vec3(shoreSDF), texcolor.a);
+    } else if (u_debugMode == 5) {
+        return vec4(rockWeight, screeWeight, snowWeight, texcolor.a);
+    }
+
+    // Phase 5: Dual-Temperature Sun & Ambient Bounce Lighting
+    float ndotl = clamp(dot(finalN, SUN_DIR) * 0.5 + 0.5, 0.0, 1.0);
+    float directLight = clamp(ndotl * horizonShadow * clamp(v_shade, 0.35, 1.18), 0.0, 1.25);
+
+    // Curvature AO darkens cliff toes/gullies and lifts convex ridges
+    float aoFactor = mix(0.68, 1.06, smoothstep(0.18, 0.68, curvatureAO)) * mix(0.84, 1.08, detailCavity);
+    float ridgeRim = smoothstep(0.58, 0.86, curvatureAO) * 0.11 * horizonShadow;
+
+    // Warm ivory direct key light vs cool slate-blue ambient shadow bounce
+    vec3 sunKeyTint = mix(vec3(1.06, 1.01, 0.92), vec3(1.04, 1.00, 0.93), u_snowAmount);
+    vec3 coolBounceTint = mix(u_shadowTint, vec3(0.58, 0.66, 0.80), u_snowAmount * 0.75);
+
+    vec3 lighting = mix(coolBounceTint * 0.72 * aoFactor, sunKeyTint * (0.98 + 0.12 * detailSparkle), smoothstep(0.18, 0.92, directLight));
+    lighting += vec3(1.02, 1.00, 0.96) * ridgeRim;
+
+    // Phase 6: Macro world-space cloud / albedo variation (+-8% value)
+    if (u_hasCloud > 0.5) {
+        vec2 cloudUv = fract(v_worldPos * 0.00055 + vec2(u_time * 0.0055, u_time * 0.0022));
+        float cloudVal = Texel(u_cloudTex, cloudUv).r;
+        lighting *= mix(0.92, 1.08, cloudVal);
+    }
+
+    vec3 lit = rgb * lighting;
     return vec4(lit, texcolor.a) * color;
 }
 #endif

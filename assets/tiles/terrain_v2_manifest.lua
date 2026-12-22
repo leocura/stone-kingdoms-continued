@@ -3,6 +3,11 @@ return {
     atlasPath = "assets/tiles/terrain_v2_atlas.png",
     atlasWidth = 1024,
     atlasHeight = 1024,
+    detailAtlasPath = "assets/tiles/terrain_v2_detail_atlas.png",
+    detailAtlasWidth = 1024,
+    detailAtlasHeight = 512,
+    contactAoPath = "assets/tiles/terrain_v2_sprite_contact_ao.png",
+    macroCloudPath = "assets/tiles/terrain_v2_macro_cloud.png",
     gutter = 1,
     ground = {
         ["abundant_grass"] = {
@@ -239,5 +244,48 @@ return {
             { x = 825, y = 73, w = 16, h = 10 },
             { x = 843, y = 73, w = 16, h = 10 },
         },
+    },
+    materials = {
+        ["snow_wind_ripples"] = {
+            id = 1,
+            albedo = { x = 0, y = 256, w = 256, h = 256 },
+            detail = { x = 0, y = 0, w = 256, h = 256 },
+        },
+        ["slate_cliff_rock"] = {
+            id = 2,
+            albedo = { x = 256, y = 256, w = 256, h = 256 },
+            detail = { x = 256, y = 0, w = 256, h = 256 },
+        },
+        ["talus_scree_rubble"] = {
+            id = 3,
+            albedo = { x = 512, y = 256, w = 256, h = 256 },
+            detail = { x = 512, y = 0, w = 256, h = 256 },
+        },
+        ["basin_ice_floor"] = {
+            id = 4,
+            albedo = { x = 768, y = 256, w = 256, h = 256 },
+            detail = { x = 768, y = 0, w = 256, h = 256 },
+        },
+        ["temperate_turf_soil"] = {
+            id = 5,
+            albedo = { x = 0, y = 512, w = 256, h = 256 },
+            detail = { x = 0, y = 256, w = 256, h = 256 },
+        },
+        ["ore_iron_cluster"] = {
+            id = 6,
+            albedo = { x = 256, y = 512, w = 256, h = 256 },
+            detail = { x = 256, y = 256, w = 256, h = 256 },
+        },
+        ["stone_boulder_cluster"] = {
+            id = 7,
+            albedo = { x = 512, y = 512, w = 256, h = 256 },
+            detail = { x = 512, y = 256, w = 256, h = 256 },
+        },
+    },
+    luts = {
+        ["Winter"] = "assets/tiles/terrain_v2_lut_winter.png",
+        ["Spring"] = "assets/tiles/terrain_v2_lut_spring.png",
+        ["Summer"] = "assets/tiles/terrain_v2_lut_summer.png",
+        ["Autumn"] = "assets/tiles/terrain_v2_lut_autumn.png",
     },
 }
