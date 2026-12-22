@@ -1165,6 +1165,10 @@ function Terrain:refreshTerrain(chunkX, chunkY)
         if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
             renderer:markChunkDirty(cx, cy + 1)
         end
+        if renderer.bakeReady and renderer.rebakeRegion then
+            local cw = chunkWidth or 64
+            renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
+        end
         self.tertiaryTilesToUpdateInChunk[cx][cy] = nil
         return
     end

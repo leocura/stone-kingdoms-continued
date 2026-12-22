@@ -389,12 +389,64 @@ end
 
 TerrainRenderer.computeSmoothedNormalXY = computeSmoothedNormalXY
 
---- Computes smooth directional cliff shade from contour-smoothed normal XY aligned to TerrainBake.SUN_DIR.
+--- Blends 8-neighbor contour normal with geometric face normal fallback so 1-tile ridges never collapse to (0,0).
+local function computeCliffNormalXY(map, vx, vy, faceSkew)
+    local nx, ny = computeSmoothedNormalXY(map, vx, vy)
+    local fx, fy = 0.0, 1.0
+    if faceSkew == SKEW_LEFT then
+        fx, fy = -0.7071, 0.7071
+    elseif faceSkew == SKEW_RIGHT then
+        fx, fy = 0.7071, 0.7071
+    end
+    local bx = nx * 0.72 + fx * 0.28
+    local by = ny * 0.72 + fy * 0.28
+    local len = math.sqrt(bx * bx + by * by)
+    if len > 0.0001 then
+        return bx / len, by / len
+    end
+    return fx, fy
+end
+
+TerrainRenderer.computeCliffNormalXY = computeCliffNormalXY
+
+--- Computes smooth directional cliff shade from contour-smoothed normal XY aligned to TerrainBake.SUN_SCREEN_DIR.
 local function computeCliffCornerShade(nx, ny, terrainShadow)
-    local sun = TerrainBake.SUN_DIR
+    local sun = TerrainBake.SUN_SCREEN_DIR or TerrainBake.SUN_DIR
     local ndotl = nx * sun.x + ny * sun.y
-    local factor = math.max(0.70, math.min(1.10, 0.90 + ndotl * 0.16))
+    local factor = math.max(0.74, math.min(1.08, 0.92 + ndotl * 0.14))
     return factor * terrainShadow
+end
+
+--- Computes smooth neighbor-bleeding resource encoding for land tiles:
+--- 0 = none, (0..1] = Iron deposit weight, (1..2] = Stone deposit weight (1 + weight).
+local function computeResourceEncoding(gx, gy)
+    if not _G.objectFromClassAtGlobal then
+        return 0.0
+    end
+    local ironHits = 0
+    local stoneHits = 0
+    local centerIron = _G.objectFromClassAtGlobal(gx, gy, "Iron") and true or false
+    local centerStone = (not centerIron) and (_G.objectFromClassAtGlobal(gx, gy, "Stone") and true or false)
+    if centerIron then ironHits = ironHits + 4 end
+    if centerStone then stoneHits = stoneHits + 4 end
+    local offsets = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+    for idx = 1, 4 do
+        local nx = gx + offsets[idx][1]
+        local ny = gy + offsets[idx][2]
+        if _G.isGlobalCoordInsideMap and _G.isGlobalCoordInsideMap(nx, ny) then
+            if _G.objectFromClassAtGlobal(nx, ny, "Iron") then
+                ironHits = ironHits + 1
+            elseif _G.objectFromClassAtGlobal(nx, ny, "Stone") then
+                stoneHits = stoneHits + 1
+            end
+        end
+    end
+    if ironHits > 0 and ironHits >= stoneHits then
+        return math.min(1.0, ironHits / 5.0)
+    elseif stoneHits > 0 then
+        return 1.0 + math.min(1.0, stoneHits / 5.0)
+    end
+    return 0.0
 end
 
 --- Computes talus toe weight [0..1] for lower tiles adjacent to sheer cliffs or >= 24 junctions.
@@ -774,13 +826,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 local tileTalus = 0.0
                 local gNx1, gNy1, gNx2, gNy2 = 0.0, 0.0, 0.0, 0.0
                 if not isWater then
-                    if _G.objectFromClassAtGlobal then
-                        if _G.objectFromClassAtGlobal(gx, gy, "Iron") then
-                            resFlag = 1
-                        elseif _G.objectFromClassAtGlobal(gx, gy, "Stone") then
-                            resFlag = 2
-                        end
-                    end
+                    resFlag = computeResourceEncoding(gx, gy)
                     tileTalus = computeAdjacentTalusWeight(map, gx, gy, h)
                     gNx1, gNy1 = computeSmoothedNormalXY(map, gx, gy)
                     gNx2, gNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
@@ -923,8 +969,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
 
                 -- Left cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
                 if emitLeft then
-                    local lNx1, lNy1 = computeSmoothedNormalXY(map, gx, gy + 1)
-                    local lNx2, lNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                    local lNx1, lNy1 = computeCliffNormalXY(map, gx, gy + 1, SKEW_LEFT)
+                    local lNx2, lNy2 = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_LEFT)
                     local ls1 = computeCliffCornerShade(lNx1, lNy1, terrainShadow)
                     local ls2 = computeCliffCornerShade(lNx2, lNy2, terrainShadow)
                     local leftShade = (ls1 + ls2) * 0.5
@@ -1006,8 +1052,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
 
                 -- Right cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
                 if emitRight then
-                    local rNx1, rNy1 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
-                    local rNx2, rNy2 = computeSmoothedNormalXY(map, gx + 1, gy)
+                    local rNx1, rNy1 = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_RIGHT)
+                    local rNx2, rNy2 = computeCliffNormalXY(map, gx + 1, gy, SKEW_RIGHT)
                     local rs1 = computeCliffCornerShade(rNx1, rNy1, terrainShadow)
                     local rs2 = computeCliffCornerShade(rNx2, rNy2, terrainShadow)
                     local rightShade = (rs1 + rs2) * 0.5
@@ -1090,7 +1136,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     local cornerBot = math.max(leftBotRight or 0, rightBotLeft or 0)
                     local cornerH = hB - cornerBot
                     if cornerH >= 4.0 then
-                        local cNx, cNy = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+                        local cNx, cNy = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_NONE)
                         local cShade = computeCliffCornerShade(cNx, cNy, terrainShadow)
                         local cornerRect = pickVariant(manifest.cliffs.corner, hash)
                         emitInstance(

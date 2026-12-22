@@ -608,7 +608,9 @@ local function drawObject()
         love.graphics.setShader(gShader)
         pcall(gShader.send, gShader, "u_shadowTint", shadowTint)
         pcall(gShader.send, gShader, "u_shadowAlpha", 0.24)
-        pcall(gShader.send, gShader, "u_sunSkew", { 0.42, 0.22 })
+        local tb = _G.TerrainRenderer and _G.TerrainRenderer.bake
+        local skew = (tb and tb.class and tb.class.SPRITE_SHADOW_SKEW) or { 0.48, 0.14 }
+        pcall(gShader.send, gShader, "u_sunSkew", skew)
         for row = firstRow, lastRow do
             local shift = bit.band(bit.bxor(row, firstColumn), 1)
             for column = firstColumn + shift, lastColumn, 2 do
@@ -653,6 +655,12 @@ local function drawObject()
         for column = firstColumn + shift, lastColumn, 2 do
             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
             if _G.state.objectBatch[xx][yy] ~= nil then
+                if shader and shader.send and ((not shader.hasUniform) or shader:hasUniform("u_chunkOrigin")) then
+                    pcall(shader.send, shader, "u_chunkOrigin", {
+                        (xx - yy) * chunkWidth * tileWidth * 0.5,
+                        (xx + yy) * chunkHeight * tileHeight * 0.5,
+                    })
+                end
                 local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
                     (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
                     tileWidth * 0.5 + 0.5)

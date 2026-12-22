@@ -1,9 +1,15 @@
+local okFfi, ffi = pcall(require, "ffi")
+if not okFfi then
+    ffi = nil
+end
+
 local TerrainBake = _G.class("TerrainBake")
 
--- Fixed isometric sun direction (upper-right key light), shared across TerrainBake,
--- TerrainRenderer, shaders/terrain.glsl, and Phase 6 sprite grounding shadows.
-local SUN_STEP_X = 0.78
-local SUN_STEP_Y = -0.62
+-- Canonical upper-right isometric sun direction:
+-- Grid step (+0.28, -0.96) maps in isometric screen space (sx = (gx-gy)*16, sy = (gx+gy)*8)
+-- to (+19.84, -5.44), i.e. normalized 2D screen vector (+0.964, -0.264) (upper-right).
+local SUN_STEP_X = 0.28
+local SUN_STEP_Y = -0.96
 local SUN_ELEV_TAN = 1.65
 local RAY_STEPS = 16
 local SHADOW_PADDING = 16
@@ -12,6 +18,9 @@ local CURVATURE_SCALE = 24.0
 local SLOPE_SCALE = 14.0
 
 TerrainBake.SUN_DIR = { x = SUN_STEP_X, y = SUN_STEP_Y, z = 0.65 }
+TerrainBake.SUN_SCREEN_DIR = { x = 0.964, y = -0.264, z = 0.65 }
+-- Sprite shadow skew projects down-left (opposite to upper-right SUN_SCREEN_DIR)
+TerrainBake.SPRITE_SHADOW_SKEW = { 0.48, 0.14 }
 TerrainBake.RAY_STEPS = RAY_STEPS
 TerrainBake.SHADOW_PADDING = SHADOW_PADDING
 TerrainBake.MAX_SHORE_DIST = MAX_SHORE_DIST
@@ -30,6 +39,28 @@ local function clamp(v, lo, hi)
         return hi
     end
     return v
+end
+
+local function allocFloatArray(n)
+    if ffi then
+        return ffi.new("float[?]", n)
+    end
+    local t = {}
+    for i = 0, n - 1 do
+        t[i] = 0.0
+    end
+    return t
+end
+
+local function allocByteArray(n)
+    if ffi then
+        return ffi.new("uint8_t[?]", n)
+    end
+    local t = {}
+    for i = 0, n - 1 do
+        t[i] = 0
+    end
+    return t
 end
 
 local function readMapHeight(map, gx, gy, width, height)
@@ -76,6 +107,8 @@ function TerrainBake:initialize()
     self.g = nil -- Curvature / Laplacian Cavity AO [0..1] (0.5 = flat)
     self.b = nil -- Basin / Shoreline SDF [0..1] (0 = deep basin, 0.5 = shore, 1 = inland)
     self.a = nil -- Smoothed Macro Slope / Talus Weight [0..1]
+    self.distBufA = nil
+    self.distBufB = nil
     self.imageData = nil
     self.texture = nil
     self.lastBakeMs = 0
@@ -97,6 +130,8 @@ function TerrainBake:clear()
     self.g = nil
     self.b = nil
     self.a = nil
+    self.distBufA = nil
+    self.distBufB = nil
     self.imageData = nil
     self.texture = nil
     self.lastBakeMs = 0
@@ -116,52 +151,54 @@ function TerrainBake:getPixel(gx, gy)
     end
     local x = clamp(math.floor(gx or 0), 0, self.width - 1)
     local y = clamp(math.floor(gy or 0), 0, self.height - 1)
-    local idx = y * self.width + x + 1
+    local idx = y * self.width + x
     return self.r[idx] or 1.0, self.g[idx] or 0.5, self.b[idx] or 1.0, self.a[idx] or 0.0
 end
 
 local function sampleGrid(grid, x, y, w, h)
-    local cx = clamp(x, 0, w - 1)
-    local cy = clamp(y, 0, h - 1)
-    return grid[cy * w + cx + 1]
+    local cx = x < 0 and 0 or (x >= w and (w - 1) or x)
+    local cy = y < 0 and 0 or (y >= h and (h - 1) or y)
+    return grid[cy * w + cx]
 end
 
 local function sampleGridBilinear(grid, fx, fy, w, h)
-    local x0 = clamp(math.floor(fx), 0, w - 1)
-    local y0 = clamp(math.floor(fy), 0, h - 1)
-    local x1 = clamp(x0 + 1, 0, w - 1)
-    local y1 = clamp(y0 + 1, 0, h - 1)
+    local x0 = math.floor(fx)
+    local y0 = math.floor(fy)
     local tx = fx - x0
     local ty = fy - y0
+    if x0 < 0 then x0 = 0 elseif x0 >= w then x0 = w - 1 end
+    if y0 < 0 then y0 = 0 elseif y0 >= h then y0 = h - 1 end
+    local x1 = x0 + 1
+    local y1 = y0 + 1
+    if x1 >= w then x1 = w - 1 end
+    if y1 >= h then y1 = h - 1 end
     if tx < 0 then tx = 0 elseif tx > 1 then tx = 1 end
     if ty < 0 then ty = 0 elseif ty > 1 then ty = 1 end
-    local v00 = grid[y0 * w + x0 + 1]
-    local v10 = grid[y0 * w + x1 + 1]
-    local v01 = grid[y1 * w + x0 + 1]
-    local v11 = grid[y1 * w + x1 + 1]
+    local r0 = y0 * w
+    local r1 = y1 * w
+    local v00 = grid[r0 + x0]
+    local v10 = grid[r0 + x1]
+    local v01 = grid[r1 + x0]
+    local v11 = grid[r1 + x1]
     local top = v00 + (v10 - v00) * tx
     local bot = v01 + (v11 - v01) * tx
     return top + (bot - top) * ty
 end
 
---- Fast 2-pass Chamfer distance transform over a boolean mask on [x0..x1, y0..y1].
-local function computeChamferDistance(mask, targetVal, w, h)
+--- Fast 2-pass Chamfer distance transform over 0-indexed uint8 mask.
+local function computeChamferDistance(mask, targetByte, w, h, dist)
     local inf = MAX_SHORE_DIST + 2.0
-    local dist = {}
     local n = w * h
-    for i = 1, n do
-        if mask[i] == targetVal then
-            dist[i] = 0.0
-        else
-            dist[i] = inf
-        end
+    for i = 0, n - 1 do
+        dist[i] = (mask[i] == targetByte) and 0.0 or inf
     end
     local diag = 1.41421356
     -- Forward pass
     for y = 0, h - 1 do
         local row = y * w
+        local prevRow = (y - 1) * w
         for x = 0, w - 1 do
-            local idx = row + x + 1
+            local idx = row + x
             local d = dist[idx]
             if d > 0.0 then
                 if x > 0 then
@@ -169,7 +206,7 @@ local function computeChamferDistance(mask, targetVal, w, h)
                     if nd < d then d = nd end
                 end
                 if y > 0 then
-                    local up = (y - 1) * w + x + 1
+                    local up = prevRow + x
                     local nd = dist[up] + 1.0
                     if nd < d then d = nd end
                     if x > 0 then
@@ -188,8 +225,9 @@ local function computeChamferDistance(mask, targetVal, w, h)
     -- Backward pass
     for y = h - 1, 0, -1 do
         local row = y * w
+        local nextRow = (y + 1) * w
         for x = w - 1, 0, -1 do
-            local idx = row + x + 1
+            local idx = row + x
             local d = dist[idx]
             if d > 0.0 then
                 if x + 1 < w then
@@ -197,7 +235,7 @@ local function computeChamferDistance(mask, targetVal, w, h)
                     if nd < d then d = nd end
                 end
                 if y + 1 < h then
-                    local dn = (y + 1) * w + x + 1
+                    local dn = nextRow + x
                     local nd = dist[dn] + 1.0
                     if nd < d then d = nd end
                     if x + 1 < w then
@@ -224,8 +262,8 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
     local rArr = self.r
     local gArr = self.g
     local aArr = self.a
+    local sqrt = math.sqrt
 
-    -- First update raw slope in a 1-tile padded window so smoothed slope has valid neighbors
     local sMinX = clamp(minX - 1, 0, w - 1)
     local sMinY = clamp(minY - 1, 0, h - 1)
     local sMaxX = clamp(maxX + 1, 0, w - 1)
@@ -239,17 +277,20 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
             local hD = sampleGrid(heights, x, y + 1, w, h)
             local dx = (hR - hL) * 0.5
             local dy = (hD - hU) * 0.5
-            rawSlope[row + x + 1] = clamp(math.sqrt(dx * dx + dy * dy) / SLOPE_SCALE, 0.0, 1.0)
+            rawSlope[row + x] = clamp(sqrt(dx * dx + dy * dy) / SLOPE_SCALE, 0.0, 1.0)
         end
     end
 
+    local inv9 = 1.0 / 9.0
+    local inv8 = 1.0 / 8.0
+    local invCurv = 1.0 / CURVATURE_SCALE
     for y = minY, maxY do
         local row = y * w
         for x = minX, maxX do
-            local idx = row + x + 1
+            local idx = row + x
             local h0 = heights[idx]
 
-            -- R: Directional Horizon Shadow via 16-step heightmap raymarch toward sun
+            -- R: Directional Horizon Shadow via 16-step heightmap raymarch toward upper-right sun
             local maxOcc = 0.0
             for step = 1, RAY_STEPS do
                 local sx = x + SUN_STEP_X * step
@@ -258,10 +299,8 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
                     break
                 end
                 local hs = sampleGridBilinear(heights, sx, sy, w, h)
-                local rayH = h0 + step * SUN_ELEV_TAN
-                local diff = hs - rayH
+                local diff = hs - (h0 + step * SUN_ELEV_TAN)
                 if diff > 0.0 then
-                    -- Soft penumbra falloff proportional to excess elevation and proximity
                     local penumbra = clamp(diff / (6.0 + step * 0.35), 0.0, 1.0)
                     if penumbra > maxOcc then
                         maxOcc = penumbra
@@ -274,13 +313,16 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
             rArr[idx] = clamp(1.0 - maxOcc, 0.0, 1.0)
 
             -- G: Curvature / Laplacian Cavity AO (3x3 + 5x5 neighborhood average)
-            local sum3 = 0.0
-            for oy = -1, 1 do
-                for ox = -1, 1 do
-                    sum3 = sum3 + sampleGrid(heights, x + ox, y + oy, w, h)
-                end
-            end
-            local avg3 = sum3 / 9.0
+            local sum3 =
+                sampleGrid(heights, x - 1, y - 1, w, h)
+                + sampleGrid(heights, x, y - 1, w, h)
+                + sampleGrid(heights, x + 1, y - 1, w, h)
+                + sampleGrid(heights, x - 1, y, w, h)
+                + h0
+                + sampleGrid(heights, x + 1, y, w, h)
+                + sampleGrid(heights, x - 1, y + 1, w, h)
+                + sampleGrid(heights, x, y + 1, w, h)
+                + sampleGrid(heights, x + 1, y + 1, w, h)
             local sum5 =
                 sampleGrid(heights, x - 2, y, w, h)
                 + sampleGrid(heights, x + 2, y, w, h)
@@ -290,18 +332,21 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
                 + sampleGrid(heights, x + 2, y - 2, w, h)
                 + sampleGrid(heights, x - 2, y + 2, w, h)
                 + sampleGrid(heights, x + 2, y + 2, w, h)
-            local avg5 = sum5 / 8.0
-            local laplacian = (h0 - avg3) * 0.65 + (h0 - avg5) * 0.35
-            gArr[idx] = clamp(0.5 + laplacian / CURVATURE_SCALE, 0.0, 1.0)
+            local laplacian = (h0 - sum3 * inv9) * 0.65 + (h0 - sum5 * inv8) * 0.35
+            gArr[idx] = clamp(0.5 + laplacian * invCurv, 0.0, 1.0)
 
             -- A: 3x3 low-pass smoothed macro slope / talus weight
-            local slSum = 0.0
-            for oy = -1, 1 do
-                for ox = -1, 1 do
-                    slSum = slSum + sampleGrid(rawSlope, x + ox, y + oy, w, h)
-                end
-            end
-            aArr[idx] = clamp(slSum / 9.0, 0.0, 1.0)
+            local slSum =
+                sampleGrid(rawSlope, x - 1, y - 1, w, h)
+                + sampleGrid(rawSlope, x, y - 1, w, h)
+                + sampleGrid(rawSlope, x + 1, y - 1, w, h)
+                + sampleGrid(rawSlope, x - 1, y, w, h)
+                + rawSlope[idx]
+                + sampleGrid(rawSlope, x + 1, y, w, h)
+                + sampleGrid(rawSlope, x - 1, y + 1, w, h)
+                + sampleGrid(rawSlope, x, y + 1, w, h)
+                + sampleGrid(rawSlope, x + 1, y + 1, w, h)
+            aArr[idx] = clamp(slSum * inv9, 0.0, 1.0)
         end
     end
 end
@@ -311,12 +356,12 @@ function TerrainBake:computeShoreSDF()
     local h = self.height
     local n = w * h
     local waterMask = self.waterMask
-    local distToWater = computeChamferDistance(waterMask, true, w, h)
-    local distToLand = computeChamferDistance(waterMask, false, w, h)
+    local distToWater = computeChamferDistance(waterMask, 1, w, h, self.distBufA)
+    local distToLand = computeChamferDistance(waterMask, 0, w, h, self.distBufB)
     local bArr = self.b
     local invMax = 0.5 / MAX_SHORE_DIST
-    for i = 1, n do
-        if waterMask[i] then
+    for i = 0, n - 1 do
+        if waterMask[i] == 1 then
             bArr[i] = clamp(0.5 - distToLand[i] * invMax, 0.0, 0.5)
         else
             bArr[i] = clamp(0.5 + distToWater[i] * invMax, 0.5, 1.0)
@@ -347,11 +392,26 @@ function TerrainBake:uploadTexture(minX, minY, maxX, maxY)
 
     local id = self.imageData
     local rArr, gArr, bArr, aArr = self.r, self.g, self.b, self.a
-    for y = minY, maxY do
-        local row = y * w
-        for x = minX, maxX do
-            local idx = row + x + 1
-            id:setPixel(x, y, rArr[idx], gArr[idx], bArr[idx], aArr[idx])
+    if ffi and id.getFFIPointer then
+        local ptr = ffi.cast("uint8_t*", id:getFFIPointer())
+        for y = minY, maxY do
+            local row = y * w
+            for x = minX, maxX do
+                local idx = row + x
+                local off = idx * 4
+                ptr[off] = math.floor(rArr[idx] * 255.0 + 0.5)
+                ptr[off + 1] = math.floor(gArr[idx] * 255.0 + 0.5)
+                ptr[off + 2] = math.floor(bArr[idx] * 255.0 + 0.5)
+                ptr[off + 3] = math.floor(aArr[idx] * 255.0 + 0.5)
+            end
+        end
+    else
+        for y = minY, maxY do
+            local row = y * w
+            for x = minX, maxX do
+                local idx = row + x
+                id:setPixel(x, y, rArr[idx], gArr[idx], bArr[idx], aArr[idx])
+            end
         end
     end
 
@@ -391,37 +451,34 @@ function TerrainBake:bakeFull(map, width, height)
         return false
     end
 
-    self.width = w
-    self.height = h
-    self.heights = {}
-    self.waterMask = {}
-    self.rawSlope = {}
-    self.r = {}
-    self.g = {}
-    self.b = {}
-    self.a = {}
+    local n = w * h
+    if self.width ~= w or self.height ~= h or not self.heights then
+        self.width = w
+        self.height = h
+        self.heights = allocFloatArray(n)
+        self.waterMask = allocByteArray(n)
+        self.rawSlope = allocFloatArray(n)
+        self.r = allocFloatArray(n)
+        self.g = allocFloatArray(n)
+        self.b = allocFloatArray(n)
+        self.a = allocFloatArray(n)
+        self.distBufA = allocFloatArray(n)
+        self.distBufB = allocFloatArray(n)
+    end
 
     local heightFn = map.getHeightAt
     local waterFn = map.isWaterAt
     for y = 0, h - 1 do
         local row = y * w
         for x = 0, w - 1 do
-            local idx = row + x + 1
+            local idx = row + x
             if heightFn then
                 self.heights[idx] = heightFn(map, x, y) or 0
             else
                 self.heights[idx] = readMapHeight(map, x, y, w, h)
             end
-            if waterFn then
-                self.waterMask[idx] = waterFn(map, x, y) == true
-            else
-                self.waterMask[idx] = readMapIsWater(map, x, y, w, h)
-            end
-            self.rawSlope[idx] = 0.0
-            self.r[idx] = 1.0
-            self.g[idx] = 0.5
-            self.b[idx] = 1.0
-            self.a[idx] = 0.0
+            local isW = waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)
+            self.waterMask[idx] = isW and 1 or 0
         end
     end
 
@@ -459,13 +516,13 @@ function TerrainBake:updateRegion(map, minX, minY, maxX, maxY)
     for y = padMinY, padMaxY do
         local row = y * w
         for x = padMinX, padMaxX do
-            local idx = row + x + 1
+            local idx = row + x
             if heightFn then
                 self.heights[idx] = heightFn(map, x, y) or 0
             else
                 self.heights[idx] = readMapHeight(map, x, y, w, h)
             end
-            local isW = waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)
+            local isW = (waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)) and 1 or 0
             if isW ~= self.waterMask[idx] then
                 self.waterMask[idx] = isW
                 waterChanged = true

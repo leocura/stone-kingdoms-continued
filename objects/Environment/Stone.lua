@@ -9,7 +9,9 @@ function Stone:initialize(gx, gy, type)
     local _, _, _, lh = self.tile:getViewport()
     self.offsetY = 16 - lh + 3
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
-    self:render()
+    if not _G.USE_NEW_TERRAIN_RENDERER then
+        self:render()
+    end
     for xx = -4, 4 do
         for yy = -4, 4 do
             if love.math.random(1, 8) == 1 then
@@ -51,7 +53,9 @@ function Stone.static:deserialize(data)
     Object.deserialize(obj, data)
     obj.tileKey = data.tileKey
     obj.tile = tilesStone[data.tileKey]
-    obj:render()
+    if not _G.USE_NEW_TERRAIN_RENDERER then
+        obj:render()
+    end
     _G.addObjectAt(obj.cx, obj.cy, obj.i, obj.o, obj)
     return obj
 end

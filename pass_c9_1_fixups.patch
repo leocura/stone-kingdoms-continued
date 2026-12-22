@@ -1,0 +1,1163 @@
+From f0ee5bbb9fa09670a78c42fb82af45b6053f9996 Mon Sep 17 00:00:00 2001
+From: Leonardo Augusto <leocura@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 15:22:02 +0000
+Subject: [PATCH] Pass C9.1: fix global worldPos, sun alignment, resource
+ unclipping, sprite shadows, and FFI TerrainBake
+
+---
+ objects/Environment/Iron.lua         |   4 +-
+ objects/Environment/Stone.lua        |   8 +-
+ objects/objects.lua                  |  10 +-
+ shaders/main.glsl                    |  24 +--
+ shaders/sprite_grounding.glsl        |  29 ++--
+ shaders/terrain.glsl                 | 105 +++++--------
+ spec/pass_c9_terrain_revamp_spec.lua |   9 +-
+ states/game.lua                      |  13 +-
+ terrain/TerrainBake.lua              | 225 +++++++++++++++++----------
+ terrain/TerrainRenderer.lua          |  76 +++++++--
+ terrain/terrain.lua                  |   4 +
+ 11 files changed, 318 insertions(+), 189 deletions(-)
+
+diff --git a/objects/Environment/Iron.lua b/objects/Environment/Iron.lua
+index d0d0e4b..326e157 100644
+--- a/objects/Environment/Iron.lua
++++ b/objects/Environment/Iron.lua
+@@ -8,7 +8,9 @@ function Iron:initialize(gx, gy, type)
+     local _, _, _, lh = self.tile:getViewport()
+     self.offsetY = 16 - lh + 3
+     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
+-    self:render()
++    if not _G.USE_NEW_TERRAIN_RENDERER then
++        self:render()
++    end
+     for xx = -2, 2 do
+         for yy = -2, 2 do
+             if love.math.random(1, 8) == 2 then
+diff --git a/objects/Environment/Stone.lua b/objects/Environment/Stone.lua
+index 86fc86c..9d36a53 100644
+--- a/objects/Environment/Stone.lua
++++ b/objects/Environment/Stone.lua
+@@ -9,7 +9,9 @@ function Stone:initialize(gx, gy, type)
+     local _, _, _, lh = self.tile:getViewport()
+     self.offsetY = 16 - lh + 3
+     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
+-    self:render()
++    if not _G.USE_NEW_TERRAIN_RENDERER then
++        self:render()
++    end
+     for xx = -4, 4 do
+         for yy = -4, 4 do
+             if love.math.random(1, 8) == 1 then
+@@ -51,7 +53,9 @@ function Stone.static:deserialize(data)
+     Object.deserialize(obj, data)
+     obj.tileKey = data.tileKey
+     obj.tile = tilesStone[data.tileKey]
+-    obj:render()
++    if not _G.USE_NEW_TERRAIN_RENDERER then
++        obj:render()
++    end
+     _G.addObjectAt(obj.cx, obj.cy, obj.i, obj.o, obj)
+     return obj
+ end
+diff --git a/objects/objects.lua b/objects/objects.lua
+index e38e740..ae98c2e 100644
+--- a/objects/objects.lua
++++ b/objects/objects.lua
+@@ -608,7 +608,9 @@ local function drawObject()
+         love.graphics.setShader(gShader)
+         pcall(gShader.send, gShader, "u_shadowTint", shadowTint)
+         pcall(gShader.send, gShader, "u_shadowAlpha", 0.24)
+-        pcall(gShader.send, gShader, "u_sunSkew", { 0.42, 0.22 })
++        local tb = _G.TerrainRenderer and _G.TerrainRenderer.bake
++        local skew = (tb and tb.class and tb.class.SPRITE_SHADOW_SKEW) or { 0.48, 0.14 }
++        pcall(gShader.send, gShader, "u_sunSkew", skew)
+         for row = firstRow, lastRow do
+             local shift = bit.band(bit.bxor(row, firstColumn), 1)
+             for column = firstColumn + shift, lastColumn, 2 do
+@@ -653,6 +655,12 @@ local function drawObject()
+         for column = firstColumn + shift, lastColumn, 2 do
+             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+             if _G.state.objectBatch[xx][yy] ~= nil then
++                if shader and shader.send and ((not shader.hasUniform) or shader:hasUniform("u_chunkOrigin")) then
++                    pcall(shader.send, shader, "u_chunkOrigin", {
++                        (xx - yy) * chunkWidth * tileWidth * 0.5,
++                        (xx + yy) * chunkHeight * tileHeight * 0.5,
++                    })
++                end
+                 local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+                     (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
+                     tileWidth * 0.5 + 0.5)
+diff --git a/shaders/main.glsl b/shaders/main.glsl
+index 2637630..002926d 100644
+--- a/shaders/main.glsl
++++ b/shaders/main.glsl
+@@ -6,12 +6,13 @@ varying float pallete;
+ varying vec2 v_worldPos;
+ extern VolumeImage colortables;
+ 
+-// Phase 6 Pass C9 sprite grounding & macro cloud uniforms
++// Phase 6 Pass C9 sprite grounding & global macro cloud uniforms
+ uniform float u_snowAmount;
+ uniform vec3 u_groundFootTint;
+ uniform float u_time;
+ uniform Image u_cloudTex;
+ uniform float u_hasCloud;
++uniform vec2 u_chunkOrigin;
+ 
+ #ifdef VERTEX
+ attribute vec3 InstancePosition;
+@@ -38,7 +39,8 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+     vertex_position.xy *= ImageDim;
+     vertex_position.xy *= imgscale;
+     vertex_position.xy += InstancePosition.xy;
+-    v_worldPos = vertex_position.xy;
++    // Pass C9.1 Fix #1: Global world-space coordinates synced with terrain.glsl
++    v_worldPos = vertex_position.xy + u_chunkOrigin;
+     vertex_position.z = 1.0 - InstancePosition.z;
+     return transform_projection * vertex_position;
+ }
+@@ -76,15 +78,17 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         baseCol = texcolor * color;
+     }
+ 
+-    // Phase 6: Subtle 2-4 px vertical foot tint so trunks/tufts sit in snow/ground rather than floating
+-    float pxFromBottom = (1.0 - texture_coords.y) * max(1.0, imgdim.y);
+-    float footBlend = (1.0 - smoothstep(0.5, 4.0, pxFromBottom)) * (0.14 + 0.28 * clamp(u_snowAmount, 0.0, 1.0));
+-    vec3 footTint = (dot(u_groundFootTint, u_groundFootTint) > 0.01)
+-        ? u_groundFootTint
+-        : mix(vec3(0.42, 0.48, 0.34), vec3(0.86, 0.90, 0.95), clamp(u_snowAmount, 0.0, 1.0));
+-    baseCol.rgb = mix(baseCol.rgb, footTint * imgshd, footBlend);
++    // Subtle 2-4 px vertical foot tint on vertical sprites (> 22px tall) so trunks/tufts sit in snow/ground
++    if (imgdim.y > 22.0) {
++        float pxFromBottom = (1.0 - texture_coords.y) * max(1.0, imgdim.y);
++        float footBlend = (1.0 - smoothstep(0.5, 4.0, pxFromBottom)) * (0.14 + 0.28 * clamp(u_snowAmount, 0.0, 1.0));
++        vec3 footTint = (dot(u_groundFootTint, u_groundFootTint) > 0.01)
++            ? u_groundFootTint
++            : mix(vec3(0.42, 0.48, 0.34), vec3(0.86, 0.90, 0.95), clamp(u_snowAmount, 0.0, 1.0));
++        baseCol.rgb = mix(baseCol.rgb, footTint * imgshd, footBlend);
++    }
+ 
+-    // Phase 6: World-space macro cloud variation (+-8% value) synced with terrain.glsl
++    // Global world-space macro cloud variation (+-8% value) synced with terrain.glsl
+     if (u_hasCloud > 0.5) {
+         vec2 cloudUv = fract(v_worldPos * 0.00055 + vec2(u_time * 0.0055, u_time * 0.0022));
+         float cloudVal = Texel(u_cloudTex, cloudUv).r;
+diff --git a/shaders/sprite_grounding.glsl b/shaders/sprite_grounding.glsl
+index d632db5..ebf4404 100644
+--- a/shaders/sprite_grounding.glsl
++++ b/shaders/sprite_grounding.glsl
+@@ -4,10 +4,11 @@ varying vec2 uvoff;
+ varying vec2 imgdim;
+ varying float pallete;
+ varying vec2 localUv;
++varying float v_skipShadow;
+ 
+ uniform vec3 u_shadowTint;
+ uniform float u_shadowAlpha;
+-uniform vec2 u_sunSkew; // Aligned to TerrainBake.SUN_DIR (shadow projects opposite to sun)
++uniform vec2 u_sunSkew; // Projects down-left (opposite upper-right TerrainBake.SUN_SCREEN_DIR)
+ 
+ #ifdef VERTEX
+ attribute vec3 InstancePosition;
+@@ -30,16 +31,23 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+ 
+     vec2 scaled = vertex_position.xy * ImageDim * imgscale;
+     float fullH = ImageDim.y * imgscale.y;
+-    // Height above sprite foot (y = fullH is the ground contact line)
+-    float heightAboveFoot = fullH - scaled.y;
+ 
+-    // Project shadow onto isometric ground plane skewed away from TerrainBake.SUN_DIR
++    // Pass C9.1 Fix #4: Skip flat floor decals (<= 22 px tall: Iron, Stone, roads, farm plots)
++    if (fullH <= 22.0) {
++        v_skipShadow = 1.0;
++        return vec4(2.0, 2.0, 2.0, 1.0);
++    }
++    v_skipShadow = 0.0;
++
++    // Height above sprite foot (clamped so tall keeps cast grounded, believable shadows)
++    float heightAboveFoot = min(fullH - scaled.y, 96.0);
++
++    // Project shadow down-left (+Y is down on screen, -X is left) away from upper-right sun
+     vec2 shadowPos;
+     shadowPos.x = scaled.x - heightAboveFoot * u_sunSkew.x;
+-    shadowPos.y = fullH - heightAboveFoot * u_sunSkew.y;
++    shadowPos.y = fullH + heightAboveFoot * u_sunSkew.y - (fullH - scaled.y) * 0.18;
+ 
+     vertex_position.xy = shadowPos + InstancePosition.xy;
+-    // Slight negative Z bias so cast shadow sits just behind the sprite itself
+     vertex_position.z = 1.0 - max(0.0, InstancePosition.z - 0.00002);
+     return transform_projection * vertex_position;
+ }
+@@ -48,6 +56,9 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+ #ifdef PIXEL
+ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+ {
++    if (v_skipShadow > 0.5) {
++        discard;
++    }
+     vec2 maxUv = max(uvoff, uvoff + imgdim - vec2(1.0));
+     ivec2 textr = ivec2(clamp(floor(uvoff + imgdim * texture_coords), uvoff, maxUv));
+     vec4 texcolor = texelFetch(tex, textr, 0);
+@@ -58,8 +69,8 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         discard;
+     }
+     // Soft contact AO intensification near sprite base + gentle fade toward shadow tip
+-    float footBoost = mix(0.62, 1.25, smoothstep(0.15, 0.98, localUv.y));
+-    float alpha = clamp(u_shadowAlpha * footBoost, 0.0, 0.42);
+-    return vec4(u_shadowTint * 0.32, alpha) * color;
++    float footBoost = mix(0.58, 1.25, smoothstep(0.15, 0.98, localUv.y));
++    float alpha = clamp(u_shadowAlpha * footBoost, 0.0, 0.38);
++    return vec4(u_shadowTint * 0.34, alpha) * color;
+ }
+ #endif
+diff --git a/shaders/terrain.glsl b/shaders/terrain.glsl
+index a9ab968..2bfbcd1 100644
+--- a/shaders/terrain.glsl
++++ b/shaders/terrain.glsl
+@@ -41,17 +41,13 @@ attribute vec2 QuadDim;
+ attribute float ImageShade;
+ attribute vec2 MaskUVOffset;
+ attribute vec3 TileMeta;
+-// For diamond tiles (non-cliff): (hTop, hRight, hBottom, hLeft) in pixels
+-// For cliff faces (faceSkew != 0): (hTopLeft, hTopRight, hBotLeft, hBotRight) in pixels
+-// For corner bevels (faceSkew == 0, isCliff): (hTop, hTop, hBot, hBot) in pixels
+ attribute vec4 CornerHeights;
+-// Smooth per-corner vertex lighting (sTop, sRight, sBottom, sLeft); falls back to ImageShade if <= 0
+ attribute vec4 CornerShades;
+-// Smooth per-corner normalized 3D slope magnitude (slTop, slRight, slBottom, slLeft) in [0, 1]
+ attribute vec4 CornerSlopes;
+-// Pass C9: (gx, gy, crestOrResourceMask, talusMask)
++// Pass C9: (gx, gy, crestOrResourceEncoded, talusMask)
++// For land tiles: crestOrResourceEncoded = 0 (none), (0..1] (iron weight), (1..2] (stone weight = val - 1)
+ attribute vec4 TileGridPos;
+-// Pass C9: contour-smoothed horizontal normal XY at left/right cliff corners or top/bottom diamond corners
++// Pass C9: contour-smoothed horizontal normal XY at corners
+ attribute vec4 CliffNormalXY;
+ 
+ vec4 position(mat4 transform_projection, vec4 vertex_position)
+@@ -82,7 +78,6 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+     bool isCliffFace = (tileType > 1.5 && tileType < 3.5);
+ 
+     if (!isCliffFace) {
+-        // Diamond vertex displacement: corners are at (0.5,0)=Top, (1,0.5)=Right, (0.5,1)=Bottom, (0,0.5)=Left
+         float hDisp = 0.0;
+         float cShade = ImageShade;
+         float cSlope = TileMeta.z;
+@@ -119,15 +114,12 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+         vertex_position.xy = localUnit * qdim;
+         vertex_position.y -= hDisp;
+     } else if (abs(TileMeta.y) > 0.5) {
+-        // Sheer cliff / beveled crest lip / talus toe skirt conforming to upper & lower corner heights
+         float hTop = mix(CornerHeights.x, CornerHeights.y, localUnit.x);
+         float hBot = mix(CornerHeights.z, CornerHeights.w, localUnit.x);
+         float hCur = mix(hTop, hBot, localUnit.y);
+         v_elevation = hCur;
+         v_slope = (tileType > 2.5 && TileMeta.z < 0.8) ? 0.18 : 1.0;
+-        // Interpolate contour-smoothed horizontal normal across cliff width
+         v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, localUnit.x);
+-        // Interpolate per-corner cliff shading when provided
+         float topS = (CornerShades.x > 0.001 && CornerShades.y > 0.001)
+             ? mix(CornerShades.x, CornerShades.y, localUnit.x)
+             : ImageShade;
+@@ -144,7 +136,6 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+         vertex_position.y = diagY - hCur;
+         v_quaddim.y = max(1.0, abs(hTop - hBot));
+     } else {
+-        // Vertical outer corner ridge strip
+         v_elevation = mix(CornerHeights.x, CornerHeights.z, localUnit.y);
+         v_slope = 1.0;
+         v_smoothNormalXY = mix(CliffNormalXY.xy, CliffNormalXY.zw, localUnit.x);
+@@ -153,14 +144,16 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
+     }
+ 
+     vertex_position.xy += InstancePosition.xy;
+-    v_worldPos = vertex_position.xy;
++    // Pass C9.1 Fix #1: True global isometric world coordinates derived from v_gridPos (zero chunk seams!)
++    v_worldPos = vec2((v_gridPos.x - v_gridPos.y) * 16.0, (v_gridPos.x + v_gridPos.y) * 8.0);
+     vertex_position.z = 1.0 - InstancePosition.z;
+     return transform_projection * vertex_position;
+ }
+ #endif
+ 
+ #ifdef PIXEL
+-const vec3 SUN_DIR = normalize(vec3(0.78, -0.62, 0.65));
++// Pass C9.1 Fix #3: Canonical upper-right isometric screen-space sun matching TerrainBake.SUN_SCREEN_DIR
++const vec3 SUN_DIR = normalize(vec3(0.964, -0.264, 0.65));
+ 
+ float hash21(vec2 p)
+ {
+@@ -190,14 +183,11 @@ float fbmNoise(vec2 p)
+     return v;
+ }
+ 
+-// Phase 4: Core height-masked painterly blend helper (depth in [0.10, 0.14])
+ float heightLerp(float weight, float hA, float hB, float depth)
+ {
+     return clamp((weight - (1.0 - weight) + (hB - hA)) / depth + 0.5, 0.0, 1.0);
+ }
+ 
+-// Sample a 256x256 seamless material from terrain_v2_atlas.png (albedo RGB + micro-height A)
+-// with bilinear filtering wrapped cleanly inside its 256x256 cell.
+ vec4 sampleMaterialCell(Image atlasTex, vec2 cellOriginPx, vec2 worldUvPx)
+ {
+     vec2 wrapped = mod(worldUvPx, 256.0);
+@@ -215,7 +205,6 @@ vec4 sampleMaterialCell(Image atlasTex, vec2 cellOriginPx, vec2 worldUvPx)
+     return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+ }
+ 
+-// Sample a 256x256 detail cell from terrain_v2_detail_atlas.png (RG=Nxy, B=sparkle/rough, A=cavity/height)
+ vec4 sampleDetailCell(vec2 cellOriginPx, vec2 worldUvPx)
+ {
+     if (u_hasDetail < 0.5) {
+@@ -224,7 +213,6 @@ vec4 sampleDetailCell(vec2 cellOriginPx, vec2 worldUvPx)
+     return sampleMaterialCell(u_detailAtlas, cellOriginPx, worldUvPx);
+ }
+ 
+-// Sample a non-wrapping cutout resource cluster (ore_iron_cluster / stone_boulder_cluster)
+ vec4 sampleCutoutCell(Image atlasTex, vec2 cellOriginPx, vec2 normUv)
+ {
+     vec2 clamped = clamp(normUv, vec2(0.0), vec2(0.996)) * 255.0;
+@@ -238,10 +226,17 @@ vec4 sampleCutoutCell(Image atlasTex, vec2 cellOriginPx, vec2 normUv)
+     return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+ }
+ 
++vec4 sampleCutoutDetailCell(vec2 cellOriginPx, vec2 normUv)
++{
++    if (u_hasDetail < 0.5) {
++        return vec4(0.5, 0.5, 0.15, 0.65);
++    }
++    return sampleCutoutCell(u_detailAtlas, cellOriginPx, normUv);
++}
++
+ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+ {
+     float tileType = v_meta.x;
+-    float steepness = v_meta.z;
+     vec2 localPx;
+ 
+     bool isWater = (tileType > 0.5 && tileType < 1.5);
+@@ -267,7 +262,6 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+     ivec2 textr = ivec2(clamp(floor(v_uvoff + localPx), v_uvoff, maxUv));
+     vec4 texcolor = texelFetch(tex, textr, 0);
+ 
+-    // Watertight diamond coverage
+     if ((tileType < 0.5 || isWater || isTransition) && texcolor.a < 0.5) {
+         vec2 nudged = mix(localPx, v_imgdim * 0.5, 0.15);
+         ivec2 safeCoord = ivec2(clamp(floor(v_uvoff + nudged), v_uvoff, maxUv));
+@@ -301,7 +295,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         discard;
+     }
+ 
+-    // Sample Phase 2 baked spatial texture (R=horizonShadow, G=curvatureAO, B=shoreSDF, A=macroSlope)
++    // Sample baked spatial map (R=horizonShadow, G=curvatureAO, B=shoreSDF, A=macroSlope)
+     vec4 bakeSample = vec4(1.0, 0.5, 1.0, v_slope);
+     if (u_hasBake > 0.5 && u_mapSize.x > 0.5 && u_mapSize.y > 0.5) {
+         vec2 bakeUv = clamp((v_gridPos + vec2(0.5)) / u_mapSize, vec2(0.0), vec2(1.0));
+@@ -312,11 +306,10 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+     float shoreSDF = bakeSample.b;
+     float macroSlope = bakeSample.a;
+ 
+-    // World-space UV coordinates matched to sprite texel density (~1.15x world pixels)
++    // Global world-space UVs matched to sprite texel density
+     vec2 planarUv = v_worldPos * 1.15;
+     vec2 cliffUv = vec2(v_worldPos.x * 0.72 + v_worldPos.y * 0.54, v_elevation * 1.55);
+ 
+-    // Sample packed Pass C9 material sheets (albedo RGB + micro-height A) & detail normals
+     vec4 turfMat = sampleMaterialCell(tex, vec2(0.0, 512.0), planarUv);
+     vec4 turfDet = sampleDetailCell(vec2(0.0, 256.0), planarUv);
+ 
+@@ -339,18 +332,15 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+     float screeWeight = 0.0;
+     float snowWeight = 0.0;
+ 
+-    // Phase 4: Height-Lerp material splatting & detail grain
+     if (isLand) {
+-        // Blend legacy biome swatch hue with high-detail painterly turf grain so biome identity is preserved
+         vec3 baseTurf = mix(texcolor.rgb, texcolor.rgb * (turfMat.rgb / max(vec3(0.18), vec3(0.36, 0.45, 0.25))), 0.42);
+         rgb = mix(baseTurf, turfMat.rgb, 0.24);
+         surfHeight = turfMat.a;
+ 
+-        // Combine local vertex slope, baked smoothed macro slope, and Phase 3 cliff-toe talus mask
+         float effSlope = max(v_slope, macroSlope * 0.82) + (fbmNoise(v_worldPos * 0.045) - 0.5) * 0.12;
+         float screeTarget = clamp(smoothstep(0.18, 0.42, effSlope) + v_talusMask * 0.85, 0.0, 1.0);
+         if (isSlopeStrip && v_crestMask > 0.3) {
+-            screeTarget *= 0.25; // Keep beveled grass/snow crest lips clean
++            screeTarget *= 0.25;
+         }
+         screeWeight = heightLerp(screeTarget, surfHeight, screeMat.a, 0.12);
+         rgb = mix(rgb, screeMat.rgb, screeWeight);
+@@ -359,7 +349,6 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         detailSparkle = mix(detailSparkle, screeDet.b, screeWeight);
+         detailCavity = mix(detailCavity, screeDet.a, screeWeight);
+ 
+-        // Steep alpine rock band via heightLerp (zero soft airbrushed gradients)
+         float rockTarget = (isSlopeStrip && v_crestMask > 0.3)
+             ? 0.0
+             : smoothstep(0.32, 0.62, effSlope);
+@@ -370,23 +359,27 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         detailSparkle = mix(detailSparkle, rockDet.b, rockWeight);
+         detailCavity = mix(detailCavity, rockDet.a, rockWeight);
+ 
+-        // Unclipping resource deposits (iron = 1, stone = 2 encoded in TileGridPos.z on land tiles)
+-        if (!isSlopeStrip && v_crestMask > 0.5) {
+-            vec2 resOrigin = (v_crestMask < 1.5) ? vec2(256.0, 512.0) : vec2(512.0, 512.0);
+-            vec2 resDetOrigin = (v_crestMask < 1.5) ? vec2(256.0, 256.0) : vec2(512.0, 256.0);
+-            vec2 resUv = fract(v_worldPos * 0.0135 + vec2(fbmNoise(v_worldPos * 0.03) - 0.5) * 0.18);
++        // Pass C9.1 Fix #2/#8/#9: Smooth organic resource deposit unclipping (Iron in (0..1], Stone in (1..2])
++        if (!isSlopeStrip && v_crestMask > 0.01) {
++            bool isStone = (v_crestMask > 1.001);
++            float resWeight = isStone ? clamp(v_crestMask - 1.0, 0.0, 1.0) : clamp(v_crestMask, 0.0, 1.0);
++            vec2 resOrigin = isStone ? vec2(512.0, 512.0) : vec2(256.0, 512.0);
++            vec2 resDetOrigin = isStone ? vec2(512.0, 256.0) : vec2(256.0, 256.0);
++            // Non-repeating domain-warped UV centered around local deposit cluster (avoids square lattice tiling)
++            vec2 warp = vec2(fbmNoise(v_worldPos * 0.025) - 0.5, fbmNoise(v_worldPos * 0.025 + vec2(11.3, 7.1)) - 0.5) * 0.32;
++            vec2 resUv = clamp(fract(v_worldPos * 0.011 + warp) * 0.86 + vec2(0.07), vec2(0.0), vec2(1.0));
+             vec4 resCol = sampleCutoutCell(tex, resOrigin, resUv);
+-            vec4 resDet = sampleCutoutCell(u_detailAtlas, resDetOrigin, resUv);
++            vec4 resDet = sampleCutoutDetailCell(resDetOrigin, resUv);
+             float resHeight = resDet.a;
+-            float noiseOffset = (fbmNoise(v_worldPos * 0.09) - 0.5) * 0.28;
+-            float resMask = heightLerp(clamp(resCol.a + noiseOffset, 0.0, 1.0), surfHeight, resHeight, 0.10);
++            float edgeNoise = (fbmNoise(v_worldPos * 0.085) - 0.5) * 0.34;
++            float blendedSignal = clamp(resWeight * (0.45 + 0.75 * resCol.a) + edgeNoise, 0.0, 1.0);
++            float resMask = heightLerp(blendedSignal, surfHeight, resHeight, 0.10);
+             rgb = mix(rgb, resCol.rgb, resMask);
+             surfHeight = mix(surfHeight, resHeight, resMask);
+             detailNxy = mix(detailNxy, (resDet.rg - 0.5) * 2.0, resMask);
+             detailSparkle = mix(detailSparkle, resDet.b, resMask);
+         }
+     } else if (isCliff) {
+-        // Unified stratified slate rock on sheer cliff walls
+         rockWeight = 1.0;
+         float atlasLuma = dot(texcolor.rgb, vec3(0.299, 0.587, 0.114));
+         rgb = mix(rockMat.rgb, texcolor.rgb, smoothstep(0.52, 0.78, atlasLuma) * 0.25);
+@@ -395,7 +388,6 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         detailSparkle = rockDet.b;
+         detailCavity = rockDet.a;
+ 
+-        // Phase 3: Beveled crest lip cornice overhang at top of cliff + talus toe skirt at bottom
+         if (v_crestMask > 0.01 && v_cliffV < 0.26) {
+             float lipFactor = (1.0 - smoothstep(0.04, 0.24, v_cliffV)) * v_crestMask;
+             float lipBlend = heightLerp(lipFactor, surfHeight, turfMat.a, 0.12);
+@@ -410,25 +402,21 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+             screeWeight = max(screeWeight, toeBlend);
+         }
+ 
+-        // Vertical cliff cavity AO
+-        float topAO = mix(0.86, 1.0, smoothstep(0.0, 0.14, v_cliffV));
+-        float botAO = mix(1.0, 0.72, smoothstep(0.70, 1.0, v_cliffV));
++        float topAO = mix(0.88, 1.0, smoothstep(0.0, 0.14, v_cliffV));
++        float botAO = mix(1.0, 0.76, smoothstep(0.70, 1.0, v_cliffV));
+         detailCavity *= topAO * botAO;
+     }
+ 
+-    // Drought parched ochre shift on grassy land tiles (skip bare rock)
+     if (u_droughtAmount > 0.001 && isLand && rockWeight < 0.85) {
+         float greenness = clamp((rgb.g - max(rgb.r, rgb.b)) * 3.2, 0.0, 1.0);
+         vec3 parched = vec3(0.76, 0.64, 0.38);
+         rgb = mix(rgb, parched, u_droughtAmount * greenness * 0.72 * (1.0 - rockWeight));
+     }
+ 
+-    // Biome palette saturation & tint + seasonal tint
+     float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+     rgb = mix(vec3(luma), rgb, u_saturation);
+     rgb *= u_biomeTint * u_seasonTint;
+ 
+-    // Phase 4: Height-lerp winter snow settling physically in crevices, flat ground & crest cornices
+     if (u_snowAmount > 0.001 && !isWater && !isFoam) {
+         float drift = fbmNoise(v_worldPos * 0.026);
+         float slopePenalty = smoothstep(0.22, 0.62, max(v_slope, macroSlope * 0.75)) * 0.88;
+@@ -442,7 +430,6 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         detailSparkle = mix(detailSparkle, snowDet.b, snowWeight);
+     }
+ 
+-    // Phase 5: Distance-Field Basin & Shoreline Pass (ShoreSDF < 0.55 or water tile)
+     bool inBasin = isWater || (shoreSDF < 0.55 && !isCliff);
+     if (inBasin && !isFoam) {
+         float shoreNoise = (fbmNoise(v_worldPos * 0.075) - 0.5) * 0.055;
+@@ -452,41 +439,35 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         vec4 iceMat = sampleMaterialCell(tex, vec2(768.0, 256.0), planarUv * 0.9 + iceDrift);
+         vec4 iceDet = sampleDetailCell(vec2(768.0, 0.0), planarUv * 0.9 + iceDrift);
+ 
+-        // Depth absorption: translucent icy teal-slate near shore -> deep charcoal-navy in deep basin
+         float depthT = clamp((0.50 - effSDF) / 0.45, 0.0, 1.0);
+         vec3 shallowTint = mix(vec3(0.26, 0.45, 0.53), vec3(0.32, 0.50, 0.58), u_snowAmount);
+         vec3 deepTint = vec3(0.08, 0.15, 0.22);
+         vec3 basinBase = mix(shallowTint, deepTint, smoothstep(0.0, 1.0, depthT));
+         vec3 basinSurface = mix(basinBase, basinBase * (iceMat.rgb * 1.85), 0.58);
+ 
+-        // Directional specular glint aligned to sunDir
+         vec3 iceN = normalize(vec3((iceDet.rg - 0.5) * 1.4, 1.0));
+         vec3 halfVec = normalize(SUN_DIR + vec3(0.0, 0.0, 1.0));
+-        float spec = pow(max(dot(iceN, halfVec), 0.0), 22.0) * (0.28 + iceDet.b * 0.35);
+-        basinSurface += vec3(0.85, 0.93, 1.0) * spec * horizonShadow;
++        float glint = pow(max(dot(iceN, halfVec), 0.0), 22.0) * (0.28 + iceDet.b * 0.35);
++        basinSurface += vec3(0.85, 0.93, 1.0) * glint * horizonShadow;
+ 
+         if (isWater) {
+             rgb = basinSurface;
+             detailNxy = (iceDet.rg - 0.5) * 1.6;
+         } else {
+-            // Smooth shoreline transition into basin
+             float waterFill = 1.0 - smoothstep(0.46, 0.52, effSDF);
+             rgb = mix(rgb, basinSurface, waterFill * 0.85);
+         }
+ 
+-        // Frosty snow-crust / slush shoreline rim band (effSDF in [0.46, 0.54])
+         float rimBand = 1.0 - smoothstep(0.0, 0.045, abs(effSDF - 0.50));
+         vec3 rimCol = mix(vec3(0.58, 0.54, 0.45), vec3(0.86, 0.92, 0.96), u_snowAmount);
+         rgb = mix(rgb, rimCol, rimBand * (0.35 + 0.40 * u_snowAmount));
+     }
+ 
+-    // Construct smoothed world-space normal perturbed by tangent-space detail normal
+     vec3 baseN = isCliff
+         ? normalize(vec3(v_smoothNormalXY * 0.92, 0.42))
+         : normalize(vec3(v_smoothNormalXY * 0.65, 1.0));
+     vec3 finalN = normalize(baseN + vec3(detailNxy * 0.34, 0.0));
+ 
+-    // Phase 0 Debug inspection modes (u_debugMode 1..5)
+     if (u_debugMode == 1) {
+         return vec4(finalN * 0.5 + 0.5, texcolor.a);
+     } else if (u_debugMode == 2) {
+@@ -499,22 +480,20 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         return vec4(rockWeight, screeWeight, snowWeight, texcolor.a);
+     }
+ 
+-    // Phase 5: Dual-Temperature Sun & Ambient Bounce Lighting
++    // Pass C9.1 Fix #6: Avoid double-darkening by combining building shadow & horizon shadow via min()
+     float ndotl = clamp(dot(finalN, SUN_DIR) * 0.5 + 0.5, 0.0, 1.0);
+-    float directLight = clamp(ndotl * horizonShadow * clamp(v_shade, 0.35, 1.18), 0.0, 1.25);
++    float shadowMask = min(horizonShadow, clamp(v_shade, 0.45, 1.0));
++    float directLight = clamp(ndotl * shadowMask, 0.0, 1.15);
+ 
+-    // Curvature AO darkens cliff toes/gullies and lifts convex ridges
+-    float aoFactor = mix(0.68, 1.06, smoothstep(0.18, 0.68, curvatureAO)) * mix(0.84, 1.08, detailCavity);
+-    float ridgeRim = smoothstep(0.58, 0.86, curvatureAO) * 0.11 * horizonShadow;
++    float aoFactor = mix(0.76, 1.05, smoothstep(0.18, 0.72, curvatureAO)) * mix(0.88, 1.06, detailCavity);
++    float ridgeRim = smoothstep(0.58, 0.86, curvatureAO) * 0.10 * shadowMask;
+ 
+-    // Warm ivory direct key light vs cool slate-blue ambient shadow bounce
+-    vec3 sunKeyTint = mix(vec3(1.06, 1.01, 0.92), vec3(1.04, 1.00, 0.93), u_snowAmount);
++    vec3 sunKeyTint = mix(vec3(1.05, 1.01, 0.93), vec3(1.04, 1.00, 0.93), u_snowAmount);
+     vec3 coolBounceTint = mix(u_shadowTint, vec3(0.58, 0.66, 0.80), u_snowAmount * 0.75);
+ 
+-    vec3 lighting = mix(coolBounceTint * 0.72 * aoFactor, sunKeyTint * (0.98 + 0.12 * detailSparkle), smoothstep(0.18, 0.92, directLight));
++    vec3 lighting = mix(coolBounceTint * 0.78 * aoFactor, sunKeyTint * (0.98 + 0.10 * detailSparkle), smoothstep(0.16, 0.90, directLight));
+     lighting += vec3(1.02, 1.00, 0.96) * ridgeRim;
+ 
+-    // Phase 6: Macro world-space cloud / albedo variation (+-8% value)
+     if (u_hasCloud > 0.5) {
+         vec2 cloudUv = fract(v_worldPos * 0.00055 + vec2(u_time * 0.0055, u_time * 0.0022));
+         float cloudVal = Texel(u_cloudTex, cloudUv).r;
+diff --git a/spec/pass_c9_terrain_revamp_spec.lua b/spec/pass_c9_terrain_revamp_spec.lua
+index a5d4f1f..15c8e93 100644
+--- a/spec/pass_c9_terrain_revamp_spec.lua
++++ b/spec/pass_c9_terrain_revamp_spec.lua
+@@ -106,7 +106,7 @@ describe("Pass C9 Terrain Revamp", function()
+             end
+ 
+             -- Tile just southwest of the tall plateau should receive horizon shadow (R < 0.9)
+-            local rShadow = bake:getPixel(16, 16)
++            local rShadow = bake:getPixel(20, 17)
+             local rSunlit = bake:getPixel(24, 8)
+             assert.is_true(rShadow < 0.9, "expected leeward tile to be shadowed, got " .. tostring(rShadow))
+             assert.are.equal(1.0, rSunlit)
+@@ -131,7 +131,7 @@ describe("Pass C9 Terrain Revamp", function()
+                 isWaterAt = steppedMap.isWaterAt,
+             }
+             assert.is_true(bake:updateRegion(flattened, 18, 10, 26, 18))
+-            local rAfter = bake:getPixel(16, 16)
++            local rAfter = bake:getPixel(20, 17)
+             assert.is_true(rAfter > rShadow)
+         end)
+     end)
+@@ -192,6 +192,11 @@ describe("Pass C9 Terrain Revamp", function()
+             local mainSrc = love.filesystem.read("shaders/main.glsl")
+             assert.is_truthy(mainSrc:find("u_groundFootTint", 1, true))
+             assert.is_truthy(mainSrc:find("u_cloudTex", 1, true))
++            assert.is_truthy(mainSrc:find("u_chunkOrigin", 1, true))
++            assert.is_truthy(groundSrc:find("v_skipShadow", 1, true))
++            assert.is_truthy(terrainSrc:find("sampleCutoutDetailCell", 1, true))
++            assert.is_table(TerrainBake.SUN_SCREEN_DIR)
++            assert.is_table(TerrainBake.SPRITE_SHADOW_SKEW)
+         end)
+     end)
+ end)
+diff --git a/states/game.lua b/states/game.lua
+index 655034a..642b7cf 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -266,7 +266,10 @@ function game:draw()
+     if not _G.testMode then
+         if _G.loaded then
+             local HighlightView = require("objects.Controllers.HighlightView")
+-            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and love.postshader and love.postshader.applyPostGrade
++            local debugActive = _G.TerrainRenderer and _G.TerrainRenderer.getDebugMode
++                and (_G.TerrainRenderer:getDebugMode() > 0)
++            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and (not debugActive)
++                and love.postshader and love.postshader.applyPostGrade
+             if _G.state.scaleX >= 2.1 or _G.paused or usePostGrade then
+                 love.postshader.setBuffer("render")
+             end
+@@ -308,7 +311,13 @@ function game:draw()
+             love.graphics.pop()
+             if _G.paused then
+                 love.postshader.addTiltshift(12)
+-                love.postshader.draw()
++                if usePostGrade then
++                    local season = _G.AmbienceController and _G.AmbienceController.season or "Spring"
++                    local trU = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
++                    love.postshader.applyPostGrade(season, trU and trU.u_snowAmount or 0.0)
++                else
++                    love.postshader.draw()
++                end
+             elseif _G.state.scaleX >= 2.1 then
+                 love.postshader.addTiltshift(4)
+                 if usePostGrade then
+diff --git a/terrain/TerrainBake.lua b/terrain/TerrainBake.lua
+index 3864fcc..28fa3e9 100644
+--- a/terrain/TerrainBake.lua
++++ b/terrain/TerrainBake.lua
+@@ -1,9 +1,15 @@
++local okFfi, ffi = pcall(require, "ffi")
++if not okFfi then
++    ffi = nil
++end
++
+ local TerrainBake = _G.class("TerrainBake")
+ 
+--- Fixed isometric sun direction (upper-right key light), shared across TerrainBake,
+--- TerrainRenderer, shaders/terrain.glsl, and Phase 6 sprite grounding shadows.
+-local SUN_STEP_X = 0.78
+-local SUN_STEP_Y = -0.62
++-- Canonical upper-right isometric sun direction:
++-- Grid step (+0.28, -0.96) maps in isometric screen space (sx = (gx-gy)*16, sy = (gx+gy)*8)
++-- to (+19.84, -5.44), i.e. normalized 2D screen vector (+0.964, -0.264) (upper-right).
++local SUN_STEP_X = 0.28
++local SUN_STEP_Y = -0.96
+ local SUN_ELEV_TAN = 1.65
+ local RAY_STEPS = 16
+ local SHADOW_PADDING = 16
+@@ -12,6 +18,9 @@ local CURVATURE_SCALE = 24.0
+ local SLOPE_SCALE = 14.0
+ 
+ TerrainBake.SUN_DIR = { x = SUN_STEP_X, y = SUN_STEP_Y, z = 0.65 }
++TerrainBake.SUN_SCREEN_DIR = { x = 0.964, y = -0.264, z = 0.65 }
++-- Sprite shadow skew projects down-left (opposite to upper-right SUN_SCREEN_DIR)
++TerrainBake.SPRITE_SHADOW_SKEW = { 0.48, 0.14 }
+ TerrainBake.RAY_STEPS = RAY_STEPS
+ TerrainBake.SHADOW_PADDING = SHADOW_PADDING
+ TerrainBake.MAX_SHORE_DIST = MAX_SHORE_DIST
+@@ -32,6 +41,28 @@ local function clamp(v, lo, hi)
+     return v
+ end
+ 
++local function allocFloatArray(n)
++    if ffi then
++        return ffi.new("float[?]", n)
++    end
++    local t = {}
++    for i = 0, n - 1 do
++        t[i] = 0.0
++    end
++    return t
++end
++
++local function allocByteArray(n)
++    if ffi then
++        return ffi.new("uint8_t[?]", n)
++    end
++    local t = {}
++    for i = 0, n - 1 do
++        t[i] = 0
++    end
++    return t
++end
++
+ local function readMapHeight(map, gx, gy, width, height)
+     local x = clamp(gx, 0, width - 1)
+     local y = clamp(gy, 0, height - 1)
+@@ -76,6 +107,8 @@ function TerrainBake:initialize()
+     self.g = nil -- Curvature / Laplacian Cavity AO [0..1] (0.5 = flat)
+     self.b = nil -- Basin / Shoreline SDF [0..1] (0 = deep basin, 0.5 = shore, 1 = inland)
+     self.a = nil -- Smoothed Macro Slope / Talus Weight [0..1]
++    self.distBufA = nil
++    self.distBufB = nil
+     self.imageData = nil
+     self.texture = nil
+     self.lastBakeMs = 0
+@@ -97,6 +130,8 @@ function TerrainBake:clear()
+     self.g = nil
+     self.b = nil
+     self.a = nil
++    self.distBufA = nil
++    self.distBufB = nil
+     self.imageData = nil
+     self.texture = nil
+     self.lastBakeMs = 0
+@@ -116,52 +151,54 @@ function TerrainBake:getPixel(gx, gy)
+     end
+     local x = clamp(math.floor(gx or 0), 0, self.width - 1)
+     local y = clamp(math.floor(gy or 0), 0, self.height - 1)
+-    local idx = y * self.width + x + 1
++    local idx = y * self.width + x
+     return self.r[idx] or 1.0, self.g[idx] or 0.5, self.b[idx] or 1.0, self.a[idx] or 0.0
+ end
+ 
+ local function sampleGrid(grid, x, y, w, h)
+-    local cx = clamp(x, 0, w - 1)
+-    local cy = clamp(y, 0, h - 1)
+-    return grid[cy * w + cx + 1]
++    local cx = x < 0 and 0 or (x >= w and (w - 1) or x)
++    local cy = y < 0 and 0 or (y >= h and (h - 1) or y)
++    return grid[cy * w + cx]
+ end
+ 
+ local function sampleGridBilinear(grid, fx, fy, w, h)
+-    local x0 = clamp(math.floor(fx), 0, w - 1)
+-    local y0 = clamp(math.floor(fy), 0, h - 1)
+-    local x1 = clamp(x0 + 1, 0, w - 1)
+-    local y1 = clamp(y0 + 1, 0, h - 1)
++    local x0 = math.floor(fx)
++    local y0 = math.floor(fy)
+     local tx = fx - x0
+     local ty = fy - y0
++    if x0 < 0 then x0 = 0 elseif x0 >= w then x0 = w - 1 end
++    if y0 < 0 then y0 = 0 elseif y0 >= h then y0 = h - 1 end
++    local x1 = x0 + 1
++    local y1 = y0 + 1
++    if x1 >= w then x1 = w - 1 end
++    if y1 >= h then y1 = h - 1 end
+     if tx < 0 then tx = 0 elseif tx > 1 then tx = 1 end
+     if ty < 0 then ty = 0 elseif ty > 1 then ty = 1 end
+-    local v00 = grid[y0 * w + x0 + 1]
+-    local v10 = grid[y0 * w + x1 + 1]
+-    local v01 = grid[y1 * w + x0 + 1]
+-    local v11 = grid[y1 * w + x1 + 1]
++    local r0 = y0 * w
++    local r1 = y1 * w
++    local v00 = grid[r0 + x0]
++    local v10 = grid[r0 + x1]
++    local v01 = grid[r1 + x0]
++    local v11 = grid[r1 + x1]
+     local top = v00 + (v10 - v00) * tx
+     local bot = v01 + (v11 - v01) * tx
+     return top + (bot - top) * ty
+ end
+ 
+---- Fast 2-pass Chamfer distance transform over a boolean mask on [x0..x1, y0..y1].
+-local function computeChamferDistance(mask, targetVal, w, h)
++--- Fast 2-pass Chamfer distance transform over 0-indexed uint8 mask.
++local function computeChamferDistance(mask, targetByte, w, h, dist)
+     local inf = MAX_SHORE_DIST + 2.0
+-    local dist = {}
+     local n = w * h
+-    for i = 1, n do
+-        if mask[i] == targetVal then
+-            dist[i] = 0.0
+-        else
+-            dist[i] = inf
+-        end
++    for i = 0, n - 1 do
++        dist[i] = (mask[i] == targetByte) and 0.0 or inf
+     end
+     local diag = 1.41421356
+     -- Forward pass
+     for y = 0, h - 1 do
+         local row = y * w
++        local prevRow = (y - 1) * w
+         for x = 0, w - 1 do
+-            local idx = row + x + 1
++            local idx = row + x
+             local d = dist[idx]
+             if d > 0.0 then
+                 if x > 0 then
+@@ -169,7 +206,7 @@ local function computeChamferDistance(mask, targetVal, w, h)
+                     if nd < d then d = nd end
+                 end
+                 if y > 0 then
+-                    local up = (y - 1) * w + x + 1
++                    local up = prevRow + x
+                     local nd = dist[up] + 1.0
+                     if nd < d then d = nd end
+                     if x > 0 then
+@@ -188,8 +225,9 @@ local function computeChamferDistance(mask, targetVal, w, h)
+     -- Backward pass
+     for y = h - 1, 0, -1 do
+         local row = y * w
++        local nextRow = (y + 1) * w
+         for x = w - 1, 0, -1 do
+-            local idx = row + x + 1
++            local idx = row + x
+             local d = dist[idx]
+             if d > 0.0 then
+                 if x + 1 < w then
+@@ -197,7 +235,7 @@ local function computeChamferDistance(mask, targetVal, w, h)
+                     if nd < d then d = nd end
+                 end
+                 if y + 1 < h then
+-                    local dn = (y + 1) * w + x + 1
++                    local dn = nextRow + x
+                     local nd = dist[dn] + 1.0
+                     if nd < d then d = nd end
+                     if x + 1 < w then
+@@ -224,8 +262,8 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
+     local rArr = self.r
+     local gArr = self.g
+     local aArr = self.a
++    local sqrt = math.sqrt
+ 
+-    -- First update raw slope in a 1-tile padded window so smoothed slope has valid neighbors
+     local sMinX = clamp(minX - 1, 0, w - 1)
+     local sMinY = clamp(minY - 1, 0, h - 1)
+     local sMaxX = clamp(maxX + 1, 0, w - 1)
+@@ -239,17 +277,20 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
+             local hD = sampleGrid(heights, x, y + 1, w, h)
+             local dx = (hR - hL) * 0.5
+             local dy = (hD - hU) * 0.5
+-            rawSlope[row + x + 1] = clamp(math.sqrt(dx * dx + dy * dy) / SLOPE_SCALE, 0.0, 1.0)
++            rawSlope[row + x] = clamp(sqrt(dx * dx + dy * dy) / SLOPE_SCALE, 0.0, 1.0)
+         end
+     end
+ 
++    local inv9 = 1.0 / 9.0
++    local inv8 = 1.0 / 8.0
++    local invCurv = 1.0 / CURVATURE_SCALE
+     for y = minY, maxY do
+         local row = y * w
+         for x = minX, maxX do
+-            local idx = row + x + 1
++            local idx = row + x
+             local h0 = heights[idx]
+ 
+-            -- R: Directional Horizon Shadow via 16-step heightmap raymarch toward sun
++            -- R: Directional Horizon Shadow via 16-step heightmap raymarch toward upper-right sun
+             local maxOcc = 0.0
+             for step = 1, RAY_STEPS do
+                 local sx = x + SUN_STEP_X * step
+@@ -258,10 +299,8 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
+                     break
+                 end
+                 local hs = sampleGridBilinear(heights, sx, sy, w, h)
+-                local rayH = h0 + step * SUN_ELEV_TAN
+-                local diff = hs - rayH
++                local diff = hs - (h0 + step * SUN_ELEV_TAN)
+                 if diff > 0.0 then
+-                    -- Soft penumbra falloff proportional to excess elevation and proximity
+                     local penumbra = clamp(diff / (6.0 + step * 0.35), 0.0, 1.0)
+                     if penumbra > maxOcc then
+                         maxOcc = penumbra
+@@ -274,13 +313,16 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
+             rArr[idx] = clamp(1.0 - maxOcc, 0.0, 1.0)
+ 
+             -- G: Curvature / Laplacian Cavity AO (3x3 + 5x5 neighborhood average)
+-            local sum3 = 0.0
+-            for oy = -1, 1 do
+-                for ox = -1, 1 do
+-                    sum3 = sum3 + sampleGrid(heights, x + ox, y + oy, w, h)
+-                end
+-            end
+-            local avg3 = sum3 / 9.0
++            local sum3 =
++                sampleGrid(heights, x - 1, y - 1, w, h)
++                + sampleGrid(heights, x, y - 1, w, h)
++                + sampleGrid(heights, x + 1, y - 1, w, h)
++                + sampleGrid(heights, x - 1, y, w, h)
++                + h0
++                + sampleGrid(heights, x + 1, y, w, h)
++                + sampleGrid(heights, x - 1, y + 1, w, h)
++                + sampleGrid(heights, x, y + 1, w, h)
++                + sampleGrid(heights, x + 1, y + 1, w, h)
+             local sum5 =
+                 sampleGrid(heights, x - 2, y, w, h)
+                 + sampleGrid(heights, x + 2, y, w, h)
+@@ -290,18 +332,21 @@ function TerrainBake:computeRegionChannels(minX, minY, maxX, maxY)
+                 + sampleGrid(heights, x + 2, y - 2, w, h)
+                 + sampleGrid(heights, x - 2, y + 2, w, h)
+                 + sampleGrid(heights, x + 2, y + 2, w, h)
+-            local avg5 = sum5 / 8.0
+-            local laplacian = (h0 - avg3) * 0.65 + (h0 - avg5) * 0.35
+-            gArr[idx] = clamp(0.5 + laplacian / CURVATURE_SCALE, 0.0, 1.0)
++            local laplacian = (h0 - sum3 * inv9) * 0.65 + (h0 - sum5 * inv8) * 0.35
++            gArr[idx] = clamp(0.5 + laplacian * invCurv, 0.0, 1.0)
+ 
+             -- A: 3x3 low-pass smoothed macro slope / talus weight
+-            local slSum = 0.0
+-            for oy = -1, 1 do
+-                for ox = -1, 1 do
+-                    slSum = slSum + sampleGrid(rawSlope, x + ox, y + oy, w, h)
+-                end
+-            end
+-            aArr[idx] = clamp(slSum / 9.0, 0.0, 1.0)
++            local slSum =
++                sampleGrid(rawSlope, x - 1, y - 1, w, h)
++                + sampleGrid(rawSlope, x, y - 1, w, h)
++                + sampleGrid(rawSlope, x + 1, y - 1, w, h)
++                + sampleGrid(rawSlope, x - 1, y, w, h)
++                + rawSlope[idx]
++                + sampleGrid(rawSlope, x + 1, y, w, h)
++                + sampleGrid(rawSlope, x - 1, y + 1, w, h)
++                + sampleGrid(rawSlope, x, y + 1, w, h)
++                + sampleGrid(rawSlope, x + 1, y + 1, w, h)
++            aArr[idx] = clamp(slSum * inv9, 0.0, 1.0)
+         end
+     end
+ end
+@@ -311,12 +356,12 @@ function TerrainBake:computeShoreSDF()
+     local h = self.height
+     local n = w * h
+     local waterMask = self.waterMask
+-    local distToWater = computeChamferDistance(waterMask, true, w, h)
+-    local distToLand = computeChamferDistance(waterMask, false, w, h)
++    local distToWater = computeChamferDistance(waterMask, 1, w, h, self.distBufA)
++    local distToLand = computeChamferDistance(waterMask, 0, w, h, self.distBufB)
+     local bArr = self.b
+     local invMax = 0.5 / MAX_SHORE_DIST
+-    for i = 1, n do
+-        if waterMask[i] then
++    for i = 0, n - 1 do
++        if waterMask[i] == 1 then
+             bArr[i] = clamp(0.5 - distToLand[i] * invMax, 0.0, 0.5)
+         else
+             bArr[i] = clamp(0.5 + distToWater[i] * invMax, 0.5, 1.0)
+@@ -347,11 +392,26 @@ function TerrainBake:uploadTexture(minX, minY, maxX, maxY)
+ 
+     local id = self.imageData
+     local rArr, gArr, bArr, aArr = self.r, self.g, self.b, self.a
+-    for y = minY, maxY do
+-        local row = y * w
+-        for x = minX, maxX do
+-            local idx = row + x + 1
+-            id:setPixel(x, y, rArr[idx], gArr[idx], bArr[idx], aArr[idx])
++    if ffi and id.getFFIPointer then
++        local ptr = ffi.cast("uint8_t*", id:getFFIPointer())
++        for y = minY, maxY do
++            local row = y * w
++            for x = minX, maxX do
++                local idx = row + x
++                local off = idx * 4
++                ptr[off] = math.floor(rArr[idx] * 255.0 + 0.5)
++                ptr[off + 1] = math.floor(gArr[idx] * 255.0 + 0.5)
++                ptr[off + 2] = math.floor(bArr[idx] * 255.0 + 0.5)
++                ptr[off + 3] = math.floor(aArr[idx] * 255.0 + 0.5)
++            end
++        end
++    else
++        for y = minY, maxY do
++            local row = y * w
++            for x = minX, maxX do
++                local idx = row + x
++                id:setPixel(x, y, rArr[idx], gArr[idx], bArr[idx], aArr[idx])
++            end
+         end
+     end
+ 
+@@ -391,37 +451,34 @@ function TerrainBake:bakeFull(map, width, height)
+         return false
+     end
+ 
+-    self.width = w
+-    self.height = h
+-    self.heights = {}
+-    self.waterMask = {}
+-    self.rawSlope = {}
+-    self.r = {}
+-    self.g = {}
+-    self.b = {}
+-    self.a = {}
++    local n = w * h
++    if self.width ~= w or self.height ~= h or not self.heights then
++        self.width = w
++        self.height = h
++        self.heights = allocFloatArray(n)
++        self.waterMask = allocByteArray(n)
++        self.rawSlope = allocFloatArray(n)
++        self.r = allocFloatArray(n)
++        self.g = allocFloatArray(n)
++        self.b = allocFloatArray(n)
++        self.a = allocFloatArray(n)
++        self.distBufA = allocFloatArray(n)
++        self.distBufB = allocFloatArray(n)
++    end
+ 
+     local heightFn = map.getHeightAt
+     local waterFn = map.isWaterAt
+     for y = 0, h - 1 do
+         local row = y * w
+         for x = 0, w - 1 do
+-            local idx = row + x + 1
++            local idx = row + x
+             if heightFn then
+                 self.heights[idx] = heightFn(map, x, y) or 0
+             else
+                 self.heights[idx] = readMapHeight(map, x, y, w, h)
+             end
+-            if waterFn then
+-                self.waterMask[idx] = waterFn(map, x, y) == true
+-            else
+-                self.waterMask[idx] = readMapIsWater(map, x, y, w, h)
+-            end
+-            self.rawSlope[idx] = 0.0
+-            self.r[idx] = 1.0
+-            self.g[idx] = 0.5
+-            self.b[idx] = 1.0
+-            self.a[idx] = 0.0
++            local isW = waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)
++            self.waterMask[idx] = isW and 1 or 0
+         end
+     end
+ 
+@@ -459,13 +516,13 @@ function TerrainBake:updateRegion(map, minX, minY, maxX, maxY)
+     for y = padMinY, padMaxY do
+         local row = y * w
+         for x = padMinX, padMaxX do
+-            local idx = row + x + 1
++            local idx = row + x
+             if heightFn then
+                 self.heights[idx] = heightFn(map, x, y) or 0
+             else
+                 self.heights[idx] = readMapHeight(map, x, y, w, h)
+             end
+-            local isW = waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)
++            local isW = (waterFn and (waterFn(map, x, y) == true) or readMapIsWater(map, x, y, w, h)) and 1 or 0
+             if isW ~= self.waterMask[idx] then
+                 self.waterMask[idx] = isW
+                 waterChanged = true
+diff --git a/terrain/TerrainRenderer.lua b/terrain/TerrainRenderer.lua
+index 5c7b77e..fa1efa4 100644
+--- a/terrain/TerrainRenderer.lua
++++ b/terrain/TerrainRenderer.lua
+@@ -389,14 +389,66 @@ end
+ 
+ TerrainRenderer.computeSmoothedNormalXY = computeSmoothedNormalXY
+ 
+---- Computes smooth directional cliff shade from contour-smoothed normal XY aligned to TerrainBake.SUN_DIR.
++--- Blends 8-neighbor contour normal with geometric face normal fallback so 1-tile ridges never collapse to (0,0).
++local function computeCliffNormalXY(map, vx, vy, faceSkew)
++    local nx, ny = computeSmoothedNormalXY(map, vx, vy)
++    local fx, fy = 0.0, 1.0
++    if faceSkew == SKEW_LEFT then
++        fx, fy = -0.7071, 0.7071
++    elseif faceSkew == SKEW_RIGHT then
++        fx, fy = 0.7071, 0.7071
++    end
++    local bx = nx * 0.72 + fx * 0.28
++    local by = ny * 0.72 + fy * 0.28
++    local len = math.sqrt(bx * bx + by * by)
++    if len > 0.0001 then
++        return bx / len, by / len
++    end
++    return fx, fy
++end
++
++TerrainRenderer.computeCliffNormalXY = computeCliffNormalXY
++
++--- Computes smooth directional cliff shade from contour-smoothed normal XY aligned to TerrainBake.SUN_SCREEN_DIR.
+ local function computeCliffCornerShade(nx, ny, terrainShadow)
+-    local sun = TerrainBake.SUN_DIR
++    local sun = TerrainBake.SUN_SCREEN_DIR or TerrainBake.SUN_DIR
+     local ndotl = nx * sun.x + ny * sun.y
+-    local factor = math.max(0.70, math.min(1.10, 0.90 + ndotl * 0.16))
++    local factor = math.max(0.74, math.min(1.08, 0.92 + ndotl * 0.14))
+     return factor * terrainShadow
+ end
+ 
++--- Computes smooth neighbor-bleeding resource encoding for land tiles:
++--- 0 = none, (0..1] = Iron deposit weight, (1..2] = Stone deposit weight (1 + weight).
++local function computeResourceEncoding(gx, gy)
++    if not _G.objectFromClassAtGlobal then
++        return 0.0
++    end
++    local ironHits = 0
++    local stoneHits = 0
++    local centerIron = _G.objectFromClassAtGlobal(gx, gy, "Iron") and true or false
++    local centerStone = (not centerIron) and (_G.objectFromClassAtGlobal(gx, gy, "Stone") and true or false)
++    if centerIron then ironHits = ironHits + 4 end
++    if centerStone then stoneHits = stoneHits + 4 end
++    local offsets = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
++    for idx = 1, 4 do
++        local nx = gx + offsets[idx][1]
++        local ny = gy + offsets[idx][2]
++        if _G.isGlobalCoordInsideMap and _G.isGlobalCoordInsideMap(nx, ny) then
++            if _G.objectFromClassAtGlobal(nx, ny, "Iron") then
++                ironHits = ironHits + 1
++            elseif _G.objectFromClassAtGlobal(nx, ny, "Stone") then
++                stoneHits = stoneHits + 1
++            end
++        end
++    end
++    if ironHits > 0 and ironHits >= stoneHits then
++        return math.min(1.0, ironHits / 5.0)
++    elseif stoneHits > 0 then
++        return 1.0 + math.min(1.0, stoneHits / 5.0)
++    end
++    return 0.0
++end
++
+ --- Computes talus toe weight [0..1] for lower tiles adjacent to sheer cliffs or >= 24 junctions.
+ local function computeAdjacentTalusWeight(map, gx, gy, h)
+     local maxDrop = 0
+@@ -774,13 +826,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
+                 local tileTalus = 0.0
+                 local gNx1, gNy1, gNx2, gNy2 = 0.0, 0.0, 0.0, 0.0
+                 if not isWater then
+-                    if _G.objectFromClassAtGlobal then
+-                        if _G.objectFromClassAtGlobal(gx, gy, "Iron") then
+-                            resFlag = 1
+-                        elseif _G.objectFromClassAtGlobal(gx, gy, "Stone") then
+-                            resFlag = 2
+-                        end
+-                    end
++                    resFlag = computeResourceEncoding(gx, gy)
+                     tileTalus = computeAdjacentTalusWeight(map, gx, gy, h)
+                     gNx1, gNy1 = computeSmoothedNormalXY(map, gx, gy)
+                     gNx2, gNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+@@ -923,8 +969,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
+ 
+                 -- Left cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
+                 if emitLeft then
+-                    local lNx1, lNy1 = computeSmoothedNormalXY(map, gx, gy + 1)
+-                    local lNx2, lNy2 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
++                    local lNx1, lNy1 = computeCliffNormalXY(map, gx, gy + 1, SKEW_LEFT)
++                    local lNx2, lNy2 = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_LEFT)
+                     local ls1 = computeCliffCornerShade(lNx1, lNy1, terrainShadow)
+                     local ls2 = computeCliffCornerShade(lNx2, lNy2, terrainShadow)
+                     local leftShade = (ls1 + ls2) * 0.5
+@@ -1006,8 +1052,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
+ 
+                 -- Right cliff face (Phase 3: contour-smoothed 8-neighbor corner normals + crest lip + talus skirt)
+                 if emitRight then
+-                    local rNx1, rNy1 = computeSmoothedNormalXY(map, gx + 1, gy + 1)
+-                    local rNx2, rNy2 = computeSmoothedNormalXY(map, gx + 1, gy)
++                    local rNx1, rNy1 = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_RIGHT)
++                    local rNx2, rNy2 = computeCliffNormalXY(map, gx + 1, gy, SKEW_RIGHT)
+                     local rs1 = computeCliffCornerShade(rNx1, rNy1, terrainShadow)
+                     local rs2 = computeCliffCornerShade(rNx2, rNy2, terrainShadow)
+                     local rightShade = (rs1 + rs2) * 0.5
+@@ -1090,7 +1136,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
+                     local cornerBot = math.max(leftBotRight or 0, rightBotLeft or 0)
+                     local cornerH = hB - cornerBot
+                     if cornerH >= 4.0 then
+-                        local cNx, cNy = computeSmoothedNormalXY(map, gx + 1, gy + 1)
++                        local cNx, cNy = computeCliffNormalXY(map, gx + 1, gy + 1, SKEW_NONE)
+                         local cShade = computeCliffCornerShade(cNx, cNy, terrainShadow)
+                         local cornerRect = pickVariant(manifest.cliffs.corner, hash)
+                         emitInstance(
+diff --git a/terrain/terrain.lua b/terrain/terrain.lua
+index 916088b..214e227 100644
+--- a/terrain/terrain.lua
++++ b/terrain/terrain.lua
+@@ -1165,6 +1165,10 @@ function Terrain:refreshTerrain(chunkX, chunkY)
+         if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
+             renderer:markChunkDirty(cx, cy + 1)
+         end
++        if renderer.bakeReady and renderer.rebakeRegion then
++            local cw = chunkWidth or 64
++            renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
++        end
+         self.tertiaryTilesToUpdateInChunk[cx][cy] = nil
+         return
+     end
+-- 
+2.39.5
+

@@ -8,7 +8,9 @@ function Iron:initialize(gx, gy, type)
     local _, _, _, lh = self.tile:getViewport()
     self.offsetY = 16 - lh + 3
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
-    self:render()
+    if not _G.USE_NEW_TERRAIN_RENDERER then
+        self:render()
+    end
     for xx = -2, 2 do
         for yy = -2, 2 do
             if love.math.random(1, 8) == 2 then

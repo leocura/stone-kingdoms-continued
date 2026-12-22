@@ -266,7 +266,10 @@ function game:draw()
     if not _G.testMode then
         if _G.loaded then
             local HighlightView = require("objects.Controllers.HighlightView")
-            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and love.postshader and love.postshader.applyPostGrade
+            local debugActive = _G.TerrainRenderer and _G.TerrainRenderer.getDebugMode
+                and (_G.TerrainRenderer:getDebugMode() > 0)
+            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and (not debugActive)
+                and love.postshader and love.postshader.applyPostGrade
             if _G.state.scaleX >= 2.1 or _G.paused or usePostGrade then
                 love.postshader.setBuffer("render")
             end
@@ -308,7 +311,13 @@ function game:draw()
             love.graphics.pop()
             if _G.paused then
                 love.postshader.addTiltshift(12)
-                love.postshader.draw()
+                if usePostGrade then
+                    local season = _G.AmbienceController and _G.AmbienceController.season or "Spring"
+                    local trU = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
+                    love.postshader.applyPostGrade(season, trU and trU.u_snowAmount or 0.0)
+                else
+                    love.postshader.draw()
+                end
             elseif _G.state.scaleX >= 2.1 then
                 love.postshader.addTiltshift(4)
                 if usePostGrade then
