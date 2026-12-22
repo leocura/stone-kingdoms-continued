@@ -5,7 +5,7 @@ varying vec2 v_imgdim;
 varying vec2 v_quaddim;
 varying float v_shade;
 varying vec2 v_maskuv;
-varying vec3 v_meta; // x = tileType (0=LAND, 1=WATER, 2=CLIFF, 3=SLOPE, 4=FOAM, 5=TRANSITION), y = faceSkew, z = slopeFlag
+varying vec3 v_meta; // x = tileType (0=LAND, 1=WATER, 2=CLIFF, 3=SLOPE, 4=FOAM, 5=TRANSITION), y = faceSkew, z = steepness
 varying vec2 v_worldPos;
 
 uniform float u_time;
@@ -24,6 +24,9 @@ attribute vec2 QuadDim;
 attribute float ImageShade;
 attribute vec2 MaskUVOffset;
 attribute vec3 TileMeta;
+// For diamond tiles (faceSkew == 0, non-cliff): (hTop, hRight, hBottom, hLeft) in pixels
+// For cliff faces (faceSkew != 0): (hTopLeft, hTopRight, hBotLeft, hBotRight) in pixels
+attribute vec4 CornerHeights;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -43,13 +46,37 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     }
 
     vec2 localUnit = vertex_position.xy;
-    vertex_position.xy = localUnit * qdim;
+    float tileType = TileMeta.x;
+    bool isCliffFace = (tileType > 1.5 && tileType < 3.5);
 
-    // 2:1 isometric diagonal shear for left (-1) and right (+1) cliff/slope faces
-    if (TileMeta.y < -0.5) {
-        vertex_position.y += localUnit.x * 8.0;
-    } else if (TileMeta.y > 0.5) {
-        vertex_position.y += (1.0 - localUnit.x) * 8.0;
+    if (!isCliffFace) {
+        // Diamond vertex displacement: corners are at (0.5,0)=Top, (1,0.5)=Right, (0.5,1)=Bottom, (0,0.5)=Left
+        float hDisp = 0.0;
+        if (localUnit.y < 0.25) {
+            hDisp = CornerHeights.x; // Top
+        } else if (localUnit.x > 0.75) {
+            hDisp = CornerHeights.y; // Right
+        } else if (localUnit.y > 0.75) {
+            hDisp = CornerHeights.z; // Bottom
+        } else {
+            hDisp = CornerHeights.w; // Left
+        }
+        vertex_position.xy = localUnit * qdim;
+        vertex_position.y -= hDisp;
+    } else if (abs(TileMeta.y) > 0.5) {
+        // Cliff/lip/base face conforming seamlessly to upper & lower corner heights
+        float hTop = mix(CornerHeights.x, CornerHeights.y, localUnit.x);
+        float hBot = mix(CornerHeights.z, CornerHeights.w, localUnit.x);
+        float hCur = mix(hTop, hBot, localUnit.y);
+        vertex_position.x = localUnit.x * qdim.x;
+        // Isometric diagonal edge slope: left face slopes down-right (+x*8), right face slopes up-right (+(1-x)*8)
+        float diagY = (TileMeta.y < -0.5) ? (localUnit.x * 8.0) : ((1.0 - localUnit.x) * 8.0);
+        vertex_position.y = diagY - hCur;
+        // Override v_quaddim.y with actual vertical span for seamless vertical strata tiling
+        v_quaddim.y = max(1.0, abs(hTop - hBot));
+    } else {
+        // Vertical outer corner ridge strip
+        vertex_position.xy = localUnit * qdim;
     }
 
     vertex_position.xy += InstancePosition.xy;
@@ -60,39 +87,44 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 #endif
 
 #ifdef PIXEL
-float bayer4x4(vec2 p)
+float hash21(vec2 p)
 {
-    int x = int(mod(floor(p.x), 4.0));
-    int y = int(mod(floor(p.y), 4.0));
-    int idx = y * 4 + x;
-    if (idx == 0) return 0.0 / 16.0;
-    if (idx == 1) return 8.0 / 16.0;
-    if (idx == 2) return 2.0 / 16.0;
-    if (idx == 3) return 10.0 / 16.0;
-    if (idx == 4) return 12.0 / 16.0;
-    if (idx == 5) return 4.0 / 16.0;
-    if (idx == 6) return 14.0 / 16.0;
-    if (idx == 7) return 6.0 / 16.0;
-    if (idx == 8) return 3.0 / 16.0;
-    if (idx == 9) return 11.0 / 16.0;
-    if (idx == 10) return 1.0 / 16.0;
-    if (idx == 11) return 9.0 / 16.0;
-    if (idx == 12) return 15.0 / 16.0;
-    if (idx == 13) return 7.0 / 16.0;
-    if (idx == 14) return 13.0 / 16.0;
-    return 5.0 / 16.0;
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float valueNoise(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbmNoise(vec2 p)
+{
+    float v = 0.0;
+    v += 0.55 * valueNoise(p);
+    v += 0.30 * valueNoise(p * 2.13 + vec2(17.1, 31.7));
+    v += 0.15 * valueNoise(p * 4.37 + vec2(59.3, 11.9));
+    return v;
 }
 
 vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
 {
     float tileType = v_meta.x;
-    float slopeFlag = v_meta.z;
+    float steepness = v_meta.z;
     vec2 localPx;
 
     bool isWater = (tileType > 0.5 && tileType < 1.5);
     bool isCliff = (tileType > 1.5 && tileType < 2.5);
     bool isFoam = (tileType > 3.5 && tileType < 4.5);
-    bool isFlatLand = (slopeFlag < 0.5) && (!isWater) && (!isFoam) && (!isCliff);
+    bool isLand = (!isWater) && (!isFoam) && (!isCliff);
 
     if (isCliff) {
         // Vertically tileable cliff strata strip
@@ -112,10 +144,13 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     ivec2 textr = ivec2(clamp(floor(v_uvoff + localPx), v_uvoff, maxUv));
     vec4 texcolor = texelFetch(tex, textr, 0);
 
-    // Keep exact diamond cutout silhouette for water even with shimmer offset
-    if (isWater) {
-        ivec2 origCoord = ivec2(clamp(floor(v_uvoff + texture_coords * v_imgdim), v_uvoff, maxUv));
-        texcolor.a = texelFetch(tex, origCoord, 0).a;
+    // Watertight diamond coverage: DIAMOND_VERTS already defines the exact diamond geometry,
+    // so nudge any 1-px rasterization edge sample inward to prevent pinholes on sloped hills.
+    if ((tileType < 0.5 || isWater) && texcolor.a < 0.5) {
+        vec2 nudged = mix(localPx, v_imgdim * 0.5, 0.15);
+        ivec2 safeCoord = ivec2(clamp(floor(v_uvoff + nudged), v_uvoff, maxUv));
+        texcolor = texelFetch(tex, safeCoord, 0);
+        texcolor.a = 1.0;
     }
 
     if (v_maskuv.x >= 0.0) {
@@ -126,7 +161,6 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     }
 
     if (isFoam) {
-        // Pulsing shoreline foam
         float pulse = 0.72 + 0.28 * sin(u_time * 2.6 + v_worldPos.x * 0.11 + v_worldPos.y * 0.07);
         texcolor.a *= pulse;
         if (texcolor.a < 0.22) {
@@ -146,7 +180,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     }
 
     // Drought parched ochre shift on grassy land tiles
-    if (u_droughtAmount > 0.001 && !isWater && !isFoam && !isCliff) {
+    if (u_droughtAmount > 0.001 && isLand) {
         float greenness = clamp((rgb.g - max(rgb.r, rgb.b)) * 3.2, 0.0, 1.0);
         vec3 parched = vec3(0.76, 0.64, 0.38);
         rgb = mix(rgb, parched, u_droughtAmount * greenness * 0.75);
@@ -157,18 +191,18 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     rgb = mix(vec3(luma), rgb, u_saturation);
     rgb *= u_biomeTint * u_seasonTint;
 
-    // Winter pixel-dithered snow cap on flat tops (slopeFlag == 0), keeping steep cliff faces dark rock
-    if (u_snowAmount > 0.001 && isFlatLand) {
-        float threshold = bayer4x4(v_worldPos);
-        float snowNoise = 0.08 * sin(v_worldPos.x * 0.17 + v_worldPos.y * 0.13);
-        if ((u_snowAmount + snowNoise) > threshold) {
-            vec3 snowCol = vec3(0.90, 0.94, 0.98);
-            rgb = mix(rgb, snowCol, 0.82);
-        }
+    // Organic painterly winter snowdrifts (zero polka-dot grid!) on flat & rolling hills;
+    // steep rock cliffs (isCliff / steepness >= 0.95) stay bare dark rock.
+    if (u_snowAmount > 0.001 && isLand && steepness < 0.95) {
+        float drift = fbmNoise(v_worldPos * 0.028);
+        float grain = fbmNoise(v_worldPos * 0.14);
+        float snowMask = smoothstep(0.18, 0.78, u_snowAmount * 1.12 + (drift - 0.5) * 0.42 - steepness * 0.45);
+        vec3 snowCol = mix(vec3(0.82, 0.87, 0.93), vec3(0.94, 0.96, 0.99), grain);
+        rgb = mix(rgb, snowCol, snowMask * 0.86);
     }
 
-    // Cool blue-violet ambient shadow tinting instead of neutral gray multiplication
-    float shade = clamp(v_shade, 0.25, 1.15);
+    // Cool blue-violet ambient shadow tinting + directional hill lighting
+    float shade = clamp(v_shade, 0.32, 1.18);
     float shadowMix = clamp(1.0 - shade, 0.0, 1.0);
     vec3 shadowCol = mix(vec3(1.0), u_shadowTint, shadowMix);
     vec3 lit = rgb * shadowCol * shade;

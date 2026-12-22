@@ -65,11 +65,11 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
     end)
 
     describe("pure cliff predicate, unified inferZ, and global tile hash", function()
-        it("classifies delta >= 4 as cliff drop and 1..3 as gentle slope", function()
+        it("classifies delta >= 8 as cliff drop and 1..7 as smooth rolling hill", function()
             assert.is_false(TerrainRenderer.isCliffDrop(0))
-            assert.is_false(TerrainRenderer.isCliffDrop(1))
             assert.is_false(TerrainRenderer.isCliffDrop(3))
-            assert.is_true(TerrainRenderer.isCliffDrop(4))
+            assert.is_false(TerrainRenderer.isCliffDrop(7))
+            assert.is_true(TerrainRenderer.isCliffDrop(8))
             assert.is_true(TerrainRenderer.isCliffDrop(12))
         end)
 
@@ -138,26 +138,25 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
             assert.is_true(ok, tostring(err))
         end)
 
-        it("emits gentle slope skirts for 1..3 height drops and suppresses grass risers on elevated water", function()
+        it("blends gentle hills smoothly without vertical walls and keeps elevated water banks clean", function()
             local prevState = _G.state
             _G.state = State:new()
             local ok, err = pcall(function()
                 local map = _G.state.map
-                -- Gentle hill (delta = 2)
+                -- Gentle hill (delta = 2): smooth vertex-displaced diamond, zero boxy vertical skirts
                 setTile(map, 0, 0, 6, 6, _G.terrainBiome.abundantGrass, 2)
-                local hillInstances = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
-                -- 1 ground + 1 left slope + 1 right slope = 3
-                assert.are.equal(3, #hillInstances)
-                assert.are.equal(TerrainRenderer.TILE_TYPE_SLOPE, hillInstances[2][13])
-                assert.are.equal(TerrainRenderer.TILE_TYPE_SLOPE, hillInstances[3][13])
+                local hillInstances, _, cliffInstances = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
+                assert.are.equal(1, #hillInstances)
+                assert.are.equal(0, #cliffInstances)
+                assert.is_true(hillInstances[1][16] > 0)
 
-                -- Elevated water surrounded by dry lower land: submerged rock bank only, no slopes
+                -- Elevated water (delta = 10 >= 8) surrounded by dry lower land: submerged bank only
                 setTile(map, 0, 0, 6, 6, _G.terrainBiome.none, 0)
-                setTile(map, 0, 0, 8, 8, _G.terrainBiome.sea, 6)
+                setTile(map, 0, 0, 8, 8, _G.terrainBiome.sea, 10)
                 setTile(map, 0, 0, 8, 9, _G.terrainBiome.abundantGrass, 0)
                 setTile(map, 0, 0, 9, 8, _G.terrainBiome.abundantGrass, 0)
                 local waterInstances = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
-                -- (8,8) water + 2 submerged banks + (8,9) ground + (9,8) ground = 5
+                -- (8,8) water + (8,9) ground + (9,8) ground + 2 submerged banks = 5
                 assert.are.equal(5, #waterInstances)
                 for _, inst in ipairs(waterInstances) do
                     assert.are_not.equal(TerrainRenderer.TILE_TYPE_SLOPE, inst[13])
