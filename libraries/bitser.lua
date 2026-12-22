@@ -31,6 +31,7 @@ local writable_buf = nil
 local writable_buf_size = nil
 local includeMetatables = true -- togglable with bitser.includeMetatables(false)
 local allowFFI = false -- togglable with bitser.allowFFI(true)
+local ffiTypeValidator = nil -- optional predicate(ctypeStr) -> boolean for safe FFI allowlisting
 local MAX_STRING_LEN = 32 * 1024 * 1024
 local MAX_TABLE_ENTRIES = 4000000
 local MAX_DECOMPRESSED_SIZE = 256 * 1024 * 1024
@@ -407,12 +408,18 @@ local function deserialize_value(seen)
         return Buffer_read_data("int16_t[1]", 2)[0]
     elseif t == 251 then
         -- ctype
-        if not allowFFI then
+        if not allowFFI and not ffiTypeValidator then
             error("deserializing FFI ctypes/cdata is disabled")
         end
-        return ffi.typeof(deserialize_value(seen))
-    elseif t == 252 then
+        local ctypeName = deserialize_value(seen)
         if not allowFFI then
+            if type(ctypeName) ~= "string" or not ffiTypeValidator(ctypeName) then
+                error("deserializing disallowed FFI ctype: " .. tostring(ctypeName))
+            end
+        end
+        return ffi.typeof(ctypeName)
+    elseif t == 252 then
+        if not allowFFI and not ffiTypeValidator then
             error("deserializing FFI ctypes/cdata is disabled")
         end
         local ctype = deserialize_value(seen)
@@ -500,6 +507,12 @@ return {
     end,
     allowFFI = function(bool)
         allowFFI = not not bool
+    end,
+    setFFITypeValidator = function(fn)
+        if fn ~= nil and type(fn) ~= "function" then
+            error("setFFITypeValidator expects a function or nil")
+        end
+        ffiTypeValidator = fn
     end,
     register = function(name, resource)
         assert(not resource_registry[name], name .. " already registered")

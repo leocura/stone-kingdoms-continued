@@ -536,7 +536,24 @@ function State:load(filename, decompress)
             target = lower
         end
     end
-    local load = bitser.loadLoveFile(target, decompress)
+    local function isSafeMapGridCtype(ctypeName)
+        local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
+        if baseType ~= "char" and baseType ~= "short" then
+            return false
+        end
+        local n1, n2 = tonumber(d1), tonumber(d2)
+        return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
+    end
+    if bitser.setFFITypeValidator then
+        bitser.setFFITypeValidator(isSafeMapGridCtype)
+    end
+    local okLoad, load = pcall(bitser.loadLoveFile, target, decompress)
+    if bitser.setFFITypeValidator then
+        bitser.setFFITypeValidator(nil)
+    end
+    if not okLoad then
+        error(load)
+    end
     if not load then
         error("empty save file data")
     end
