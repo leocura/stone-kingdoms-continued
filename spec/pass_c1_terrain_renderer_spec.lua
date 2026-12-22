@@ -65,12 +65,24 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
     end)
 
     describe("pure cliff predicate, unified inferZ, and global tile hash", function()
-        it("classifies delta >= 8 as cliff drop and 1..7 as smooth rolling hill", function()
+        it("classifies delta >= 8 as walkability cliff drop and delta >= 24 as sheer visual cliff", function()
             assert.is_false(TerrainRenderer.isCliffDrop(0))
             assert.is_false(TerrainRenderer.isCliffDrop(3))
             assert.is_false(TerrainRenderer.isCliffDrop(7))
             assert.is_true(TerrainRenderer.isCliffDrop(8))
             assert.is_true(TerrainRenderer.isCliffDrop(12))
+
+            assert.is_false(TerrainRenderer.isSheerCliff(0))
+            assert.is_false(TerrainRenderer.isSheerCliff(8))
+            assert.is_false(TerrainRenderer.isSheerCliff(23))
+            assert.is_true(TerrainRenderer.isSheerCliff(24))
+            assert.is_true(TerrainRenderer.isSheerCliff(40))
+        end)
+
+        it("selects Left-Right alternate diamond diagonal only when |hL - hR| < |hT - hB|", function()
+            assert.is_false(TerrainRenderer.shouldUseAltDiagonal(10, 10, 10, 10))
+            assert.is_false(TerrainRenderer.shouldUseAltDiagonal(10, 20, 10, 0))
+            assert.is_true(TerrainRenderer.shouldUseAltDiagonal(20, 10, 0, 10))
         end)
 
         it("matches unified inferZ(gx, gy, elevation) formula", function()
@@ -108,30 +120,67 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
             assert.is_true(ok, tostring(err))
         end)
 
-        it("emits left/right cliff faces, lip caps, base talus, and outer corner ridge for elevated tiles", function()
+        it("emits cliff faces, lip caps, base talus, and corner ridge for sheer plateau tiles", function()
             local prevState = _G.state
             _G.state = State:new()
             local ok, err = pcall(function()
                 local map = _G.state.map
-                setTile(map, 0, 0, 4, 4, _G.terrainBiome.abundantGrass, 8)
+                setTile(map, 0, 0, 4, 4, _G.terrainBiome.abundantGrass, 24)
                 local instances = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
                 -- 1 ground + (strata + lip + base) left + (strata + lip + base) right + 1 corner = 8
                 assert.are.equal(8, #instances)
                 -- Ground diamond at exact 32x16
                 assert.are.equal(32, instances[1][8])
                 assert.are.equal(16, instances[1][9])
-                -- Left cliff strata height = deltaL * 2 = 16 px, cool shadow < right warm lighting
+                -- Left cliff strata height = deltaL * 2 = 48 px, cool shadow < right warm lighting
                 local leftCliff = instances[2]
                 local rightCliff = instances[5]
                 assert.are.equal(16, leftCliff[8])
-                assert.are.equal(16, leftCliff[9])
+                assert.are.equal(48, leftCliff[9])
                 assert.is_true(leftCliff[10] < rightCliff[10])
                 -- Cliff Z strictly behind top diamond Z
                 assert.is_true(leftCliff[3] < instances[1][3])
-                -- Outer corner strip is 6 px wide
+                -- Outer corner strip is 6 px wide and 48 px tall
                 local corner = instances[8]
                 assert.are.equal(6, corner[8])
-                assert.are.equal(16, corner[9])
+                assert.are.equal(48, corner[9])
+            end)
+            _G.state:destroy()
+            _G.state = prevState
+            assert.is_true(ok, tostring(err))
+        end)
+
+        it("renders steep mountainsides (delta 8..23) as connected slopes with zero vertical walls", function()
+            local prevState = _G.state
+            _G.state = State:new()
+            local ok, err = pcall(function()
+                local map = _G.state.map
+                setTile(map, 0, 0, 5, 5, _G.terrainBiome.abundantGrass, 14)
+                local instances, _, cliffInstances = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
+                assert.are.equal(1, #instances)
+                assert.are.equal(0, #cliffInstances)
+                -- CornerSlopes (indices 24..27) carry non-zero 3D slope magnitude for geological rock shader
+                assert.is_true(instances[1][24] > 0.2)
+            end)
+            _G.state:destroy()
+            _G.state = prevState
+            assert.is_true(ok, tostring(err))
+        end)
+
+        it("routes East-West ridge diamonds and their overlays to alternate diagonal split meshes", function()
+            local prevState = _G.state
+            _G.state = State:new()
+            local ok, err = pcall(function()
+                local map = _G.state.map
+                -- North-South elevation ramp creates |hT - hB| > |hL - hR| -> alt Left-Right diagonal
+                setTile(map, 0, 0, 10, 9, _G.terrainBiome.abundantGrass, 12)
+                setTile(map, 0, 0, 10, 10, _G.terrainBiome.dirt, 6)
+                setTile(map, 0, 0, 10, 11, _G.terrainBiome.dirt, 0)
+                setTile(map, 0, 0, 9, 10, _G.terrainBiome.dirt, 6)
+                setTile(map, 0, 0, 11, 10, _G.terrainBiome.dirt, 6)
+                local _, _, _, _, groundAlt, overlayAlt = TerrainRenderer:buildChunkInstances(0, 0, _G.state)
+                assert.is_true(#groundAlt >= 1)
+                assert.is_true(#overlayAlt >= 1)
             end)
             _G.state:destroy()
             _G.state = prevState
@@ -167,22 +216,22 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
             assert.is_true(ok, tostring(err))
         end)
 
-        it("guarantees watertight shared corners & Gouraud shades across steep slopes", function()
+        it("guarantees watertight shared corners, Gouraud shades & slopes across steep slopes", function()
             local prevState = _G.state
             _G.state = State:new()
             local ok, err = pcall(function()
                 local map = _G.state.map
-                -- 2x2 slope with cardinal delta = 5 (< 8) and diagonal delta = 10 (>= 8)
+                -- 2x2 steep slope with cardinal delta = 14 (< 24) and diagonal delta = 28 (>= 24)
                 setTile(map, 0, 0, 10, 10, _G.terrainBiome.abundantGrass, 20)
-                setTile(map, 0, 0, 11, 10, _G.terrainBiome.abundantGrass, 25)
-                setTile(map, 0, 0, 10, 11, _G.terrainBiome.abundantGrass, 25)
-                setTile(map, 0, 0, 11, 11, _G.terrainBiome.abundantGrass, 30)
-                -- All 4 tiles share grid corner (11, 11) and must compute identical height (25.0) & light
-                local h1, l1, s1 = TerrainRenderer.computeCornerData(map, 11, 11, 1)
-                local h2, l2, s2 = TerrainRenderer.computeCornerData(map, 11, 11, 2)
-                local h3, l3, s3 = TerrainRenderer.computeCornerData(map, 11, 11, 3)
-                local h4, l4, s4 = TerrainRenderer.computeCornerData(map, 11, 11, 4)
-                assert.are.equal(25, h1)
+                setTile(map, 0, 0, 11, 10, _G.terrainBiome.abundantGrass, 34)
+                setTile(map, 0, 0, 10, 11, _G.terrainBiome.abundantGrass, 34)
+                setTile(map, 0, 0, 11, 11, _G.terrainBiome.abundantGrass, 48)
+                -- All 4 tiles share corner (11, 11) and must compute identical height, light, shadow & slope
+                local h1, l1, s1, sp1 = TerrainRenderer.computeCornerData(map, 11, 11, 1)
+                local h2, l2, s2, sp2 = TerrainRenderer.computeCornerData(map, 11, 11, 2)
+                local h3, l3, s3, sp3 = TerrainRenderer.computeCornerData(map, 11, 11, 3)
+                local h4, l4, s4, sp4 = TerrainRenderer.computeCornerData(map, 11, 11, 4)
+                assert.are.equal(34, h1)
                 assert.are.equal(h1, h2)
                 assert.are.equal(h1, h3)
                 assert.are.equal(h1, h4)
@@ -192,13 +241,17 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
                 assert.are.equal(s1, s2)
                 assert.are.equal(s1, s3)
                 assert.are.equal(s1, s4)
+                assert.is_true(sp1 > 0.5)
+                assert.are.equal(sp1, sp2)
+                assert.are.equal(sp1, sp3)
+                assert.are.equal(sp1, sp4)
             end)
             _G.state:destroy()
             _G.state = prevState
             assert.is_true(ok, tostring(err))
         end)
 
-                it("draws TerrainRenderer before ground defenses and objects in states/game.lua", function()
+        it("draws TerrainRenderer before ground defenses and objects in states/game.lua", function()
             local src = readFile("states/game.lua")
             local trPos = src:find("_G%.TerrainRenderer:draw%(%)", 1)
             local defPos = src:find("_G%.DefenseController:drawGround%(%)", 1)

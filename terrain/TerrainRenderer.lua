@@ -16,9 +16,13 @@ local SKEW_NONE = 0
 local SKEW_LEFT = -1
 local SKEW_RIGHT = 1
 
--- Pure cliff height threshold: >= 8 height units (= 16 px vertical drop, matching terrain.lua heightCuttoff = 8).
--- Drops of 1..7 units connect smoothly as continuous vertex-displaced rolling hills (zero Minecraft steps!).
+-- Gameplay walkability / water-bank cliff threshold: >= 8 height units (matches terrain.lua heightCuttoff = 8).
 local CLIFF_DROP_THRESHOLD = 8
+-- Pass C8 3-tier visual cliff split threshold:
+--   0..7   : Rolling Hills (smooth grass/snow diamonds with dynamic diagonal split)
+--   8..23  : Steep Rocky Mountainsides (connected split-diamond triangles + elevation-projected Voronoi rock)
+--   >= 24  : Sheer Plateau Cliffs (corner-matched vertical rock walls + tapered end-cap wedges)
+local VISUAL_CLIFF_THRESHOLD = 24
 
 local WATER_BIOMES = {
     sea_deep = true,
@@ -48,12 +52,20 @@ local BIOME_PRIORITY = {
     mountain_grass_b = 9,
 }
 
--- Diamond strip (Left, Top, Bottom, Right) for continuous vertex-displaced ground/water/transitions
+-- Default diamond strip (Left, Top, Bottom, Right) folding along the Top-Bottom diagonal
 local DIAMOND_VERTS = {
     { 0.0, 0.5, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0 },
     { 0.5, 0.0, 0.5, 0.0, 1.0, 1.0, 1.0, 1.0 },
     { 0.5, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0 },
     { 1.0, 0.5, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0 },
+}
+
+-- Alternate diamond strip (Top, Right, Left, Bottom) folding along the Left-Right diagonal (Pass C8a R1)
+local DIAMOND_VERTS_ALT = {
+    { 0.5, 0.0, 0.5, 0.0, 1.0, 1.0, 1.0, 1.0 },
+    { 1.0, 0.5, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0 },
+    { 0.0, 0.5, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0 },
+    { 0.5, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0 },
 }
 
 -- Rectangular strip for rock cliff faces, lip caps, base talus, and outer corner ridges
@@ -74,6 +86,7 @@ local INSTANCE_FORMAT = {
     { "TileMeta", "float", 3 },
     { "CornerHeights", "float", 4 },
     { "CornerShades", "float", 4 },
+    { "CornerSlopes", "float", 4 },
 }
 
 TerrainRenderer.TILE_TYPE_LAND = TILE_TYPE_LAND
@@ -83,13 +96,33 @@ TerrainRenderer.TILE_TYPE_SLOPE = TILE_TYPE_SLOPE
 TerrainRenderer.TILE_TYPE_FOAM = TILE_TYPE_FOAM
 TerrainRenderer.TILE_TYPE_TRANSITION = TILE_TYPE_TRANSITION
 TerrainRenderer.CLIFF_DROP_THRESHOLD = CLIFF_DROP_THRESHOLD
+TerrainRenderer.VISUAL_CLIFF_THRESHOLD = VISUAL_CLIFF_THRESHOLD
 
---- Pure cliff predicate (no setWalkable side effects).
---- Drops of >= 8 height units (= 16 px) render as rock cliffs; 1..7 blend smoothly as continuous rolling hills.
+--- Pure walkability/cliff predicate (no setWalkable side effects).
+--- Matches terrain.lua heightCuttoff = 8 for gameplay/walkability and elevated water banks.
 ---@param delta number
 ---@return boolean
 function TerrainRenderer.isCliffDrop(delta)
     return (delta or 0) >= CLIFF_DROP_THRESHOLD
+end
+
+--- Pure visual sheer-cliff predicate (Pass C8 3-tier split).
+--- Drops of 8..23 render as connected steep rocky mountainsides; drops >= 24 emit sheer vertical cliff walls.
+---@param delta number
+---@return boolean
+function TerrainRenderer.isSheerCliff(delta)
+    return (delta or 0) >= VISUAL_CLIFF_THRESHOLD
+end
+
+--- Ridge/valley-preserving dynamic diagonal split predicate (Pass C8a R1).
+--- Returns true when the diamond should fold along the Left-Right diagonal instead of Top-Bottom.
+---@param hT number
+---@param hR number
+---@param hB number
+---@param hL number
+---@return boolean
+function TerrainRenderer.shouldUseAltDiagonal(hT, hR, hB, hL)
+    return math.abs(hL - hR) < math.abs(hT - hB)
 end
 
 --- Unified Z-depth formula matching Object:inferZ() and Unit:inferZ().
@@ -242,21 +275,32 @@ local function safeIsWater(map, gx, gy)
     return biome ~= nil and WATER_BIOMES[biome] == true
 end
 
---- Computes the watertight shared corner height (in heightmap units) and smooth Gouraud
---- hill lighting at grid vertex (vx, vy) for one of its 4 incident tiles:
+--- Computes the watertight shared corner height (in heightmap units), smooth Gouraud
+--- hill lighting, smoothed cast shadow, and normalized 3D slope magnitude at grid vertex (vx, vy)
+--- for one of its 4 incident tiles:
 ---   tileIdx: 1=(vx-1,vy-1), 2=(vx,vy-1), 3=(vx-1,vy), 4=(vx,vy).
---- Uses connected components across non-cliff cardinal edges (|dh| < CLIFF_DROP_THRESHOLD)
---- so every pair of adjacent non-cliff tiles computes the exact same corner height & shade.
+--- Uses connected components across non-sheer cardinal edges (|dh| < VISUAL_CLIFF_THRESHOLD for land-land,
+--- |dh| < CLIFF_DROP_THRESHOLD when water is adjacent) so adjacent connected tiles share exact corners.
 local function computeCornerData(map, vx, vy, tileIdx)
     local h1 = safeGetHeight(map, vx - 1, vy - 1)
     local h2 = safeGetHeight(map, vx, vy - 1)
     local h3 = safeGetHeight(map, vx - 1, vy)
     local h4 = safeGetHeight(map, vx, vy)
 
-    local e12 = math.abs(h1 - h2) < CLIFF_DROP_THRESHOLD
-    local e24 = math.abs(h2 - h4) < CLIFF_DROP_THRESHOLD
-    local e43 = math.abs(h4 - h3) < CLIFF_DROP_THRESHOLD
-    local e31 = math.abs(h3 - h1) < CLIFF_DROP_THRESHOLD
+    local w1 = safeIsWater(map, vx - 1, vy - 1)
+    local w2 = safeIsWater(map, vx, vy - 1)
+    local w3 = safeIsWater(map, vx - 1, vy)
+    local w4 = safeIsWater(map, vx, vy)
+
+    local t12 = (w1 or w2) and CLIFF_DROP_THRESHOLD or VISUAL_CLIFF_THRESHOLD
+    local t24 = (w2 or w4) and CLIFF_DROP_THRESHOLD or VISUAL_CLIFF_THRESHOLD
+    local t43 = (w4 or w3) and CLIFF_DROP_THRESHOLD or VISUAL_CLIFF_THRESHOLD
+    local t31 = (w3 or w1) and CLIFF_DROP_THRESHOLD or VISUAL_CLIFF_THRESHOLD
+
+    local e12 = math.abs(h1 - h2) < t12
+    local e24 = math.abs(h2 - h4) < t24
+    local e43 = math.abs(h4 - h3) < t43
+    local e31 = math.abs(h3 - h1) < t31
 
     local m1 = (tileIdx == 1)
     local m2 = (tileIdx == 2)
@@ -280,7 +324,7 @@ local function computeCornerData(map, vx, vy, tileIdx)
 
     local avgH = count > 0 and (sum / count) or h4
 
-    -- Smooth vertex normal / directional hill light from the same connected component
+    -- Smooth vertex normal / directional hill light & 3D slope magnitude from the same connected component
     local c1 = m1 and h1 or avgH
     local c2 = m2 and h2 or avgH
     local c3 = m3 and h3 or avgH
@@ -290,6 +334,7 @@ local function computeCornerData(map, vx, vy, tileIdx)
     local slopeX = (gySlope - gxSlope) * 2.0
     local slopeY = -(gxSlope + gySlope) * 2.0
     local cornerLight = math.max(0.74, math.min(1.16, 1.0 + slopeX * 0.038 + slopeY * 0.018))
+    local cornerSlope = math.min(1.0, math.sqrt(gxSlope * gxSlope + gySlope * gySlope) / 14.0)
 
     local shSum = 0
     if m1 then shSum = shSum + safeGetTileShadow(map, vx - 1, vy - 1) end
@@ -298,7 +343,7 @@ local function computeCornerData(map, vx, vy, tileIdx)
     if m4 then shSum = shSum + safeGetTileShadow(map, vx, vy) end
     local avgShadow = count > 0 and (shSum / count) or 1.0
 
-    return avgH, cornerLight, avgShadow
+    return avgH, cornerLight, avgShadow, cornerSlope
 end
 
 TerrainRenderer.computeCornerData = computeCornerData
@@ -309,9 +354,15 @@ function TerrainRenderer:initialize()
     self.chunkGroundMeshes = {}
     self.chunkGroundQuadMeshes = {}
     self.chunkGroundCounts = {}
+    self.chunkGroundAltMeshes = {}
+    self.chunkGroundAltQuadMeshes = {}
+    self.chunkGroundAltCounts = {}
     self.chunkOverlayMeshes = {}
     self.chunkOverlayQuadMeshes = {}
     self.chunkOverlayCounts = {}
+    self.chunkOverlayAltMeshes = {}
+    self.chunkOverlayAltQuadMeshes = {}
+    self.chunkOverlayAltCounts = {}
     self.chunkCliffMeshes = {}
     self.chunkCliffQuadMeshes = {}
     self.chunkCliffCounts = {}
@@ -387,9 +438,15 @@ function TerrainRenderer:clear()
     self.chunkGroundMeshes = {}
     self.chunkGroundQuadMeshes = {}
     self.chunkGroundCounts = {}
+    self.chunkGroundAltMeshes = {}
+    self.chunkGroundAltQuadMeshes = {}
+    self.chunkGroundAltCounts = {}
     self.chunkOverlayMeshes = {}
     self.chunkOverlayQuadMeshes = {}
     self.chunkOverlayCounts = {}
+    self.chunkOverlayAltMeshes = {}
+    self.chunkOverlayAltQuadMeshes = {}
+    self.chunkOverlayAltCounts = {}
     self.chunkCliffMeshes = {}
     self.chunkCliffQuadMeshes = {}
     self.chunkCliffCounts = {}
@@ -462,7 +519,7 @@ end
 
 local function emitInstance(
     list, x, y, z, rect, quadW, quadH, shade, maskRect, tileType, faceSkew, steepness,
-    c1, c2, c3, c4, s1, s2, s3, s4
+    c1, c2, c3, c4, s1, s2, s3, s4, sl1, sl2, sl3, sl4
 )
     if not rect then
         return
@@ -479,19 +536,20 @@ local function emitInstance(
         tileType, faceSkew, steepness,
         c1 or 0, c2 or 0, c3 or 0, c4 or 0,
         s1 or 0, s2 or 0, s3 or 0, s4 or 0,
+        sl1 or 0, sl2 or 0, sl3 or 0, sl4 or 0,
     }
 end
 
---- Builds separated ground-diamond and cliff-face instance lists for a chunk.
---- Returns combined list (ground + cliffs) for backwards-compatible inspection, plus (ground, cliffs).
+--- Builds separated ground-diamond (default + alt diagonal), overlay, and cliff-face instance lists for a chunk.
+--- Returns combined list for backwards-compatible inspection, plus separated buckets.
 ---@param cx integer
 ---@param cy integer
 ---@param stateOverride table|nil
----@return table combinedInstances, table groundInstances, table cliffInstances
+---@return table combined, table ground, table cliffs, table overlays, table groundAlt, table overlayAlt
 function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
     local st = stateOverride or _G.state
     if not st or not st.map then
-        return {}, {}, {}
+        return {}, {}, {}, {}, {}, {}
     end
     local map = st.map
     local chunkWidth = _G.chunkWidth or 64
@@ -503,11 +561,13 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
     local noneBiome = _G.terrainBiome and _G.terrainBiome.none or "none"
 
     local groundInstances = {}
+    local groundAltInstances = {}
     local overlayInstances = {}
+    local overlayAltInstances = {}
     local cliffInstances = {}
     local chunkTerrain = map.terrain and map.terrain[cx] and map.terrain[cx][cy]
     if not chunkTerrain then
-        return {}, groundInstances, cliffInstances, overlayInstances
+        return {}, groundInstances, cliffInstances, overlayInstances, groundAltInstances, overlayAltInstances
     end
 
     for o = 0, chunkHeight - 1 do
@@ -525,30 +585,38 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 local terrainShadow = computeTileShadow(map, cx, cy, i, o, gx, gy, h)
                 local isWater = safeIsWater(map, gx, gy)
 
-                -- Watertight shared corner heights & Gouraud per-corner hill lighting (water stays flat)
+                -- Watertight shared corner heights, Gouraud lighting & 3D slope magnitude (water stays flat)
                 local hT, hR, hB, hL
                 local sT, sR, sB, sL
+                local slT, slR, slB, slL
                 local hillLight = 1.0
                 local steepness = 0.0
                 if isWater then
                     hT, hR, hB, hL = h * 2, h * 2, h * 2, h * 2
                     sT, sR, sB, sL = terrainShadow, terrainShadow, terrainShadow, terrainShadow
+                    slT, slR, slB, slL = 0.0, 0.0, 0.0, 0.0
                 else
-                    local uT, lT, shT = computeCornerData(map, gx, gy, 4)
-                    local uR, lR, shR = computeCornerData(map, gx + 1, gy, 3)
-                    local uB, lB, shB = computeCornerData(map, gx + 1, gy + 1, 1)
-                    local uL, lL, shL = computeCornerData(map, gx, gy + 1, 2)
+                    local uT, lT, shT, spT = computeCornerData(map, gx, gy, 4)
+                    local uR, lR, shR, spR = computeCornerData(map, gx + 1, gy, 3)
+                    local uB, lB, shB, spB = computeCornerData(map, gx + 1, gy + 1, 1)
+                    local uL, lL, shL, spL = computeCornerData(map, gx, gy + 1, 2)
                     hT, hR, hB, hL = uT * 2, uR * 2, uB * 2, uL * 2
                     sT = shT * lT
                     sR = shR * lR
                     sB = shB * lB
                     sL = shL * lL
+                    slT, slR, slB, slL = spT, spR, spB, spL
                     hillLight = (lT + lR + lB + lL) * 0.25
                     local slopeX = (hL - hR) * 0.5
                     local slopeY = (hT - hB) * 0.5
                     steepness = math.min(0.85, (math.abs(slopeX) + math.abs(slopeY)) / 10.0)
                 end
                 local tileShade = terrainShadow * hillLight
+
+                -- Pass C8a R1: Dynamic diagonal split selection (ridge/valley-preserving)
+                local useAltSplit = (not isWater) and TerrainRenderer.shouldUseAltDiagonal(hT, hR, hB, hL)
+                local targetGround = useAltSplit and groundAltInstances or groundInstances
+                local targetOverlay = useAltSplit and overlayAltInstances or overlayInstances
 
                 -- 1. Base ground or water diamond (continuous smooth vertex-displaced 32x16)
                 local baseRect
@@ -563,14 +631,15 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 end
 
                 emitInstance(
-                    groundInstances,
+                    targetGround,
                     tileX, tileY, zBase,
                     baseRect, 32, 16,
                     tileShade,
                     nil,
                     tileType, SKEW_NONE, steepness,
                     hT, hR, hB, hL,
-                    sT, sR, sB, sL
+                    sT, sR, sB, sL,
+                    slT, slR, slB, slL
                 )
 
                 -- 1b. Priority-ordered biome transition overlays (land) or shoreline foam (water)
@@ -594,14 +663,15 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     if shoreMask > 0 and manifest.water and manifest.water.foam then
                         local foamRect = manifest.water.foam[shoreMask]
                         emitInstance(
-                            overlayInstances,
+                            targetOverlay,
                             tileX, tileY, zBase,
                             foamRect, 32, 16,
                             tileShade,
                             nil,
                             TILE_TYPE_FOAM, SKEW_NONE, 0,
                             hT, hR, hB, hL,
-                            sT, sR, sB, sL
+                            sT, sR, sB, sL,
+                            0, 0, 0, 0
                         )
                     end
                 elseif BIOME_PRIORITY[biome] then
@@ -611,7 +681,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             return nil
                         end
                         local nh = safeGetHeight(map, nx, ny)
-                        if math.abs(h - nh) >= CLIFF_DROP_THRESHOLD then
+                        if math.abs(h - nh) >= VISUAL_CLIFF_THRESHOLD then
                             return nil
                         end
                         return nb
@@ -637,34 +707,36 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             if ov.cardinalMask > 0 then
                                 local maskRect = manifest.transitions.cardinal[ov.cardinalMask]
                                 emitInstance(
-                                    overlayInstances,
+                                    targetOverlay,
                                     tileX, tileY, zBase,
                                     ovRect, 32, 16,
                                     tileShade,
                                     maskRect,
                                     TILE_TYPE_TRANSITION, SKEW_NONE, steepness,
                                     hT, hR, hB, hL,
-                                    sT, sR, sB, sL
+                                    sT, sR, sB, sL,
+                                    slT, slR, slB, slL
                                 )
                             end
                             for _, corner in ipairs(ov.corners) do
                                 local cornerMask = manifest.transitions.corners[corner]
                                 emitInstance(
-                                    overlayInstances,
+                                    targetOverlay,
                                     tileX, tileY, zBase,
                                     ovRect, 32, 16,
                                     tileShade,
                                     cornerMask,
                                     TILE_TYPE_TRANSITION, SKEW_NONE, steepness,
                                     hT, hR, hB, hL,
-                                    sT, sR, sB, sL
+                                    sT, sR, sB, sL,
+                                    slT, slR, slB, slL
                                 )
                             end
                         end
                     end
                 end
 
-                -- 2. Steep rock cliffs ONLY where elevation drops by >= CLIFF_DROP_THRESHOLD (8 units)
+                -- 2. Sheer vertical rock cliffs (land: delta >= VISUAL_CLIFF_THRESHOLD; water banks: delta >= 8)
                 local hLeftNeighbor = safeGetHeight(map, gx, gy + 1)
                 local hRightNeighbor = safeGetHeight(map, gx + 1, gy)
                 local deltaL = h - hLeftNeighbor
@@ -680,11 +752,16 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 local drewLeftCliff = false
                 local drewRightCliff = false
 
+                local emitLeft = isWater and TerrainRenderer.isCliffDrop(deltaL)
+                    or ((not isWater) and TerrainRenderer.isSheerCliff(deltaL))
+                local emitRight = isWater and TerrainRenderer.isCliffDrop(deltaR)
+                    or ((not isWater) and TerrainRenderer.isSheerCliff(deltaR))
+
                 -- Left cliff face (southwest, cool shadow-side lighting: 0.78..0.85 * terrainShadow)
-                if TerrainRenderer.isCliffDrop(deltaL) then
+                if emitLeft then
                     local leftShade = (0.78 + ((hash % 8) / 100)) * terrainShadow
-                    local botLeft = computeCornerData(map, gx, gy + 1, 4) * 2
-                    local botRight = computeCornerData(map, gx + 1, gy + 1, 3) * 2
+                    local botLeft = math.min(hL, computeCornerData(map, gx, gy + 1, 4) * 2)
+                    local botRight = math.min(hB, computeCornerData(map, gx + 1, gy + 1, 3) * 2)
                     local maxSpanL = math.max(hL - botLeft, hB - botRight)
                     if isWater then
                         if not safeIsWater(map, gx, gy + 1) then
@@ -713,8 +790,8 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             TILE_TYPE_CLIFF, SKEW_LEFT, 1.0,
                             hL, hB, botLeft, botRight
                         )
-                        -- Biome-aware grass overhang lip scaled cleanly to cliff height
-                        if hasGrassLip then
+                        -- Biome-aware grass overhang lip scaled cleanly to cliff height (skip tiny tapered tips)
+                        if hasGrassLip and maxSpanL >= 6.0 then
                             local lipH = math.min(6, math.max(2, maxSpanL * 0.32))
                             local lipRect = pickVariant(manifest.cliffs.lipLeft, hash)
                             emitInstance(
@@ -743,10 +820,10 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                 end
 
                 -- Right cliff face (southeast, warm sun-side lighting: 0.94..1.01 * terrainShadow)
-                if TerrainRenderer.isCliffDrop(deltaR) then
+                if emitRight then
                     local rightShade = (0.94 + (((hash + 7) % 8) / 100)) * terrainShadow
-                    local botLeft = computeCornerData(map, gx + 1, gy + 1, 2) * 2
-                    local botRight = computeCornerData(map, gx + 1, gy, 4) * 2
+                    local botLeft = math.min(hB, computeCornerData(map, gx + 1, gy + 1, 2) * 2)
+                    local botRight = math.min(hR, computeCornerData(map, gx + 1, gy, 4) * 2)
                     local maxSpanR = math.max(hB - botLeft, hR - botRight)
                     if isWater then
                         if not safeIsWater(map, gx + 1, gy) then
@@ -775,7 +852,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             TILE_TYPE_CLIFF, SKEW_RIGHT, 1.0,
                             hB, hR, botLeft, botRight
                         )
-                        if hasGrassLip then
+                        if hasGrassLip and maxSpanR >= 6.0 then
                             local lipH = math.min(6, math.max(2, maxSpanR * 0.32))
                             local lipRect = pickVariant(manifest.cliffs.lipRight, hash)
                             emitInstance(
@@ -815,7 +892,7 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             terrainShadow * 0.90,
                             nil,
                             TILE_TYPE_CLIFF, SKEW_NONE, 1.0,
-                            0, 0, 0, 0
+                            hB, hB, cornerBot, cornerBot
                         )
                     end
                 end
@@ -827,13 +904,19 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
     for idx = 1, #groundInstances do
         combined[#combined + 1] = groundInstances[idx]
     end
+    for idx = 1, #groundAltInstances do
+        combined[#combined + 1] = groundAltInstances[idx]
+    end
     for idx = 1, #overlayInstances do
         combined[#combined + 1] = overlayInstances[idx]
+    end
+    for idx = 1, #overlayAltInstances do
+        combined[#combined + 1] = overlayAltInstances[idx]
     end
     for idx = 1, #cliffInstances do
         combined[#combined + 1] = cliffInstances[idx]
     end
-    return combined, groundInstances, cliffInstances, overlayInstances
+    return combined, groundInstances, cliffInstances, overlayInstances, groundAltInstances, overlayAltInstances
 end
 
 local function attachAttributes(quadMesh, instMesh)
@@ -846,6 +929,23 @@ local function attachAttributes(quadMesh, instMesh)
     quadMesh:attachAttribute("TileMeta", instMesh, "perinstance")
     quadMesh:attachAttribute("CornerHeights", instMesh, "perinstance")
     quadMesh:attachAttribute("CornerShades", instMesh, "perinstance")
+    quadMesh:attachAttribute("CornerSlopes", instMesh, "perinstance")
+end
+
+local function uploadBucket(atlas, instances, verts, meshTable, quadTable, cx, cy)
+    if #instances > 0 then
+        local instMesh = love.graphics.newMesh(INSTANCE_FORMAT, instances, nil, "static")
+        local quad = quadTable[cx][cy]
+        if not quad then
+            quad = love.graphics.newMesh(verts, "strip", "static")
+            quad:setTexture(atlas)
+            quadTable[cx][cy] = quad
+        end
+        attachAttributes(quad, instMesh)
+        meshTable[cx][cy] = instMesh
+    else
+        meshTable[cx][cy] = nil
+    end
 end
 
 function TerrainRenderer:rebuildChunk(cx, cy)
@@ -853,69 +953,47 @@ function TerrainRenderer:rebuildChunk(cx, cy)
         self.dirtyChunks[cx][cy] = nil
     end
 
-    local combined, groundInstances, cliffInstances, overlayInstances = self:buildChunkInstances(cx, cy)
+    local combined, groundInstances, cliffInstances, overlayInstances, groundAltInstances, overlayAltInstances =
+        self:buildChunkInstances(cx, cy)
     if not self.chunkInstances[cx] then
         self.chunkInstances[cx] = {}
         self.chunkGroundCounts[cx] = {}
         self.chunkGroundMeshes[cx] = {}
         self.chunkGroundQuadMeshes[cx] = {}
+        self.chunkGroundAltCounts[cx] = {}
+        self.chunkGroundAltMeshes[cx] = {}
+        self.chunkGroundAltQuadMeshes[cx] = {}
         self.chunkOverlayCounts[cx] = {}
         self.chunkOverlayMeshes[cx] = {}
         self.chunkOverlayQuadMeshes[cx] = {}
+        self.chunkOverlayAltCounts[cx] = {}
+        self.chunkOverlayAltMeshes[cx] = {}
+        self.chunkOverlayAltQuadMeshes[cx] = {}
         self.chunkCliffCounts[cx] = {}
         self.chunkCliffMeshes[cx] = {}
         self.chunkCliffQuadMeshes[cx] = {}
     end
     self.chunkInstances[cx][cy] = combined
     self.chunkGroundCounts[cx][cy] = #groundInstances
+    self.chunkGroundAltCounts[cx][cy] = #groundAltInstances
     self.chunkOverlayCounts[cx][cy] = #overlayInstances
+    self.chunkOverlayAltCounts[cx][cy] = #overlayAltInstances
     self.chunkCliffCounts[cx][cy] = #cliffInstances
 
     if _G.testMode or not self:ensureResources() then
         return #combined
     end
 
-    if #groundInstances > 0 then
-        local gInstMesh = love.graphics.newMesh(INSTANCE_FORMAT, groundInstances, nil, "static")
-        local gQuad = self.chunkGroundQuadMeshes[cx][cy]
-        if not gQuad then
-            gQuad = love.graphics.newMesh(DIAMOND_VERTS, "strip", "static")
-            gQuad:setTexture(self.atlas)
-            self.chunkGroundQuadMeshes[cx][cy] = gQuad
-        end
-        attachAttributes(gQuad, gInstMesh)
-        self.chunkGroundMeshes[cx][cy] = gInstMesh
-    else
-        self.chunkGroundMeshes[cx][cy] = nil
-    end
-
-    if #overlayInstances > 0 then
-        local oInstMesh = love.graphics.newMesh(INSTANCE_FORMAT, overlayInstances, nil, "static")
-        local oQuad = self.chunkOverlayQuadMeshes[cx][cy]
-        if not oQuad then
-            oQuad = love.graphics.newMesh(DIAMOND_VERTS, "strip", "static")
-            oQuad:setTexture(self.atlas)
-            self.chunkOverlayQuadMeshes[cx][cy] = oQuad
-        end
-        attachAttributes(oQuad, oInstMesh)
-        self.chunkOverlayMeshes[cx][cy] = oInstMesh
-    else
-        self.chunkOverlayMeshes[cx][cy] = nil
-    end
-
-    if #cliffInstances > 0 then
-        local cInstMesh = love.graphics.newMesh(INSTANCE_FORMAT, cliffInstances, nil, "static")
-        local cQuad = self.chunkCliffQuadMeshes[cx][cy]
-        if not cQuad then
-            cQuad = love.graphics.newMesh(CLIFF_VERTS, "strip", "static")
-            cQuad:setTexture(self.atlas)
-            self.chunkCliffQuadMeshes[cx][cy] = cQuad
-        end
-        attachAttributes(cQuad, cInstMesh)
-        self.chunkCliffMeshes[cx][cy] = cInstMesh
-    else
-        self.chunkCliffMeshes[cx][cy] = nil
-    end
+    uploadBucket(self.atlas, groundInstances, DIAMOND_VERTS,
+        self.chunkGroundMeshes, self.chunkGroundQuadMeshes, cx, cy)
+    uploadBucket(self.atlas, groundAltInstances, DIAMOND_VERTS_ALT,
+        self.chunkGroundAltMeshes, self.chunkGroundAltQuadMeshes, cx, cy)
+    uploadBucket(self.atlas, overlayInstances, DIAMOND_VERTS,
+        self.chunkOverlayMeshes, self.chunkOverlayQuadMeshes, cx, cy)
+    uploadBucket(self.atlas, overlayAltInstances, DIAMOND_VERTS_ALT,
+        self.chunkOverlayAltMeshes, self.chunkOverlayAltQuadMeshes, cx, cy)
+    uploadBucket(self.atlas, cliffInstances, CLIFF_VERTS,
+        self.chunkCliffMeshes, self.chunkCliffQuadMeshes, cx, cy)
 
     return #combined
 end
@@ -955,6 +1033,12 @@ function TerrainRenderer:draw()
     local firstColumn = math.min(tileStartX - tileStartY, tileEndX - tileEndY)
     local lastColumn = math.max(tileStartX - tileStartY, tileEndX - tileEndY)
 
+    -- Pass C8a #4: Snap camera origin once so adjacent chunks share an exact sub-pixel lattice at all zoom levels
+    local baseX = math.floor(-viewX * scaleX + 0.5)
+    local baseY = math.floor(-viewY * scaleX + 0.5)
+    local halfChunkW = chunkWidth * tileWidth * 0.5 * scaleX
+    local halfChunkH = chunkHeight * tileHeight * 0.5 * scaleX
+
     love.graphics.setDepthMode("greater", true)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setShader(self.shader)
@@ -970,16 +1054,20 @@ function TerrainRenderer:draw()
                 if self:isChunkDirty(xx, yy) then
                     self:rebuildChunk(xx, yy)
                 end
-                local drawX = math.floor(-viewX * scaleX
-                    + (xx * scaleX - yy * scaleX) * chunkWidth * tileWidth * 0.5 + 0.5)
-                local drawY = math.floor(-viewY * scaleX
-                    + (xx * scaleX + yy * scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
+                local drawX = baseX + (xx - yy) * halfChunkW
+                local drawY = baseY + (xx + yy) * halfChunkH
                 visibleChunks[#visibleChunks + 1] = { xx, yy, drawX, drawY }
 
                 local gCount = self.chunkGroundCounts[xx] and self.chunkGroundCounts[xx][yy] or 0
                 local gQuad = self.chunkGroundQuadMeshes[xx] and self.chunkGroundQuadMeshes[xx][yy]
                 if gCount > 0 and gQuad then
                     love.graphics.drawInstanced(gQuad, gCount, drawX, drawY, 0, scaleX, scaleX)
+                end
+
+                local gAltCount = self.chunkGroundAltCounts[xx] and self.chunkGroundAltCounts[xx][yy] or 0
+                local gAltQuad = self.chunkGroundAltQuadMeshes[xx] and self.chunkGroundAltQuadMeshes[xx][yy]
+                if gAltCount > 0 and gAltQuad then
+                    love.graphics.drawInstanced(gAltQuad, gAltCount, drawX, drawY, 0, scaleX, scaleX)
                 end
 
                 local cCount = self.chunkCliffCounts[xx] and self.chunkCliffCounts[xx][yy] or 0
@@ -1000,6 +1088,12 @@ function TerrainRenderer:draw()
         local oQuad = self.chunkOverlayQuadMeshes[xx] and self.chunkOverlayQuadMeshes[xx][yy]
         if oCount > 0 and oQuad then
             love.graphics.drawInstanced(oQuad, oCount, drawX, drawY, 0, scaleX, scaleX)
+        end
+
+        local oAltCount = self.chunkOverlayAltCounts[xx] and self.chunkOverlayAltCounts[xx][yy] or 0
+        local oAltQuad = self.chunkOverlayAltQuadMeshes[xx] and self.chunkOverlayAltQuadMeshes[xx][yy]
+        if oAltCount > 0 and oAltQuad then
+            love.graphics.drawInstanced(oAltQuad, oAltCount, drawX, drawY, 0, scaleX, scaleX)
         end
     end
 
