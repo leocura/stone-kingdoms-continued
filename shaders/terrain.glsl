@@ -24,9 +24,11 @@ attribute vec2 QuadDim;
 attribute float ImageShade;
 attribute vec2 MaskUVOffset;
 attribute vec3 TileMeta;
-// For diamond tiles (faceSkew == 0, non-cliff): (hTop, hRight, hBottom, hLeft) in pixels
+// For diamond tiles (non-cliff): (hTop, hRight, hBottom, hLeft) in pixels
 // For cliff faces (faceSkew != 0): (hTopLeft, hTopRight, hBotLeft, hBotRight) in pixels
 attribute vec4 CornerHeights;
+// Smooth per-corner vertex lighting (sTop, sRight, sBottom, sLeft); falls back to ImageShade if <= 0
+attribute vec4 CornerShades;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -52,15 +54,21 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     if (!isCliffFace) {
         // Diamond vertex displacement: corners are at (0.5,0)=Top, (1,0.5)=Right, (0.5,1)=Bottom, (0,0.5)=Left
         float hDisp = 0.0;
+        float cShade = ImageShade;
         if (localUnit.y < 0.25) {
             hDisp = CornerHeights.x; // Top
+            if (CornerShades.x > 0.001) cShade = CornerShades.x;
         } else if (localUnit.x > 0.75) {
             hDisp = CornerHeights.y; // Right
+            if (CornerShades.y > 0.001) cShade = CornerShades.y;
         } else if (localUnit.y > 0.75) {
             hDisp = CornerHeights.z; // Bottom
+            if (CornerShades.z > 0.001) cShade = CornerShades.z;
         } else {
             hDisp = CornerHeights.w; // Left
+            if (CornerShades.w > 0.001) cShade = CornerShades.w;
         }
+        v_shade = cShade;
         vertex_position.xy = localUnit * qdim;
         vertex_position.y -= hDisp;
     } else if (abs(TileMeta.y) > 0.5) {
@@ -124,6 +132,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     bool isWater = (tileType > 0.5 && tileType < 1.5);
     bool isCliff = (tileType > 1.5 && tileType < 2.5);
     bool isFoam = (tileType > 3.5 && tileType < 4.5);
+    bool isTransition = (tileType > 4.5);
     bool isLand = (!isWater) && (!isFoam) && (!isCliff);
 
     if (isCliff) {
@@ -146,7 +155,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
 
     // Watertight diamond coverage: DIAMOND_VERTS already defines the exact diamond geometry,
     // so nudge any 1-px rasterization edge sample inward to prevent pinholes on sloped hills.
-    if ((tileType < 0.5 || isWater) && texcolor.a < 0.5) {
+    if ((tileType < 0.5 || isWater || isTransition) && texcolor.a < 0.5) {
         vec2 nudged = mix(localPx, v_imgdim * 0.5, 0.15);
         ivec2 safeCoord = ivec2(clamp(floor(v_uvoff + nudged), v_uvoff, maxUv));
         texcolor = texelFetch(tex, safeCoord, 0);
@@ -157,13 +166,23 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         vec2 maskMax = v_maskuv + vec2(31.0, 15.0);
         ivec2 maskCoord = ivec2(clamp(floor(v_maskuv + texture_coords * vec2(32.0, 16.0)), v_maskuv, maskMax));
         vec4 maskSample = texelFetch(tex, maskCoord, 0);
-        texcolor.a *= maskSample.a;
+        float mAlpha = maskSample.a;
+        if (isTransition && mAlpha > 0.001 && mAlpha < 0.999) {
+            // World-space organic breakup so adjacent biome borders never look stamped
+            float edgeNoise = fbmNoise(v_worldPos * 0.12) - 0.5;
+            mAlpha = clamp(mAlpha + edgeNoise * 0.34, 0.0, 1.0);
+        }
+        texcolor.a *= mAlpha;
     }
 
     if (isFoam) {
         float pulse = 0.72 + 0.28 * sin(u_time * 2.6 + v_worldPos.x * 0.11 + v_worldPos.y * 0.07);
         texcolor.a *= pulse;
-        if (texcolor.a < 0.22) {
+        if (texcolor.a < 0.05) {
+            discard;
+        }
+    } else if (isTransition) {
+        if (texcolor.a < 0.02) {
             discard;
         }
     } else if (texcolor.a < 0.5) {
@@ -177,6 +196,16 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         float g1 = sin(v_worldPos.x * 0.27 + u_time * 2.8) * cos(v_worldPos.y * 0.31 - u_time * 1.9);
         float glint = smoothstep(0.84, 0.99, g1) * 0.18;
         rgb += vec3(glint * 0.75, glint * 0.92, glint);
+    }
+
+    // Macro-scale world-space painterly landscape variation (breaks up 32x16 tile repetition)
+    if (isLand) {
+        float macro = fbmNoise(v_worldPos * 0.011) - 0.5;
+        float midDetail = fbmNoise(v_worldPos * 0.032) - 0.5;
+        float valShift = 1.0 + macro * 0.14 + midDetail * 0.06;
+        // Subtle warm-olive vs cool-meadow hue drift across broad terrain patches
+        vec3 warmShift = vec3(1.0 + macro * 0.05, 1.0 + macro * 0.02, 1.0 - macro * 0.06);
+        rgb *= valShift * warmShift;
     }
 
     // Drought parched ochre shift on grassy land tiles
@@ -196,12 +225,15 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     if (u_snowAmount > 0.001 && isLand && steepness < 0.95) {
         float drift = fbmNoise(v_worldPos * 0.028);
         float grain = fbmNoise(v_worldPos * 0.14);
-        float snowMask = smoothstep(0.18, 0.78, u_snowAmount * 1.12 + (drift - 0.5) * 0.42 - steepness * 0.45);
-        vec3 snowCol = mix(vec3(0.82, 0.87, 0.93), vec3(0.94, 0.96, 0.99), grain);
-        rgb = mix(rgb, snowCol, snowMask * 0.86);
+        // Use smoothly interpolated hill shading (Gouraud v_shade) to thin snow organically on steep slopes
+        // without per-tile diamond seams; gentle 1-2 unit mounds stay seamlessly snow-covered.
+        float smoothSlope = clamp(abs(v_shade - 1.0) * 2.2, 0.0, 0.65);
+        float snowMask = smoothstep(0.18, 0.78, u_snowAmount * 1.15 + (drift - 0.5) * 0.42 - smoothSlope * 0.40);
+        vec3 snowCol = mix(vec3(0.84, 0.89, 0.94), vec3(0.95, 0.97, 0.99), grain);
+        rgb = mix(rgb, snowCol, snowMask * 0.88);
     }
 
-    // Cool blue-violet ambient shadow tinting + directional hill lighting
+    // Cool blue-violet ambient shadow tinting + smooth Gouraud directional hill lighting
     float shade = clamp(v_shade, 0.32, 1.18);
     float shadowMix = clamp(1.0 - shade, 0.0, 1.0);
     vec3 shadowCol = mix(vec3(1.0), u_shadowTint, shadowMix);

@@ -176,40 +176,41 @@ EDGE_DIST = _diamond_edge_distances()
 
 
 def make_transition_mask(bitmask: int) -> np.ndarray:
-    """Create a 32x16 dithered organic feathered transition alpha mask for cardinal bitmask 0..15.
+    """Create a 32x16 smooth organic feathered transition alpha mask for cardinal bitmask 0..15.
 
     Bits: N=1, E=2, S=4, W=8.
-    White RGB (255,255,255) with crisp pixel-art ordered-dithered alpha (0 or 255)
-    so depth-write alpha cutout works cleanly without sorting artifacts.
+    White RGB (255,255,255) with smoothstep-feathered continuous alpha (0..255)
+    for depth-tested alpha-blended biome transitions without hard diamond edges.
     """
     img = np.zeros((16, 32, 4), dtype=np.uint8)
     if bitmask == 0:
         return img
 
     yy, xx = np.mgrid[0:16, 0:32].astype(np.float32)
-    # Organic edge wobble
+    # Multi-frequency organic wobble so biome edges meander naturally
     wobble = (
-        np.sin(xx * 0.7 + bitmask * 1.1) * 0.06
-        + np.cos(yy * 0.9 - bitmask * 0.7) * 0.06
+        np.sin(xx * 0.65 + bitmask * 1.1) * 0.075
+        + np.cos(yy * 0.95 - bitmask * 0.7) * 0.075
+        + np.sin((xx + yy) * 0.42 + bitmask * 0.5) * 0.045
     )
 
     strength = np.zeros((16, 32), dtype=np.float32)
     for bit, key in ((1, "N"), (2, "E"), (4, "S"), (8, "W")):
         if bitmask & bit:
-            d = EDGE_DIST[key] + wobble
-            # Feather across ~40% of the diamond inward from the edge
-            edge_w = np.clip(1.0 - d / 0.36, 0.0, 1.0)
+            d = np.maximum(0.0, EDGE_DIST[key] + wobble)
+            # Soft feather across ~56% of the diamond inward from the edge
+            t = np.clip(1.0 - d / 0.56, 0.0, 1.0)
+            edge_w = t * t * (3.0 - 2.0 * t)
             strength = np.maximum(strength, edge_w)
 
-    bayer = np.tile(BAYER4, (4, 8))
-    alpha_bool = DIAMOND_MASK & (strength > (bayer * 0.85 + 0.08))
+    alpha = np.where(DIAMOND_MASK, np.clip(strength * 255.0, 0, 255), 0).astype(np.uint8)
     img[:, :, :3] = 255
-    img[:, :, 3] = np.where(alpha_bool, 255, 0).astype(np.uint8)
+    img[:, :, 3] = alpha
     return img
 
 
 def make_inner_corner_mask(corner: str) -> np.ndarray:
-    """Create a 32x16 inner-corner transition mask for NE, SE, SW, or NW diagonal neighbor."""
+    """Create a 32x16 smooth feathered inner-corner transition mask for NE, SE, SW, or NW."""
     img = np.zeros((16, 32, 4), dtype=np.uint8)
     yy, xx = np.mgrid[0:16, 0:32].astype(np.float32)
     tips = {
@@ -219,12 +220,12 @@ def make_inner_corner_mask(corner: str) -> np.ndarray:
         "NW": (15.5, 0.0),
     }
     tx, ty = tips[corner]
-    dist = np.sqrt(((xx - tx) / 7.5) ** 2 + ((yy - ty) / 3.8) ** 2)
-    strength = np.clip(1.0 - dist, 0.0, 1.0)
-    bayer = np.tile(BAYER4, (4, 8))
-    alpha_bool = DIAMOND_MASK & (strength > (bayer * 0.8 + 0.12))
+    dist = np.sqrt(((xx - tx) / 10.0) ** 2 + ((yy - ty) / 5.2) ** 2)
+    t = np.clip(1.0 - dist, 0.0, 1.0)
+    strength = t * t * (3.0 - 2.0 * t)
+    alpha = np.where(DIAMOND_MASK, np.clip(strength * 255.0, 0, 255), 0).astype(np.uint8)
     img[:, :, :3] = 255
-    img[:, :, 3] = np.where(alpha_bool, 255, 0).astype(np.uint8)
+    img[:, :, 3] = alpha
     return img
 
 
