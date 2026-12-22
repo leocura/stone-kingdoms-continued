@@ -2,17 +2,16 @@ local _, _, _, _ = ...
 local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("large_stone_gate (1)")
 local tilesSouth, quadArraySouth = _G.indexBuildingQuads("large_stone_gate (2)")
+local portcullisEast = _G.indexQuads("body_gate_west", 6)
+local portcullisSouth = _G.indexQuads("body_gate_north", 6)
 
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local RenderUtils = require("objects.Controllers.RenderUtils")
 
 local LARGE_PORTCULLIS_ASSET = "assets/tiles/generated/large_portcullis_closed.png"
-local largePortcullisImage
 local function getLargePortcullisImage()
-    if not largePortcullisImage and love and love.graphics and love.graphics.newImage then
-        largePortcullisImage = love.graphics.newImage(LARGE_PORTCULLIS_ASSET)
-    end
-    return largePortcullisImage
+    return RenderUtils.loadImageSafe(LARGE_PORTCULLIS_ASSET)
 end
 
 local StoneGateBigAlias = _G.class("StoneGateBigAlias", Structure)
@@ -137,7 +136,8 @@ function StoneGateBig.static.drawClosedOverlays()
     end
     local scaleX = _G.state.scaleX or 1
     for gate in pairs(_G.state.stoneGateBigs) do
-        if not gate.toBeDeleted and gate.health ~= -1 and gate.isOpen == false then
+        local hasDepthOverlay = gate.doorOverlay and not gate.doorOverlay.toBeDeleted
+        if not gate.toBeDeleted and gate.health ~= -1 and gate.isOpen == false and not hasDepthOverlay then
             local gx, gy = gate.gx + 3, gate.gy + 3
             local screenX = _G.IsoToScreenX(gx, gy)
             local screenY = _G.IsoToScreenY(gx, gy)
@@ -152,11 +152,32 @@ function StoneGateBig.static.drawClosedOverlays()
     end
 end
 
+function StoneGateBig:getClosedOverlayQuad()
+    if self.orientation == "east" then
+        return portcullisEast[6]
+    end
+    return portcullisSouth[6]
+end
+
 function StoneGateBig:applyVisualState()
     self.shadowValue = 1.0
     self.overlayVisible = not self.isOpen
     self.closedOverlayAsset = LARGE_PORTCULLIS_ASSET
     self.overlayDirection = self.orientation == "east" and "east" or "south"
+    local overlayQuad = self.isOpen and tileQuads["empty"] or self:getClosedOverlayQuad()
+    local overlayOffsetY = -87
+    if not self.doorOverlay or self.doorOverlay.toBeDeleted then
+        self.doorOverlay = StoneGateBigAlias:new(overlayQuad, self.gx + 3, self.gy + 3, self, overlayOffsetY, 0)
+        self.doorOverlay.isDoorOverlay = true
+    else
+        self.doorOverlay.tile = overlayQuad
+        self.doorOverlay.offsetY = overlayOffsetY
+        self.doorOverlay.shadowValue = 1.0
+        local ov = self.doorOverlay
+        if ov.tile and ((ov.vertId and ov.instancemesh) or (not ov.vertId and _G.state.objectMesh)) then
+            ov:render()
+        end
+    end
     if _G.state then
         _G.state.stoneGateBigs = _G.state.stoneGateBigs or {}
         if self.isOpen then
@@ -171,6 +192,10 @@ function StoneGateBig:applyVisualState()
 end
 
 function StoneGateBig:destroy()
+    if self.doorOverlay and not self.doorOverlay.toBeDeleted then
+        self.doorOverlay:destroy()
+        self.doorOverlay = nil
+    end
     if _G.state and _G.state.stoneGateBigs then
         _G.state.stoneGateBigs[self] = nil
     end

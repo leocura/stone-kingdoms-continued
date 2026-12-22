@@ -42,6 +42,9 @@ function RenderUtils.loadImageSafe(path)
     if love and love.graphics and love.graphics.newImage then
         local ok, img = pcall(love.graphics.newImage, path)
         if ok and img then
+            if img.setFilter then
+                img:setFilter("nearest", "nearest")
+            end
             cachedImages[path] = img
             return img
         end

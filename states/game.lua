@@ -261,14 +261,21 @@ function game:draw()
             end
             love.graphics.push()
             love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
-            if _G.DefenseController and _G.DefenseController.draw then
-                _G.DefenseController:draw()
+            if _G.DefenseController then
+                if _G.DefenseController.drawGround then
+                    _G.DefenseController:drawGround()
+                elseif _G.DefenseController.draw then
+                    _G.DefenseController:draw()
+                end
             end
             objects.draw()
             local StoneGateBig = require("objects.Structures.StoneGateBig")
             StoneGateBig.drawClosedOverlays()
             if _G.BannerController and _G.BannerController.draw then
                 _G.BannerController:draw()
+            end
+            if _G.DefenseController and _G.DefenseController.drawVfx then
+                _G.DefenseController:drawVfx()
             end
             if _G.DestructionController and _G.DestructionController.drawVfx then
                 _G.DestructionController:drawVfx()

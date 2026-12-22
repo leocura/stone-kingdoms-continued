@@ -3,6 +3,9 @@
 Slice the generated 4x3 Stone Kingdoms missing-sprites sheet into individual
 game-ready transparent PNGs sized to match existing repository assets.
 
+Applies edge defringing, BOX area downscaling, strict 1-bit alpha binarization,
+and zeroed RGB on transparent pixels to match the original Stronghold atlas.
+
 Usage:
   python3 scripts/slice_generated_sprites.py [path/to/sheet.png]
 """
@@ -26,11 +29,11 @@ SPRITE_SPECS = [
     (0, 1, "assets/ui/gallows_ab.png", ("max_dim", 80)),
     (0, 2, "assets/ui/gibbet_ab.png", ("max_dim", 80)),
     (0, 3, "assets/tiles/generated/large_portcullis_closed.png", ("max_dim", 96)),
-    # Row 1: P0/P1 Fire VFX & Moat/Pitch Tiles
+    # Row 1: P0/P1 Fire VFX & Moat/Pitch Tiles (native 32px isometric diamond width)
     (1, 0, "assets/tiles/generated/building_fire_loop_1.png", ("max_dim", 96)),
     (1, 1, "assets/tiles/generated/building_fire_loop_2.png", ("max_dim", 96)),
-    (1, 2, "assets/tiles/generated/moat_trench_tile.png", ("width", 126)),
-    (1, 3, "assets/tiles/generated/pitch_ditch_tile.png", ("width", 126)),
+    (1, 2, "assets/tiles/generated/moat_trench_tile.png", ("width", 32)),
+    (1, 3, "assets/tiles/generated/pitch_ditch_tile.png", ("width", 32)),
     # Row 2: P1 Siege Action-Bar UI Icons
     (2, 0, "assets/ui/siege/siege_catapult_ab.png", ("max_dim", 72)),
     (2, 1, "assets/ui/siege/siege_trebuchet_ab.png", ("max_dim", 72)),
@@ -79,17 +82,65 @@ def find_col_intervals(fg_row: np.ndarray, expected: int = 4) -> list[tuple[int,
     return list(zip(cuts[:-1], cuts[1:]))
 
 
+def defringe_rgba(arr: np.ndarray, opaque_threshold: int = 200, passes: int = 3) -> np.ndarray:
+    """Propagate clean opaque foreground RGB outward into semi-transparent fringe pixels."""
+    out = arr.copy()
+    valid = out[:, :, 3] >= opaque_threshold
+    if not np.any(valid):
+        return out
+    rgb = out[:, :, :3].astype(np.float32)
+    for _ in range(passes):
+        need = (~valid) & (out[:, :, 3] > 0)
+        if not np.any(need):
+            break
+        acc = np.zeros_like(rgb)
+        cnt = np.zeros(valid.shape, dtype=np.float32)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                src_y0 = max(0, -dy)
+                src_y1 = valid.shape[0] - max(0, dy)
+                src_x0 = max(0, -dx)
+                src_x1 = valid.shape[1] - max(0, dx)
+                dst_y0 = max(0, dy)
+                dst_y1 = valid.shape[0] - max(0, -dy)
+                dst_x0 = max(0, dx)
+                dst_x1 = valid.shape[1] - max(0, -dx)
+                m = valid[src_y0:src_y1, src_x0:src_x1]
+                acc[dst_y0:dst_y1, dst_x0:dst_x1] += rgb[src_y0:src_y1, src_x0:src_x1] * m[:, :, None]
+                cnt[dst_y0:dst_y1, dst_x0:dst_x1] += m
+        fill = need & (cnt > 0)
+        if not np.any(fill):
+            break
+        rgb[fill] = acc[fill] / cnt[fill, None]
+        valid[fill] = True
+    out[:, :, :3] = np.clip(np.round(rgb), 0, 255).astype(np.uint8)
+    return out
+
+
+def binarize_alpha(img: Image.Image, alpha_threshold: int = 128) -> Image.Image:
+    """Enforce crisp 1-bit alpha (0 or 255) and zero RGB on transparent pixels."""
+    arr = np.array(img.convert("RGBA"))
+    opaque = arr[:, :, 3] >= alpha_threshold
+    arr[:, :, 3] = np.where(opaque, 255, 0).astype(np.uint8)
+    arr[~opaque, :3] = 0
+    return Image.fromarray(arr, mode="RGBA")
+
+
 def clean_and_crop(cell: Image.Image, alpha_threshold: int = 16) -> Image.Image:
     arr = np.array(cell.convert("RGBA"))
-    # Zero out faint background alpha noise
+    # Zero out faint background alpha noise and matte RGB contamination
     mask = arr[:, :, 3] <= alpha_threshold
     arr[mask, 3] = 0
+    arr[mask, :3] = 0
     ys, xs = np.where(arr[:, :, 3] > 0)
     if len(xs) == 0 or len(ys) == 0:
         raise ValueError("Empty cell encountered while slicing sprite sheet.")
     y0, y1 = int(ys.min()), int(ys.max()) + 1
     x0, x1 = int(xs.min()), int(xs.max()) + 1
-    return Image.fromarray(arr[y0:y1, x0:x1], mode="RGBA")
+    cropped = defringe_rgba(arr[y0:y1, x0:x1])
+    return Image.fromarray(cropped, mode="RGBA")
 
 
 def resize_sprite(img: Image.Image, rule: tuple[str, int]) -> Image.Image:
@@ -103,7 +154,9 @@ def resize_sprite(img: Image.Image, rule: tuple[str, int]) -> Image.Image:
         raise ValueError(f"Unknown resize rule: {rule}")
     new_w = max(1, int(round(w * scale)))
     new_h = max(1, int(round(h * scale)))
-    return img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    # BOX area-averaging avoids LANCZOS ringing halos; binarize restores 1-bit cutout
+    resized = img.resize((new_w, new_h), Image.Resampling.BOX)
+    return binarize_alpha(resized, alpha_threshold=128)
 
 
 VARIANT_OVERLAY_SPECS = [
@@ -163,6 +216,9 @@ def main() -> int:
     for r, c, rel_out, rule in SPRITE_SPECS:
         y0, y1 = row_intervals[r]
         x0, x1 = col_intervals_by_row[r][c]
+        cell_fg = fg[y0:y1, x0:x1]
+        if cell_fg[0, :].any() or cell_fg[-1, :].any() or cell_fg[:, 0].any() or cell_fg[:, -1].any():
+            print(f"  Warning: [R{r+1}C{c+1}] {rel_out} touches cell border in source sheet", file=sys.stderr)
         cell = sheet.crop((x0, y0, x1, y1))
         cropped = clean_and_crop(cell)
         final_img = resize_sprite(cropped, rule)

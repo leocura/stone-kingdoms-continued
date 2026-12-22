@@ -1,6 +1,7 @@
 local Structure = require("objects.Structure")
 local ActionBar = require("states.ui.ActionBar")
 local tileQuads = require("objects.object_quads")
+local RenderUtils = require("objects.Controllers.RenderUtils")
 
 local FIRE_LOOP_ASSETS = {
     "assets/tiles/generated/building_fire_loop_1.png",
@@ -33,14 +34,18 @@ local DAMAGE_QUAD_FAMILIES = {
     rock_chips = _G.indexQuads("rock_chips", 16),
     wood_chips = _G.indexQuads("wood_chips", 16),
     tile_destroyed_stone = _G.indexQuads("tile_destroyed_stone", 32),
+    fire_loop = _G.indexQuads("anim_boiled_oil_fire", 16),
 }
 
 local fireImages = nil
 local function getFireImages()
-    if not fireImages and love and love.graphics and love.graphics.newImage then
+    if not fireImages then
         fireImages = {}
         for i, path in ipairs(FIRE_LOOP_ASSETS) do
-            fireImages[i] = love.graphics.newImage(path)
+            local img = RenderUtils.loadImageSafe(path)
+            if img then
+                fireImages[i] = img
+            end
         end
     end
     return fireImages
@@ -271,7 +276,14 @@ function DestructionController:drawVfx()
                     local fx, fy = worldToScreen(struct.gx + (w - 1) * 0.5, struct.gy + (l - 1) * 0.5)
                     love.graphics.setColor(1, 1, 1, 0.92)
                     if dmgState == "burning" then
-                        if flames and #flames > 0 then
+                        local nativeFire = DAMAGE_QUAD_FAMILIES.fire_loop
+                        if atlas and nativeFire and #nativeFire > 0 then
+                            local fQuad = nativeFire[(math.floor(clock * 12) % #nativeFire) + 1]
+                            local _, _, fw, fh = fQuad:getViewport()
+                            love.graphics.draw(
+                                atlas, fQuad, fx - fw * 0.5 * scale, fy - fh * 0.85 * scale, 0, scale, scale
+                            )
+                        elseif flames and #flames > 0 then
                             local fireImg = flames[(math.floor(clock * 6) % #flames) + 1]
                             local fw, fh = fireImg:getWidth(), fireImg:getHeight()
                             love.graphics.draw(fireImg, fx - fw * 0.5 * scale, fy - fh * 0.85 * scale, 0, scale, scale)

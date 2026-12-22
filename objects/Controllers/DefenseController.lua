@@ -25,6 +25,18 @@ local function getOilDropQuads()
     return OIL_DROP_QUADS
 end
 
+local FIRE_LOOP_QUADS = nil
+local function getFireLoopQuads()
+    if FIRE_LOOP_QUADS then
+        return FIRE_LOOP_QUADS
+    end
+    if not _G.indexQuads or not _G.objectAtlas then
+        return nil
+    end
+    FIRE_LOOP_QUADS = _G.indexQuads("anim_boiled_oil_fire", 16)
+    return FIRE_LOOP_QUADS
+end
+
 local getImage = RenderUtils.loadImageSafe
 local worldToScreen = RenderUtils.worldToScreen
 
@@ -239,7 +251,7 @@ function DefenseController:update(dt)
     end
 end
 
-function DefenseController:draw()
+function DefenseController:drawGround()
     if _G.testMode or not _G.state or not love or not love.graphics then
         return
     end
@@ -255,7 +267,7 @@ function DefenseController:draw()
             if moat and not moat.toBeDeleted and (moat.health or 1) > 0 then
                 local fx, fy, scale = worldToScreen(moat.gx, moat.gy)
                 if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
-                    local drawScale = (32 / mw) * scale * 1.1
+                    local drawScale = (32 / mw) * scale * 1.06
                     love.graphics.draw(moatImg, fx, fy + 8 * scale, 0, drawScale, drawScale, mw * 0.5, mh * 0.5)
                 end
             else
@@ -265,16 +277,13 @@ function DefenseController:draw()
     end
 
     local pitchImg = getImage(PITCH_TILE_ASSET)
-    local fireImg1 = getImage(FIRE_LOOP_ASSETS[1])
-    local fireImg2 = getImage(FIRE_LOOP_ASSETS[2])
-    local fireFrame = (math.floor((self.clock or 0) * 6) % 2 == 0) and fireImg1 or fireImg2
-    for key, ditch in pairs(self.pitchDitches) do
-        if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
-            local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
-            if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
-                if pitchImg then
-                    local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
-                    local drawScale = (32 / pw) * scale * 1.1
+    if pitchImg then
+        local pw, ph = pitchImg:getWidth(), pitchImg:getHeight()
+        for key, ditch in pairs(self.pitchDitches) do
+            if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
+                local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
+                if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
+                    local drawScale = (32 / pw) * scale * 1.06
                     if ditch.spent then
                         love.graphics.setColor(0.35, 0.3, 0.28, 0.85)
                     else
@@ -282,11 +291,46 @@ function DefenseController:draw()
                     end
                     love.graphics.draw(pitchImg, fx, fy + 8 * scale, 0, drawScale, drawScale, pw * 0.5, ph * 0.5)
                 end
-                if ditch.ignited and fireFrame then
+            else
+                self.pitchDitches[key] = nil
+            end
+        end
+    end
+
+    love.graphics.setColor(prevR, prevG, prevB, prevA)
+end
+
+function DefenseController:drawVfx()
+    if _G.testMode or not _G.state or not love or not love.graphics then
+        return
+    end
+    local prevR, prevG, prevB, prevA = love.graphics.getColor()
+    love.graphics.setColor(1, 1, 1, 1)
+    local halfW = (love.graphics.getWidth() * 0.5) + 96
+    local halfH = (love.graphics.getHeight() * 0.5) + 96
+
+    local fireQuads = getFireLoopQuads()
+    local atlas = _G.objectAtlas
+    local useNativeFire = atlas and fireQuads and #fireQuads > 0
+    local fireImg1 = not useNativeFire and getImage(FIRE_LOOP_ASSETS[1]) or nil
+    local fireImg2 = not useNativeFire and getImage(FIRE_LOOP_ASSETS[2]) or nil
+    local fireFrame = (math.floor((self.clock or 0) * 6) % 2 == 0) and fireImg1 or fireImg2
+    for key, ditch in pairs(self.pitchDitches) do
+        if ditch and not ditch.toBeDeleted and (ditch.health or 1) > 0 then
+            if ditch.ignited then
+                local fx, fy, scale = worldToScreen(ditch.gx, ditch.gy)
+                if fx >= -halfW and fx <= halfW and fy >= -halfH and fy <= halfH then
                     love.graphics.setColor(1, 1, 1, 0.95)
-                    local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
-                    local fScale = 0.5 * scale
-                    love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+                    if useNativeFire then
+                        local fIdx = (math.floor((self.clock or 0) * 12) % #fireQuads) + 1
+                        local quad = fireQuads[fIdx]
+                        local _, _, qw, qh = quad:getViewport()
+                        love.graphics.draw(atlas, quad, fx, fy + 6 * scale, 0, scale, scale, qw * 0.5, qh * 0.85)
+                    elseif fireFrame then
+                        local fw, fh = fireFrame:getWidth(), fireFrame:getHeight()
+                        local fScale = 0.5 * scale
+                        love.graphics.draw(fireFrame, fx, fy + 4 * scale, 0, fScale, fScale, fw * 0.5, fh * 0.85)
+                    end
                 end
             end
         else
@@ -295,7 +339,7 @@ function DefenseController:draw()
     end
 
     love.graphics.setColor(1, 1, 1, 1)
-    if #self.oilDropVfx > 0 and _G.objectAtlas then
+    if #self.oilDropVfx > 0 and atlas then
         local dropQuads = getOilDropQuads()
         if dropQuads then
             for _, vfx in ipairs(self.oilDropVfx) do
@@ -311,7 +355,7 @@ function DefenseController:draw()
                     if quad then
                         local _, _, qw, qh = quad:getViewport()
                         love.graphics.draw(
-                            _G.objectAtlas,
+                            atlas,
                             quad,
                             fx - qw * 0.5 * scale,
                             fy - dropLift - qh * 0.5 * scale,
@@ -324,6 +368,11 @@ function DefenseController:draw()
     end
 
     love.graphics.setColor(prevR, prevG, prevB, prevA)
+end
+
+function DefenseController:draw()
+    self:drawGround()
+    self:drawVfx()
 end
 
 function DefenseController:clear()
