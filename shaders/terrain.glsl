@@ -205,12 +205,34 @@ vec4 sampleMaterialCell(Image atlasTex, vec2 cellOriginPx, vec2 worldUvPx)
     return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 }
 
+vec4 samplePixelCell(Image atlasTex, vec2 cellOriginPx, vec2 worldUvPx)
+{
+    vec2 p0 = floor(mod(worldUvPx, 256.0));
+    return texelFetch(atlasTex, ivec2(cellOriginPx + p0), 0);
+}
+
 vec4 sampleDetailCell(vec2 cellOriginPx, vec2 worldUvPx)
 {
     if (u_hasDetail < 0.5) {
         return vec4(0.5, 0.5, 0.1, 0.75);
     }
     return sampleMaterialCell(u_detailAtlas, cellOriginPx, worldUvPx);
+}
+
+vec4 samplePixelDetailCell(vec2 cellOriginPx, vec2 worldUvPx)
+{
+    if (u_hasDetail < 0.5) {
+        return vec4(0.5, 0.5, 0.0, 0.75);
+    }
+    vec2 wrapped = mod(worldUvPx, 256.0);
+    vec2 f = smoothstep(vec2(0.25), vec2(0.75), fract(wrapped));
+    vec2 p0 = floor(wrapped);
+    vec2 p1 = mod(p0 + 1.0, 256.0);
+    vec4 s00 = texelFetch(u_detailAtlas, ivec2(cellOriginPx + vec2(p0.x, p0.y)), 0);
+    vec4 s10 = texelFetch(u_detailAtlas, ivec2(cellOriginPx + vec2(p1.x, p0.y)), 0);
+    vec4 s01 = texelFetch(u_detailAtlas, ivec2(cellOriginPx + vec2(p0.x, p1.y)), 0);
+    vec4 s11 = texelFetch(u_detailAtlas, ivec2(cellOriginPx + vec2(p1.x, p1.y)), 0);
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 }
 
 vec4 sampleCutoutCell(Image atlasTex, vec2 cellOriginPx, vec2 normUv)
@@ -306,21 +328,26 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     float shoreSDF = bakeSample.b;
     float macroSlope = bakeSample.a;
 
-    // Global world-space UVs matched to sprite texel density
-    vec2 planarUv = v_worldPos * 1.15;
-    vec2 cliffUv = vec2(v_worldPos.x * 0.72 + v_worldPos.y * 0.54, v_elevation * 1.55);
+    // Global world-space UVs matched to Stronghold Classic 1:1 sprite pixel density
+    vec2 planarUv = v_worldPos * 1.05;
+    vec2 slopeRockUv = planarUv * 1.10 + vec2(0.0, -v_elevation * 0.45);
+    float cliffAlong = (abs(v_meta.y) > 0.5)
+        ? ((v_meta.y < -0.5) ? (v_gridPos.x * 20.0) : (v_gridPos.y * 20.0))
+        : (v_worldPos.x * 1.05);
+    vec2 cliffUv = vec2(cliffAlong, -v_elevation * 2.0);
+    vec2 rockSampleUv = isCliff ? cliffUv : slopeRockUv;
 
-    vec4 turfMat = sampleMaterialCell(tex, vec2(0.0, 512.0), planarUv);
-    vec4 turfDet = sampleDetailCell(vec2(0.0, 256.0), planarUv);
+    vec4 turfMat = samplePixelCell(tex, vec2(0.0, 512.0), planarUv);
+    vec4 turfDet = samplePixelDetailCell(vec2(0.0, 256.0), planarUv);
 
-    vec4 screeMat = sampleMaterialCell(tex, vec2(512.0, 256.0), planarUv * 1.1);
-    vec4 screeDet = sampleDetailCell(vec2(512.0, 0.0), planarUv * 1.1);
+    vec4 screeMat = samplePixelCell(tex, vec2(512.0, 256.0), planarUv * 1.05);
+    vec4 screeDet = samplePixelDetailCell(vec2(512.0, 0.0), planarUv * 1.05);
 
-    vec4 rockMat = sampleMaterialCell(tex, vec2(256.0, 256.0), cliffUv);
-    vec4 rockDet = sampleDetailCell(vec2(256.0, 0.0), cliffUv);
+    vec4 rockMat = samplePixelCell(tex, vec2(256.0, 256.0), rockSampleUv);
+    vec4 rockDet = samplePixelDetailCell(vec2(256.0, 0.0), rockSampleUv);
 
-    vec4 snowMat = sampleMaterialCell(tex, vec2(0.0, 256.0), planarUv * 0.95);
-    vec4 snowDet = sampleDetailCell(vec2(0.0, 0.0), planarUv * 0.95);
+    vec4 snowMat = samplePixelCell(tex, vec2(0.0, 256.0), planarUv * 0.95);
+    vec4 snowDet = samplePixelDetailCell(vec2(0.0, 0.0), planarUv * 0.95);
 
     vec3 rgb = texcolor.rgb;
     float surfHeight = turfMat.a;
@@ -381,29 +408,31 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         }
     } else if (isCliff) {
         rockWeight = 1.0;
-        float atlasLuma = dot(texcolor.rgb, vec3(0.299, 0.587, 0.114));
-        rgb = mix(rockMat.rgb, texcolor.rgb, smoothstep(0.52, 0.78, atlasLuma) * 0.25);
+        rgb = rockMat.rgb;
         surfHeight = rockMat.a;
         detailNxy = (rockDet.rg - 0.5) * 2.0;
-        detailSparkle = rockDet.b;
+        detailSparkle = 0.0;
         detailCavity = rockDet.a;
 
-        if (v_crestMask > 0.01 && v_cliffV < 0.26) {
-            float lipFactor = (1.0 - smoothstep(0.04, 0.24, v_cliffV)) * v_crestMask;
-            float lipBlend = heightLerp(lipFactor, surfHeight, turfMat.a, 0.12);
-            rgb = mix(rgb, turfMat.rgb, lipBlend);
-            surfHeight = mix(surfHeight, turfMat.a, lipBlend);
+        if (v_crestMask > 0.01 && v_cliffV < 0.22) {
+            float lipFactor = (1.0 - smoothstep(0.03, 0.20, v_cliffV)) * v_crestMask;
+            float winterLip = smoothstep(0.15, 0.55, u_snowAmount);
+            vec3 lipCol = mix(mix(turfMat.rgb, screeMat.rgb, 0.35), snowMat.rgb, winterLip);
+            float lipH = mix(turfMat.a, snowMat.a, winterLip);
+            float lipBlend = heightLerp(lipFactor, surfHeight, lipH, 0.10);
+            rgb = mix(rgb, lipCol, lipBlend);
+            surfHeight = mix(surfHeight, lipH, lipBlend);
             rockWeight *= (1.0 - lipBlend);
         }
-        if (v_talusMask > 0.01 && v_cliffV > 0.68) {
-            float toeFactor = smoothstep(0.68, 1.0, v_cliffV) * v_talusMask;
-            float toeBlend = heightLerp(toeFactor, surfHeight, screeMat.a, 0.12);
+        if (v_talusMask > 0.01 && v_cliffV > 0.70) {
+            float toeFactor = smoothstep(0.70, 1.0, v_cliffV) * v_talusMask;
+            float toeBlend = heightLerp(toeFactor, surfHeight, screeMat.a, 0.10);
             rgb = mix(rgb, screeMat.rgb, toeBlend);
             screeWeight = max(screeWeight, toeBlend);
         }
 
-        float topAO = mix(0.88, 1.0, smoothstep(0.0, 0.14, v_cliffV));
-        float botAO = mix(1.0, 0.76, smoothstep(0.70, 1.0, v_cliffV));
+        float topAO = mix(0.86, 1.0, smoothstep(0.0, 0.12, v_cliffV));
+        float botAO = mix(1.0, 0.74, smoothstep(0.68, 1.0, v_cliffV));
         detailCavity *= topAO * botAO;
     }
 
@@ -464,9 +493,10 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     }
 
     vec3 baseN = isCliff
-        ? normalize(vec3(v_smoothNormalXY * 0.92, 0.42))
-        : normalize(vec3(v_smoothNormalXY * 0.65, 1.0));
-    vec3 finalN = normalize(baseN + vec3(detailNxy * 0.34, 0.0));
+        ? normalize(vec3(v_smoothNormalXY * 0.85, 0.52))
+        : normalize(vec3(v_smoothNormalXY * 0.52, 1.0));
+    float detailWeight = isCliff ? 0.22 : 0.16;
+    vec3 finalN = normalize(baseN + vec3(detailNxy * detailWeight, 0.0));
 
     if (u_debugMode == 1) {
         return vec4(finalN * 0.5 + 0.5, texcolor.a);
@@ -485,14 +515,14 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     float shadowMask = min(horizonShadow, clamp(v_shade, 0.45, 1.0));
     float directLight = clamp(ndotl * shadowMask, 0.0, 1.15);
 
-    float aoFactor = mix(0.76, 1.05, smoothstep(0.18, 0.72, curvatureAO)) * mix(0.88, 1.06, detailCavity);
-    float ridgeRim = smoothstep(0.58, 0.86, curvatureAO) * 0.10 * shadowMask;
+    float aoFactor = mix(0.76, 1.03, smoothstep(0.18, 0.72, curvatureAO)) * mix(0.84, 1.03, detailCavity);
+    float ridgeRim = smoothstep(0.62, 0.88, curvatureAO) * 0.025 * shadowMask;
 
-    vec3 sunKeyTint = mix(vec3(1.05, 1.01, 0.93), vec3(1.04, 1.00, 0.93), u_snowAmount);
-    vec3 coolBounceTint = mix(u_shadowTint, vec3(0.58, 0.66, 0.80), u_snowAmount * 0.75);
+    vec3 sunKeyTint = mix(vec3(1.03, 1.00, 0.94), vec3(1.02, 1.00, 0.95), u_snowAmount);
+    vec3 coolBounceTint = mix(u_shadowTint, vec3(0.60, 0.67, 0.79), u_snowAmount * 0.72);
 
-    vec3 lighting = mix(coolBounceTint * 0.78 * aoFactor, sunKeyTint * (0.98 + 0.10 * detailSparkle), smoothstep(0.16, 0.90, directLight));
-    lighting += vec3(1.02, 1.00, 0.96) * ridgeRim;
+    vec3 lighting = mix(coolBounceTint * 0.80 * aoFactor, sunKeyTint * 0.99, smoothstep(0.10, 0.92, directLight));
+    lighting += vec3(1.00, 0.98, 0.94) * ridgeRim;
 
     if (u_hasCloud > 0.5) {
         vec2 cloudUv = fract(v_worldPos * 0.00055 + vec2(u_time * 0.0055, u_time * 0.0022));

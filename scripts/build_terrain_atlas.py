@@ -663,7 +663,10 @@ def load_or_synthesize_material(
             rgb = np.array(rgb_im, dtype=np.uint8)
             alpha = np.array(im.getchannel("A"), dtype=np.uint8)
         else:
-            rgb_im = im.filter(ImageFilter.UnsharpMask(radius=1.0, percent=55, threshold=2))
+            if name == "slate_cliff_rock":
+                rgb_im = im.filter(ImageFilter.UnsharpMask(radius=0.85, percent=95, threshold=1))
+            else:
+                rgb_im = im.filter(ImageFilter.UnsharpMask(radius=1.0, percent=65, threshold=2))
             rgb = neutralize_lighting_and_wrap(np.array(rgb_im, dtype=np.uint8))
             alpha = None
     else:
@@ -861,7 +864,7 @@ def build_atlas() -> None:
     detail_canvas = np.zeros((DETAIL_ATLAS_H, DETAIL_ATLAS_W, 4), dtype=np.uint8)
     material_specs = [
         ("snow_wind_ripples", "snow_wind_ripples.jpg", (232, 237, 242), False, 2.0, 0.65),
-        ("slate_cliff_rock", "slate_cliff_rock.jpg", (76, 70, 64), False, 3.2, 0.10),
+        ("slate_cliff_rock", "slate_cliff_rock.jpg", (112, 106, 96), False, 1.9, 0.0),
         ("talus_scree_rubble", "talus_scree_rubble.jpg", (102, 89, 74), False, 2.8, 0.12),
         ("basin_ice_floor", "basin_ice_floor.jpg", (48, 82, 98), False, 2.2, 0.72),
         ("temperate_turf_soil", "temperate_turf_soil.jpg", (96, 126, 66), False, 2.1, 0.08),
