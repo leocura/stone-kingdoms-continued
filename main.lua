@@ -18,7 +18,7 @@ function love.load()
     local function getAvailableResolutions()
         local result = {}
         local modes = love.window.getFullscreenModes(config.video.display)
-        for i, mode in ipairs(modes) do
+        for _, mode in ipairs(modes) do
             result[#result + 1] = mode
         end
         return result
@@ -26,7 +26,7 @@ function love.load()
 
     local function isResolutonSupported(resolutions)
         local resolutionW, resolutionH = config.video.resolutionWidth, config.video.resolutionHeight
-        for i, r in ipairs(resolutions) do
+        for _, r in ipairs(resolutions) do
             if (r.width == resolutionW and r.height == resolutionH) then
                 return true
             end
@@ -37,7 +37,7 @@ function love.load()
 
     local supportedResolutions = getAvailableResolutions()
     if next(supportedResolutions) == nil then
-        local width, height, flags = love.window.getMode()
+        local _, _, flags = love.window.getMode()
         local currentDisplay = flags.display
         config.video.display = currentDisplay
         config:save()
@@ -46,9 +46,11 @@ function love.load()
 
     if not isResolutonSupported(supportedResolutions) then
         local maxResolution = supportedResolutions[1]
-        config.video.resolutionWidth, config.video.resolutionHeight = maxResolution.width, maxResolution.height
-        config:save()
-        love.event.quit("restart")
+        if maxResolution then
+            config.video.resolutionWidth, config.video.resolutionHeight = maxResolution.width, maxResolution.height
+            config:save()
+            love.event.quit("restart")
+        end
     end
 
     local success = love.filesystem.createDirectory("saves")

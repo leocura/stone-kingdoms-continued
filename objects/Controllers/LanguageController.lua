@@ -1,47 +1,41 @@
 local LANG = require("objects.Enums.Languages")
 local LanguageController = _G.class("LanguageController")
-local langFile
 
 local yaml = require("libraries.yaml.yaml")
+
 local function readAll(file)
     local content, size = love.filesystem.read("string", file)
     if not content then error(size) end
     return content
 end
 
-local function loadTranslations(folder)
-    ---@type { ENG: table }
-    local translations = {}
-    local filesTable = love.filesystem.getDirectoryItems(folder)
-    for _, v in ipairs(filesTable) do
-        local file = folder .. "/" .. v
-        local info = love.filesystem.getInfo(folder .. "/" .. v)
-        if info then
-            if info.type == "file" then
-                local extension = file:match("^.+(%..+)$")
-                local filename = file:gsub("%.yaml", "")
-                filename = filename:gsub(".*/", "")
-                if extension == ".yaml" then
-                    local content = readAll(file)
-                    translations[string.upper(filename)] = yaml.eval(content)
-                end
-            end
-        end
+local function deepCopy(val)
+    if type(val) ~= "table" then
+        return val
     end
-    local content = readAll("locale/source/strings.yaml")
-    translations["ENG"] = yaml.eval(content)
-    translations["base"] = yaml.eval(content)
+    local copy = {}
+    for k, v in pairs(val) do
+        copy[k] = deepCopy(v)
+    end
+    return copy
+end
 
-    return translations
+local function loadBaseTranslations()
+    local content = readAll("locale/source/strings.yaml")
+    local parsed = yaml.eval(content)
+    return {
+        base = deepCopy(parsed),
+        ENG = deepCopy(parsed),
+    }
 end
 
 local function tableMerge(t1, t2)
     for k, v in pairs(t2) do
         if type(v) == "table" then
-            if type(t1[k] or false) == "table" then
-                tableMerge(t1[k] or {}, t2[k] or {})
+            if type(t1[k]) == "table" then
+                tableMerge(t1[k], v)
             else
-                t1[k] = v
+                t1[k] = deepCopy(v)
             end
         else
             t1[k] = v
@@ -50,7 +44,26 @@ local function tableMerge(t1, t2)
     return t1
 end
 
+function LanguageController:ensureLocaleLoaded(langCode)
+    if type(langCode) ~= "string" or langCode == "" then
+        return nil
+    end
+    if self.allTranslations[langCode] then
+        return self.allTranslations[langCode]
+    end
+    local folder = self.localeFolder or "locale"
+    local filePath = folder .. "/" .. string.lower(langCode) .. ".yaml"
+    local info = love.filesystem.getInfo(filePath)
+    if info and info.type == "file" then
+        local content = readAll(filePath)
+        self.allTranslations[langCode] = yaml.eval(content)
+        return self.allTranslations[langCode]
+    end
+    return nil
+end
+
 function LanguageController:initialize()
+    self.localeFolder = "locale"
     self.translations = { LANG.DEU, LANG.ENG, LANG.FRA, LANG.ITA, LANG.POL, LANG.POR, LANG.RUS, LANG.UKR, LANG.HUN }
     self.translationNames = {
         DEU = "Deutsch",
@@ -63,20 +76,24 @@ function LanguageController:initialize()
         UKR = "Українська",
         HUN = "Magyar",
     }
-    self.allTranslations = loadTranslations("locale")
+    self.allTranslations = loadBaseTranslations()
     self.currentLanguage = _G.currentLang or "ENG"
-    self.lines = self.allTranslations[self.currentLanguage]
-    if not self.lines then
+    local active = self:ensureLocaleLoaded(self.currentLanguage)
+    if not active then
         print("falling back to ENG translation, did not find for", self.currentLanguage)
-        self.lines = self.allTranslations["ENG"]
+        self.lines = deepCopy(self.allTranslations["ENG"])
+    else
+        self.lines = tableMerge(deepCopy(self.allTranslations["base"]), active)
     end
 end
 
 function LanguageController:loadLanguage()
-    langFile = self.allTranslations[self.currentLanguage]
-    if not langFile then error("missing translations for", self.currentLanguage) end
+    local langFile = self:ensureLocaleLoaded(self.currentLanguage)
+    if not langFile then
+        error("missing translations for " .. tostring(self.currentLanguage))
+    end
 
-    self.lines = tableMerge(self.allTranslations["base"], langFile)
+    self.lines = tableMerge(deepCopy(self.allTranslations["base"]), langFile)
 end
 
 return LanguageController

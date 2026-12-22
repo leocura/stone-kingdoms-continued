@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install LÖVE 11.4, Xvfb, and luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y love xvfb luacheck
+          love --version
+
+      - name: Run headless Busted test suite
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: xvfb-run -a love . --test
+
+      - name: Run luacheck on fork and hardened Lua files
+        run: |
+          luacheck \
+            objects/Economy/ \
+            states/ui/ledger/ \
+            objects/Controllers/KeybindManager.lua \
+            objects/Controllers/LanguageController.lua \
+            main.lua \
+            conf.lua \
+            states/test.lua \
+            libraries/console.lua \
+            spec/pass1_security_and_correctness_spec.lua \
+            spec/pass2_state_economy_and_performance_spec.lua \
+            spec/pass3_hardening_spec.lua

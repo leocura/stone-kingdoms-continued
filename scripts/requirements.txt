@@ -1,0 +1,5 @@
+# Python dependencies for repository utility scripts
+# - scripts/slice_generated_sprites.py requires numpy and Pillow
+# - scripts/audit_assets.py uses the Python 3 standard library only
+numpy
+Pillow

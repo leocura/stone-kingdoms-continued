@@ -172,11 +172,10 @@ function console.colorprint(coloredtext) table.insert(lines, coloredtext) end
 local normal_print = print
 _G.print = function(...)
     normal_print(...) -- Call original print function.
-    local args = { ... }
     local success, temp = pcall(map, { ... }, tostring)
     if not success then return end
-    local success, line = pcall(table.concat, temp, "\t")
-    if not success then return end
+    local ok, line = pcall(table.concat, temp, "\t")
+    if not ok then return end
     push(lines, line)
 
     while #lines > console.MAX_LINES do
@@ -305,7 +304,7 @@ function console.draw()
                 return type(val) == "string"
             end), "")
         end
-        width, wrapped = console.FONT:getWrap(textonly, wraplimit)
+        local _, wrapped = console.FONT:getWrap(textonly, wraplimit)
 
         love.graphics.printf(
             lines[i], console.HORIZONTAL_MARGIN,
@@ -385,19 +384,25 @@ function console.textinput(input)
     command:insert(input)
 end
 
-function console.execute(command, params)
+function console.execute(cmd, params)
     -- If this is a builtin command, execute it and return immediately.
-    if console.COMMANDS[command] then
-        console.COMMANDS[command](params)
+    if console.COMMANDS[cmd] then
+        console.COMMANDS[cmd](params)
         return
     end
 
     -- Reprint the command + the prompt string.
-    print(console.PROMPT .. command)
+    print(console.PROMPT .. cmd)
 
-    local chunk, error = load("return " .. command)
+    if _G.debugMode ~= true then
+        console.colorprint({ console.ERROR_COLOR,
+            "Arbitrary Lua evaluation is disabled outside debug mode." })
+        return
+    end
+
+    local chunk, err = load("return " .. cmd)
     if not chunk then
-        chunk, error = load(command)
+        chunk, err = load(cmd)
     end
 
     if chunk then
@@ -415,7 +420,7 @@ function console.execute(command, params)
             console.colorprint({ console.ERROR_COLOR, values[2] })
         end
     else
-        console.colorprint({ console.ERROR_COLOR, error })
+        console.colorprint({ console.ERROR_COLOR, err })
     end
 end
 
@@ -429,7 +434,7 @@ end
 
 function console.toggleEnable() enabled = not enabled end
 
-function console.keypressed(key, scancode, isrepeat)
+function console.keypressed(key, _scancode, _isrepeat)
     -- Ignore if the console isn't enabled.
     if not enabled then return end
 

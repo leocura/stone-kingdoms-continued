@@ -654,7 +654,9 @@ local function mousepressed(x, y, button)
         if _G.selectedUnit then
             _G.selectedUnit:gotoUserWaypoint(press.gx, press.gy)
         else
-            _G.state.map:setWalkableWater(press.gx, press.gy)
+            if _G.debugMode then
+                _G.state.map:setWalkableWater(press.gx, press.gy)
+            end
             local loveframes = require("libraries.loveframes")
             local states = require("states.ui.states")
             if loveframes.GetState() == states.STATE_GRANARY then
