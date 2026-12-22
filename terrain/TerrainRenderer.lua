@@ -26,6 +26,15 @@ local WATER_BIOMES = {
     sea_beach = true,
 }
 
+local GRASSY_BIOMES = {
+    abundant_grass = true,
+    scarce_grass = true,
+    yellow_grass = true,
+    orange_grass = true,
+    pitch_grass = true,
+    mountain_grass_b = true,
+}
+
 -- Priority-ordered land biome blending (higher priority paints feathered edge over lower priority)
 local BIOME_PRIORITY = {
     dirt = 1,
@@ -254,8 +263,8 @@ local function computeCornerData(map, vx, vy, tileIdx)
     local m3 = (tileIdx == 3)
     local m4 = (tileIdx == 4)
 
-    -- Two propagation passes cover all paths in a 4-cycle with zero table allocations
-    for _ = 1, 2 do
+    -- Three propagation passes cover all paths (up to length 3) in a 4-cycle with zero allocations
+    for _ = 1, 3 do
         if e12 and (m1 or m2) then m1 = true; m2 = true end
         if e24 and (m2 or m4) then m2 = true; m4 = true end
         if e43 and (m4 or m3) then m4 = true; m3 = true end
@@ -665,11 +674,18 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                     and _G.objectFromClassAtGlobal(gx, gy, "Iron") or false
                 local cliffZ = zBase - 0.0001
 
-                -- Left cliff face (southwest, cool shadow-side lighting: 0.72..0.82 * terrainShadow)
+                local hasGrassLip = GRASSY_BIOMES[biome] == true
+                local leftBotRight = nil
+                local rightBotLeft = nil
+                local drewLeftCliff = false
+                local drewRightCliff = false
+
+                -- Left cliff face (southwest, cool shadow-side lighting: 0.78..0.85 * terrainShadow)
                 if TerrainRenderer.isCliffDrop(deltaL) then
-                    local leftShade = (0.72 + ((hash % 11) / 100)) * terrainShadow
+                    local leftShade = (0.78 + ((hash % 8) / 100)) * terrainShadow
                     local botLeft = computeCornerData(map, gx, gy + 1, 4) * 2
                     local botRight = computeCornerData(map, gx + 1, gy + 1, 3) * 2
+                    local maxSpanL = math.max(hL - botLeft, hB - botRight)
                     if isWater then
                         if not safeIsWater(map, gx, gy + 1) then
                             local bankRect = pickVariant(manifest.cliffs.submergedLeft, hash)
@@ -683,7 +699,9 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 hL, hB, botLeft, botRight
                             )
                         end
-                    else
+                    elseif maxSpanL >= 3.0 then
+                        drewLeftCliff = true
+                        leftBotRight = botRight
                         local strataRect = isIron and manifest.cliffs.leftIron
                             or pickVariant(manifest.cliffs.left, hash)
                         emitInstance(
@@ -695,36 +713,41 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             TILE_TYPE_CLIFF, SKEW_LEFT, 1.0,
                             hL, hB, botLeft, botRight
                         )
-                        -- Lip cap hugging upper rim (8 px vertical span)
-                        local lipRect = pickVariant(manifest.cliffs.lipLeft, hash)
-                        emitInstance(
-                            cliffInstances,
-                            tileX, tileY + 8, zBase - 0.00005,
-                            lipRect, 16, 8,
-                            leftShade * 1.04,
-                            nil,
-                            TILE_TYPE_SLOPE, SKEW_LEFT, 0.4,
-                            hL, hB, math.max(botLeft, hL - 8), math.max(botRight, hB - 8)
-                        )
-                        -- Base talus skirt anchoring into lower ground (8 px vertical span)
+                        -- Biome-aware grass overhang lip scaled cleanly to cliff height
+                        if hasGrassLip then
+                            local lipH = math.min(6, math.max(2, maxSpanL * 0.32))
+                            local lipRect = pickVariant(manifest.cliffs.lipLeft, hash)
+                            emitInstance(
+                                cliffInstances,
+                                tileX, tileY + 8, zBase - 0.00005,
+                                lipRect, 16, lipH,
+                                leftShade * 1.03,
+                                nil,
+                                TILE_TYPE_SLOPE, SKEW_LEFT, 0.4,
+                                hL, hB, math.max(botLeft, hL - lipH), math.max(botRight, hB - lipH)
+                            )
+                        end
+                        -- Base talus skirt anchoring into lower ground
+                        local talusH = math.min(7, math.max(2, maxSpanL * 0.34))
                         local baseTalus = pickVariant(manifest.cliffs.baseLeft, hash)
                         emitInstance(
                             cliffInstances,
                             tileX, tileY + 8, zBase - 0.00006,
-                            baseTalus, 16, 8,
-                            leftShade * 0.96,
+                            baseTalus, 16, talusH,
+                            leftShade * 0.94,
                             nil,
                             TILE_TYPE_SLOPE, SKEW_LEFT, 1.0,
-                            math.min(hL, botLeft + 8), math.min(hB, botRight + 8), botLeft, botRight
+                            math.min(hL, botLeft + talusH), math.min(hB, botRight + talusH), botLeft, botRight
                         )
                     end
                 end
 
-                -- Right cliff face (southeast, warm sun-side lighting: 0.95..1.05 * terrainShadow)
+                -- Right cliff face (southeast, warm sun-side lighting: 0.94..1.01 * terrainShadow)
                 if TerrainRenderer.isCliffDrop(deltaR) then
-                    local rightShade = (0.95 + (((hash + 7) % 11) / 100)) * terrainShadow
+                    local rightShade = (0.94 + (((hash + 7) % 8) / 100)) * terrainShadow
                     local botLeft = computeCornerData(map, gx + 1, gy + 1, 2) * 2
                     local botRight = computeCornerData(map, gx + 1, gy, 4) * 2
+                    local maxSpanR = math.max(hB - botLeft, hR - botRight)
                     if isWater then
                         if not safeIsWater(map, gx + 1, gy) then
                             local bankRect = pickVariant(manifest.cliffs.submergedRight, hash)
@@ -738,7 +761,9 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                                 hB, hR, botLeft, botRight
                             )
                         end
-                    else
+                    elseif maxSpanR >= 3.0 then
+                        drewRightCliff = true
+                        rightBotLeft = botLeft
                         local strataRect = isIron and manifest.cliffs.rightIron
                             or pickVariant(manifest.cliffs.right, hash)
                         emitInstance(
@@ -750,42 +775,49 @@ function TerrainRenderer:buildChunkInstances(cx, cy, stateOverride)
                             TILE_TYPE_CLIFF, SKEW_RIGHT, 1.0,
                             hB, hR, botLeft, botRight
                         )
-                        local lipRect = pickVariant(manifest.cliffs.lipRight, hash)
-                        emitInstance(
-                            cliffInstances,
-                            tileX + 16, tileY + 8, zBase - 0.00005,
-                            lipRect, 16, 8,
-                            rightShade * 1.02,
-                            nil,
-                            TILE_TYPE_SLOPE, SKEW_RIGHT, 0.4,
-                            hB, hR, math.max(botLeft, hB - 8), math.max(botRight, hR - 8)
-                        )
+                        if hasGrassLip then
+                            local lipH = math.min(6, math.max(2, maxSpanR * 0.32))
+                            local lipRect = pickVariant(manifest.cliffs.lipRight, hash)
+                            emitInstance(
+                                cliffInstances,
+                                tileX + 16, tileY + 8, zBase - 0.00005,
+                                lipRect, 16, lipH,
+                                rightShade * 1.01,
+                                nil,
+                                TILE_TYPE_SLOPE, SKEW_RIGHT, 0.4,
+                                hB, hR, math.max(botLeft, hB - lipH), math.max(botRight, hR - lipH)
+                            )
+                        end
+                        local talusH = math.min(7, math.max(2, maxSpanR * 0.34))
                         local baseTalus = pickVariant(manifest.cliffs.baseRight, hash)
                         emitInstance(
                             cliffInstances,
                             tileX + 16, tileY + 8, zBase - 0.00006,
-                            baseTalus, 16, 8,
-                            rightShade * 0.96,
+                            baseTalus, 16, talusH,
+                            rightShade * 0.94,
                             nil,
                             TILE_TYPE_SLOPE, SKEW_RIGHT, 1.0,
-                            math.min(hB, botLeft + 8), math.min(hR, botRight + 8), botLeft, botRight
+                            math.min(hB, botLeft + talusH), math.min(hR, botRight + talusH), botLeft, botRight
                         )
                     end
                 end
 
-                -- 3. Outer corner seam (deltaL >= 8 and deltaR >= 8): 6 x sliceH vertical ridge highlight
-                if (not isWater) and TerrainRenderer.isCliffDrop(deltaL) and TerrainRenderer.isCliffDrop(deltaR) then
-                    local cornerH = math.min(deltaL, deltaR) * 2
-                    local cornerRect = pickVariant(manifest.cliffs.corner, hash)
-                    emitInstance(
-                        cliffInstances,
-                        tileX + 13, tileY + 16 - hB, zBase - 0.00004,
-                        cornerRect, 6, cornerH,
-                        terrainShadow * 1.02,
-                        nil,
-                        TILE_TYPE_CLIFF, SKEW_NONE, 1.0,
-                        0, 0, 0, 0
-                    )
+                -- 3. Outer corner seam: weathered rocky bevel matching exact bottom corner span
+                if drewLeftCliff and drewRightCliff then
+                    local cornerBot = math.max(leftBotRight or 0, rightBotLeft or 0)
+                    local cornerH = hB - cornerBot
+                    if cornerH >= 4.0 then
+                        local cornerRect = pickVariant(manifest.cliffs.corner, hash)
+                        emitInstance(
+                            cliffInstances,
+                            tileX + 13, tileY + 16 - hB, zBase - 0.00004,
+                            cornerRect, 6, cornerH,
+                            terrainShadow * 0.90,
+                            nil,
+                            TILE_TYPE_CLIFF, SKEW_NONE, 1.0,
+                            0, 0, 0, 0
+                        )
+                    end
                 end
             end
         end

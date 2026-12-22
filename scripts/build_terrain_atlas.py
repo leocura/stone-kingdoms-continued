@@ -392,29 +392,36 @@ def make_cliff_base(side: str, seed: int) -> np.ndarray:
 
 
 def make_cliff_corner(seed: int) -> np.ndarray:
-    """Create a 6x32 vertical ridge-highlight strip for outer cliff corners (deltaL>=4 & deltaR>=4)."""
+    """Create a 6x32 weathered rocky bevel strip for outer cliff corners (no bright pipe look)."""
     rng = np.random.default_rng(seed)
     h, w = 32, 6
     img = np.zeros((h, w, 4), dtype=np.uint8)
-    shadow_col = hex_rgb("#353028")
-    mid_col = hex_rgb("#685f52")
-    ridge_col = hex_rgb("#9c8f7b")
-    bright_col = hex_rgb("#b0a28c")
+    fissure_col = hex_rgb("#2e2a23")
+    left_col = hex_rgb("#484239")
+    mid_col = hex_rgb("#5e564a")
+    bevel_col = hex_rgb("#746a5b")
+    right_col = hex_rgb("#665d50")
 
+    # Irregular horizontal strata notches so the corner breaks up naturally
+    notches = set(int(rng.integers(0, h)) for _ in range(5))
     for y in range(h):
-        jitter = int(rng.integers(0, 3))
-        img[y, 0, :3] = shadow_col
-        img[y, 0, 3] = 170
-        img[y, 1, :3] = mid_col
-        img[y, 1, 3] = 235
-        img[y, 2, :3] = ridge_col if jitter != 0 else bright_col
-        img[y, 2, 3] = 255
-        img[y, 3, :3] = bright_col if jitter == 1 else ridge_col
-        img[y, 3, 3] = 255
-        img[y, 4, :3] = mid_col
-        img[y, 4, 3] = 235
-        img[y, 5, :3] = shadow_col
-        img[y, 5, 3] = 170
+        if y in notches:
+            img[y, 1:5, :3] = fissure_col
+            img[y, 1:5, 3] = 210
+            continue
+        jitter = int(rng.integers(0, 4))
+        img[y, 0, :3] = left_col
+        img[y, 0, 3] = 95
+        img[y, 1, :3] = left_col if jitter != 0 else mid_col
+        img[y, 1, 3] = 195
+        img[y, 2, :3] = mid_col if jitter != 1 else bevel_col
+        img[y, 2, 3] = 235
+        img[y, 3, :3] = bevel_col if jitter < 2 else right_col
+        img[y, 3, 3] = 235
+        img[y, 4, :3] = right_col
+        img[y, 4, 3] = 175
+        img[y, 5, :3] = right_col
+        img[y, 5, 3] = 85
     return img
 
 

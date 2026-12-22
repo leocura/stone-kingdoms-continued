@@ -7,6 +7,7 @@ varying float v_shade;
 varying vec2 v_maskuv;
 varying vec3 v_meta; // x = tileType (0=LAND, 1=WATER, 2=CLIFF, 3=SLOPE, 4=FOAM, 5=TRANSITION), y = faceSkew, z = steepness
 varying vec2 v_worldPos;
+varying float v_cliffV;
 
 uniform float u_time;
 uniform vec3 u_biomeTint;
@@ -38,6 +39,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     v_shade = ImageShade;
     v_maskuv = MaskUVOffset;
     v_meta = TileMeta;
+    v_cliffV = vertex_position.y;
 
     vec2 qdim = QuadDim;
     if (abs(qdim.x) < 0.0001) {
@@ -206,6 +208,16 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         // Subtle warm-olive vs cool-meadow hue drift across broad terrain patches
         vec3 warmShift = vec3(1.0 + macro * 0.05, 1.0 + macro * 0.02, 1.0 - macro * 0.06);
         rgb *= valShift * warmShift;
+    } else if (isCliff) {
+        // World-space rock weathering & sedimentary strata breakup (eliminates 32px vertical wallpaper tiling)
+        float strataBreak = fbmNoise(v_worldPos * vec2(0.022, 0.048)) - 0.5;
+        float rockGrit = fbmNoise(v_worldPos * 0.13) - 0.5;
+        float weather = 1.0 + strataBreak * 0.24 + rockGrit * 0.12;
+        vec3 rockWarmth = vec3(1.0 + strataBreak * 0.06, 1.0 + strataBreak * 0.02, 1.0 - strataBreak * 0.05);
+        // Vertical ambient occlusion: subtle lip overhang shadow at top + grounded base shadow at bottom
+        float topAO = mix(0.84, 1.0, smoothstep(0.0, 0.14, v_cliffV));
+        float botAO = mix(1.0, 0.72, smoothstep(0.68, 1.0, v_cliffV));
+        rgb *= weather * rockWarmth * topAO * botAO;
     }
 
     // Drought parched ochre shift on grassy land tiles
