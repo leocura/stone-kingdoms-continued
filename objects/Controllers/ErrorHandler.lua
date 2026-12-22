@@ -24,8 +24,13 @@ function love.errorhandler(msg)
 
     -- Try to backup latest autosave
     if (config.general.autosaveCrashBackup or false) then
-        local SaveManager = require("objects.Controllers.SaveManager")
-        SaveManager:copy('autosave', 'autosave error backup ' .. os.date("%Y-%m-%d %H-%M-%S"))
+        local ok, backupErr = pcall(function()
+            local SaveManager = require("objects.Controllers.SaveManager")
+            SaveManager:copy('autosave', 'autosave error backup ' .. os.date("%Y-%m-%d %H-%M-%S"))
+        end)
+        if not ok then
+            print("Failed to create autosave crash backup: " .. tostring(backupErr))
+        end
     end
 
     -- Render blue screen of death

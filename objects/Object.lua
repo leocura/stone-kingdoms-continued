@@ -90,8 +90,8 @@ function Object:onVertChange(oldVert, newVert)
     self.previousVertId = oldVert
     self.vertId = newVert
     local instancemesh = _G.state.objectMesh[cx][cy]
-    local x, y, z, qx, qy, qw, qh, sv, sx, pl = instancemesh:getVertex(oldVert)
-    instancemesh:setVertex(newVert, x, y, z, qx, qy, qw, qh, sv, sx, pl)
+    local x, y, z, qx, qy, qw, qh, sv, sx, sy, pl = instancemesh:getVertex(oldVert)
+    instancemesh:setVertex(newVert, x, y, z, qx, qy, qw, qh, sv, sx, sy, pl)
     instancemesh:setVertex(oldVert)
 end
 

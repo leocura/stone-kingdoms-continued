@@ -510,7 +510,14 @@ function State:serialize()
 end
 
 function State:load(filename, decompress)
-    local load = bitser.loadLoveFile(string.lower(filename), decompress)
+    local target = filename
+    if not love.filesystem.getInfo(target) then
+        local lower = string.lower(filename)
+        if love.filesystem.getInfo(lower) then
+            target = lower
+        end
+    end
+    local load = bitser.loadLoveFile(target, decompress)
     if not load then
         error("empty save file data")
     end
@@ -554,12 +561,13 @@ function State:deserialize(load)
         self.gold = load.gold
         self.postitiveBuildings = load.postitiveBuildings
         _G.spawnPointX, _G.spawnPointY = load.spawnPointX, load.spawnPointY
-        local campfireClass = _G.getClassByName(load.campfire.className)
-        if campfireClass then
-            campfireClass:deserialize(load.campfire)
-        else
-            print("Campfire is not deserialized")
-            love.quit()
+        if load.campfire and load.campfire.className then
+            local campfireClass = _G.getClassByName(load.campfire.className)
+            if campfireClass then
+                campfireClass:deserialize(load.campfire)
+            else
+                print("Campfire is not deserialized")
+            end
         end
         _G.JobController:deserialize(load.jobController)
         _G.TaxController:deserialize(load.taxController)

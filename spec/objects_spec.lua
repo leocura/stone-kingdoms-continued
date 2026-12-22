@@ -39,6 +39,7 @@ require("spec.phase8_content_spec")
 require("spec.economy_wiring_agronomy_spec")
 require("spec.economy_wiring_levies_spec")
 require("spec.economy_wiring_trade_spec")
+require("spec.pass1_security_and_correctness_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

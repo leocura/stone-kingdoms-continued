@@ -30,6 +30,10 @@ local buf_is_writable = true
 local writable_buf = nil
 local writable_buf_size = nil
 local includeMetatables = true -- togglable with bitser.includeMetatables(false)
+local allowFFI = false -- togglable with bitser.allowFFI(true)
+local MAX_STRING_LEN = 32 * 1024 * 1024
+local MAX_TABLE_ENTRIES = 4000000
+local MAX_DECOMPRESSED_SIZE = 256 * 1024 * 1024
 local SEEN_LEN = {}
 
 local function Buffer_prereserve(min_size)
@@ -107,7 +111,8 @@ local function Buffer_write_data(ct, len, ...)
 end
 
 local function Buffer_ensure(numbytes)
-    if buf_pos + numbytes > buf_size then
+    if type(numbytes) ~= "number" or numbytes < 0 or numbytes ~= floor(numbytes)
+        or buf_pos + numbytes > buf_size then
         error("malformed serialized data")
     end
 end
@@ -120,6 +125,9 @@ local function Buffer_read_byte()
 end
 
 local function Buffer_read_string(len)
+    if type(len) ~= "number" or len < 0 or len ~= floor(len) or len > MAX_STRING_LEN then
+        error("malformed serialized data: invalid string length")
+    end
     Buffer_ensure(len)
     local x = ffi.string(buf + buf_pos, len)
     buf_pos = buf_pos + len
@@ -127,6 +135,7 @@ local function Buffer_read_string(len)
 end
 
 local function Buffer_read_raw(data, len)
+    Buffer_ensure(len)
     ffi.copy(data, buf + buf_pos, len)
     buf_pos = buf_pos + len
     return data
@@ -303,6 +312,13 @@ local function reserve_seen(seen)
     return #seen
 end
 
+local function validate_table_len(len, bytes_per_entry)
+    if type(len) ~= "number" or len < 0 or len ~= floor(len)
+        or len > MAX_TABLE_ENTRIES or len * bytes_per_entry > buf_size - buf_pos then
+        error("malformed serialized data: invalid table size")
+    end
+end
+
 local function deserialize_value(seen)
     local t = Buffer_read_byte()
     if t < 128 then
@@ -321,10 +337,12 @@ local function deserialize_value(seen)
         -- table
         local v = add_to_seen({}, seen)
         local len = deserialize_value(seen)
+        validate_table_len(len, 1)
         for i = 1, len do
             v[i] = deserialize_value(seen)
         end
         len = deserialize_value(seen)
+        validate_table_len(len, 2)
         for _ = 1, len do
             local key = deserialize_value(seen)
             v[key] = deserialize_value(seen)
@@ -349,10 +367,12 @@ local function deserialize_value(seen)
         local classkey = classkey_registry[classname]
         local deserializer = class_deserialize_registry[classname]
         local len = deserialize_value(seen)
+        validate_table_len(len, 1)
         for i = 1, len do
             instance[i] = deserialize_value(seen)
         end
         len = deserialize_value(seen)
+        validate_table_len(len, 2)
         for _ = 1, len do
             local key = deserialize_value(seen)
             instance[key] = deserialize_value(seen)
@@ -387,10 +407,23 @@ local function deserialize_value(seen)
         return Buffer_read_data("int16_t[1]", 2)[0]
     elseif t == 251 then
         -- ctype
+        if not allowFFI then
+            error("deserializing FFI ctypes/cdata is disabled")
+        end
         return ffi.typeof(deserialize_value(seen))
     elseif t == 252 then
+        if not allowFFI then
+            error("deserializing FFI ctypes/cdata is disabled")
+        end
         local ctype = deserialize_value(seen)
         local len = deserialize_value(seen)
+        if type(len) ~= "number" or len < 0 or len ~= floor(len) then
+            error("malformed serialized data")
+        end
+        local expectedLen = ffi.sizeof(ctype)
+        if not expectedLen or len ~= expectedLen then
+            error("malformed serialized data")
+        end
         local read_into = ffi.typeof('$[1]', ctype)()
         Buffer_read_raw(read_into, len)
         return ctype(read_into[0])
@@ -433,11 +466,15 @@ return {
         end
     end,
     loadLoveFile = function(fname, decompress)
-        local serializedData, error = love.filesystem.newFileData(fname)
+        local serializedData, err = love.filesystem.newFileData(fname)
+        assert(serializedData, err)
         if decompress then
             serializedData = love.data.decompress("data", "lz4", serializedData)
+            assert(serializedData, "failed to decompress serialized data")
         end
-        assert(serializedData, error)
+        if serializedData:getSize() > MAX_DECOMPRESSED_SIZE then
+            error("serialized data exceeds maximum allowed size")
+        end
         Buffer_newDataReader(serializedData:getPointer(), serializedData:getSize())
         local value = deserialize_value({})
         -- serializedData needs to not be collected early in a tail-call
@@ -460,6 +497,9 @@ return {
     end,
     includeMetatables = function(bool)
         includeMetatables = not not bool
+    end,
+    allowFFI = function(bool)
+        allowFFI = not not bool
     end,
     register = function(name, resource)
         assert(not resource_registry[name], name .. " already registered")

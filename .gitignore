@@ -44,3 +44,6 @@ Thumbs.db
 #######
 .vscode
 launch.json
+
+#processo#
+archive/patches/

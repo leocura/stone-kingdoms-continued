@@ -16,7 +16,7 @@ local defaultConfig = {
         skipSplashScreen = false,
         autosaveInterval = -1,
         autosaveCrashBackup = true,
-        enableSentry = true,
+        enableSentry = false,
     },
     video = {
         resolutionWidth = 0,

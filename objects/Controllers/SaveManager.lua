@@ -29,6 +29,23 @@ function SaveManager:initialize()
     end
 end
 
+function SaveManager:sanitizeSaveName(name)
+    if type(name) ~= "string" then
+        return nil, "invalid save name"
+    end
+    if name:find("[%z\1-\31\127]") then
+        return nil, "invalid save name: control characters are not allowed"
+    end
+    if name:find("[/\\]") or name:find("%.%.") then
+        return nil, "invalid save name: path separators and traversal are not allowed"
+    end
+    local trimmed = name:match("^%s*(.-)%s*$")
+    if not trimmed or #trimmed == 0 or trimmed == "." then
+        return nil, "invalid save name: empty"
+    end
+    return string.lower(trimmed)
+end
+
 function SaveManager:getMapSizeInChunks(name)
     local foundMap = self.savefileChunkSize[name]
     if foundMap then
@@ -66,11 +83,16 @@ function SaveManager:getSaveFiles()
     local files = love.filesystem.getDirectoryItems(_G.SAVEGAME_DIR)
     for _, file in ipairs(files) do
         if string.find(file, "_metadata.bin") then
-            local metadataSave = bitser.loadLoveFile(_G.SAVEGAME_DIR .. "/" .. file, false)
-            self.savefiles[#self.savefiles + 1] = metadataSave
-            self.savefileChunkSize[metadataSave.name] = { w = metadataSave.w or 8, h = metadataSave.h or 8 }
-            if metadataSave.isMap then
-                self:registerMapMetadata(metadataSave)
+            local ok, metadataSave = pcall(bitser.loadLoveFile, _G.SAVEGAME_DIR .. "/" .. file, false)
+            if ok and type(metadataSave) == "table" and type(metadataSave.name) == "string" then
+                self.savefiles[#self.savefiles + 1] = metadataSave
+                self.savefileChunkSize[metadataSave.name] = { w = metadataSave.w or 8, h = metadataSave.h or 8 }
+                if metadataSave.isMap then
+                    self:registerMapMetadata(metadataSave)
+                end
+            else
+                print(string.format("Skipping unreadable or corrupt save metadata '%s': %s",
+                    tostring(file), tostring(metadataSave)))
             end
         end
     end
@@ -80,15 +102,24 @@ end
 
 function SaveManager:sortByDate()
     table.sort(self.savefiles, function(save1, save2)
-        local date1 = save1.dateModified:gsub("-", ""):gsub(":", ""):gsub(" ", "")
-        local date2 = save2.dateModified:gsub("-", ""):gsub(":", ""):gsub(" ", "")
+        local date1 = (save1.dateModified or ""):gsub("-", ""):gsub(":", ""):gsub(" ", "")
+        local date2 = (save2.dateModified or ""):gsub("-", ""):gsub(":", ""):gsub(" ", "")
         return date1 > date2
     end)
 end
 
 function SaveManager:findIndex(name)
+    if type(name) ~= "string" then
+        return nil
+    end
     for index, save in ipairs(self.savefiles) do
         if save.name == name then
+            return index
+        end
+    end
+    local lowerName = string.lower(name)
+    for index, save in ipairs(self.savefiles) do
+        if type(save.name) == "string" and string.lower(save.name) == lowerName then
             return index
         end
     end
@@ -114,16 +145,21 @@ function SaveManager:getNextFreeName()
 end
 
 function SaveManager:delete(name)
+    local safeName = self:sanitizeSaveName(name)
+    if not safeName then
+        return
+    end
+
     -- Find the metastate in table of saves
-    local idxToRemove = self:findIndex(name)
+    local idxToRemove = self:findIndex(name) or self:findIndex(safeName)
     if (type(idxToRemove) == 'nil') then
         -- Skip if save is not found
         return
     end
 
     -- Delete the local files
-    love.filesystem.remove(string.format("%s/%s.bin", _G.SAVEGAME_DIR, name))
-    love.filesystem.remove(string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, name))
+    love.filesystem.remove(string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName))
+    love.filesystem.remove(string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, safeName))
 
     -- Remove metastate from table of saves
     table.remove(self.savefiles, idxToRemove)
@@ -134,8 +170,12 @@ end
 function SaveManager:save(name)
     local state, metastate = _G.state:save()
 
-    -- Adjust save name, if custom was supplied
-    metastate.name = name or string.lower(metastate.name)
+    -- Adjust and sanitize save name, if custom was supplied
+    local safeName, err = self:sanitizeSaveName(name or metastate.name)
+    if not safeName then
+        error(err)
+    end
+    metastate.name = safeName
 
     -- Save the local files
     local savename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, metastate.name)
@@ -163,29 +203,37 @@ function SaveManager:copy(originalName, newName)
         self:getSaveFiles()
     end
 
+    local safeOrigName = self:sanitizeSaveName(originalName)
+    local safeNewName, err = self:sanitizeSaveName(newName)
+    if not safeOrigName or not safeNewName then
+        error(err or "invalid save name")
+    end
+
     -- Find the original metastate in table of saves
-    local originalIndex = self:findIndex(originalName)
+    local originalIndex = self:findIndex(originalName) or self:findIndex(safeOrigName)
     if (type(originalIndex) == 'nil') then
         -- Skip, if the original save is not found
         return
     end
     local originalMetastate = self.savefiles[originalIndex]
+    local origFileName = self:sanitizeSaveName(originalMetastate.name) or safeOrigName
 
     -- Create new metastate
     local newMetastate = loveframes.DeepCopy(originalMetastate)
-    newMetastate.name = newName
+    newMetastate.name = safeNewName
     newMetastate.dateCreated = os.date("%Y-%m-%d %X")
     newMetastate.dateModified = newMetastate.dateCreated
 
     -- Load the original state
-    local originalSavename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, originalMetastate.name)
-    local originalState = bitser.loadLoveFile(originalSavename, originalMetastate.compressed or true)
+    local originalSavename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, origFileName)
+    local isCompressed = originalMetastate.compressed ~= false
+    local originalState = bitser.loadLoveFile(originalSavename, isCompressed)
 
     -- Save the local files
     local newSavename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, newMetastate.name)
     local newSavenameMeta = string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, newMetastate.name)
 
-    bitser.dumpLoveFile(newSavename, originalState)
+    bitser.dumpLoveFile(newSavename, originalState, not isCompressed)
     bitser.dumpLoveFile(newSavenameMeta, newMetastate, true)
 
     -- Save new metastate in table of saves
@@ -200,10 +248,14 @@ function SaveManager:copy(originalName, newName)
 end
 
 function SaveManager:load(name)
-    local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, name)
+    local safeName = self:sanitizeSaveName(name)
+    if not safeName then
+        return
+    end
+    local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
     _G.state.newGame = false
     for _, save in ipairs(self.savefiles) do
-        if save.name == name then
+        if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
             if save.isMap then
                 _G.state.newGame = true
             end

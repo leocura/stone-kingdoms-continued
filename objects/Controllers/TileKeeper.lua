@@ -25,8 +25,8 @@ function TileKeeper:onVertChange(oldVert, newVert)
     end
     local localX, localY = data[1], data[2]
     local instancemesh = _G.state.objectMesh[self.cx][self.cy]
-    local x, y, z, qx, qy, qw, qh, sv, sx, pl = instancemesh:getVertex(oldVert)
-    instancemesh:setVertex(newVert, x, y, z, qx, qy, qw, qh, sv, sx, pl)
+    local x, y, z, qx, qy, qw, qh, sv, sx, sy, pl = instancemesh:getVertex(oldVert)
+    instancemesh:setVertex(newVert, x, y, z, qx, qy, qw, qh, sv, sx, sy, pl)
     instancemesh:setVertex(oldVert)
     self.vertToData[newVert] = self.vertToData[oldVert]
     self.vertToData[oldVert] = nil

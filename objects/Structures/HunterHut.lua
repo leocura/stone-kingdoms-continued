@@ -113,10 +113,10 @@ function HunterHutCrafting.static:deserialize(data)
     local frameTime = 1
     local callback = nil
     if string.find(anData.animationIdentifier, "Cut") then
-        local frameTime = CUT_FRAMETIME 
+        frameTime = CUT_FRAMETIME
         callback = function() obj:cutCallback() end
     elseif string.find(anData.animationIdentifier, "Stab") then
-        local frameTime = STAB_FRAMETIME
+        frameTime = STAB_FRAMETIME
         callback = function() obj:stabCallback() end
     end
     obj.animation = anim.newAnimation(an[anData.animationIdentifier], frameTime, callback, anData.animationIdentifier)
@@ -390,8 +390,8 @@ function HunterHut:load(data)
     self.craftingObj = _G.state:dereferenceObject(data.craftingObj)
     self.craftingObj.parent = self
     --Meatstack loads later, so it derefrences parent
-    if self.restoreExitPoint then
-        craftingObj:findWorkerExitPointAndSendToFoodpile()
+    if self.restoreExitPoint and self.craftingObj then
+        self.craftingObj:findWorkerExitPointAndSendToFoodpile()
     end
     self.health = data.health
     self.offsetX = data.offsetX

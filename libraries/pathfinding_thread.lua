@@ -1,7 +1,8 @@
 local id, mapWidth = ...
 local ffi = require('ffi')
 
-_G.MAP_W, _G.MAP_H = mapWidth, mapWidth
+local mapHeight = mapWidth
+_G.MAP_W, _G.MAP_H = mapWidth, mapHeight
 
 require("love.timer")
 ffi.cdef [[
@@ -28,28 +29,44 @@ channel.request = love.thread.getChannel("request")
 channel.receive = love.thread.getChannel("receive")
 channel.mapUpdate = love.thread.getChannel("mapUpdate" .. id)
 
+local backupMapUpdates = {}
+local backupMapByKey = {}
+
+local function inBounds(x, y)
+    return type(x) == "number" and type(y) == "number"
+        and x >= 0 and x < mapWidth and y >= 0 and y < mapHeight
+end
+
 local function applyMapUpdate(msg)
     if not msg or msg == "final" then return end
     if msg[1] == "height" then
-        _G.nodes[msg[2]][msg[3]].walkingHeight = msg[4]
+        if inBounds(msg[2], msg[3]) then
+            _G.nodes[msg[2]][msg[3]].walkingHeight = msg[4]
+        end
     else
-        _G.nodes[msg[1]][msg[2]].walkable = msg[3]
+        local x, y, walkable = msg[1], msg[2], msg[3]
+        if inBounds(x, y) then
+            local key = x .. ":" .. y
+            local backupEntry = backupMapByKey[key]
+            if backupEntry then
+                backupEntry[3] = walkable
+            else
+                _G.nodes[x][y].walkable = walkable
+            end
+        end
     end
 end
 
 local mapUpdate
-local count = 0
 while true do
-    mapUpdate = channel.mapUpdate:pop()
+    mapUpdate = channel.mapUpdate:demand()
     if mapUpdate == "final" then
         break
     end
     if mapUpdate then
-        count = count + 1
         applyMapUpdate(mapUpdate)
     end
 end
-local backupMapUpdates = {}
 
 while true do
     local pathRequest = channel.request:demand(0.5)
@@ -81,18 +98,35 @@ while true do
             -- Temporarily set these nodes to walkable
             -- remember them so we can revert this
             for _, v in ipairs(pathRequest.walkableNodes) do
-                backupMapUpdates[#backupMapUpdates + 1] = { v[1], v[2], _G.nodes[v[1]][v[2]].walkable }
-                _G.nodes[v[1]][v[2]].walkable = 0
+                if inBounds(v[1], v[2]) then
+                    local key = v[1] .. ":" .. v[2]
+                    if not backupMapByKey[key] then
+                        local entry = { v[1], v[2], _G.nodes[v[1]][v[2]].walkable }
+                        backupMapUpdates[#backupMapUpdates + 1] = entry
+                        backupMapByKey[key] = entry
+                    end
+                    _G.nodes[v[1]][v[2]].walkable = 0
+                end
             end
         end
         if pathRequest.endNodes then
-            local path = finder:getPath(pathRequest.sx, pathRequest.sy, pathRequest.endNodes, nil, nil, true)
+            local validEndNodes = {}
+            for _, en in ipairs(pathRequest.endNodes) do
+                if en and inBounds(en.x, en.y) then
+                    validEndNodes[#validEndNodes + 1] = en
+                end
+            end
+            local path
+            if inBounds(pathRequest.sx, pathRequest.sy) and #validEndNodes > 0 then
+                path = finder:getPath(pathRequest.sx, pathRequest.sy, validEndNodes, nil, nil, true)
+            end
             if path and path.found and pathRequest.walkableNodes then
                 path = path:fill()
             end
             local pathToSend = {}
             pathToSend.sx = pathRequest.sx
             pathToSend.sy = pathRequest.sy
+            pathToSend.found = false
             if pathRequest.uuid then
                 pathToSend.uuid = pathRequest.uuid
             end
@@ -125,8 +159,24 @@ while true do
 
             channel.receive:push(bitser.dumps(pathToSend))
         else -- single goal pathfinding request
+            if not inBounds(pathRequest.sx, pathRequest.sy) or not inBounds(pathRequest.ex, pathRequest.ey) then
+                local noPathFound = {
+                    sx = pathRequest.sx,
+                    sy = pathRequest.sy,
+                    ex = pathRequest.ex,
+                    ey = pathRequest.ey,
+                    found = false,
+                }
+                if pathRequest.uuid then
+                    noPathFound.uuid = pathRequest.uuid
+                end
+                channel.receive:push(bitser.dumps(noPathFound))
+                goto continue
+            end
             -- Check if start or end node is walkable
-            if _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1 or _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1 then
+            local startUnwalkable = _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1
+            local endUnwalkable = _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1
+            if startUnwalkable or endUnwalkable then
                 -- it's not walkable, we're probably missing updates from the main thread!
                 love.timer.sleep(0.005)
                 -- fetch all updates
@@ -139,7 +189,9 @@ while true do
                     end
                 until (not mapUpdate)
                 -- check again
-                if _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1 or _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1 then
+                startUnwalkable = _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1
+                endUnwalkable = _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1
+                if startUnwalkable or endUnwalkable then
                     -- still unwalkable, don't bother pathfinding
                     local noPathFound = {}
                     noPathFound.sx = pathRequest.sx
@@ -198,9 +250,12 @@ while true do
         -- revert overriden walkable tiles back to normal
         if next(backupMapUpdates) then
             for _, v in ipairs(backupMapUpdates) do
-                _G.nodes[v[1]][v[2]].walkable = v[3]
+                if inBounds(v[1], v[2]) then
+                    _G.nodes[v[1]][v[2]].walkable = v[3]
+                end
             end
             backupMapUpdates = {}
+            backupMapByKey = {}
         end
     end
 end

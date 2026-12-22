@@ -32,12 +32,17 @@ _G.speedModifier = 1
 _G.quadOffset = {}
 _G.soldiers = 0
 
-local raven = require "libraries.raven"
-_G.rvn = raven.new {
-    sender = require("libraries.raven.senders.luasocket").new {
-        dsn = love.data.decode("string", "base64", "aHR0cHM6Ly8xNjVhODc2MzExZTAxZjNlNGEwNjBmNzgwOWU3NTU2ZUBvNDUwNjAxNjMyODQ1MDA0OC5pbmdlc3Quc2VudHJ5LmlvLzQ1MDYwMTYzMzUzMzEzMjg="),
-    },
-}
+local sentryDsn = os.getenv("STONE_KINGDOMS_SENTRY_DSN") or (config.general and config.general.sentryDsn)
+if type(sentryDsn) == "string" and #sentryDsn > 0 then
+    local raven = require "libraries.raven"
+    _G.rvn = raven.new {
+        sender = require("libraries.raven.senders.luasocket").new {
+            dsn = sentryDsn,
+        },
+    }
+else
+    _G.rvn = nil
+end
 
 function _G.reverse(t)
     local n = #t
