@@ -1,0 +1,399 @@
+diff --git a/main.lua b/main.lua
+index 7e16f57..47097e8 100644
+--- a/main.lua
++++ b/main.lua
+@@ -89,6 +89,9 @@ function love.resize(width, height)
+     if uiBase and uiBase.updateDimensions then
+         uiBase.updateDimensions(width, height)
+     end
++    if love.postshader and love.postshader.refreshScreenSize then
++        love.postshader.refreshScreenSize()
++    end
+ end
+ 
+ function love.quit()
+diff --git a/misc.lua b/misc.lua
+index a1f66d3..eeced48 100644
+--- a/misc.lua
++++ b/misc.lua
+@@ -162,12 +162,12 @@ local function scale(y)
+     startScale = _G.state.scaleX
+     if y > 0 and _G.state.scaleX < 4 then
+         easeTimer = 0
+-        if _G.state.scaleX >= 1 then
+-            targetScale = _G.state.scaleX + 0.25 * math.abs(y)
++        if _G.state.scaleX >= 3 then
++            targetScale = _G.state.scaleX + 1 * math.abs(y)
+         elseif _G.state.scaleX >= 2 then
+             targetScale = _G.state.scaleX + 0.5 * math.abs(y)
+-        elseif _G.state.scaleX >= 3 then
+-            targetScale = _G.state.scaleX + 1 * math.abs(y)
++        elseif _G.state.scaleX >= 1 then
++            targetScale = _G.state.scaleX + 0.25 * math.abs(y)
+         else
+             targetScale = math.min(_G.state.scaleX + 0.1 * math.abs(y), 1)
+         end
+@@ -176,14 +176,14 @@ local function scale(y)
+         end
+     elseif y < 0 and _G.state.scaleX > 0.3 then
+         easeTimer = 0
+-        if _G.state.scaleX == 1 then
+-            targetScale = _G.state.scaleX - 0.25 * math.abs(y)
+-        elseif _G.state.scaleX > 1 then
+-            targetScale = math.max(_G.state.scaleX - 0.5 * math.abs(y), 1)
++        if _G.state.scaleX >= 3 then
++            targetScale = math.max(_G.state.scaleX - 1 * math.abs(y), 1)
+         elseif _G.state.scaleX >= 2 then
+             targetScale = math.max(_G.state.scaleX - 0.5 * math.abs(y), 1)
+-        elseif _G.state.scaleX >= 3 then
+-            targetScale = math.max(_G.state.scaleX - 1 * math.abs(y), 1)
++        elseif _G.state.scaleX > 1 then
++            targetScale = math.max(_G.state.scaleX - 0.25 * math.abs(y), 1)
++        elseif _G.state.scaleX == 1 then
++            targetScale = _G.state.scaleX - 0.25 * math.abs(y)
+         else
+             targetScale = _G.state.scaleX - 0.1 * math.abs(y)
+         end
+diff --git a/objects/objects.lua b/objects/objects.lua
+index 7f8a605..fdb40b7 100644
+--- a/objects/objects.lua
++++ b/objects/objects.lua
+@@ -586,11 +586,13 @@ local function drawObject()
+         for column = firstColumn + shift, lastColumn, 2 do
+             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+             if _G.state.objectBatch[xx][yy] ~= nil then
+-                love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
+-                    -_G.state.viewXview * _G.state.scaleX +
++                local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+                     (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
+-                    tileWidth * 0.5, -_G.state.viewYview * _G.state.scaleX +
+-                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5, 0,
++                    tileWidth * 0.5 + 0.5)
++                local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
++                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
++                love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
++                    drawX, drawY, 0,
+                     _G.state.scaleX, _G.state.scaleX)
+             end
+         end
+diff --git a/shaders/blurh.glsl b/shaders/blurh.glsl
+index 747f383..f92b51a 100644
+--- a/shaders/blurh.glsl
++++ b/shaders/blurh.glsl
+@@ -5,8 +5,8 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 pixel_coords) {
+ 	vec2 pSize = vec2(1.0 / screen.x, 1.0 / screen.y);
+ 	vec4 col = Texel(texture, texture_coords);
+ 	for(int i = 1; i <= steps; i++) {
+-		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y - pSize.y * i));
+-		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y + pSize.y * i));
++		col = col + Texel(texture, vec2(texture_coords.x - pSize.x * i, texture_coords.y));
++		col = col + Texel(texture, vec2(texture_coords.x + pSize.x * i, texture_coords.y));
+ 	}
+ 	col = col / (steps * 2.0 + 1.0);
+ 	return vec4(col.r, col.g, col.b, 1.0);
+diff --git a/shaders/blurv.glsl b/shaders/blurv.glsl
+index f92b51a..747f383 100644
+--- a/shaders/blurv.glsl
++++ b/shaders/blurv.glsl
+@@ -5,8 +5,8 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 pixel_coords) {
+ 	vec2 pSize = vec2(1.0 / screen.x, 1.0 / screen.y);
+ 	vec4 col = Texel(texture, texture_coords);
+ 	for(int i = 1; i <= steps; i++) {
+-		col = col + Texel(texture, vec2(texture_coords.x - pSize.x * i, texture_coords.y));
+-		col = col + Texel(texture, vec2(texture_coords.x + pSize.x * i, texture_coords.y));
++		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y - pSize.y * i));
++		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y + pSize.y * i));
+ 	}
+ 	col = col / (steps * 2.0 + 1.0);
+ 	return vec4(col.r, col.g, col.b, 1.0);
+diff --git a/shaders/main.glsl b/shaders/main.glsl
+index e1c49b8..570fa05 100644
+--- a/shaders/main.glsl
++++ b/shaders/main.glsl
+@@ -50,7 +50,8 @@ ivec2 redGreenToPosition(float redValue, float greenValue) {
+ vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords )
+ {
+     color.xyz *= imgshd;
+-    ivec2 textr = ivec2(int(ceil(uvoff.x + imgdim.x*texture_coords.x)), int(ceil(uvoff.y + imgdim.y*texture_coords.y)));
++    vec2 maxUv = max(uvoff, uvoff + imgdim - vec2(1.0));
++    ivec2 textr = ivec2(clamp(floor(uvoff + imgdim * texture_coords), uvoff, maxUv));
+     vec4 texcolor = texelFetch(tex, textr, 0);
+     if (texcolor.a < 1.0) {
+         discard;
+diff --git a/shaders/postshader.lua b/shaders/postshader.lua
+index 6d811ee..fe9119f 100644
+--- a/shaders/postshader.lua
++++ b/shaders/postshader.lua
+@@ -88,6 +88,17 @@ love.postshader.draw = function()
+ end
+ 
+ love.postshader.refreshScreenSize = function()
++    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
++        LOVE_POSTSHADER_BUFFER_RENDER:release()
++    end
++    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
++        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
++    end
++    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
++        LOVE_POSTSHADER_BUFFER_BACK:release()
++    end
+     LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
++    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+     LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
++    LOVE_POSTSHADER_LAST_BUFFER = nil
+ end
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 2c0e6f2..d19e2b3 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -42,6 +42,7 @@ require("spec.economy_wiring_trade_spec")
+ require("spec.pass1_security_and_correctness_spec")
+ require("spec.pass2_state_economy_and_performance_spec")
+ require("spec.pass3_hardening_spec")
++require("spec.pass_a_graphics_fixes_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+     setup(function()
+diff --git a/spec/pass_a_graphics_fixes_spec.lua b/spec/pass_a_graphics_fixes_spec.lua
+new file mode 100644
+index 0000000..7149810
+--- /dev/null
++++ b/spec/pass_a_graphics_fixes_spec.lua
+@@ -0,0 +1,123 @@
++local b = require("busted")
++local describe, it, assert = b.describe, b.it, b.assert
++
++local State = require("objects.State")
++
++local function readFile(path)
++    local f = assert(io.open(path, "r"), "Could not open " .. path)
++    local content = f:read("*a")
++    f:close()
++    return content
++end
++
++describe("Pass A graphics & terrain fixes", function()
++    describe("shaders/main.glsl UV sampling", function()
++        it("uses clamped floor() instead of ceil() in texelFetch", function()
++            local src = readFile("shaders/main.glsl")
++            assert.is_nil(src:find("ceil%(uvoff", 1))
++            assert.is_truthy(src:find("clamp%(floor%(uvoff %+ imgdim %* texture_coords%)", 1))
++        end)
++    end)
++
++    describe("blur shaders and postshader lifecycle", function()
++        it("samples horizontally in blurh.glsl and vertically in blurv.glsl", function()
++            local blurh = readFile("shaders/blurh.glsl")
++            local blurv = readFile("shaders/blurv.glsl")
++            assert.is_truthy(blurh:find("pSize%.x", 1))
++            assert.is_nil(blurh:find("pSize%.y", 1))
++            assert.is_truthy(blurv:find("pSize%.y", 1))
++            assert.is_nil(blurv:find("pSize%.x", 1))
++        end)
++
++        it("recreates all three postshader canvases in refreshScreenSize", function()
++            local src = readFile("shaders/postshader.lua")
++            local fnBody = src:match("love%.postshader%.refreshScreenSize%s*=%s*function%(%)(.-)end%s*$")
++            assert.is_not_nil(fnBody)
++            assert.is_truthy(fnBody:find("LOVE_POSTSHADER_BUFFER_RENDER%s*=%s*love%.graphics%.newCanvas", 1))
++            assert.is_truthy(fnBody:find("LOVE_POSTSHADER_BUFFER_BACK_SWITCH%s*=%s*love%.graphics%.newCanvas", 1))
++            assert.is_truthy(fnBody:find("LOVE_POSTSHADER_BUFFER_BACK%s*=%s*love%.graphics%.newCanvas", 1))
++        end)
++
++        it("calls love.postshader.refreshScreenSize from main.lua love.resize", function()
++            local src = readFile("main.lua")
++            local resizeBody = src:match("function%s+love%.resize%([^)]*%)(.-)\nend")
++            assert.is_not_nil(resizeBody)
++            assert.is_truthy(resizeBody:find("love%.postshader%.refreshScreenSize%(%)", 1))
++        end)
++
++        it("draws postshader before UI overlays and snaps center translate in states/game.lua", function()
++            local src = readFile("states/game.lua")
++            local snapPat = "love%.graphics%.translate%(math%.floor%(love%.graphics%.getWidth%(%) %* 0%.5%)"
++            assert.is_truthy(src:find(snapPat, 1))
++            local postDrawPos = src:find("love%.postshader%.draw%(%)", 1)
++            local loveframesPos = src:find("loveframes%.draw%(%)", 1)
++            local actionBarPos = src:find("ActionBar:draw%(%)", 1)
++            local ledgerPos = src:find("LedgerOverlay%.draw%(%)", 1)
++            assert.is_not_nil(postDrawPos)
++            assert.is_not_nil(loveframesPos)
++            assert.is_not_nil(actionBarPos)
++            assert.is_not_nil(ledgerPos)
++            assert.is_true(postDrawPos < loveframesPos)
++            assert.is_true(postDrawPos < actionBarPos)
++            assert.is_true(postDrawPos < ledgerPos)
++        end)
++    end)
++
++    describe("pixel-snapped chunk draw translation", function()
++        it("floors chunk drawX and drawY in objects/objects.lua", function()
++            local src = readFile("objects/objects.lua")
++            assert.is_truthy(src:find("local drawX = math%.floor%(", 1))
++            assert.is_truthy(src:find("local drawY = math%.floor%(", 1))
++        end)
++    end)
++
++    describe("misc.lua zoom step progression", function()
++        it("orders scale thresholds from highest to lowest without shadowing", function()
++            local src = readFile("misc.lua")
++            local scaleBody = src:match("local function scale%(y%)(.-)\nend")
++            assert.is_not_nil(scaleBody)
++            local p3 = scaleBody:find("if _G%.state%.scaleX >= 3 then", 1)
++            local p2 = scaleBody:find("elseif _G%.state%.scaleX >= 2 then", 1)
++            local p1 = scaleBody:find("elseif _G%.state%.scaleX >= 1 then", 1)
++            assert.is_not_nil(p3)
++            assert.is_not_nil(p2)
++            assert.is_not_nil(p1)
++            assert.is_true(p3 < p2 and p2 < p1)
++        end)
++    end)
++
++    describe("terrain/terrain.lua fixes", function()
++        it("returns 3 (not 1) from checkMaxSizeBiome when shadow blocks only (i+3, o+3)", function()
++            local prevState = _G.state
++            _G.state = State:new()
++            local ok, err = pcall(function()
++                local t = _G.state.Terrain
++                local biome = _G.terrainBiome.abundantGrass
++                _G.state.map.terrain[0] = _G.state.map.terrain[0] or {}
++                _G.state.map.terrain[0][0] = _G.state.map.terrain[0][0] or {}
++                for dx = 0, 3 do
++                    _G.state.map.terrain[0][0][dx] = _G.state.map.terrain[0][0][dx] or {}
++                    for dy = 0, 3 do
++                        _G.state.map.terrain[0][0][dx][dy] = biome
++                        _G.state.map.heightmap[0][0][dx][dy] = 0
++                        _G.state.map.shadowmap[0][0][dx][dy] = 0
++                    end
++                end
++                _G.state.map.shadowmap[0][0][3][3] = 0.2
++                assert.are.equal(3, t:checkMaxSizeBiome(biome, 0, 0, 0, 0))
++            end)
++            _G.state:destroy()
++            _G.state = prevState
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("uses chunk bounds check, global RNG seed, adaptive iron offset, and ignoreStructureOffset", function()
++            local src = readFile("terrain/terrain.lua")
++            assert.is_nil(src:find("_G%.isGlobalCoordInsideMap%(cx, cy%)", 1))
++            assert.is_truthy(src:find("love%.math%.newRandomGenerator%(gx %+ gy %* 4096%)", 1))
++            assert.is_truthy(src:find("local ironYOff = %(qh >= 30%) and 0 or 8", 1))
++            local offsetPat = "local structureOffset = ignoreStructureOffset and 0 or getStructureOffset%(gx, gy%)"
++            assert.is_truthy(src:find(offsetPat, 1))
++        end)
++    end)
++end)
+diff --git a/states/game.lua b/states/game.lua
+index 8aabfea..0db5f9c 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -260,7 +260,7 @@ function game:draw()
+                 love.postshader.setBuffer("render")
+             end
+             love.graphics.push()
+-            love.graphics.translate((love.graphics.getWidth() / 2), (love.graphics.getHeight() / 2))
++            love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
+             if _G.DefenseController and _G.DefenseController.draw then
+                 _G.DefenseController:draw()
+             end
+@@ -287,8 +287,10 @@ function game:draw()
+             love.graphics.pop()
+             if _G.paused then
+                 love.postshader.addTiltshift(12)
++                love.postshader.draw()
+             elseif _G.state.scaleX >= 2.1 then
+                 love.postshader.addTiltshift(4)
++                love.postshader.draw()
+             end
+             core.draw()
+             prof.push("ui_draw")
+@@ -307,9 +309,6 @@ function game:draw()
+             if _G.LedgerOverlay and _G.LedgerOverlay.draw then
+                 _G.LedgerOverlay.draw()
+             end
+-            if _G.state.scaleX >= 2.1 or _G.paused then
+-                love.postshader.draw()
+-            end
+             _G.Commander:drawMouse()
+             if not _G.paused then
+                 local WallController = require("objects.Controllers.WallController")
+diff --git a/terrain/terrain.lua b/terrain/terrain.lua
+index 4d02629..9d13855 100644
+--- a/terrain/terrain.lua
++++ b/terrain/terrain.lua
+@@ -137,7 +137,7 @@ function Terrain:checkMaxSizeBiome(biome, cx, cy, i, o, overrideKeysToSkip)
+         return 3
+     end
+     if self.state.map.shadowmap[cx][cy][i + 3][o + 3] ~= 0 and self.state.map.shadowmap[cx][cy][i + 3][o + 3] ~= nil then
+-        return 1
++        return 3
+     end
+     if self.state.map.terrain[cx][cy][i + 3][o + 0] ~= biome or keysToSkip[cx][cy][i + 3][o + 0] then
+         return 3
+@@ -607,7 +607,7 @@ local emptyTable = newAutotable(4)
+ function Terrain:updateTerrain(chunkX, chunkY)
+     local cx = chunkX or _G.currentChunkX
+     local cy = chunkY or _G.currentChunkY
+-    if (not _G.isGlobalCoordInsideMap(cx, cy)) then
++    if (not _G.isChunkCoordinateInsideMap(cx, cy)) then
+         print((debug.traceback("Error: trying to updateTerrain outside map", 1):gsub("\n[^\n]+$", "")))
+         return
+     end
+@@ -914,7 +914,7 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+         local lScale = 1.06666
+         if elevationOffsetY ~= 0 then
+             local num = tostring(math.max(1, math.min(math.floor(elevationOffsetY / 6), 15) + 1))
+-            local rng = love.math.newRandomGenerator(i + o * 100)
++            local rng = love.math.newRandomGenerator(gx + gy * 4096)
+             local sunnyRand = rng:random(1, 4) + 4
+             local normalRand = rng:random(4, 8) + 4
+             if self.terrain[cx][cy][i][o] == _G.terrainBiome.scarceGrass then
+@@ -973,7 +973,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     -- instancemesh:setVertex(chevronRightId)
+                 elseif isIron then
+                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
+-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
++                    local ironYOff = (qh >= 30) and 0 or 8
++                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
+                         1 - shadowValue - 0.01, lScale)
+                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
+                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
+@@ -1005,7 +1006,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     -- instancemesh:setVertex(chevronRightId)
+                 elseif isIron then
+                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
+-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
++                    local ironYOff = (qh >= 30) and 0 or 8
++                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
+                         0.9 + math.min(lightModifier, 0.1) - 0.01, lScale)
+                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
+                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
+@@ -1033,7 +1035,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     -- instancemesh:setVertex(chevronRightId)
+                 elseif isIron then
+                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
+-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh, 1 - 0.03
++                    local ironYOff = (qh >= 30) and 0 or 8
++                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh, 1 - 0.03
+                     , lScale)
+                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
+                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
+@@ -1082,7 +1085,7 @@ end
+ function Terrain:refreshTerrain(chunkX, chunkY)
+     local cx = chunkX or _G.currentChunkX
+     local cy = chunkY or _G.currentChunkY
+-    if (not _G.isGlobalCoordInsideMap(cx, cy)) then
++    if (not _G.isChunkCoordinateInsideMap(cx, cy)) then
+         print((debug.traceback("Error: trying to refreshTerrain outside map", 1):gsub("\n[^\n]+$", "")))
+         return
+     end
+@@ -1139,8 +1142,7 @@ function Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureO
+         local t = self.terrainTile[cx][cy][i][o]
+         local cyOffset = (cx + cy) * chunkHeight * tileHeight * 0.5
+         local tileIsoY = t and #t >= 3 and t[3] or _G.IsoY + (i + o) * tileHeight * 0.5
+-        local structureOffset = getStructureOffset(gx, gy)
+-        if ignoreStructureOffset then ignoreStructureOffset = 0 end
++        local structureOffset = ignoreStructureOffset and 0 or getStructureOffset(gx, gy)
+         local recty = tileIsoY - elevationOffsetY + cyOffset + structureOffset
+         if rMY >= recty then
+             lastValidGx, lastValidGy = gx, gy

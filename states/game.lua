@@ -260,7 +260,7 @@ function game:draw()
                 love.postshader.setBuffer("render")
             end
             love.graphics.push()
-            love.graphics.translate((love.graphics.getWidth() / 2), (love.graphics.getHeight() / 2))
+            love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
             if _G.DefenseController and _G.DefenseController.draw then
                 _G.DefenseController:draw()
             end
@@ -287,8 +287,10 @@ function game:draw()
             love.graphics.pop()
             if _G.paused then
                 love.postshader.addTiltshift(12)
+                love.postshader.draw()
             elseif _G.state.scaleX >= 2.1 then
                 love.postshader.addTiltshift(4)
+                love.postshader.draw()
             end
             core.draw()
             prof.push("ui_draw")
@@ -306,9 +308,6 @@ function game:draw()
             end
             if _G.LedgerOverlay and _G.LedgerOverlay.draw then
                 _G.LedgerOverlay.draw()
-            end
-            if _G.state.scaleX >= 2.1 or _G.paused then
-                love.postshader.draw()
             end
             _G.Commander:drawMouse()
             if not _G.paused then

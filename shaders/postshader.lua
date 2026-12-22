@@ -88,6 +88,17 @@ love.postshader.draw = function()
 end
 
 love.postshader.refreshScreenSize = function()
+    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
+        LOVE_POSTSHADER_BUFFER_RENDER:release()
+    end
+    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
+        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
+    end
+    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
+        LOVE_POSTSHADER_BUFFER_BACK:release()
+    end
     LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
     LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+    LOVE_POSTSHADER_LAST_BUFFER = nil
 end

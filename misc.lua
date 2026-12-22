@@ -162,12 +162,12 @@ local function scale(y)
     startScale = _G.state.scaleX
     if y > 0 and _G.state.scaleX < 4 then
         easeTimer = 0
-        if _G.state.scaleX >= 1 then
-            targetScale = _G.state.scaleX + 0.25 * math.abs(y)
+        if _G.state.scaleX >= 3 then
+            targetScale = _G.state.scaleX + 1 * math.abs(y)
         elseif _G.state.scaleX >= 2 then
             targetScale = _G.state.scaleX + 0.5 * math.abs(y)
-        elseif _G.state.scaleX >= 3 then
-            targetScale = _G.state.scaleX + 1 * math.abs(y)
+        elseif _G.state.scaleX >= 1 then
+            targetScale = _G.state.scaleX + 0.25 * math.abs(y)
         else
             targetScale = math.min(_G.state.scaleX + 0.1 * math.abs(y), 1)
         end
@@ -176,14 +176,14 @@ local function scale(y)
         end
     elseif y < 0 and _G.state.scaleX > 0.3 then
         easeTimer = 0
-        if _G.state.scaleX == 1 then
-            targetScale = _G.state.scaleX - 0.25 * math.abs(y)
-        elseif _G.state.scaleX > 1 then
-            targetScale = math.max(_G.state.scaleX - 0.5 * math.abs(y), 1)
+        if _G.state.scaleX >= 3 then
+            targetScale = math.max(_G.state.scaleX - 1 * math.abs(y), 1)
         elseif _G.state.scaleX >= 2 then
             targetScale = math.max(_G.state.scaleX - 0.5 * math.abs(y), 1)
-        elseif _G.state.scaleX >= 3 then
-            targetScale = math.max(_G.state.scaleX - 1 * math.abs(y), 1)
+        elseif _G.state.scaleX > 1 then
+            targetScale = math.max(_G.state.scaleX - 0.25 * math.abs(y), 1)
+        elseif _G.state.scaleX == 1 then
+            targetScale = _G.state.scaleX - 0.25 * math.abs(y)
         else
             targetScale = _G.state.scaleX - 0.1 * math.abs(y)
         end

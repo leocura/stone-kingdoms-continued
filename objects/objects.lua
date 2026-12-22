@@ -586,11 +586,13 @@ local function drawObject()
         for column = firstColumn + shift, lastColumn, 2 do
             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
             if _G.state.objectBatch[xx][yy] ~= nil then
-                love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
-                    -_G.state.viewXview * _G.state.scaleX +
+                local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
                     (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
-                    tileWidth * 0.5, -_G.state.viewYview * _G.state.scaleX +
-                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5, 0,
+                    tileWidth * 0.5 + 0.5)
+                local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
+                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
+                love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
+                    drawX, drawY, 0,
                     _G.state.scaleX, _G.state.scaleX)
             end
         end

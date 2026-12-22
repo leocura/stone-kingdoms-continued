@@ -50,7 +50,8 @@ ivec2 redGreenToPosition(float redValue, float greenValue) {
 vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords )
 {
     color.xyz *= imgshd;
-    ivec2 textr = ivec2(int(ceil(uvoff.x + imgdim.x*texture_coords.x)), int(ceil(uvoff.y + imgdim.y*texture_coords.y)));
+    vec2 maxUv = max(uvoff, uvoff + imgdim - vec2(1.0));
+    ivec2 textr = ivec2(clamp(floor(uvoff + imgdim * texture_coords), uvoff, maxUv));
     vec4 texcolor = texelFetch(tex, textr, 0);
     if (texcolor.a < 1.0) {
         discard;

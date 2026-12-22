@@ -89,6 +89,9 @@ function love.resize(width, height)
     if uiBase and uiBase.updateDimensions then
         uiBase.updateDimensions(width, height)
     end
+    if love.postshader and love.postshader.refreshScreenSize then
+        love.postshader.refreshScreenSize()
+    end
 end
 
 function love.quit()

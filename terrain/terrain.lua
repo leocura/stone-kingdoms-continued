@@ -137,7 +137,7 @@ function Terrain:checkMaxSizeBiome(biome, cx, cy, i, o, overrideKeysToSkip)
         return 3
     end
     if self.state.map.shadowmap[cx][cy][i + 3][o + 3] ~= 0 and self.state.map.shadowmap[cx][cy][i + 3][o + 3] ~= nil then
-        return 1
+        return 3
     end
     if self.state.map.terrain[cx][cy][i + 3][o + 0] ~= biome or keysToSkip[cx][cy][i + 3][o + 0] then
         return 3
@@ -607,7 +607,7 @@ local emptyTable = newAutotable(4)
 function Terrain:updateTerrain(chunkX, chunkY)
     local cx = chunkX or _G.currentChunkX
     local cy = chunkY or _G.currentChunkY
-    if (not _G.isGlobalCoordInsideMap(cx, cy)) then
+    if (not _G.isChunkCoordinateInsideMap(cx, cy)) then
         print((debug.traceback("Error: trying to updateTerrain outside map", 1):gsub("\n[^\n]+$", "")))
         return
     end
@@ -914,7 +914,7 @@ function Terrain:refreshTile(cx, cy, i, o, force)
         local lScale = 1.06666
         if elevationOffsetY ~= 0 then
             local num = tostring(math.max(1, math.min(math.floor(elevationOffsetY / 6), 15) + 1))
-            local rng = love.math.newRandomGenerator(i + o * 100)
+            local rng = love.math.newRandomGenerator(gx + gy * 4096)
             local sunnyRand = rng:random(1, 4) + 4
             local normalRand = rng:random(4, 8) + 4
             if self.terrain[cx][cy][i][o] == _G.terrainBiome.scarceGrass then
@@ -973,7 +973,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     -- instancemesh:setVertex(chevronRightId)
                 elseif isIron then
                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
+                    local ironYOff = (qh >= 30) and 0 or 8
+                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
                         1 - shadowValue - 0.01, lScale)
                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
@@ -1005,7 +1006,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     -- instancemesh:setVertex(chevronRightId)
                 elseif isIron then
                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
+                    local ironYOff = (qh >= 30) and 0 or 8
+                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh,
                         0.9 + math.min(lightModifier, 0.1) - 0.01, lScale)
                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
@@ -1033,7 +1035,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     -- instancemesh:setVertex(chevronRightId)
                 elseif isIron then
                     local qx, qy, qw, qh = hillChevronIronLeft:getViewport()
-                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh, 1 - 0.03
+                    local ironYOff = (qh >= 30) and 0 or 8
+                    instancemesh:setVertex(chevronLeftId, t[2], t[3] - elevationOffsetY * 2 + ironYOff, inferZ(cx, cy, i, o, -1), qx, qy, qw, qh, 1 - 0.03
                     , lScale)
                     -- qx, qy, qw, qh = hillChevronIronRight:getViewport()
                     -- instancemesh:setVertex(chevronRightId, t[2] + qw, t[3] - elevationOffsetY * 2 + 8, inferZ(cx, cy, i, o, elevationOffsetY - 1), qx, qy, qw, qh,
@@ -1082,7 +1085,7 @@ end
 function Terrain:refreshTerrain(chunkX, chunkY)
     local cx = chunkX or _G.currentChunkX
     local cy = chunkY or _G.currentChunkY
-    if (not _G.isGlobalCoordInsideMap(cx, cy)) then
+    if (not _G.isChunkCoordinateInsideMap(cx, cy)) then
         print((debug.traceback("Error: trying to refreshTerrain outside map", 1):gsub("\n[^\n]+$", "")))
         return
     end
@@ -1139,8 +1142,7 @@ function Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureO
         local t = self.terrainTile[cx][cy][i][o]
         local cyOffset = (cx + cy) * chunkHeight * tileHeight * 0.5
         local tileIsoY = t and #t >= 3 and t[3] or _G.IsoY + (i + o) * tileHeight * 0.5
-        local structureOffset = getStructureOffset(gx, gy)
-        if ignoreStructureOffset then ignoreStructureOffset = 0 end
+        local structureOffset = ignoreStructureOffset and 0 or getStructureOffset(gx, gy)
         local recty = tileIsoY - elevationOffsetY + cyOffset + structureOffset
         if rMY >= recty then
             lastValidGx, lastValidGy = gx, gy
