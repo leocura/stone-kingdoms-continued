@@ -167,7 +167,7 @@ function Object:destroy()
 end
 
 function Object:updateVertex()
-    if _G.state.objectMesh and self.tile then
+    if _G.state.objectMesh and self.tile and self.vertId then
         local offsetX, offsetY = 0, 0
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0

@@ -199,4 +199,39 @@ describe("Pass C9 Terrain Revamp", function()
             assert.is_table(TerrainBake.SPRITE_SHADOW_SKEW)
         end)
     end)
+
+    describe("Pass C9.2: unrendered object safety", function()
+        it("does not call setVertex when vertId is nil during shadeFromTerrain", function()
+            local Object = require("objects.Object")
+            local origState = _G.state
+            local setVertexCalled = false
+            local fakeMesh = {
+                setVertex = function(_, vertId)
+                    setVertexCalled = true
+                    if type(vertId) ~= "number" then
+                        error("bad argument #1 to 'setVertex' (number expected, got nil)")
+                    end
+                end
+            }
+            _G.state = {
+                objectMesh = { [0] = { [0] = fakeMesh } },
+                map = {
+                    heightmap = { [0] = { [0] = { [0] = { [0] = 0 } } } },
+                    shadowmap = { [0] = { [0] = { [0] = { [0] = 0 } } } },
+                },
+            }
+            local obj = Object:allocate()
+            obj.cx, obj.cy, obj.i, obj.o = 0, 0, 0, 0
+            obj.x, obj.y = 0, 0
+            obj.tile = { getViewport = function() return 0, 0, 16, 16 end }
+            obj.vertId = nil
+
+            local ok, err = pcall(function()
+                obj:shadeFromTerrain()
+            end)
+            _G.state = origState
+            assert.is_true(ok, tostring(err))
+            assert.is_false(setVertexCalled)
+        end)
+    end)
 end)
