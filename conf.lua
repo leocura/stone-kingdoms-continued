@@ -22,28 +22,40 @@ function love.conf(t)
         language = "ENG"
     end
 
-    for ind, val in ipairs(_G.arg) do
+    local rawArgs = type(_G.arg) == "table" and _G.arg or {}
+    local testArgIndex = nil
+    for ind, val in ipairs(rawArgs) do
         if val == "--test" then
             _G.testMode = true
-            table.remove(_G.arg, ind)
-            break
+            testArgIndex = ind
         elseif val == "--debug" then
             _G.debugMode = true
         elseif val == "new" then
             love.filesystem.remove("status.bin")
         elseif val == "--resolution" then
-            resolutionWidth = tonumber(_G.arg[ind + 1])
-            resolutionHeight = tonumber(_G.arg[ind + 2])
+            local parsedW = tonumber(rawArgs[ind + 1])
+            local parsedH = tonumber(rawArgs[ind + 2])
+            if parsedW and parsedW > 0 and parsedH and parsedH > 0 then
+                resolutionWidth = parsedW
+                resolutionHeight = parsedH
+            end
         elseif val == "--fullscreen" then
-            fullscreen = tobool(_G.arg[ind + 1])
-            borderless = fullscreen
+            if rawArgs[ind + 1] ~= nil then
+                fullscreen = tobool(rawArgs[ind + 1])
+                borderless = fullscreen
+            end
         elseif val == "--resize" then
-            resizable = tobool(_G.arg[ind + 1])
+            if rawArgs[ind + 1] ~= nil then
+                resizable = tobool(rawArgs[ind + 1])
+            end
         elseif val == "--pol" or val == "--POL" then
             language = "POL"
         elseif val == "--por" or val == "--POR" then
             language = "POR"
         end
+    end
+    if testArgIndex and type(_G.arg) == "table" then
+        table.remove(_G.arg, testArgIndex)
     end
 
     _G.currentLang = language

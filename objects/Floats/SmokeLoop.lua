@@ -39,7 +39,7 @@ function SmokeLoop:activate()
 end
 
 function SmokeLoop:animate(dt)
-    Structure.animate(self, love.timer.getDelta(), true)
+    Structure.animate(self, dt or _G.dt, true)
 end
 
 function SmokeLoop:serialize()

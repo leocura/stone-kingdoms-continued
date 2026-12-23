@@ -53,9 +53,10 @@ local function delayedInit()
     updateProgress(35)
     ----Pathfinding setup
     updateProgress(40)
-    _G.state.newGame = savegame == "map_Fernhaven" or savegame == "map_Grasslands"
+    local lowerSave = type(savegame) == "string" and string.lower(savegame) or ""
+    _G.state.newGame = lowerSave == "map_fernhaven" or lowerSave == "map_grasslands"
     if _G.state.newGame then
-        if savegame == "map_Grasslands" then
+        if lowerSave == "map_grasslands" then
             _G.state.viewYview = -50
             _G.state:allocateMeshes()
             for i = 0, _G.chunksWide - 1 do

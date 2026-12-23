@@ -79,8 +79,42 @@ function MissionController:initialize()
     }
 end
 
+local ALLOWED_MISSIONS = {
+    mission1 = true,
+    mission2 = true,
+    mission3 = true,
+    mission4 = true,
+    mission5 = true,
+    mission_raid_test = true,
+}
+
+function MissionController.isValidMissionName(name)
+    if type(name) ~= "string" or name == "" then
+        return false
+    end
+    if not name:match("^[%w_]+$") then
+        return false
+    end
+    if ALLOWED_MISSIONS[name] then
+        return true
+    end
+    if package.loaded["saves.Missions." .. name] ~= nil then
+        return true
+    end
+    if love and love.filesystem and love.filesystem.getInfo then
+        local info = love.filesystem.getInfo("saves/Missions/" .. name .. ".lua")
+        if info and info.type == "file" then
+            return true
+        end
+    end
+    return false
+end
+
 function MissionController:setMissionState(name)
     name = name or "mission1"
+    if not MissionController.isValidMissionName(name) then
+        error("Invalid mission name: " .. tostring(name))
+    end
     self.missionName = name
     mission = require("saves.Missions." .. name)
     missionNumber = tonumber(name:gsub("%D", ""))

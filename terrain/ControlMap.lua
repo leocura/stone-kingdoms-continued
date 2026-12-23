@@ -36,33 +36,39 @@ local function packTexelInto(ptr, off, biomeId, elevFloat, slopeRad, tileFlags)
     ptr[off + 3] = a
 end
 
-function ControlMap:initialize(mapW, mapH)
+function ControlMap:initialize(mapW, mapH, opts)
     self.mapW = 0
     self.mapH = 0
     self.imageData = nil
     self.texture = nil
     self.chunkStaging = nil -- reusable 32x32 RGBA16 ImageData for fast sub-region replacePixels
-    self.rawBuffer = nil    -- CPU-side uint16_t[mapW*mapH*4] backing store (also used headless)
+    self.edgeStaging = {}   -- cached edge-sized ImageData keyed by "<w>x<h>" (avoids full-texture uploads)
+    self.rawBuffer = nil    -- CPU-side uint16_t[mapW*mapH*4] (0-based FFI) or 1-based Lua array
+    self.rawBase = 0        -- 0 for FFI cdata, 1 for Lua table fallback
     self.lastUploadMs = 0
     self.uploadedChunks = 0
     self.format = "rgba16"
     if mapW and mapH and mapW > 0 and mapH > 0 then
-        self:allocate(mapW, mapH)
+        self:allocate(mapW, mapH, opts)
     end
 end
 
-function ControlMap:allocate(mapW, mapH)
+function ControlMap:allocate(mapW, mapH, opts)
     self:clear()
     local w = max(1, floor(mapW))
     local h = max(1, floor(mapH))
     self.mapW = w
     self.mapH = h
 
-    if ffi then
+    local useFfi = ffi ~= nil and not (opts and opts.forceLuaTable)
+    if useFfi then
+        self.rawBase = 0
         self.rawBuffer = ffi.new("uint16_t[?]", w * h * 4)
     else
+        self.rawBase = 1
+        local total = w * h * 4
         local t = {}
-        for i = 0, w * h * 4 - 1 do
+        for i = 1, total do
             t[i] = 0
         end
         self.rawBuffer = t
@@ -110,8 +116,28 @@ function ControlMap:getTexel(gx, gy)
     if not self.rawBuffer or gx < 0 or gy < 0 or gx >= self.mapW or gy >= self.mapH then
         return 0, 0, 0, 0
     end
-    local off = (gy * self.mapW + gx) * 4
+    local off = (gy * self.mapW + gx) * 4 + (self.rawBase or 0)
     return self.rawBuffer[off], self.rawBuffer[off + 1], self.rawBuffer[off + 2], self.rawBuffer[off + 3]
+end
+
+function ControlMap:getStagingForSize(subW, subH)
+    if subW == CHUNK_SIZE and subH == CHUNK_SIZE then
+        return self.chunkStaging
+    end
+    self.edgeStaging = self.edgeStaging or {}
+    local key = subW .. "x" .. subH
+    local staging = self.edgeStaging[key]
+    if staging then
+        return staging
+    end
+    if love and love.image and love.image.newImageData then
+        local okSt, st = pcall(love.image.newImageData, subW, subH, self.format)
+        if okSt and st then
+            self.edgeStaging[key] = st
+            return st
+        end
+    end
+    return nil
 end
 
 function ControlMap:getTexelNormalized(gx, gy)
@@ -142,21 +168,28 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
     local slopeArr = terrainGrid.slope_radius_grid
     local flagsArr = terrainGrid.tile_flags_grid
     local raw = self.rawBuffer
+    local rawBase = self.rawBase or 0
     local invScale = 1.0 / Config.ELEVATION_FP_SCALE
+    local invU16 = 1.0 / U16_MAX
 
+    local staging = nil
+    if self.texture and self.texture.replacePixels then
+        staging = self:getStagingForSize(subW, subH)
+    end
     local stagePtr = nil
     local stageIsU16 = (self.format == "rgba16")
-    if self.chunkStaging and ffi and self.chunkStaging.getFFIPointer then
-        stagePtr = ffi.cast(stageIsU16 and "uint16_t*" or "uint8_t*", self.chunkStaging:getFFIPointer())
+    if staging and ffi and staging.getFFIPointer then
+        stagePtr = ffi.cast(stageIsU16 and "uint16_t*" or "uint8_t*", staging:getFFIPointer())
     end
+    local useSetPixel = (staging ~= nil and stagePtr == nil and staging.setPixel ~= nil)
 
     for y = y0, y1 do
         local rowOff = y * w
         local ly = y - y0
-        local stageRow = ly * CHUNK_SIZE
+        local stageRow = ly * subW
         for x = x0, x1 do
             local idx = rowOff + x
-            local off = idx * 4
+            local off = idx * 4 + rawBase
             local bId = biomeArr[idx]
             local elev = elevArr[idx] * invScale
             local slp = slopeArr[idx]
@@ -176,17 +209,21 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
                     stagePtr[sOff + 2] = floor(raw[off + 2] / 257)
                     stagePtr[sOff + 3] = floor(raw[off + 3] / 257)
                 end
+            elseif useSetPixel then
+                staging:setPixel(
+                    x - x0,
+                    ly,
+                    raw[off] * invU16,
+                    raw[off + 1] * invU16,
+                    raw[off + 2] * invU16,
+                    raw[off + 3] * invU16
+                )
             end
         end
     end
 
-    if self.texture and self.chunkStaging and self.texture.replacePixels then
-        if subW == CHUNK_SIZE and subH == CHUNK_SIZE then
-            pcall(self.texture.replacePixels, self.texture, self.chunkStaging, 1, 1, x0, y0)
-        elseif self.imageData then
-            self.imageData:paste(self.chunkStaging, x0, y0, 0, 0, subW, subH)
-            pcall(self.texture.replacePixels, self.texture, self.imageData)
-        end
+    if self.texture and staging and self.texture.replacePixels then
+        pcall(self.texture.replacePixels, self.texture, staging, 1, 1, x0, y0)
     end
 
     return true, x0, y0, subW, subH
@@ -248,10 +285,19 @@ function ControlMap:clear()
     if self.chunkStaging and self.chunkStaging.release then
         pcall(self.chunkStaging.release, self.chunkStaging)
     end
+    if self.edgeStaging then
+        for _, st in pairs(self.edgeStaging) do
+            if st and st.release then
+                pcall(st.release, st)
+            end
+        end
+    end
     self.texture = nil
     self.imageData = nil
     self.chunkStaging = nil
+    self.edgeStaging = {}
     self.rawBuffer = nil
+    self.rawBase = 0
     self.mapW = 0
     self.mapH = 0
     self.lastUploadMs = 0

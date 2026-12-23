@@ -32,7 +32,7 @@ local ANIM_HOOK_PART1 = "hook_part1"
 local ANIM_HOOK_PART2 = "hook_part2"
 local ANIM_SHAPER = "shaper"
 local ANIM_PULLER_PART1 = "puller_part1"
-local ANIM_PULLER_PART2 = "puller_part1"
+local ANIM_PULLER_PART2 = "puller_part2"
 local ANIM_STACK = "stack"
 
 local quarryFx = {
@@ -283,7 +283,7 @@ function QuarryShaper:shaperCallback()
 end
 
 function QuarryShaper:findWorkerExitPointAndSendToStockpile()
-    self.parent:findExitPointTo("Stockpile", function(found, path)
+    self.parent:findExitPointTo("Stockpile", function(found, _path)
         if found then
             self.parent:sendToStockpile()
         else
@@ -470,15 +470,20 @@ function QuarryPuller.static:deserialize(data)
     return obj
 end
 
+local STACK_OFFSET_X = 11 - 16
+local STACK_OFFSET_Y = -105 + 5 * 16 - 8
+
 local QuarryStack = _G.class("QuarryStack", Structure)
 QuarryStack.static.MAX_QUANTITY = 3
+QuarryStack.static.OFFSET_X = STACK_OFFSET_X
+QuarryStack.static.OFFSET_Y = STACK_OFFSET_Y
 function QuarryStack:initialize(gx, gy, parent)
     local mytype = "Stack"
     self.parent = parent
     self.quantity = 0
     Structure.initialize(self, gx, gy, mytype)
-    self.offsetX = 11 - 16
-    self.offsetY = -105 + 5 * 16 - 8
+    self.offsetX = STACK_OFFSET_X
+    self.offsetY = STACK_OFFSET_Y
     self.animated = true
     self.animation = anim.newAnimation(an[ANIM_STACK], 0.11, nil, ANIM_STACK)
     self.animation:pause()
@@ -545,6 +550,8 @@ function QuarryStack:serialize()
     data.animation = self.animation:serialize()
     data.animated = self.animated
     data.quantity = self.quantity
+    data.offsetX = self.offsetX
+    data.offsetY = self.offsetY
     data.parent = _G.state:serializeObject(self.parent)
     return data
 end
@@ -559,8 +566,8 @@ function QuarryStack.static:deserialize(data)
     obj.animation = _G.anim.newAnimation(an[anData.animationIdentifier], 1, nil, anData.animationIdentifier)
     obj.animation:deserialize(anData)
     obj.quantity = data.quantity
-    obj.offsetX = 11
-    obj.offsetY = -105
+    obj.offsetX = data.offsetX or STACK_OFFSET_X
+    obj.offsetY = data.offsetY or STACK_OFFSET_Y
 
     return obj
 end
@@ -715,8 +722,8 @@ function Quarry:destroy()
     Structure.destroy(self.puller)
     self.puller.toBeDeleted = true
 
-    for xx = 0, 4 do
-        for yy = 0, 4 do
+    for xx = 0, self.class.WIDTH - 1 do
+        for yy = 0, self.class.LENGTH - 1 do
             _G.removeObjectFromClassAtGlobal(self.gx + xx, self.gy + yy, "QuarryAlias")
         end
     end
@@ -728,7 +735,7 @@ function Quarry:destroy()
     end
     for xx = 0, 5 do
         for yy = 0, 5 do
-            for i, stonesTable in ipairs(self.stones) do
+            for _, stonesTable in ipairs(self.stones) do
                 if stonesTable.x == xx and stonesTable.y == yy then
                     Stone:new(self.gx + xx, self.gy + yy)
                 end

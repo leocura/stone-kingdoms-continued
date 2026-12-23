@@ -18,7 +18,9 @@ local skAlpha = 0
 
 local splashScreenFont = love.graphics.newFont("assets/fonts/IMMORTAL.ttf", 24)
 local fireflyNotice =
-"Assets, Music & Sound effects provided at the courtesy of Firefly Studios Limited.\n Features additional art by Lord Steinhauer, Monsterfish and Zarentreuer Lenin\n    Thanks to UCP team and Project Reconquista for technical support."
+    "Assets, Music & Sound effects provided at the courtesy of Firefly Studios Limited.\n" ..
+    " Features additional art by Lord Steinhauer, Monsterfish and Zarentreuer Lenin\n" ..
+    "    Thanks to UCP team and Project Reconquista for technical support."
 local repoLink = "https://gitlab.com/stone-kingdoms/stone-kingdoms"
 
 function splashScreen:enter()
@@ -71,7 +73,7 @@ function splashScreen:draw()
     if isOTenOne then
         splashScreen.splash:draw()
     else
-        love.graphics.setColor(255, 255, 255, skAlpha)
+        love.graphics.setColor(1, 1, 1, skAlpha)
 
         local skLogoX = (love.graphics.getWidth() / 2) - (skLogo:getWidth() / 2 * skLogoScaleFactor)
         local skLogoY = (love.graphics.getHeight() / 2) - skLogo:getHeight() * skLogoScaleFactor

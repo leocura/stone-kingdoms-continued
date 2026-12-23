@@ -242,8 +242,94 @@ function WaveController:findWalkableSpawnCluster(anchorGX, anchorGY, count)
     return results
 end
 
+local ALLOWED_UNIT_TYPES = {
+    AmbientCivilian = true,
+    Archer = true,
+    Armourer = true,
+    Baker = true,
+    Ballista = true,
+    BatteringRam = true,
+    Bear = true,
+    Blacksmith = true,
+    Brewer = true,
+    Catapult = true,
+    Chicken = true,
+    Cow = true,
+    Crossbowman = true,
+    Crow = true,
+    DairyFarmer = true,
+    Deer = true,
+    Digger = true,
+    Dog = true,
+    Drunkard = true,
+    Engineer = true,
+    Fletcher = true,
+    Healer = true,
+    HopsFarmer = true,
+    Hunter = true,
+    Innkeeper = true,
+    Knight = true,
+    Ladderman = true,
+    Lord = true,
+    Maceman = true,
+    Mangonel = true,
+    Miller = true,
+    Miner = true,
+    Monk = true,
+    OrchardFarmer = true,
+    Ox = true,
+    OxHandler = true,
+    Peasant = true,
+    Pikeman = true,
+    Pitcher = true,
+    Poleturner = true,
+    PortableShield = true,
+    Priest = true,
+    Rabbit = true,
+    Seagull = true,
+    SiegeEngine = true,
+    SiegeTower = true,
+    Soldier = true,
+    Spearman = true,
+    Stonemason = true,
+    Swordsman = true,
+    Tanner = true,
+    TownBoy = true,
+    TownGirl = true,
+    TownLady = true,
+    TownMan = true,
+    TownMother = true,
+    TownTrader = true,
+    Trebuchet = true,
+    WheatFarmer = true,
+    Wolf = true,
+    Woodcutter = true,
+}
+
+function WaveController.isValidUnitType(unitType)
+    if type(unitType) ~= "string" or unitType == "" then
+        return false
+    end
+    if not unitType:match("^[%a][%w_]*$") then
+        return false
+    end
+    if ALLOWED_UNIT_TYPES[unitType] then
+        return true
+    end
+    if love and love.filesystem and love.filesystem.getInfo then
+        local info = love.filesystem.getInfo("objects/Units/" .. unitType .. ".lua")
+        if info and info.type == "file" then
+            return true
+        end
+    end
+    return false
+end
+
 local function resolveUnitClass(unitType)
-    local ok, mod = pcall(require, "objects.Units." .. tostring(unitType))
+    if not WaveController.isValidUnitType(unitType) then
+        return nil
+    end
+    local ok, mod = pcall(require, "objects.Units." .. unitType)
     if ok and mod then
         return mod
     end

@@ -44,6 +44,29 @@ local function tableMerge(t1, t2)
     return t1
 end
 
+local ALLOWED_LOCALES = {
+    AFR = true, ARA = true, BRA = true, BUL = true, CAT = true, CES = true,
+    CHN = true, CZE = true, DAN = true, DEU = true, ELL = true, ENG = true,
+    ESP = true, EST = true, FIN = true, FRA = true, HEB = true, HUN = true,
+    ITA = true, JPN = true, KOR = true, LAV = true, LIT = true, MKD = true,
+    NLD = true, NOR = true, POL = true, POR = true, RON = true, RUS = true,
+    SPA = true, SRP = true, SWE = true, TUR = true, UKR = true, VIE = true,
+    ZHO = true,
+}
+
+for _, code in pairs(LANG) do
+    if type(code) == "string" and code:match("^[A-Za-z]+$") then
+        ALLOWED_LOCALES[string.upper(code)] = true
+    end
+end
+
+function LanguageController.isValidLangCode(langCode)
+    if type(langCode) ~= "string" or not langCode:match("^[A-Za-z]+$") then
+        return false
+    end
+    return ALLOWED_LOCALES[string.upper(langCode)] == true
+end
+
 function LanguageController:ensureLocaleLoaded(langCode)
     if type(langCode) ~= "string" or langCode == "" then
         return nil
@@ -51,13 +74,25 @@ function LanguageController:ensureLocaleLoaded(langCode)
     if self.allTranslations[langCode] then
         return self.allTranslations[langCode]
     end
+    if not LanguageController.isValidLangCode(langCode) then
+        return nil
+    end
+    local canonical = string.upper(langCode)
+    if self.allTranslations[canonical] then
+        return self.allTranslations[canonical]
+    end
     local folder = self.localeFolder or "locale"
-    local filePath = folder .. "/" .. string.lower(langCode) .. ".yaml"
+    if type(folder) ~= "string" or folder == "" or folder:find("..", 1, true) or folder:sub(1, 1) == "/" then
+        return nil
+    end
+    local filePath = folder .. "/" .. string.lower(canonical) .. ".yaml"
     local info = love.filesystem.getInfo(filePath)
     if info and info.type == "file" then
         local content = readAll(filePath)
-        self.allTranslations[langCode] = yaml.eval(content)
-        return self.allTranslations[langCode]
+        local parsed = yaml.eval(content)
+        self.allTranslations[canonical] = parsed
+        self.allTranslations[langCode] = parsed
+        return parsed
     end
     return nil
 end

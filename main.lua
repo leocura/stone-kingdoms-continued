@@ -94,10 +94,17 @@ function love.resize(width, height)
     end
 end
 
+local isQuitting = false
 function love.quit()
+    if isQuitting then
+        return false
+    end
+    isQuitting = true
     loader.quit()
-    if _G.state then _G.state:destroy() end
-    love.event.quit("quit", 0)
+    if _G.state and _G.state.destroy then
+        _G.state:destroy()
+    end
+    return false
 end
 
 local cnt = 0
@@ -174,7 +181,10 @@ function love.run()
                 love.draw()
             end
         end
-        previousFrame = previousFrame + 1 / (love.timer.getTime() - startTimeFPS)
+        local frameElapsed = love.timer.getTime() - startTimeFPS
+        if frameElapsed > 0 then
+            previousFrame = previousFrame + 1 / frameElapsed
+        end
 
         local curTime = love.timer.getTime()
         if nextTime <= curTime then

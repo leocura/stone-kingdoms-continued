@@ -90,29 +90,25 @@ function config:new()
         config.video.fullscreenType = defaultConfig.video.fullscreenType
     end
 
-    if type(config.sound.effects) ~= "number" then
-        print("Config Parameter soud.effects is invalid type or does not exist. Using default value.")
-        config.sound.effects = defaultConfig.sound.effects
-    elseif config.sound.effects > 100 or config.sound.effects < 0 then
-        print("Config Parameter sound.effects is out of range (must be betweeen 1 and 100). Using default value.")
-        config.sound.effects = defaultConfig.sound.effects
+    local function validateVolume(key)
+        local val = config.sound[key]
+        if type(val) ~= "number" or val ~= val then
+            print(string.format(
+                "Config Parameter sound.%s is invalid type or does not exist. Using default value.", key
+            ))
+            config.sound[key] = defaultConfig.sound[key]
+        elseif val > 100 or val < 0 then
+            print(string.format(
+                "Config Parameter sound.%s is out of range (must be between 0 and 100). Using default value.", key
+            ))
+            config.sound[key] = defaultConfig.sound[key]
+        end
     end
 
-    if type(config.sound.music) ~= "number" then
-        print("Config Parameter soud.music is invalid type or does not exist. Using default value.")
-        config.sound.music = defaultConfig.sound.music
-    elseif config.sound.music > 100 or config.sound.music < 0 then
-        print("Config Parameter sound.music is out of range (must be betweeen 1 and 100). Using default value.")
-        config.sound.music = defaultConfig.sound.music
-    end
-
-    if type(config.sound.speech) ~= "number" then
-        print("Config Parameter soud.speech is invalid type or does not exist. Using default value.")
-        config.sound.speech = defaultConfig.sound.speech
-    elseif config.sound.speech > 100 or config.sound.speech < 0 then
-        print("Config Parameter sound.speech is out of range (must be betweeen 1 and 100). Using default value.")
-        config.sound.speech = defaultConfig.sound.speech
-    end
+    validateVolume("master")
+    validateVolume("effects")
+    validateVolume("music")
+    validateVolume("speech")
 
     if type(config.video.useNewTerrainRenderer) ~= "boolean" then
         config.video.useNewTerrainRenderer = defaultConfig.video.useNewTerrainRenderer

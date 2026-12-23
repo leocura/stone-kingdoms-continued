@@ -593,7 +593,7 @@ function State:load(filename, decompress)
         error("empty save file data")
     end
     self.savename = load.savename
-    if self.savename == "map_Fernhaven" then
+    if type(self.savename) == "string" and string.lower(self.savename) == "map_fernhaven" then
         self.savename = SaveManager:getNextFreeName()
     end
     self:deserialize(load)
