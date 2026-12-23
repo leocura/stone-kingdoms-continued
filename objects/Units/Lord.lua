@@ -552,7 +552,11 @@ function Lord:update(dt)
         self:pathfind()
     elseif self.pathState == "No path" then
         local targetX, targetY = self:getRandomWaypoint(5, _G.BuildingManager:getRandomBuilding())
-        self:requestPath(targetX, targetY)
+        if targetX and targetY and targetX >= 0 and targetY >= 0 then
+            self:requestPath(targetX, targetY)
+        else
+            self.pathState = "none"
+        end
     elseif self.state == "Go to keep" then
         self:clearPath()
         self:requestPath(_G.spawnPointX, _G.spawnPointY)

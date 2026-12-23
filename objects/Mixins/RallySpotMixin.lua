@@ -78,6 +78,60 @@ local function claimFirstFreeSpot(self, cfg, spots, soldier)
     return nil
 end
 
+local function isOccupantStale(occupant, spotGx, spotGy)
+    if occupant == nil or type(occupant) == "boolean" then
+        return false
+    end
+    if occupant.toBeDeleted or occupant.dead or occupant.state == "Dead" then
+        return true
+    end
+    if type(occupant.health) == "number" and occupant.health <= 0 then
+        return true
+    end
+    -- If occupant moved away from its rally spot (and is not currently en route to it), reclaim spot
+    if type(occupant.gx) == "number" and type(occupant.gy) == "number" then
+        local atSpot = math.abs(occupant.gx - spotGx) <= 1.5 and math.abs(occupant.gy - spotGy) <= 1.5
+        local headingToSpot = (occupant.endx == spotGx and occupant.endy == spotGy)
+        if not atSpot and not headingToSpot and occupant.state ~= "Go to rally point" then
+            return true
+        end
+    end
+    return false
+end
+
+function RallySpotMixin:reclaimStaleSpots()
+    local cfg = getConfig(self)
+    local field = cfg.field or "freeSpots"
+    local spots = self[field]
+    if not spots then
+        return 0
+    end
+    local reclaimed = 0
+    for xx = cfg.minX, cfg.maxX do
+        local row = spots[xx]
+        if row then
+            for yy = cfg.minY, cfg.maxY do
+                if isSpotIncluded(cfg, xx, yy) then
+                    local val = row[yy]
+                    if val == false then
+                        if _G.state and _G.state.map and _G.state.map:isWalkable(self.gx + xx, self.gy + yy) then
+                            row[yy] = true
+                            reclaimed = reclaimed + 1
+                        end
+                    elseif val ~= true and val ~= nil and isOccupantStale(val, self.gx + xx, self.gy + yy) then
+                        local walkable = not (_G.state and _G.state.map) or _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+                        row[yy] = walkable
+                        if walkable then
+                            reclaimed = reclaimed + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return reclaimed
+end
+
 function RallySpotMixin:getNextFreeSpot(soldier)
     local cfg = getConfig(self)
     local field = cfg.field or "freeSpots"
@@ -89,9 +143,11 @@ function RallySpotMixin:getNextFreeSpot(soldier)
     if gx then
         return gx, gy, dir
     end
-    -- Re-scan walkability once; never recurse unboundedly when all spots are blocked.
-    self:freeAllSpots()
-    return claimFirstFreeSpot(self, cfg, self[field], soldier)
+    -- Reclaim only dead, deleted, or departed occupants; never wipe live assignments.
+    if self:reclaimStaleSpots() > 0 then
+        return claimFirstFreeSpot(self, cfg, spots, soldier)
+    end
+    return nil
 end
 
 function RallySpotMixin:serializeRallySpots()

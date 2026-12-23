@@ -817,7 +817,12 @@ function WaveController:updateRaiderAI()
                 end
             end
             if anchor and bestDist > 2.5 and raider.requestPath then
-                raider:requestPath(math.floor(anchor.gx), math.floor(anchor.gy))
+                local tx, ty = math.floor(anchor.gx), math.floor(anchor.gy)
+                local alreadyTargeting = raider.pathState == "Waiting for path"
+                    or (raider.endx and raider.endy and distanceBetween(raider.endx, raider.endy, tx, ty) <= 1.5 and raider.pathState == "Found")
+                if not alreadyTargeting then
+                    raider:requestPath(tx, ty)
+                end
             end
         elseif raider.state == "Attacking" and raider.target and raider.isValidTarget
             and raider:isValidTarget(raider.target) then

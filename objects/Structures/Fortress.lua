@@ -46,6 +46,7 @@ function Fortress:initialize(gx, gy, type)
     self.tile = tileQuads["empty"]
     self.offsetX = 0
     self.offsetY = -93 - 15
+    _G.state.keepX, _G.state.keepY = gx, gy
     _G.state.FortressX, _G.state.FortressY = gx, gy
 
     for tile = 1, tiles do

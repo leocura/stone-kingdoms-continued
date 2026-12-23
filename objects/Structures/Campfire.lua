@@ -109,8 +109,8 @@ end
 
 function CampfireFloatPop:immigrantCallback()
     local actionBar = require("states.ui.ActionBar")
-    local oldPopulationValue = _G.state.population
     return function()
+        local oldPopulationValue = _G.state.population
         _G.state.population = _G.state.population + 1
         actionBar:updatePopulationCount()
         Peasant:new(_G.spawnPointX, _G.spawnPointY)
@@ -120,8 +120,8 @@ end
 
 function CampfireFloatPop:emigrantCallback()
     local actionBar = require("states.ui.ActionBar")
-    local oldPopulationValue = _G.state.population
     return function()
+        local oldPopulationValue = _G.state.population
         actionBar:updatePopulationCount()
         local peasantLeft = _G.campfire:makePeasantLeave()
         if not peasantLeft then

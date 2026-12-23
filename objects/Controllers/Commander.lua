@@ -293,7 +293,7 @@ function Commander:floodfill(x, y, unitCount)
         positions = { { x, y } }
         unitCount = unitCount - 1
     end
-    while #stack > 0 or unitCount > 0 do
+    while (not stack:isEmpty()) and unitCount > 0 do
         local p = stack:pop()
         if not p then return positions end
         x, y = p[1], p[2]
@@ -460,11 +460,8 @@ local HEALTHBARS = {
 
 ---draws selection rectangle in absolute position
 function Commander:drawMouse()
-    if self.isDown then
+    if self.isDown and love and love.graphics and love.graphics.rectangle then
         love.graphics.rectangle("line", self.initialMX, self.initialMY, love.mouse.getX() - self.initialMX, love.mouse.getY() - self.initialMY)
-        local x, y = love.mouse.getPosition()
-        local finalPressGX, finalPressGY = _G.getTerrainTileOnMouse(x, y)
-        self:selectUnitsInArea(self.initialPressGX, self.initialPressGY, finalPressGX, finalPressGY)
     end
 end
 

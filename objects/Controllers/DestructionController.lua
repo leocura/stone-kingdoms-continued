@@ -366,12 +366,11 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
             structure = structure.parent or structure
         end
 
-        if (structure.health) then
-            structure.health = -1
-        end
-
         -- check if structure is destructible
         if structure.class.DESTRUCTIBLE or force then
+            if structure.health then
+                structure.health = -1
+            end
             if targetAlias then
                 local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx, structure.gy, Structure)
                 for _, target in ipairs(targets) do

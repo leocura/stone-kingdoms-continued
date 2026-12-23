@@ -1,6 +1,30 @@
 local console = require("libraries.console")
 
 ---@class JobController
+local JOB_ORDER = {
+    "Stonemason",
+    "Woodcutter",
+    "Hunter",
+    "Miner",
+    "OrchardFarmer",
+    "WheatFarmer",
+    "HopsFarmer",
+    "DairyFarmer",
+    "Miller",
+    "Baker",
+    "Fletcher",
+    "Poleturner",
+    "Armourer",
+    "Tanner",
+    "Blacksmith",
+    "Brewer",
+    "OxHandler",
+    "Pitcher",
+    "Priest",
+    "Healer",
+    "Innkeeper",
+}
+
 local JobController = _G.class("JobController")
 function JobController:initialize()
     self:initializeWorkplaces()
@@ -64,11 +88,12 @@ function JobController:addAvailableWorker()
 end
 
 function JobController:makeWorker()
-    for job, workplaces in pairs(self.list) do
-        for _, workplace in pairs(workplaces) do
+    for _, job in ipairs(JOB_ORDER) do
+        local workplaces = self.list[job] or {}
+        for _, workplace in ipairs(workplaces) do
             if workplace.freeSpots > 0 and not workplace.sleeping then
                 if not self.unlimitedWorkers then
-                    if self.workers == 0 then
+                    if self.workers <= 0 then
                         if self.requestedWorkers == 0 then
                             local peasant = _G.campfire:getFreePeasant()
                             if peasant then
@@ -78,8 +103,8 @@ function JobController:makeWorker()
                         end
                         return
                     end
+                    self.workers = self.workers - 1
                 end
-                self.workers = self.workers - 1
                 local workerClass = _G.getClassByName(job)
                 local worker = workerClass:new(_G.spawnPointX, _G.spawnPointY, job)
 

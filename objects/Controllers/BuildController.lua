@@ -425,17 +425,22 @@ function BuildController:mousepressed(_, _)
     end
     if not _G.paused and self.active and self.firstTerrainHeight then
         if self.canBuild then
-            for xx = 0, self.width - 1 do
-                for yy = 0, self.height - 1 do
-                    _G.state.Terrain:terrainSetHeight(xx + self.gx, yy + self.gy, self.firstTerrainHeight / 2)
-                end
-            end
+            local targetHeight = self.firstTerrainHeight / 2
             self.firstTerrainHeight = nil
             if WallController:isWallType(self.building) then
                 return WallController:build()
             end
+            if not self:isBuildingAffordable(self.building, 1) then
+                self.resourceSound = nil
+                return false
+            end
             local built = self:build(self.gx, self.gy)
             if built then
+                for xx = 0, self.width - 1 do
+                    for yy = 0, self.height - 1 do
+                        _G.state.Terrain:terrainSetHeight(xx + self.gx, yy + self.gy, targetHeight)
+                    end
+                end
                 _G.playInterfaceSfx({ _G.fx["building_place"], _G.fx["building_place_v2"] })
                 self:removeResourceNodes()
             end

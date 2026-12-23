@@ -31,7 +31,7 @@ function SleepController:update()
     if _G.SleepController.active and love.mouse.isDown(1) then
         local mx, my = love.mouse.getPosition()
         local gx, gy = _G.getTerrainTileOnMouse(mx, my)
-        if self.prevGX ~= gx and self.prevGY ~= gy then
+        if self.prevGX ~= gx or self.prevGY ~= gy then
             _G.SleepController:sleepAtLocation(gx, gy)
             self.prevGX, self.prevGY = gx, gy
         end

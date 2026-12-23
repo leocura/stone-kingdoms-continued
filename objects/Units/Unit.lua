@@ -123,7 +123,7 @@ function Unit:animate()
         _G.playSfx(self, footstepFx)
     end
     if self.pathState == "Waiting for path" then
-        self.waitingForPathTimer = self.waitingForPathTimer + (_G.dt or love.timer.getDelta())
+        self.waitingForPathTimer = self.waitingForPathTimer + (_G.dt or 0)
         if self.waitingForPathTimer > (self.waitingForPathMaxTime or 30) then
             if self.noPathCallback then
                 self.noPathCallback()
@@ -243,12 +243,12 @@ function Unit:requestPath(xx, yy, noPathCallback)
         self.fx = self.waypointX * 1000
         self.fy = self.waypointY * 1000
         self.moveDir = "north"
-        return
+        return true
     end
     if _G.state.map:getWalkable(self.startx, self.starty) ~= 0 then
         for x = -1, 1 do
             for y = -1, 1 do
-                if x ~= 0 and y ~= 0 then
+                if x ~= 0 or y ~= 0 then
                     local newgx, newgy = self.startx + x, self.starty + y
                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
@@ -292,7 +292,7 @@ function Unit:requestPathToMultipleGoals(goals, noPathCallback)
     if _G.state.map:getWalkable(self.startx, self.starty) ~= 0 then
         for x = -1, 1 do
             for y = -1, 1 do
-                if x ~= 0 and y ~= 0 then
+                if x ~= 0 or y ~= 0 then
                     local newgx, newgy = self.startx + x, self.starty + y
                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
