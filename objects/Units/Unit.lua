@@ -491,7 +491,7 @@ end
 function Unit:inferZ()
     local map = _G.state and _G.state.map
     if TerrainGrounding.isDualGridActive(map) then
-        return TerrainGrounding.computeInstanceZ(map, self.gx, self.gy, nil, true)
+        return TerrainGrounding.computeInstanceZ(map, self.gx, self.gy, nil)
     end
     -- memoize later if possible
     local elevationOffsetY = 0

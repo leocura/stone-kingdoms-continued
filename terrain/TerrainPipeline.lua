@@ -203,13 +203,18 @@ function TerrainPipeline:getShadowLightmapTexture(state)
 end
 
 function TerrainPipeline:getAtmosphereUniforms()
-    local tr = self:getTerrainRenderer()
-    local trU = tr and tr.getUniforms and tr:getUniforms() or nil
+    local amb = _G.AmbienceController
+    local atmo = amb and amb.currentAtmosphere or nil
+    local dgr = self:getDualGridRenderer(false)
+    local dgrU = dgr and dgr.getUniforms and dgr:getUniforms() or nil
+    local snow = (atmo and atmo.u_snowAmount) or (dgrU and dgrU.u_snowAmount) or 0.0
+    local shadowTint = (atmo and atmo.u_shadowTint) or (dgrU and dgrU.u_shadowTint) or { 0.58, 0.66, 0.80 }
+    local elapsedTime = (dgr and dgr.elapsedTime) or 0.0
     return {
-        snowAmount = (trU and trU.u_snowAmount) or 0.0,
-        shadowTint = (trU and trU.u_shadowTint) or { 0.58, 0.66, 0.80 },
-        cloudTex = (tr and tr.cloudTex) or nil,
-        elapsedTime = (trU and trU.u_time) or 0.0,
+        snowAmount = snow,
+        shadowTint = shadowTint,
+        cloudTex = nil,
+        elapsedTime = elapsedTime,
     }
 end
 

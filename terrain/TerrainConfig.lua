@@ -80,6 +80,7 @@ TerrainConfig.SHADOW_RAYMARCH_STEPS = 20
 TerrainConfig.SHADOW_MAX_DIST = 14.0
 TerrainConfig.SHADOW_SOFTNESS = 0.28
 TerrainConfig.SHADOW_MIN_LIGHT = 0.42
+TerrainConfig.SPRITE_SHADOW_SKEW = { 0.48, 0.14 }
 
 -- Unified normalized isometric depth key z_iso for love.graphics.setDepthMode("lequal", true).
 -- Returns z_iso in [0, 1] where 0 = closest to camera (front) and 1 = farthest (back).

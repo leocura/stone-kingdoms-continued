@@ -71,10 +71,12 @@ function TerrainGrounding.computeIsoDepthKey(map, gx, gy, elevH, isBillboard)
     return Config.computeIsoDepthKey(gx, gy, h, mapW, mapH, bias)
 end
 
--- Converts z_iso into the ascending depth convention expected by InstancePosition.z
--- (where shaders/main.glsl computes gl_Position.z = 1.0 - InstancePosition.z for lequal depth).
-function TerrainGrounding.computeInstanceZ(map, gx, gy, elevH, isBillboard)
-    return 1.0 - TerrainGrounding.computeIsoDepthKey(map, gx, gy, elevH, isBillboard)
+-- Converts un-biased ground z_iso into the ascending depth convention expected by InstancePosition.z.
+-- Shaders apply per-pass bias exactly once:
+--   shaders/main.glsl:             gl_Position.z = 1.0 - InstancePosition.z - u_billboardDepthBias
+--   shaders/sprite_grounding.glsl: gl_Position.z = 1.0 - InstancePosition.z + u_shadowDepthBias
+function TerrainGrounding.computeInstanceZ(map, gx, gy, elevH)
+    return 1.0 - TerrainGrounding.computeIsoDepthKey(map, gx, gy, elevH, false)
 end
 
 -- Samples dynamic foot-position light multiplier [SHADOW_MIN_LIGHT, 1.0].

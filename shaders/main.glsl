@@ -51,7 +51,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     // Pass C9.1 Fix #1: Global world-space coordinates synced with terrain.glsl
     v_worldPos = vertex_position.xy + u_chunkOrigin;
     // Foot position in logic grid coordinates for dynamic plateau shadow lightmap tinting
-    vec2 footLocal = InstancePosition.xy + vec2(ImageDim.x * imgscale.x * 0.5, ImageDim.y * imgscale.y) + u_chunkOrigin - u_isoOrigin;
+    vec2 footLocal = InstancePosition.xy + vec2(ImageDim.x * abs(imgscale.x) * 0.5, ImageDim.y * abs(imgscale.y)) + u_chunkOrigin - u_isoOrigin;
     vec2 halfTile = max(vec2(1.0), u_tileSize * 0.5);
     float fu = footLocal.x / halfTile.x;
     float fv = footLocal.y / halfTile.y;

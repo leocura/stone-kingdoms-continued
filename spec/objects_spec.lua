@@ -74,6 +74,7 @@ require("spec.remaining_issues_spec")
 require("spec.phase0_tactical_fixes_spec")
 require("spec.ws6_combat_missions_audio_spec")
 require("spec.ws1_single_source_economy_spec")
+require("spec.ws2_terrain_atmosphere_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

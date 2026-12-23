@@ -75,7 +75,12 @@ function Tree:finish()
             if not ((xx == -1 and yy == -1) or (xx == 1 and yy == 1) or (xx == -1 and yy == 1) or (xx == 1 and yy == -1)) then
                 local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(self.gx + xx, self.gy + yy)
                 _G.state.map.buildingheightmap[ccx][ccy][xxx][yyy] = 0
-                -- TODO: Force a shadow refresh here
+                if _G.state.map.shadowmap and _G.state.map.shadowmap[ccx] and _G.state.map.shadowmap[ccx][ccy] then
+                    _G.state.map.shadowmap[ccx][ccy][xxx][yyy] = 0
+                end
+                if _G.state.Terrain and _G.state.Terrain.scheduleTerrainUpdate then
+                    _G.state.Terrain:scheduleTerrainUpdate(ccx, ccy, xxx, yyy)
+                end
             end
         end
     end

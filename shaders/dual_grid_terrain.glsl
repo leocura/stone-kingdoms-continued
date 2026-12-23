@@ -66,6 +66,14 @@ uniform float u_isoDepthElevWeight;// default 0.25
 uniform Image u_shadowLightmap;    // 1-pass heightmap shadow raymarch output (r/rgb = light factor)
 uniform int u_useShadowLightmap;   // 1 = multiply lit terrain by sampled plateau shadows
 
+// WS-2: Seasonal & biome atmosphere uniforms
+uniform vec3 u_biomeTint;
+uniform float u_saturation;
+uniform vec3 u_seasonTint;
+uniform float u_snowAmount;
+uniform float u_droughtAmount;
+uniform vec3 u_shadowTint;
+
 #ifdef VERTEX
 attribute vec2 VertexElevBounds;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
@@ -873,10 +881,31 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         }
     }
 
-    // Phase 6: Multiply lit terrain by 1-pass heightmap plateau shadow lightmap
+    // WS-2: Seasonal & biome atmosphere tinting (Stronghold Classic matte palette)
+    vec3 bTint = (dot(u_biomeTint, u_biomeTint) > 0.001) ? u_biomeTint : vec3(1.0);
+    vec3 sTint = (dot(u_seasonTint, u_seasonTint) > 0.001) ? u_seasonTint : vec3(1.0);
+    finalColor *= bTint * sTint;
+    float sat = (u_saturation > 0.001) ? clamp(u_saturation, 0.2, 1.5) : 1.0;
+    float luma = dot(finalColor, vec3(0.299, 0.587, 0.114));
+    finalColor = mix(vec3(luma), finalColor, sat);
+    float drought = clamp(u_droughtAmount, 0.0, 1.0);
+    if (drought > 0.001) {
+        vec3 dryCol = mix(vec3(luma), finalColor, 0.72) * vec3(1.06, 0.96, 0.78);
+        finalColor = mix(finalColor, dryCol, drought * 0.55);
+    }
+    float snowAmt = clamp(u_snowAmount, 0.0, 1.0);
+    if (snowAmt > 0.001) {
+        float flatMask = 1.0 - smoothstep(u_tauFlat, u_tauWalk, gradMag);
+        float snowMask = snowAmt * flatMask * 0.68;
+        finalColor = mix(finalColor, vec3(0.88, 0.91, 0.95), snowMask);
+    }
+
+    // Phase 6: Multiply lit terrain by 1-pass heightmap plateau shadow lightmap tinted by u_shadowTint
     if (u_useShadowLightmap != 0) {
         vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
-        finalColor *= Texel(u_shadowLightmap, lmUv).r;
+        float lm = Texel(u_shadowLightmap, lmUv).r;
+        vec3 shTint = (dot(u_shadowTint, u_shadowTint) > 0.001) ? u_shadowTint : vec3(0.58, 0.66, 0.80);
+        finalColor *= mix(shTint, vec3(1.0), lm);
     }
 
     return vec4(finalColor, 1.0) * color;

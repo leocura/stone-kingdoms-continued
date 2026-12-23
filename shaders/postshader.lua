@@ -23,6 +23,7 @@ SOFTWARE.
 ]]
 -- Edited to only include tiltshift (lazy GPU resource initialization)
 local UniformCache = require("shaders.UniformCache")
+local TerrainPipeline = require("terrain.TerrainPipeline")
 
 LOVE_POSTSHADER_BUFFER_RENDER = nil
 LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
@@ -119,11 +120,10 @@ love.postshader.setBuffer = function(path, depthClear)
     end
     local clearDepth = depthClear
     if clearDepth == nil then
-        local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
-        if okTp and TerrainPipeline and TerrainPipeline.getDepthClearValue then
+        if TerrainPipeline and TerrainPipeline.getDepthClearValue then
             clearDepth = TerrainPipeline:getDepthClearValue(_G.state)
         else
-            clearDepth = 0
+            clearDepth = 1.0
         end
     end
     local r, g, b, a = love.graphics.getBackgroundColor()

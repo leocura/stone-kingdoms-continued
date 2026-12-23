@@ -39,8 +39,9 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     if (abs(imgscale.x) < 0.0001) imgscale.x = 1.0;
     if (abs(imgscale.y) < 0.0001) imgscale.y = 1.0;
 
-    vec2 scaled = vertex_position.xy * ImageDim * imgscale;
-    float fullH = ImageDim.y * imgscale.y;
+    vec2 absScale = abs(imgscale);
+    vec2 scaled = vertex_position.xy * ImageDim * absScale;
+    float fullH = ImageDim.y * absScale.y;
 
     // Pass C9.1 Fix #4: Skip flat floor decals (<= 22 px tall: Iron, Stone, roads, farm plots)
     if (fullH <= 22.0) {
@@ -51,7 +52,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     v_skipShadow = 0.0;
 
     // Foot position in local isometric grid space for dynamic lightmap sampling
-    vec2 footLocal = InstancePosition.xy + vec2(ImageDim.x * imgscale.x * 0.5, fullH) + u_chunkOrigin - u_isoOrigin;
+    vec2 footLocal = InstancePosition.xy + vec2(ImageDim.x * absScale.x * 0.5, fullH) + u_chunkOrigin - u_isoOrigin;
     vec2 halfTile = max(vec2(1.0), u_tileSize * 0.5);
     float u = footLocal.x / halfTile.x;
     float v = footLocal.y / halfTile.y;
@@ -84,7 +85,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     if (texcolor.a < 0.5) {
         discard;
     }
-    if (pallete > 0.0 && texcolor.r < 0.01 && texcolor.g < 0.01) {
+    if (pallete > 0.0 && texcolor.r < (8.0 / 255.0) && texcolor.g < (8.0 / 255.0)) {
         discard;
     }
     // Soft contact AO intensification near sprite base + gentle fade toward shadow tip

@@ -633,8 +633,7 @@ local function drawObject()
             guc:sendVec3IfChanged("u_shadowTint", shadowTint[1], shadowTint[2], shadowTint[3])
         end
         guc:sendIfChanged("u_shadowAlpha", 0.24)
-        local tb = _G.TerrainRenderer and _G.TerrainRenderer.bake
-        local skew = tb and tb.class and tb.class.SPRITE_SHADOW_SKEW
+        local skew = TerrainConfig.SPRITE_SHADOW_SKEW
         guc:sendVec2IfChanged("u_sunSkew", (skew and skew[1]) or 0.48, (skew and skew[2]) or 0.14)
         guc:sendIfChanged("u_useShadowLightmap", lmTex and 1 or 0)
         if lmTex then

@@ -199,17 +199,71 @@ function AmbienceController:getWeather()
     return self.weather
 end
 
-function AmbienceController:pushToTerrainRenderer()
-    if _G.TerrainRenderer and _G.TerrainRenderer.setUniforms then
-        _G.TerrainRenderer:setUniforms({
-            u_biomeTint = copyVec3(self.currentAtmosphere.u_biomeTint),
-            u_saturation = self.currentAtmosphere.u_saturation,
-            u_seasonTint = copyVec3(self.currentAtmosphere.u_seasonTint),
-            u_snowAmount = self.currentAtmosphere.u_snowAmount,
-            u_droughtAmount = self.currentAtmosphere.u_droughtAmount,
-            u_shadowTint = copyVec3(self.currentAtmosphere.u_shadowTint),
-        })
+local ATMOSPHERE_EPSILON = 1e-4
+
+local function vec3Differs(a, b)
+    if not a or not b then
+        return true
     end
+    return math.abs((a[1] or 0) - (b[1] or 0)) > ATMOSPHERE_EPSILON
+        or math.abs((a[2] or 0) - (b[2] or 0)) > ATMOSPHERE_EPSILON
+        or math.abs((a[3] or 0) - (b[3] or 0)) > ATMOSPHERE_EPSILON
+end
+
+function AmbienceController:getSnowAmount()
+    return (self.currentAtmosphere and self.currentAtmosphere.u_snowAmount) or 0.0
+end
+
+function AmbienceController:pushToTerrainRenderer(force)
+    local cur = self.currentAtmosphere
+    if not cur then
+        return false
+    end
+    local last = self._lastPushedAtmosphere
+    local changed = force == true or not last
+        or vec3Differs(cur.u_biomeTint, last.u_biomeTint)
+        or vec3Differs(cur.u_seasonTint, last.u_seasonTint)
+        or vec3Differs(cur.u_shadowTint, last.u_shadowTint)
+        or math.abs((cur.u_saturation or 1.0) - (last.u_saturation or 1.0)) > ATMOSPHERE_EPSILON
+        or math.abs((cur.u_snowAmount or 0.0) - (last.u_snowAmount or 0.0)) > ATMOSPHERE_EPSILON
+        or math.abs((cur.u_droughtAmount or 0.0) - (last.u_droughtAmount or 0.0)) > ATMOSPHERE_EPSILON
+    if not changed then
+        return false
+    end
+    if not last then
+        last = {
+            u_biomeTint = { 0, 0, 0 },
+            u_seasonTint = { 0, 0, 0 },
+            u_shadowTint = { 0, 0, 0 },
+            u_saturation = 0,
+            u_snowAmount = 0,
+            u_droughtAmount = 0,
+        }
+        self._lastPushedAtmosphere = last
+    end
+    last.u_biomeTint[1], last.u_biomeTint[2], last.u_biomeTint[3] =
+        cur.u_biomeTint[1], cur.u_biomeTint[2], cur.u_biomeTint[3]
+    last.u_seasonTint[1], last.u_seasonTint[2], last.u_seasonTint[3] =
+        cur.u_seasonTint[1], cur.u_seasonTint[2], cur.u_seasonTint[3]
+    last.u_shadowTint[1], last.u_shadowTint[2], last.u_shadowTint[3] =
+        cur.u_shadowTint[1], cur.u_shadowTint[2], cur.u_shadowTint[3]
+    last.u_saturation = cur.u_saturation
+    last.u_snowAmount = cur.u_snowAmount
+    last.u_droughtAmount = cur.u_droughtAmount
+
+    local dgr = _G.DualGridRenderer
+    if not dgr then
+        local ok, mod = pcall(require, "terrain.DualGridRenderer")
+        if ok and mod then
+            dgr = mod
+        end
+    end
+    if dgr and dgr.setAtmosphereUniforms then
+        dgr:setAtmosphereUniforms(last)
+        self._atmospherePushCount = (self._atmospherePushCount or 0) + 1
+        return true
+    end
+    return false
 end
 
 function AmbienceController:recomputeAtmosphereTargets(immediate)
@@ -510,6 +564,8 @@ function AmbienceController:serialize()
     return {
         weather = self.weather,
         biome = self.biome,
+        season = self.season,
+        activeShock = self.activeShock,
         weatherEnabled = self.weatherEnabled,
         birdsEnabled = self.birdsEnabled,
     }
@@ -519,16 +575,23 @@ function AmbienceController:deserialize(data)
     if not data then
         self.weather = "clear"
         self.biome = "temperate"
+        self.season = "Spring"
+        self.activeShock = "none"
         self.weatherEnabled = true
         self.birdsEnabled = true
+        self:recomputeAtmosphereTargets(true)
         return
     end
     self.weather = (data.weather and WEATHER_MODES[data.weather]) and data.weather or "clear"
     self.biome = (data.biome and BIOME_PRESETS[data.biome]) and data.biome or "temperate"
+    self.season = (data.season and SEASON_PALETTES[data.season]) and data.season or "Spring"
+    self.activeShock = (data.activeShock and (data.activeShock == "none" or SHOCK_OVERRIDES[data.activeShock]))
+        and data.activeShock or "none"
     self.weatherEnabled = data.weatherEnabled ~= false
     self.birdsEnabled = data.birdsEnabled ~= false
     self.particles = {}
     self:populateParticles()
+    self:recomputeAtmosphereTargets(true)
 end
 
 return AmbienceController:new()

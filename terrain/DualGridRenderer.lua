@@ -41,6 +41,13 @@ function DualGridRenderer:initialize()
     self.elapsedTime = 0.0
     self.mapW = 0
     self.mapH = 0
+    -- WS-2: Seasonal & biome atmosphere uniforms (synced from AmbienceController)
+    self.biomeTint = { 1.0, 1.0, 1.0 }
+    self.saturation = 1.0
+    self.seasonTint = { 1.0, 1.0, 1.0 }
+    self.snowAmount = 0.0
+    self.droughtAmount = 0.0
+    self.shadowTint = { 0.58, 0.66, 0.80 }
 end
 
 function DualGridRenderer:loadSdfAtlas()
@@ -191,6 +198,49 @@ function DualGridRenderer:update(dt)
     self.elapsedTime = self.elapsedTime + (dt or 0.0)
 end
 
+function DualGridRenderer:setAtmosphereUniforms(u)
+    if type(u) ~= "table" then
+        return false
+    end
+    if type(u.u_biomeTint) == "table" then
+        self.biomeTint[1] = u.u_biomeTint[1] or 1.0
+        self.biomeTint[2] = u.u_biomeTint[2] or 1.0
+        self.biomeTint[3] = u.u_biomeTint[3] or 1.0
+    end
+    if u.u_saturation ~= nil then
+        self.saturation = u.u_saturation
+    end
+    if type(u.u_seasonTint) == "table" then
+        self.seasonTint[1] = u.u_seasonTint[1] or 1.0
+        self.seasonTint[2] = u.u_seasonTint[2] or 1.0
+        self.seasonTint[3] = u.u_seasonTint[3] or 1.0
+    end
+    if u.u_snowAmount ~= nil then
+        self.snowAmount = u.u_snowAmount
+    end
+    if u.u_droughtAmount ~= nil then
+        self.droughtAmount = u.u_droughtAmount
+    end
+    if type(u.u_shadowTint) == "table" then
+        self.shadowTint[1] = u.u_shadowTint[1] or 0.58
+        self.shadowTint[2] = u.u_shadowTint[2] or 0.66
+        self.shadowTint[3] = u.u_shadowTint[3] or 0.80
+    end
+    return true
+end
+
+function DualGridRenderer:getUniforms()
+    return {
+        u_biomeTint = { self.biomeTint[1], self.biomeTint[2], self.biomeTint[3] },
+        u_saturation = self.saturation,
+        u_seasonTint = { self.seasonTint[1], self.seasonTint[2], self.seasonTint[3] },
+        u_snowAmount = self.snowAmount,
+        u_droughtAmount = self.droughtAmount,
+        u_shadowTint = { self.shadowTint[1], self.shadowTint[2], self.shadowTint[3] },
+        u_time = self.elapsedTime,
+    }
+end
+
 function DualGridRenderer:getAllowRotationLUT()
     return self.allowRotationLUT
 end
@@ -266,6 +316,13 @@ function DualGridRenderer:sendUniforms(terrainGrid, cmTex, lmTex)
     else
         uc:sendIfChanged("u_useShadowLightmap", 0)
     end
+    -- WS-2: Seasonal & biome atmosphere uniforms
+    uc:sendVec3IfChanged("u_biomeTint", self.biomeTint[1], self.biomeTint[2], self.biomeTint[3])
+    uc:sendIfChanged("u_saturation", self.saturation)
+    uc:sendVec3IfChanged("u_seasonTint", self.seasonTint[1], self.seasonTint[2], self.seasonTint[3])
+    uc:sendIfChanged("u_snowAmount", self.snowAmount)
+    uc:sendIfChanged("u_droughtAmount", self.droughtAmount)
+    uc:sendVec3IfChanged("u_shadowTint", self.shadowTint[1], self.shadowTint[2], self.shadowTint[3])
     local lut = self.allowRotationLUT
     if lut and #lut == 8 then
         uc:sendArrayIfChanged("u_allowRotation", lut)

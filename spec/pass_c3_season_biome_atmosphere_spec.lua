@@ -3,7 +3,7 @@ local describe, it, assert = b.describe, b.it, b.assert
 
 local AmbienceController = require("objects.Controllers.AmbienceController")
 local TimeController = require("objects.Controllers.TimeController")
-local TerrainRenderer = require("terrain.TerrainRenderer")
+local DualGridRenderer = require("terrain.DualGridRenderer")
 local AgronomySystem = require("objects.Economy.AgronomySystem")
 local Events = require("objects.Enums.Events")
 
@@ -21,7 +21,7 @@ end
 describe("Pass C3: Season & Biome Atmosphere Integration", function()
     describe("BiomeRegistry palettes via AmbienceController:setBiome", function()
         it("applies exact biome tints and saturation for all 4 BiomeRegistry biomes", function()
-            _G.TerrainRenderer = TerrainRenderer
+            _G.DualGridRenderer = DualGridRenderer
             local cases = {
                 { id = "grasslands", tint = { 1.00, 1.00, 0.98 }, sat = 1.00 },
                 { id = "river_valley", tint = { 0.95, 1.05, 0.96 }, sat = 1.08 },
@@ -30,7 +30,7 @@ describe("Pass C3: Season & Biome Atmosphere Integration", function()
             }
             for _, c in ipairs(cases) do
                 assert.is_true(AmbienceController:setBiome(c.id, true))
-                local u = TerrainRenderer:getUniforms()
+                local u = DualGridRenderer:getUniforms()
                 assert.is_true(approx(u.u_biomeTint[1], c.tint[1]))
                 assert.is_true(approx(u.u_biomeTint[2], c.tint[2]))
                 assert.is_true(approx(u.u_biomeTint[3], c.tint[3]))
@@ -48,7 +48,7 @@ describe("Pass C3: Season & Biome Atmosphere Integration", function()
 
     describe("TimeController event bus -> AmbienceController -> TerrainRenderer", function()
         it("emits season_changed when month crosses season boundary and smoothly updates uniforms", function()
-            _G.TerrainRenderer = TerrainRenderer
+            _G.DualGridRenderer = DualGridRenderer
             AmbienceController:clear()
             AmbienceController:subscribe()
             AmbienceController:setBiome("grasslands", true)
@@ -75,13 +75,13 @@ describe("Pass C3: Season & Biome Atmosphere Integration", function()
             for _ = 1, 10 do
                 AmbienceController:update(0.5)
             end
-            local u = TerrainRenderer:getUniforms()
+            local u = DualGridRenderer:getUniforms()
             assert.is_true(u.u_snowAmount > 0.75)
             assert.is_true(u.u_seasonTint[3] > 1.02)
         end)
 
         it("emits weather_shock on summer_drought and updates u_droughtAmount", function()
-            _G.TerrainRenderer = TerrainRenderer
+            _G.DualGridRenderer = DualGridRenderer
             AmbienceController:clear()
             AmbienceController:subscribe()
             AmbienceController:setBiome("grasslands", true)
@@ -103,7 +103,7 @@ describe("Pass C3: Season & Biome Atmosphere Integration", function()
             for _ = 1, 10 do
                 AmbienceController:update(0.5)
             end
-            local u = TerrainRenderer:getUniforms()
+            local u = DualGridRenderer:getUniforms()
             assert.is_true(u.u_droughtAmount > 0.65)
             TimeController:clearSeasonalShock()
         end)

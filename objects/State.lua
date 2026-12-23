@@ -118,7 +118,6 @@ function State:initialize()
     self:allocateMeshes()
     local Terrain = require("terrain.terrain")
     self.Terrain = Terrain:new(self)
-    _G.TerrainRenderer = _G.TerrainRenderer or require("terrain.TerrainRenderer")
     function _G.getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
         return self.Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
     end
