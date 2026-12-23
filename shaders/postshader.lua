@@ -38,6 +38,38 @@ local blurVCache = nil
 local blurHCache = nil
 local tiltShiftCache = nil
 
+local LOVE_POSTSHADER_POST_GRADE = nil
+local LOVE_POSTSHADER_POST_GRADE_CACHE = nil
+local LOVE_POSTSHADER_LUTS = nil
+
+local renderTargetSpec = { nil, depth = true }
+
+local SEASONAL_LUT_PATHS = {
+    Winter = "assets/tiles/terrain_v2_lut_winter.png",
+    Spring = "assets/tiles/terrain_v2_lut_spring.png",
+    Summer = "assets/tiles/terrain_v2_lut_summer.png",
+    Autumn = "assets/tiles/terrain_v2_lut_autumn.png",
+}
+
+local function safeRelease(resource)
+    if resource and type(resource) ~= "boolean" and resource.release then
+        resource:release()
+    end
+end
+
+local function getCanvasPixelDimensions(canvas)
+    if canvas and canvas.getPixelDimensions then
+        return canvas:getPixelDimensions()
+    end
+    if canvas and canvas.getDimensions then
+        return canvas:getDimensions()
+    end
+    if love and love.graphics and love.graphics.getPixelDimensions then
+        return love.graphics.getPixelDimensions()
+    end
+    return love.graphics.getWidth(), love.graphics.getHeight()
+end
+
 local function ensureBuffers()
     if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK then
         return true
@@ -94,19 +126,35 @@ love.postshader.isInitialized = function()
 end
 
 love.postshader.release = function()
-    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
-        LOVE_POSTSHADER_BUFFER_RENDER:release()
+    safeRelease(LOVE_POSTSHADER_BUFFER_RENDER)
+    safeRelease(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+    safeRelease(LOVE_POSTSHADER_BUFFER_BACK)
+    safeRelease(LOVE_POSTSHADER_BLURV)
+    safeRelease(LOVE_POSTSHADER_BLURH)
+    safeRelease(LOVE_POSTSHADER_TILT_SHIFT)
+    safeRelease(LOVE_POSTSHADER_POST_GRADE)
+    if type(LOVE_POSTSHADER_LUTS) == "table" then
+        for _, img in pairs(LOVE_POSTSHADER_LUTS) do
+            safeRelease(img)
+        end
     end
-    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
-        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
-    end
-    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
-        LOVE_POSTSHADER_BUFFER_BACK:release()
-    end
+
     LOVE_POSTSHADER_BUFFER_RENDER = nil
     LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
     LOVE_POSTSHADER_BUFFER_BACK = nil
     LOVE_POSTSHADER_LAST_BUFFER = nil
+    renderTargetSpec[1] = nil
+
+    LOVE_POSTSHADER_BLURV = nil
+    LOVE_POSTSHADER_BLURH = nil
+    LOVE_POSTSHADER_TILT_SHIFT = nil
+    blurVCache = nil
+    blurHCache = nil
+    tiltShiftCache = nil
+
+    LOVE_POSTSHADER_POST_GRADE = nil
+    LOVE_POSTSHADER_POST_GRADE_CACHE = nil
+    LOVE_POSTSHADER_LUTS = nil
 end
 
 love.postshader.setBuffer = function(path, depthClear)
@@ -116,7 +164,8 @@ love.postshader.setBuffer = function(path, depthClear)
     if path == "back" then
         love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
     else
-        love.graphics.setCanvas({ LOVE_POSTSHADER_BUFFER_RENDER, depth = true })
+        renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
+        love.graphics.setCanvas(renderTargetSpec)
     end
     local clearDepth = depthClear
     if clearDepth == nil then
@@ -141,7 +190,7 @@ love.postshader.addTiltshift = function(steps)
     love.graphics.setBlendMode("alpha")
 
     -- Blur Shader (reuses cached vec2 buffers and skips unchanged uniforms)
-    local w, h = love.graphics.getWidth(), love.graphics.getHeight()
+    local w, h = getCanvasPixelDimensions(LOVE_POSTSHADER_BUFFER_RENDER)
     blurVCache:sendVec2IfChanged("screen", w, h)
     blurHCache:sendVec2IfChanged("screen", w, h)
     blurVCache:sendIfChanged("steps", steps)
@@ -178,10 +227,6 @@ love.postshader.draw = function()
 end
 
 
-local LOVE_POSTSHADER_POST_GRADE = nil
-local LOVE_POSTSHADER_POST_GRADE_CACHE = nil
-local LOVE_POSTSHADER_LUTS = nil
-
 local function ensurePostGradeResources()
     if LOVE_POSTSHADER_POST_GRADE == nil then
         local okSh, sh = pcall(love.graphics.newShader, "shaders/post_grade.glsl")
@@ -192,15 +237,12 @@ local function ensurePostGradeResources()
     end
     if LOVE_POSTSHADER_LUTS == nil then
         LOVE_POSTSHADER_LUTS = {}
-        local okMan, manifest = pcall(require, "assets.tiles.terrain_v2_manifest")
-        if okMan and manifest and manifest.luts then
-            for season, path in pairs(manifest.luts) do
-                local okImg, img = pcall(love.graphics.newImage, path)
-                if okImg and img then
-                    if img.setFilter then img:setFilter("linear", "linear") end
-                    if img.setWrap then img:setWrap("clamp", "clamp") end
-                    LOVE_POSTSHADER_LUTS[season] = img
-                end
+        for season, path in pairs(SEASONAL_LUT_PATHS) do
+            local okImg, img = pcall(love.graphics.newImage, path)
+            if okImg and img then
+                if img.setFilter then img:setFilter("linear", "linear") end
+                if img.setWrap then img:setWrap("clamp", "clamp") end
+                LOVE_POSTSHADER_LUTS[season] = img
             end
         end
     end
@@ -260,8 +302,10 @@ love.postshader.refreshScreenSize = function()
     LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
     LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
     LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+    renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
     LOVE_POSTSHADER_LAST_BUFFER = nil
     if blurVCache then blurVCache:invalidate() end
     if blurHCache then blurHCache:invalidate() end
     if tiltShiftCache then tiltShiftCache:invalidate() end
+    if LOVE_POSTSHADER_POST_GRADE_CACHE then LOVE_POSTSHADER_POST_GRADE_CACHE:invalidate() end
 end

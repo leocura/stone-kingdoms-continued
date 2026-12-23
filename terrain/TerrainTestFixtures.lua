@@ -134,7 +134,7 @@ local function smoothstep(edge0, edge1, x)
     return t * t * (3.0 - 2.0 * t)
 end
 
--- Exact Lua mirror of shaders/dual_grid_terrain.glsl height-based blend math.
+-- Exact Lua mirror of shaders/dual_grid_terrain.glsl top-2 biome pruning and height-based blend math.
 -- readSdfRG(mask, fx, fy) -> r, g in [0, 1].
 -- heightsById: table mapping biomeId -> height proxy in [0, 1].
 -- Returns: dominantBiomeId, weightsById, accumHeight
@@ -143,7 +143,7 @@ function TerrainTestFixtures.evaluateBlend(pat, fx, fy, readSdfRG, opts)
     local warp = o.warp or 0.0
     local warpOrg = o.warpAmpOrganic or 0.14
     local warpArch = o.warpAmpArch or 0.02
-    local s = o.blendSoftness or 0.08
+    local s = math.max(0.005, o.blendSoftness or 0.08)
     local contrast = o.heightContrast or 0.45
     local aa = o.aa or 0.01
     local heights = o.heightsById or {}
@@ -151,7 +151,8 @@ function TerrainTestFixtures.evaluateBlend(pat, fx, fy, readSdfRG, opts)
     local corners = { pat.tl, pat.tr, pat.bl, pat.br }
     local seen = {}
     local unique = {}
-    for _, id in ipairs(corners) do
+    for i = 1, 4 do
+        local id = corners[i]
         if not seen[id] then
             seen[id] = true
             unique[#unique + 1] = id
@@ -159,11 +160,25 @@ function TerrainTestFixtures.evaluateBlend(pat, fx, fy, readSdfRG, opts)
     end
     table.sort(unique)
 
-    local baseId = unique[1]
-    local weights = { [baseId] = 1.0 }
-    local accumH = heights[baseId] or 0.5
+    local nUnique = #unique
+    local weights = {}
+    for i = 1, nUnique do
+        weights[unique[i]] = 0.0
+    end
 
-    for k = 2, #unique do
+    if nUnique == 1 then
+        local soloId = unique[1]
+        weights[soloId] = 1.0
+        return soloId, weights, heights[soloId] or 0.5
+    end
+
+    -- Pre-pass: estimate geometric SDF coverage per unique biome to mirror the shader's
+    -- top-2 biome pruning (effW < 0.01 skipped) using dense integer arrays.
+    local effW = { 1.0, 0.0, 0.0, 0.0 }
+    local dWarpedArr = { 1.0, 0.0, 0.0, 0.0 }
+    local geomMargin = s + aa + contrast * 0.5
+
+    for k = 2, nUnique do
         local curId = unique[k]
         local mask = 0
         if pat.tl >= curId then mask = mask + 1 end
@@ -175,29 +190,67 @@ function TerrainTestFixtures.evaluateBlend(pat, fx, fy, readSdfRG, opts)
         local isArch = Config.isArchitecturalBiomeId(curId)
         local d = isArch and gVal or rVal
         local amp = isArch and warpArch or warpOrg
-        local edgeEnv = smoothstep(0.0, 0.18, d) * smoothstep(1.0, 0.82, d)
+        local edgeEnv = smoothstep(0.0, 0.18, d) * (1.0 - smoothstep(0.82, 1.0, d))
         local dWarped = d + warp * amp * edgeEnv
+        dWarpedArr[k] = dWarped
 
-        local hCur = heights[curId] or 0.5
-        local field = (dWarped - 0.5) * 2.0 + (hCur - accumH) * contrast
-        local w = smoothstep(-s - aa, s + aa, field)
-
-        -- Scale existing weights by (1 - w), add w for current biome
-        for id, prevW in pairs(weights) do
-            weights[id] = prevW * (1.0 - w)
+        local wGeom = smoothstep(-geomMargin, geomMargin, (dWarped - 0.5) * 2.0)
+        for j = 1, k - 1 do
+            effW[j] = effW[j] * (1.0 - wGeom)
         end
-        weights[curId] = (weights[curId] or 0.0) + w
-        accumH = accumH + (hCur - accumH) * w
+        effW[k] = wGeom
     end
 
-    local bestId = baseId
-    local bestW = -1.0
-    for id, w in pairs(weights) do
-        if w > bestW then
-            bestW = w
-            bestId = id
+    -- Select top-2 biomes by geometric weight (skip any biome with effW < 0.01)
+    local topA = 1
+    local topB = nil
+    local bestA = -1.0
+    local bestB = -1.0
+    for k = 1, nUnique do
+        local w = effW[k]
+        if w >= 0.01 then
+            if w > bestA then
+                if bestA >= 0.0 then
+                    bestB = bestA
+                    topB = topA
+                end
+                bestA = w
+                topA = k
+            elseif w > bestB then
+                bestB = w
+                topB = k
+            end
         end
     end
+
+    -- Order the surviving pair ascending by priority index so height-blend direction stays exact
+    local lowIdx = topA
+    local highIdx = topB
+    if highIdx ~= nil and highIdx < lowIdx then
+        lowIdx = topB
+        highIdx = topA
+    end
+
+    local lowId = unique[lowIdx]
+    local lowH = heights[lowId] or 0.5
+
+    if highIdx == nil then
+        weights[lowId] = 1.0
+        return lowId, weights, lowH
+    end
+
+    local highId = unique[highIdx]
+    local highH = heights[highId] or 0.5
+    local dWarped = dWarpedArr[highIdx]
+    local field = (dWarped - 0.5) * 2.0 + (highH - lowH) * contrast
+    local w = smoothstep(-s - aa, s + aa, field)
+
+    local wLow = 1.0 - w
+    local wHigh = w
+    weights[lowId] = wLow
+    weights[highId] = wHigh
+    local accumH = lowH + (highH - lowH) * w
+    local bestId = (wHigh > wLow) and highId or lowId
     return bestId, weights, accumH
 end
 

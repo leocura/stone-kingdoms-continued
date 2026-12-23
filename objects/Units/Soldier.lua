@@ -162,6 +162,35 @@ function Soldier:applyFactionPalette(faction)
     return false
 end
 
+local function claimRecruitSpot(soldier, recruitLocation)
+    if type(recruitLocation) ~= "table" or type(recruitLocation.getNextFreeSpot) ~= "function" then
+        return nil, nil
+    end
+    local spotGX, spotGY = recruitLocation:getNextFreeSpot(soldier)
+    if not spotGX and type(recruitLocation.reclaimStaleSpots) == "function" then
+        recruitLocation:reclaimStaleSpots()
+        spotGX, spotGY = recruitLocation:getNextFreeSpot(soldier)
+    end
+    if type(spotGX) == "number" and type(spotGY) == "number" then
+        return spotGX, spotGY
+    end
+    return nil, nil
+end
+
+local function copyGridPoint(pt)
+    if type(pt) == "table" and type(pt.gx) == "number" and type(pt.gy) == "number" then
+        return { gx = pt.gx, gy = pt.gy }
+    end
+    return nil
+end
+
+local function sanitizeNonNegativeNumber(v)
+    if type(v) == "number" and v >= 0 and v == v then
+        return v
+    end
+    return 0
+end
+
 function Soldier:initialize(gx, gy, type, faction)
     Unit.initialize(self, gx, gy, type)
     self.faction = faction ~= nil and faction or Factions.PLAYER
@@ -194,22 +223,30 @@ function Soldier:initialize(gx, gy, type, faction)
     self:applyFactionPalette(self.faction)
 
     if self.faction == Factions.PLAYER and _G.selectedRecruitLocation then
-        local barracksType = _G.selectedRecruitLocation.class.name
+        local recruitLoc = _G.selectedRecruitLocation
+        local barracksType = recruitLoc.class and recruitLoc.class.name or nil
+        local targetState = nil
         if barracksType == "Barracks" or barracksType == "StoneBarracks" or barracksType == "Cathedral" then
-            self.state = "Going to barracks"
+            targetState = "Going to barracks"
         elseif barracksType == "EngineersGuild" or barracksType == "TunnelersGuild" then
-            self.state = "Going to guild"
-        else
-            error("Unknown barracks type: " .. tostring(barracksType))
+            targetState = "Going to guild"
         end
 
-        local spotGX, spotGY, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
-        if not spotGX then
-            error("No free spots at barracks for soldier?")
+        if targetState then
+            local spotGX, spotGY = claimRecruitSpot(self, recruitLoc)
+            if spotGX then
+                self.state = targetState
+                self.homeGX = spotGX
+                self.homeGY = spotGY
+                self:requestPath(spotGX, spotGY)
+            else
+                self.state = "Idle"
+                self.pathState = "none"
+            end
+        else
+            self.state = "Idle"
+            self.pathState = "none"
         end
-        self.homeGX = spotGX
-        self.homeGY = spotGY
-        self:requestPath(spotGX, spotGY)
     else
         self.state = "Idle"
         self.pathState = "none"
@@ -923,23 +960,27 @@ function Soldier:update(dt)
             self:move()
         end
     elseif self.state == "Go to barracks" then
-        if not _G.selectedRecruitLocation then
-            error("unit needs to be enlisted via barracks, _G.selectedRecruitLocation = nil")
+        local spotGX, spotGY = claimRecruitSpot(self, _G.selectedRecruitLocation)
+        if spotGX then
+            self.homeGX, self.homeGY = spotGX, spotGY
+            self:requestPath(spotGX, spotGY)
+            self.state = "Going to barracks"
+        else
+            self.state = "Idle"
+            self.pathState = "none"
+            self:setIdleAnimation()
         end
-        local gx, gy, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
-        if not gx then error("no free spots at barracks for soldier?") end
-        self.homeGX, self.homeGY = gx, gy
-        self:requestPath(gx, gy)
-        self.state = "Going to barracks"
     elseif self.state == "Go to guild" then
-        if not _G.selectedRecruitLocation then
-            error("unit needs to be enlisted via guild, _G.selectedRecruitLocation = nil")
+        local spotGX, spotGY = claimRecruitSpot(self, _G.selectedRecruitLocation)
+        if spotGX then
+            self.homeGX, self.homeGY = spotGX, spotGY
+            self:requestPath(spotGX, spotGY)
+            self.state = "Going to guild"
+        else
+            self.state = "Idle"
+            self.pathState = "none"
+            self:setIdleAnimation()
         end
-        local gx, gy, _ = _G.selectedRecruitLocation:getNextFreeSpot(self)
-        if not gx then error("no free spots at guild for support units?") end
-        self.homeGX, self.homeGY = gx, gy
-        self:requestPath(gx, gy)
-        self.state = "Going to guild"
     end
 
     local finishedCurrentWaypoint = self.fx * 0.001 == self.waypointX
@@ -1005,6 +1046,13 @@ function Soldier:serialize()
     data.stance = self.stance
     data.homeGX = self.homeGX
     data.homeGY = self.homeGY
+    data.attackTimer = sanitizeNonNegativeNumber(self.attackTimer)
+    data.scanTimer = sanitizeNonNegativeNumber(self.scanTimer)
+    data.chaseRepathTimer = sanitizeNonNegativeNumber(self.chaseRepathTimer)
+    data.patrolOrigin = copyGridPoint(self.patrolOrigin)
+    data.patrolDestination = copyGridPoint(self.patrolDestination)
+    data.patrolReturning = self.patrolReturning == true
+    data.attackMoveDestination = copyGridPoint(self.attackMoveDestination)
     StatusEffects.serialize(self, data)
     if self.animation then
         data.animation = self.animation:serialize()
@@ -1023,16 +1071,16 @@ function Soldier:load(data)
     StatusEffects.deserialize(self, data)
     self.target = nil
     self.manualTarget = false
-    self.attackTimer = 0
-    self.scanTimer = 0
-    self.chaseRepathTimer = 0
+    self.attackTimer = sanitizeNonNegativeNumber(data.attackTimer)
+    self.scanTimer = sanitizeNonNegativeNumber(data.scanTimer)
+    self.chaseRepathTimer = sanitizeNonNegativeNumber(data.chaseRepathTimer)
     self.lastChaseTargetGX = nil
     self.lastChaseTargetGY = nil
     self.waypointFloat = nil
-    self.patrolOrigin = nil
-    self.patrolDestination = nil
-    self.patrolReturning = false
-    self.attackMoveDestination = nil
+    self.patrolOrigin = copyGridPoint(data.patrolOrigin)
+    self.patrolDestination = copyGridPoint(data.patrolDestination)
+    self.patrolReturning = data.patrolReturning == true
+    self.attackMoveDestination = copyGridPoint(data.attackMoveDestination)
     self.pathFoundCallback = nil
     self.isDead = (self.health <= 0 or self.state == "Dying")
     if self.isDead then
@@ -1040,11 +1088,36 @@ function Soldier:load(data)
         return
     end
     local resetFromTransientState = false
-    if self.state == "Patrolling" or self.state == "Attack moving" or self.state == "Returning home" then
-        self:clearPath()
-        self.pathState = "none"
-        self.state = "Idle"
-        resetFromTransientState = true
+    if self.state == "Patrolling" then
+        if self.patrolOrigin and self.patrolDestination then
+            local nextDest = self.patrolReturning and self.patrolOrigin or self.patrolDestination
+            self:requestPath(nextDest.gx, nextDest.gy)
+        else
+            self:clearPath()
+            self.pathState = "none"
+            self.state = "Idle"
+            resetFromTransientState = true
+        end
+    elseif self.state == "Attack moving" then
+        if self.attackMoveDestination then
+            self:requestPath(self.attackMoveDestination.gx, self.attackMoveDestination.gy)
+        else
+            self:clearPath()
+            self.pathState = "none"
+            self.state = "Idle"
+            resetFromTransientState = true
+        end
+    elseif self.state == "Returning home" then
+        if type(self.homeGX) == "number" and type(self.homeGY) == "number"
+            and (math.floor(self.homeGX) ~= math.floor(self.gx)
+                or math.floor(self.homeGY) ~= math.floor(self.gy)) then
+            self:requestPath(self.homeGX, self.homeGY)
+        else
+            self:clearPath()
+            self.pathState = "none"
+            self.state = "Idle"
+            resetFromTransientState = true
+        end
     end
     if _G.state then
         if _G.state.registerCombatant then

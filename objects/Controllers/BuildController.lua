@@ -5,6 +5,7 @@ local ActionBar = require("states.ui.ActionBar")
 local WallController = require("objects.Controllers.WallController")
 local console = require("libraries.console")
 local RESOURCES = require("objects.Enums.Resources")
+local Events = require("objects.Enums.Events")
 local warningTooltip = require("states.ui.warning_tooltip")
 local SID = require("objects.Controllers.LanguageController").lines
 
@@ -68,6 +69,10 @@ function BuildController:initialize()
     self.currentSprite = 1
     self.freeBuildings = false
     self.resourceSound = ""
+    self.onBuildCallback = nil
+    self.lastBuilding = nil
+    self.firstTerrainHeight = nil
+    self._lastPlacementWasFree = false
 end
 
 function BuildController:disable()
@@ -121,6 +126,10 @@ function BuildController:deserialize(data)
         return
     end
     SchemaDeserialize.apply(self, data, BUILD_SCHEMA)
+    self.onBuildCallback = nil
+    self.lastBuilding = nil
+    self.firstTerrainHeight = nil
+    self._lastPlacementWasFree = false
     if self.start then
         ActionBar:showGroup(nil)
     end
@@ -519,8 +528,12 @@ function BuildController:purchaseBuilding(buildingKey)
     local isFreeStarter = (buildingKey == "WoodcutterHut" and _G.BuildingManager:count("WoodcutterHut") == 0)
     for resource, amount in pairs(building[buildingKey].cost) do
         if resource == "gold" then
+            local goldBefore = _G.state.gold
             _G.state.gold = _G.state.gold - amount
             ActionBar:updateGoldCount()
+            if _G.bus and _G.bus.emit then
+                _G.bus.emit(Events.OnGoldChanged, goldBefore, _G.state.gold)
+            end
         else
             if isFreeStarter then
                 _G.stockpile:take(resource, 0)
@@ -534,11 +547,17 @@ end
 
 function BuildController:build(gx, gy, b)
     self.building = b or self.building
+    if not building[self.building] then
+        return false
+    end
     local mapW = _G.chunkWidth * _G.chunksWide
     local mapH = _G.chunkHeight * _G.chunksHigh
     local buildGx = gx or self.gx
     local buildGy = gy or self.gy
-    if (self.active or b ~= nil) and buildGx >= 0 and buildGx < mapW and buildGy >= 0 and buildGy < mapH then
+    if (self.active or b ~= nil)
+        and buildGx ~= nil and buildGy ~= nil
+        and buildGx >= 0 and buildGx < mapW
+        and buildGy >= 0 and buildGy < mapH then
         if self.canBuild then
             self.canAfford = true
             if not self.start then
@@ -548,19 +567,19 @@ function BuildController:build(gx, gy, b)
                     self._lastPlacementWasFree = isFreePlacement == true
                     for xx = 0, building[self.building].w - 1 do
                         for yy = 0, building[self.building].h - 1 do
-                            _G.removeObjectFromClassAtGlobal(gx + xx, gy + yy, "Shrub")
-                            local potentialStump = _G.objectFromSubclassAtGlobal(gx + xx, gy + yy, "Tree")
+                            _G.removeObjectFromClassAtGlobal(buildGx + xx, buildGy + yy, "Shrub")
+                            local potentialStump = _G.objectFromSubclassAtGlobal(buildGx + xx, buildGy + yy, "Tree")
                             if potentialStump and potentialStump.stump then
-                                _G.removeObjectFromClassAtGlobal(gx + xx, gy + yy, potentialStump.class.name)
+                                _G.removeObjectFromClassAtGlobal(buildGx + xx, buildGy + yy, potentialStump.class.name)
                             end
                         end
                     end
                     if self.isMultispriteBuilding then
-                        building[self.building]:build(gx, gy, self.currentSprite)
+                        building[self.building]:build(buildGx, buildGy, self.currentSprite)
                     else
-                        building[self.building]:build(gx, gy)
+                        building[self.building]:build(buildGx, buildGy)
                     end
-                    local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                    local builtBuilding = _G.objectFromClassAtGlobal(buildGx, buildGy, self.building)
                     if builtBuilding and self._lastPlacementWasFree then
                         builtBuilding.isFreePlacement = true
                     end
@@ -579,13 +598,13 @@ function BuildController:build(gx, gy, b)
             else
                 for xx = 0, building[self.building].w - 1 do
                     for yy = 0, building[self.building].h - 1 do
-                        _G.removeObjectFromClassAtGlobal(gx + xx, gy + yy, "Shrub")
+                        _G.removeObjectFromClassAtGlobal(buildGx + xx, buildGy + yy, "Shrub")
                     end
                 end
                 local startButtons = require("states.ui.construction.level_1_new_game")
                 if self.building == "SaxonHall" then
-                    building[self.building]:build(gx, gy)
-                    local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                    building[self.building]:build(buildGx, buildGy)
+                    local builtBuilding = _G.objectFromClassAtGlobal(buildGx, buildGy, self.building)
                     _G.BuildingManager:add(builtBuilding)
                     _G.campfireFloatPop:immigrantCallback()()
                     _G.campfireFloatPop:immigrantCallback()()
@@ -600,8 +619,8 @@ function BuildController:build(gx, gy, b)
                     startButtons.granaryButton:disable()
                     return true
                 elseif self.building == "Stockpile" then
-                    building[self.building]:build(gx, gy)
-                    local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                    building[self.building]:build(buildGx, buildGy)
+                    local builtBuilding = _G.objectFromClassAtGlobal(buildGx, buildGy, self.building)
                     _G.BuildingManager:add(builtBuilding)
                     _G.playSpeech("place_granary")
                     -- Starting resources
@@ -627,8 +646,8 @@ function BuildController:build(gx, gy, b)
                     startButtons.granaryButton:enable()
                     return true
                 elseif self.building == "Granary" then
-                    building[self.building]:build(gx, gy)
-                    local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                    building[self.building]:build(buildGx, buildGy)
+                    local builtBuilding = _G.objectFromClassAtGlobal(buildGx, buildGy, self.building)
                     _G.BuildingManager:add(builtBuilding)
                     -- Starting food
                     if _G.state.missionNr then

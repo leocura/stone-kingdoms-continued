@@ -787,7 +787,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
             bool useArch = archs[k];
             float d = useArch ? sdfRG.g : sdfRG.r;
             float amp = useArch ? u_warpAmpArch : u_warpAmpOrganic;
-            float edgeEnv = smoothstep(0.0, 0.18, d) * smoothstep(1.0, 0.82, d);
+            float edgeEnv = smoothstep(0.0, 0.18, d) * (1.0 - smoothstep(0.82, 1.0, d));
             float dWarped = d + warp * amp * edgeEnv;
             float aa = max(fwidthP * (useArch ? 1.41421356 : 1.0), 0.005);
 
