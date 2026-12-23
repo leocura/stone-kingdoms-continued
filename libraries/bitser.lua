@@ -317,10 +317,24 @@ local function reserve_seen(seen)
 end
 
 local function validate_table_len(len, bytes_per_entry)
-    if type(len) ~= "number" or len < 0 or len ~= floor(len)
+    if type(len) ~= "number" or len ~= len or len < 0 or len ~= floor(len)
         or len > MAX_TABLE_ENTRIES or len * bytes_per_entry > buf_size - buf_pos then
         error("malformed serialized data: invalid table size")
     end
+end
+
+local function validate_table_key(key)
+    if key == nil or key ~= key then
+        error("malformed serialized data: invalid table key")
+    end
+    return key
+end
+
+local function resolve_seen_ref(seen, idx)
+    if type(idx) ~= "number" or idx ~= idx or idx < 1 or idx ~= floor(idx) or idx > #seen then
+        error("malformed serialized data: invalid reference")
+    end
+    return seen[idx]
 end
 
 local function deserialize_value(seen, depth)
@@ -334,7 +348,7 @@ local function deserialize_value(seen, depth)
         return t - 27
     elseif t < 192 then
         -- small reference
-        return seen[t - 127]
+        return resolve_seen_ref(seen, t - 127)
     elseif t < 224 then
         -- small string
         return add_to_seen(Buffer_read_string(t - 192), seen)
@@ -352,7 +366,7 @@ local function deserialize_value(seen, depth)
         len = deserialize_value(seen, depth)
         validate_table_len(len, 2)
         for _ = 1, len do
-            local key = deserialize_value(seen, depth)
+            local key = validate_table_key(deserialize_value(seen, depth))
             v[key] = deserialize_value(seen, depth)
         end
         if t == 253 then
@@ -378,16 +392,26 @@ local function deserialize_value(seen, depth)
     elseif t == 241 then
         -- long resource
         local idx = reserve_seen(seen)
-        local value = resource_registry[deserialize_value(seen, depth)]
+        local resName = deserialize_value(seen, depth)
+        if resName == nil or resName ~= resName then
+            error("malformed serialized data: invalid resource key")
+        end
+        local value = resource_registry[resName]
         seen[idx] = value
         return value
     elseif t == 242 then
         -- instance
         local instance = add_to_seen({}, seen)
         local classname = deserialize_value(seen, depth)
+        if type(classname) ~= "string" then
+            error("malformed serialized data: invalid class name")
+        end
         local class = class_registry[classname]
         local classkey = classkey_registry[classname]
         local deserializer = class_deserialize_registry[classname]
+        if class == nil or type(deserializer) ~= "function" then
+            error("malformed serialized data: unknown class " .. classname)
+        end
         local len = deserialize_value(seen, depth)
         validate_table_len(len, 1)
         for i = 1, len do
@@ -396,7 +420,7 @@ local function deserialize_value(seen, depth)
         len = deserialize_value(seen, depth)
         validate_table_len(len, 2)
         for _ = 1, len do
-            local key = deserialize_value(seen, depth)
+            local key = validate_table_key(deserialize_value(seen, depth))
             instance[key] = deserialize_value(seen, depth)
         end
         if classkey then
@@ -405,7 +429,11 @@ local function deserialize_value(seen, depth)
         return deserializer(instance, class)
     elseif t == 243 then
         -- reference
-        return seen[deserialize_value(seen, depth) + 1]
+        local refOffset = deserialize_value(seen, depth)
+        if type(refOffset) ~= "number" or refOffset ~= refOffset or refOffset < 0 or refOffset ~= floor(refOffset) then
+            error("malformed serialized data: invalid reference")
+        end
+        return resolve_seen_ref(seen, refOffset + 1)
     elseif t == 244 then
         -- long string
         return add_to_seen(Buffer_read_string(deserialize_value(seen, depth)), seen)
@@ -432,24 +460,29 @@ local function deserialize_value(seen, depth)
         if not allowFFI and not ffiTypeValidator then
             error("deserializing FFI ctypes/cdata is disabled")
         end
-        local ctypeName = deserialize_value(seen)
-        if not allowFFI then
-            if type(ctypeName) ~= "string" or not ffiTypeValidator(ctypeName) then
-                error("deserializing disallowed FFI ctype: " .. tostring(ctypeName))
-            end
+        local ctypeName = deserialize_value(seen, depth)
+        if type(ctypeName) ~= "string" then
+            error("malformed serialized data: invalid FFI ctype")
         end
-        return ffi.typeof(ctypeName)
+        if not allowFFI and not ffiTypeValidator(ctypeName) then
+            error("deserializing disallowed FFI ctype: " .. ctypeName)
+        end
+        local okCt, ct = pcall(ffi.typeof, ctypeName)
+        if not okCt then
+            error("malformed serialized data: invalid FFI ctype")
+        end
+        return ct
     elseif t == 252 then
         if not allowFFI and not ffiTypeValidator then
             error("deserializing FFI ctypes/cdata is disabled")
         end
-        local ctype = deserialize_value(seen)
-        local len = deserialize_value(seen)
-        if type(len) ~= "number" or len < 0 or len ~= floor(len) then
+        local ctype = deserialize_value(seen, depth)
+        local len = deserialize_value(seen, depth)
+        if type(ctype) ~= "cdata" or type(len) ~= "number" or len ~= len or len < 0 or len ~= floor(len) then
             error("malformed serialized data")
         end
-        local expectedLen = ffi.sizeof(ctype)
-        if not expectedLen or len ~= expectedLen then
+        local okSize, expectedLen = pcall(ffi.sizeof, ctype)
+        if not okSize or not expectedLen or len ~= expectedLen then
             error("malformed serialized data")
         end
         local read_into = ffi.typeof('$[1]', ctype)()

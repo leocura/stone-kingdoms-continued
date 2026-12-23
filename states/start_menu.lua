@@ -6,6 +6,10 @@ local renderLoadingScreen = require("states.ui.loading_screen")
 local playlist = require("sounds.music_playlist")
 local console = require "libraries.console"
 console.addCommand("debug", function()
+    if not _G.debugMode then
+        print("Debug mode is disabled. Launch with --debug to attach the debugger.")
+        return
+    end
     local haslldebugger, lldebugger = pcall(require, "lldebugger")
     if haslldebugger then
         lldebugger.start()
@@ -29,7 +33,9 @@ function startMenu:enter()
 end
 
 function startMenu:textinput(text)
-    console.textinput(text)
+    if _G.debugMode and console.isEnabled() then
+        console.textinput(text)
+    end
 end
 
 local framesFromStart = 0
@@ -72,15 +78,17 @@ function startMenu:draw()
     end
     love.graphics.print(_G.version, _G.ScreenWidth - love.graphics.getFont():getWidth(_G.version .. "----"),
         _G.ScreenHeight - love.graphics.getFont():getHeight() * 2)
-    console.draw()
+    if _G.debugMode then
+        console.draw()
+    end
 end
 
 function startMenu:keypressed(key, scancode, isRepeat)
-    if love.keyboard.isScancodeDown("`") and love.keyboard.isScancodeDown("lshift") then
+    if _G.debugMode and love.keyboard.isScancodeDown("`") and love.keyboard.isScancodeDown("lshift") then
         console:toggleEnable()
         return
     end
-    if console.isEnabled() then
+    if _G.debugMode and console.isEnabled() then
         console.keypressed(key, scancode, isRepeat)
         return
     end

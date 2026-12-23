@@ -2,14 +2,25 @@ local Factions = require("objects.Enums.Factions")
 local Structure = require("objects.Structure")
 local RenderUtils = require("objects.Controllers.RenderUtils")
 
-local images = {}
+local images = nil
 
-for group = 1, 16 do
-    images[group] = {}
-    for count = 1, 9 do
-        local filename = string.format("assets/projectiles/arrows/arrows_%d (%d).png", group, count)
-        images[group][count] = love.graphics.newImage(filename)
+local function loadArrowImages()
+    if images ~= nil then
+        return images
     end
+    if not love or not love.graphics or not love.graphics.newImage then
+        return nil
+    end
+    local loaded = {}
+    for group = 1, 16 do
+        loaded[group] = {}
+        for count = 1, 9 do
+            local filename = string.format("assets/projectiles/arrows/arrows_%d (%d).png", group, count)
+            loaded[group][count] = love.graphics.newImage(filename)
+        end
+    end
+    images = loaded
+    return images
 end
 
 local missileQuads = nil
@@ -910,13 +921,17 @@ function ArrowController:draw()
                     )
                 end
             else
-                love.graphics.setColor(1, 1, 1, 1)
-                love.graphics.draw(
-                    images[hIdx][vIdx],
-                    fx - 27 * scaleX,
-                    fy - 27 * scaleX + (-proj.altitude) * scaleX,
-                    nil, scaleX + 0.2
-                )
+                local arrowImages = loadArrowImages()
+                local img = arrowImages and arrowImages[hIdx] and arrowImages[hIdx][vIdx]
+                if img then
+                    love.graphics.setColor(1, 1, 1, 1)
+                    love.graphics.draw(
+                        img,
+                        fx - 27 * scaleX,
+                        fy - 27 * scaleX + (-proj.altitude) * scaleX,
+                        nil, scaleX + 0.2
+                    )
+                end
             end
         elseif proj.renderer == "atlas_spin" and atlas then
             quads = quads or loadMissileQuads()
@@ -948,23 +963,30 @@ function ArrowController:draw()
             end
         else
             -- Default standalone arrow sprite renderer
+            local arrowImages = loadArrowImages()
             local hIdx = proj:getHorizontalSpriteIndex()
             local vIdx = proj:getVerticalSpriteIndex()
             local svIdx = proj:getVerticalSpriteIndex(true)
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.draw(
-                images[hIdx][vIdx],
-                fx - 27 * scaleX,
-                fy - 27 * scaleX + (-proj.altitude) * scaleX,
-                nil, scaleX + 0.2
-            )
-            love.graphics.setColor(0, 0, 0, 0.7)
-            love.graphics.draw(
-                images[hIdx][svIdx],
-                sfx - 27 * scaleX,
-                sfy - 27 * scaleX + elevationOffsetY * scaleX,
-                nil, scaleX
-            )
+            local img = arrowImages and arrowImages[hIdx] and arrowImages[hIdx][vIdx]
+            local sImg = arrowImages and arrowImages[hIdx] and arrowImages[hIdx][svIdx]
+            if img then
+                love.graphics.setColor(1, 1, 1, 1)
+                love.graphics.draw(
+                    img,
+                    fx - 27 * scaleX,
+                    fy - 27 * scaleX + (-proj.altitude) * scaleX,
+                    nil, scaleX + 0.2
+                )
+            end
+            if sImg then
+                love.graphics.setColor(0, 0, 0, 0.7)
+                love.graphics.draw(
+                    sImg,
+                    sfx - 27 * scaleX,
+                    sfy - 27 * scaleX + elevationOffsetY * scaleX,
+                    nil, scaleX
+                )
+            end
         end
         love.graphics.setColor(1, 1, 1, 1)
     end
@@ -991,6 +1013,18 @@ function ArrowController:draw()
         end
         love.graphics.setColor(1, 1, 1, 1)
     end
+end
+
+function ArrowController:initResources()
+    return loadArrowImages() ~= nil
+end
+
+function ArrowController:areArrowImagesLoaded()
+    return images ~= nil
+end
+
+function ArrowController:resetArrowImagesCache()
+    images = nil
 end
 
 return ArrowController:new()

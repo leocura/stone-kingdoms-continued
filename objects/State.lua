@@ -707,6 +707,10 @@ end
 
 local console = require("libraries.console")
 console.addCommand("addGold", function()
+    if not _G.debugMode then
+        print("Debug mode is disabled. Launch with --debug to use 'addGold'.")
+        return
+    end
     _G.state.gold = _G.state.gold + 10000
     local ActionBar = require("states.ui.ActionBar")
     ActionBar:updateGoldCount()

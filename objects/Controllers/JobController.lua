@@ -143,5 +143,11 @@ function JobController:deserialize(data)
 end
 
 local instance = JobController:new()
-console.addCommand("unlimitedWorkers", function() instance:toggleUnlimitedWorkers() end, "Directly spawn workers without waiting for peasants.")
+console.addCommand("unlimitedWorkers", function()
+    if not _G.debugMode then
+        print("Debug mode is disabled. Launch with --debug to use 'unlimitedWorkers'.")
+        return
+    end
+    instance:toggleUnlimitedWorkers()
+end, "Directly spawn workers without waiting for peasants.")
 return instance

@@ -661,6 +661,11 @@ function BuildController:draw()
 end
 
 local instance = BuildController:new()
-console.addCommand("freeBuildings", function() instance:toggleFreeBuildings() end,
-    "Toggle whether buildings cost resources.")
+console.addCommand("freeBuildings", function()
+    if not _G.debugMode then
+        print("Debug mode is disabled. Launch with --debug to use 'freeBuildings'.")
+        return
+    end
+    instance:toggleFreeBuildings()
+end, "Toggle whether buildings cost resources.")
 return instance

@@ -80,9 +80,8 @@ local function readMapIsWater(map, gx, gy, width, height)
     if gx < 0 or gy < 0 or gx >= width or gy >= height then
         return false
     end
-    if _G.getWaterAt then
-        local ok, res = pcall(_G.getWaterAt, gx, gy)
-        if ok and res then
+    if map and map.isWaterAt then
+        if map:isWaterAt(gx, gy) then
             return true
         end
     end

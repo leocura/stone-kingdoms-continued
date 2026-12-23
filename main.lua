@@ -8,7 +8,7 @@ local Gamestate = require("libraries.gamestate")
 local SaveManager = require("objects.Controllers.SaveManager")
 local KeybindManager = require("objects.Controllers.KeybindManager")
 local test = require("states.test")
-local lurker = require("lurker")
+local lurker = nil
 local loader = require("libraries.lily")
 local config = require("config_file")
 
@@ -187,6 +187,7 @@ function love.run()
         end
         prof.pop("draw")
         if _G.debugMode then
+            lurker = lurker or require("lurker")
             prof.push("lurker")
             lurker.update()
             prof.pop("lurker")

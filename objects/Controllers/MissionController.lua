@@ -326,12 +326,7 @@ function MissionController:Display()
             "keep playing or get back" .. "\n" .. "to the menu to play" .. "\n" .. "the next mission"
 
         if saved == false then
-            if love.filesystem.getInfo(path) ~= nil then
-                local campaignDataLoaded = bitser.loadLoveFile(path)
-                missionsCompletedLoaded = campaignDataLoaded.missionsCompleted
-            else
-                print("No campaign progress yet!")
-            end
+            missionsCompletedLoaded = self:loadCampaignData(path)
             if missionNumber then
                 missionsCompletedLoaded[missionNumber + 1] = true
             end
@@ -339,8 +334,12 @@ function MissionController:Display()
                 currentMission = self.missionName,
                 missionsCompleted = missionsCompletedLoaded,
             }
-            bitser.dumpLoveFile(path, campaignData, true)
-            print("Campaign data saved successfully.")
+            local okSave, saveErr = pcall(bitser.dumpLoveFile, path, campaignData, true)
+            if okSave then
+                print("Campaign data saved successfully.")
+            else
+                print("Warning: failed to save campaign data: " .. tostring(saveErr))
+            end
             saved = true
             _G.bus.emit(Events.OnMissionCompleted, self.missionName)
         end
@@ -348,6 +347,31 @@ function MissionController:Display()
         self:fail("time_limit")
         _G.bus.emit(Events.OnMissionFailed, "time_limit")
     end
+end
+
+function MissionController:loadCampaignData(filePath)
+    local targetPath = filePath or path
+    if love.filesystem.getInfo(targetPath) == nil then
+        print("No campaign progress yet!")
+        return {}
+    end
+    local ok, campaignDataLoaded = pcall(bitser.loadLoveFile, targetPath)
+    if not ok or type(campaignDataLoaded) ~= "table" then
+        print("Warning: ignoring unreadable or malformed campaign data: " .. tostring(campaignDataLoaded))
+        return {}
+    end
+    local rawCompleted = campaignDataLoaded.missionsCompleted
+    if type(rawCompleted) ~= "table" then
+        print("Warning: ignoring malformed missionsCompleted in campaign data")
+        return {}
+    end
+    local sanitized = {}
+    for k, v in pairs(rawCompleted) do
+        if type(k) == "number" and k == k and k >= 1 and math.floor(k) == k and type(v) == "boolean" then
+            sanitized[k] = v
+        end
+    end
+    return sanitized
 end
 
 local instance = MissionController:new()

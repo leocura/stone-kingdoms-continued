@@ -1,7 +1,7 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `53814fc` (*sec 1, 2, arc 2*)
+- **Base Commit:** `d0130bf` (*prf 2, 3, arc 5, tst 1*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
 - **Status Legend:** `[x]` Tackled · `[ ]` Open
 
@@ -34,12 +34,12 @@
   - Added `terrain/TerrainPipeline.lua` as the single authoritative facade and hardware depth contract unifying `"dual_grid"` (`lequal`, clear `1.0`, primary), `"terrain_v2"` (`greater`, clear `0.0`, deprecated Pass C9 fallback), and `"legacy"` (`greater`, clear `0.0`, deprecated tilemap fallback).
   - Routed `states/game.lua`, `objects/objects.lua`, `objects/State.lua`, and `objects/Environment/Iron.lua` + `Stone.lua` through `TerrainPipeline`.
   - Added `getDepthMode()` / `getDepthClearValue()` self-declaration methods to `terrain/DualGridRenderer.lua` and `terrain/TerrainRenderer.lua`, and added 7 regression specs in `spec/terrain_pipeline_spec.lua`.
-- [x] **PRF-02 — Dual-Grid fragment cost (`raymarchTerrace` + `gl_FragDepth`) and pre-parallax UV derivatives** *(Tackled in `prf02_prf03_arc05_tst01_hardening.patch` on base `53814fc`)*
+- [x] **PRF-02 — Dual-Grid fragment cost (`raymarchTerrace` + `gl_FragDepth`) and pre-parallax UV derivatives** *(Committed in `d0130bf`)*
   - Added `VertexElevBounds` (`float[2]`) to `terrain/DualGridMesh.lua` with `computeChunkElevationBounds()` computing exact conservative `[minH, maxH]` over each chunk's isometric column ray footprint (plus NW/SE neighbor propagation on dirty edits and full refresh when global elevation range expands).
   - Updated `shaders/dual_grid_terrain.glsl` to intersect global elevation bounds with `v_chunkElevBounds`, giving flat chunks (`span <= 0.001`) a fast path that skips all 24 raymarch steps and 5 binary-search iterations, skipping impossible water checks when `localMinH >= u_waterHeight`, and skipping binary search when `hiH - loH <= 1e-4`.
   - Fixed post-parallax UV derivatives in `shaders/dual_grid_terrain.glsl` (`dFdx(hitUv)` / `dFdy(hitUv)` in uniform control flow right after `raymarchTerrace`, clamped to `2.5x` base derivative magnitude to avoid coarse-mip cliff silhouette halos) and verified live GLSL3 compilation in LÖVE 11.4.
   - Added 4 regression specs in `spec/prf02_prf03_arc05_spec.lua`.
-- [x] **PRF-03 — Per-frame shader uniform tables, closures, and `pcall` churn** *(Tackled in `prf02_prf03_arc05_tst01_hardening.patch` on base `53814fc`)*
+- [x] **PRF-03 — Per-frame shader uniform tables, closures, and `pcall` churn** *(Committed in `d0130bf`)*
   - Added `shaders/UniformCache.lua` caching `shader:hasUniform(name)` once per uniform, skipping unchanged scalar/vector/array values, reusing pre-allocated `vec2`/`vec3` buffers (zero per-frame allocations or closures), and logging send errors once per `(shader, uniform)`.
   - Wired `UniformCache` into `terrain/DualGridRenderer.lua`, `terrain/TerrainRenderer.lua`, `shaders/postshader.lua`, and `objects/objects.lua` (eliminating per-frame `sendSafe`/`sendGround`/`sendMain` closures, vector table allocations, and per-chunk `u_chunkOrigin` table churn).
   - Added 3 regression specs in `spec/prf02_prf03_arc05_spec.lua`.
@@ -59,8 +59,11 @@
 - [x] **PRF-01 — `O(N²)` combatant scan and per-hit `pcall(require, ...)` in `Soldier.lua`** *(Committed in `9c2a5af`)*
   - Added `objects/CombatSpatialIndex.lua` (16×16 tile spatial buckets) and wired it into `State.lua`, `Soldier.lua`, `Lord.lua`, `Unit.lua`, `objects/objects.lua`, and `ArrowController.lua`; hoisted `SiegeEngine` require and reused scratch tables.
   - Added 5 regression specs in `spec/prf01_combat_spatial_spec.lua`.
-- [ ] **PRF-05 — Hot-path table/RNG/quad allocations and inner-loop `pcall`s**
-  - `objects/Units/Unit.lua:518-521, 563-566`, `terrain/terrain.lua:917, 953-960`, `terrain/TerrainRenderer.lua:278-287`, `terrain/TerrainBake.lua:83-88`.
+- [x] **PRF-05 — Hot-path table/RNG/quad allocations and inner-loop `pcall`s** *(Tackled in `arc03_prf05_sec03_sec07_hardening.patch` on base `d0130bf`)*
+  - Reused `self.locationsCx`/`Cy`/`I`/`O` and `self.vertData` in-place via `resetSingleLocation()` and numeric `for` loops inside `objects/Units/Unit.lua:updatePosition()`.
+  - Replaced per-tile `love.math.newRandomGenerator` and `love.graphics.newQuad` allocations in `terrain/terrain.lua` with a shared re-seeded `getSeededTileRng()` and direct reuse of existing `tileQuads` entries (also removing 3 unused local variables and updating `spec/pass_a_graphics_fixes_spec.lua` to verify the pooled seed call).
+  - Eliminated inner-loop `pcall(_G.getWaterAt, gx, gy)` in `terrain/TerrainRenderer.lua` and `terrain/TerrainBake.lua` in favor of direct `map:isWaterAt(gx, gy)` + biome fallback.
+  - Added 2 regression specs in `spec/arc03_prf05_sec03_sec07_spec.lua`.
 
 ## Security, Serialization & Saves
 
@@ -68,44 +71,52 @@
   - Changed default `includeMetatables` to `false` (with `isIncludingMetatables()` and `setMetatableValidator(fn)`), drained tag `253` payloads safely when disabled, added 128-level recursion depth cap (`MAX_DESERIALIZE_DEPTH`), and added 6 regression specs in `spec/bitser_security_spec.lua`.
 - [x] **SEC-02 — Pre-check LZ4 decompression bomb in `libraries/bitser.lua`** *(Committed in `53814fc`)*
   - Enforced `MAX_COMPRESSED_SIZE` and pre-validated LÖVE's 4-byte little-endian uncompressed size header against `MAX_DECOMPRESSED_SIZE` before invoking `love.data.decompress`, with 5 regression specs in `spec/bitser_security_spec.lua`.
-- [ ] **SEC-03 — Missing nil/NaN/bounds guards in `bitser` tag handlers and unguarded `CampaignData.bin` load**
-  - `libraries/bitser.lua:348-349, 364-384, 387`, `objects/Controllers/MissionController.lua:321`: Add tag validation and wrap `CampaignData.bin` load in `pcall` + schema checks.
+- [x] **SEC-03 — Missing nil/NaN/bounds guards in `bitser` tag handlers and unguarded `CampaignData.bin` load** *(Tackled in `arc03_prf05_sec03_sec07_hardening.patch` on base `d0130bf`)*
+  - Hardened `libraries/bitser.lua` deserialization handlers: added `validate_table_key()` (rejects `nil`/`NaN` table keys in tags `240`/`242`/`253`), `resolve_seen_ref()` (validates type/integer/NaN/bounds on small references and tag `243`), `nil`/`NaN` resource key check on tag `241`, string/registry/deserializer checks on tag `242` (preventing nil-call crashes), and `depth` propagation + `pcall` type/size validation on FFI tags `251`/`252`.
+  - Added `MissionController:loadCampaignData(filePath)` in `objects/Controllers/MissionController.lua` wrapping `bitser.loadLoveFile` in `pcall` with strict schema sanitization (numeric integer keys, boolean values, safe `{}` fallback on corrupt/malformed data) and guarded `bitser.dumpLoveFile` with `pcall`.
+  - Added 5 regression specs in `spec/arc03_prf05_sec03_sec07_spec.lua`.
 - [ ] **SEC-04 — `SaveManager:copy()` omits `pcall` and FFI type validator**
   - `objects/Controllers/SaveManager.lua:230`, `objects/Controllers/ErrorHandler.lua:29`: Copy save files as raw bytes via `love.filesystem.read`/`write` instead of round-tripping through `bitser`.
 - [ ] **SEC-05 — Unvalidated dynamic `require` / locale paths**
   - `objects/Controllers/MissionController.lua:83`, `WaveController.lua:246`, `LanguageController.lua:55`: Validate module and locale identifiers against strict allowlists.
 - [ ] **SEC-06 — Disabled TLS certificate verification in Raven HTTPS sender**
   - `libraries/raven/senders/luasocket.lua:18-28, 44-64, 78-97`: Enable `verify_ssl = true` with a verified CA bundle when Sentry is enabled.
-- [ ] **SEC-07 — Unnecessary global `ffi`, unconditional `lurker.init()` / `prof.connect()`, and active debug helpers**
-  - `global.lua:20-23`, `main.lua:11`, `lurker.lua:72, 259`, `states/game.lua:417-420`, `states/start_menu.lua:8-17`: Gate dev tools and `lurker`/`jprof` behind debug flags; keep `ffi` module-local.
+- [x] **SEC-07 — Unnecessary global `ffi`, unconditional `lurker.init()` / `prof.connect()`, and active debug helpers** *(Tackled in `arc03_prf05_sec03_sec07_hardening.patch` on base `d0130bf`)*
+  - Removed `_G.ffi = require("ffi")` from `global.lua` and localized `local ffi = require("ffi")` inside `objects/Map.lua` (also removing an empty `else` branch so `objects/Map.lua` passes strict `luacheck`).
+  - Gated `_G.prof.connect()` behind `if _G.PROF_CAPTURE` in `global.lua`, lazy-loaded `lurker` only inside `if _G.debugMode` in `main.lua`, and prevented `lurker.lua` from running `lurker.init()` directory scans on `require` when `_G.debugMode` is false.
+  - Gated dev console toggles/input in `states/game.lua` and `states/start_menu.lua` plus `debug` (`lldebugger`), `addGold`, `freeBuildings`, and `unlimitedWorkers` console commands behind `_G.debugMode`.
+  - Added 3 regression specs in `spec/arc03_prf05_sec03_sec07_spec.lua`.
 
 ## Architecture & Code Health
 
 - [x] **ARC-01 — Global `_G` singleton coupling (~2,154 references) and load-time snapshots** *(Committed in `fa730f4`)*
   - Introduced `objects/GameContext.lua` with explicit service registry and `bootstrapControllers()`, migrated `PopularityController.lua`, eliminated load-time `_G` snapshots across core modules, and added 11 regression specs in `spec/game_context_spec.lua`.
-- [ ] **ARC-03 — Eager GPU/audio resource allocation at `require` time**
-  - `ArrowController.lua:7-13`, `shaders/postshader.lua:26-28`, `sounds/music.lua:14-56`: Lazy-load images, canvases, and audio streams on first use or explicit `init()`.
+- [x] **ARC-03 — Eager GPU/audio resource allocation at `require` time** *(Tackled in `arc03_prf05_sec03_sec07_hardening.patch` on base `d0130bf`)*
+  - Refactored `objects/Controllers/ArrowController.lua` to lazy-load the 144 standalone arrow images on first draw (or explicit `initResources()`), removing eager `love.graphics.newImage` calls at `require` time.
+  - Refactored `shaders/postshader.lua` to lazy-allocate its 3 full-screen canvases and 3 blur/tiltshift shaders on first use (with `init()`, `isInitialized()`, `release()`, and no-op early `refreshScreenSize()`).
+  - Refactored `sounds/music.lua` and `sounds/music_playlist.lua` to store track paths as plain data at `require` time and lazily open/cache streaming `Source` handles via `music.resolveSource()` on playback.
+  - Added 3 regression specs in `spec/arc03_prf05_sec03_sec07_spec.lua`.
 - [x] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers** *(Committed in `9c2a5af`)*
   - Extracted `objects/SchemaDeserialize.lua` and migrated `TimeController`, `TaxController`, `PopularityController`, `RationController`, and `BuildController` onto strict allowlist schemas with 7 regression specs in `spec/arc04_schema_deserialize_spec.lua`.
-- [x] **ARC-05 — Hardcoded 76-line Alias exclusion chain and silent shader uniform `pcall`s** *(Tackled in `prf02_prf03_arc05_tst01_hardening.patch` on base `53814fc`)*
+- [x] **ARC-05 — Hardcoded 76-line Alias exclusion chain and silent shader uniform `pcall`s** *(Committed in `d0130bf`)*
   - Tagged all 74 `*Alias` classes across `objects/` with `static.IS_ALIAS = true`, explicitly marked the 8 unserializable aliases (`FortressAlias`, `KeepAlias`, `Rock_2x2Alias`, `Rock_3x3Alias`, `Rock_4x4Alias`, `SaxonHallAlias`, `StrongholdAlias`, `WoodenKeepAlias`) with `static.unserializable = true`, and removed the 76-line hardcoded `data.className ~= "..."` exclusion chain from `objects/Object.lua`.
   - Replaced silent shader uniform `pcall`s in `objects/objects.lua` with `UniformCache` (log-once error reporting per uniform name).
   - Replaced `love.filesystem.load("objects/objects.lua")(...)` with `require("objects.objects")` in `states/game.lua` and `states/test.lua` (preserving vararg compatibility in `objects/objects.lua` and `objects/Controllers/BuildController.lua`), and added 3 regression specs in `spec/prf02_prf03_arc05_spec.lua`.
 - [x] **MNT-02 — 1,072 unchecked `luacheck` warnings across 412 non-vendored files** *(Committed in `be6b01e`)*
-  - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig`, resolved all 196 `W11x`/`W12x`/`W13x`/`W14x`/`W4xx` warnings repo-wide, added the repo-wide CI enforcement step (now **0 warnings / 0 errors across 434 files**), and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` to **135 files**.
+  - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig`, resolved all 196 `W11x`/`W12x`/`W13x`/`W14x`/`W4xx` warnings repo-wide, added the repo-wide CI enforcement step (now **0 warnings / 0 errors across 435 files**), and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` to **139 files**.
 - [ ] **MNT-03 — Stale tracked patches, unused vendored libraries, orphan locale, and README link drift**
   - Remove `pass_c9_2_object_vertid_fix.patch`, untrack `archive/patches/*`, remove unused `libraries/MessagePack.lua` & `libraries/patchy/`, resolve `csk.yaml`, and fix `README.md:48, 58` links.
 
 ## Testing, CI & Operations
 
-- [x] **TST-01 — 3 failing specs in `spec/orchard_spec.lua` breaking CI on HEAD** *(Tackled in `prf02_prf03_arc05_tst01_hardening.patch` on base `53814fc`)*
+- [x] **TST-01 — 3 failing specs in `spec/orchard_spec.lua` breaking CI on HEAD** *(Committed in `d0130bf`)*
   - Fixed `objects/Units/Unit.lua:126` (`waitingForPathTimer`) to accumulate pause-aware `_G.dt` instead of raw `love.timer.getDelta()`, which spiked with multi-second startup deltas under Xvfb and prematurely tripped the 30s pathfinding timeout (`"Going to workplace"` -> `"Go to workplace"`).
   - Updated `spec/orchard_spec.lua` to wait for pathfinding threads via `testState.waitForPathfindingThreads` in `setup()`, replaced unbounded spin loops with a bounded `stepUntil` helper that yields briefly while `"Waiting for path"`, guarded `farm.state == 1` entry before harvesting all trees, and resolved unused-local lint warnings.
-  - Full CI suite (`SDL_AUDIODRIVER=dummy xvfb-run -a love . --test`) now passes cleanly: **925 successes, 0 failures, 0 errors** (and passes identically under `SDL_VIDEODRIVER=dummy`).
+  - Full CI suite (`SDL_AUDIODRIVER=dummy xvfb-run -a love . --test`) passes cleanly: **938 successes, 0 failures, 0 errors** (and passes identically under `SDL_VIDEODRIVER=dummy`).
 - [ ] **TST-02 — `SIGABRT: double free or corruption (!prev)` on teardown under `SDL_VIDEODRIVER=dummy`**
   - Audit `libraries/pathfinding_thread.lua` FFI allocations and `states/test.lua:74` exit sequence under `valgrind`/ASan.
 - [x] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`** *(Committed in `2fe130b`)*
-  - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`), added 45 critical-path Busted specs across 5 suites, and expanded `.github/workflows/ci.yml` `luacheck` gate (now **135 files**).
+  - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`), added 45 critical-path Busted specs across 5 suites, and expanded `.github/workflows/ci.yml` `luacheck` gate (now **139 files**).
 - [ ] **OPS-01 — Unused GPL-3.0+ library inside Apache-2.0 repo and incomplete `ATTRIBUTION.md`**
   - Delete unused `libraries/lua-star.lua` and document all remaining vendored libraries in `ATTRIBUTION.md`.
 - [ ] **OPS-02 — Broken/drifted `.gitlab-ci.yml` and missing GitHub Actions packaging jobs**

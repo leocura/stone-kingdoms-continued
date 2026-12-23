@@ -21,27 +21,97 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ]]
--- Edited to only include tiltshift
-if _G.testMode then return end
-
+-- Edited to only include tiltshift (lazy GPU resource initialization)
 local UniformCache = require("shaders.UniformCache")
 
-LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
-LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
-LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+LOVE_POSTSHADER_BUFFER_RENDER = nil
+LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+LOVE_POSTSHADER_BUFFER_BACK = nil
 LOVE_POSTSHADER_LAST_BUFFER = nil
 
-LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
-LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
-LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
+LOVE_POSTSHADER_BLURV = nil
+LOVE_POSTSHADER_BLURH = nil
+LOVE_POSTSHADER_TILT_SHIFT = nil
 
-local blurVCache = UniformCache.new(LOVE_POSTSHADER_BLURV, "postshader.blurv")
-local blurHCache = UniformCache.new(LOVE_POSTSHADER_BLURH, "postshader.blurh")
-local tiltShiftCache = UniformCache.new(LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
+local blurVCache = nil
+local blurHCache = nil
+local tiltShiftCache = nil
+
+local function ensureBuffers()
+    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK then
+        return true
+    end
+    if not love or not love.graphics or not love.graphics.newCanvas then
+        return false
+    end
+    if not LOVE_POSTSHADER_BUFFER_RENDER then
+        LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+    end
+    if not LOVE_POSTSHADER_BUFFER_BACK_SWITCH then
+        LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+    end
+    if not LOVE_POSTSHADER_BUFFER_BACK then
+        LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+    end
+    return true
+end
+
+local function ensureTiltshiftShaders()
+    if LOVE_POSTSHADER_BLURV and LOVE_POSTSHADER_BLURH and LOVE_POSTSHADER_TILT_SHIFT then
+        return true
+    end
+    if not love or not love.graphics or not love.graphics.newShader then
+        return false
+    end
+    if not LOVE_POSTSHADER_BLURV then
+        LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
+        blurVCache = UniformCache.new(LOVE_POSTSHADER_BLURV, "postshader.blurv")
+    end
+    if not LOVE_POSTSHADER_BLURH then
+        LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
+        blurHCache = UniformCache.new(LOVE_POSTSHADER_BLURH, "postshader.blurh")
+    end
+    if not LOVE_POSTSHADER_TILT_SHIFT then
+        LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
+        tiltShiftCache = UniformCache.new(LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
+    end
+    return true
+end
 
 love.postshader = {}
 
+love.postshader.init = function()
+    local okBuf = ensureBuffers()
+    local okSh = ensureTiltshiftShaders()
+    return okBuf and okSh
+end
+
+love.postshader.isInitialized = function()
+    return LOVE_POSTSHADER_BUFFER_RENDER ~= nil
+        and LOVE_POSTSHADER_BUFFER_BACK_SWITCH ~= nil
+        and LOVE_POSTSHADER_BUFFER_BACK ~= nil
+end
+
+love.postshader.release = function()
+    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
+        LOVE_POSTSHADER_BUFFER_RENDER:release()
+    end
+    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
+        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
+    end
+    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
+        LOVE_POSTSHADER_BUFFER_BACK:release()
+    end
+    LOVE_POSTSHADER_BUFFER_RENDER = nil
+    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+    LOVE_POSTSHADER_BUFFER_BACK = nil
+    LOVE_POSTSHADER_LAST_BUFFER = nil
+end
+
 love.postshader.setBuffer = function(path, depthClear)
+    if not ensureBuffers() then
+        return
+    end
     if path == "back" then
         love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
     else
@@ -62,6 +132,9 @@ love.postshader.setBuffer = function(path, depthClear)
 end
 
 love.postshader.addTiltshift = function(steps)
+    if not ensureBuffers() or not ensureTiltshiftShaders() then
+        return
+    end
     LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
 
     love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
@@ -170,6 +243,11 @@ love.postshader.applyPostGrade = function(seasonName, snowAmount)
 end
 
 love.postshader.refreshScreenSize = function()
+    if not LOVE_POSTSHADER_BUFFER_RENDER
+        and not LOVE_POSTSHADER_BUFFER_BACK_SWITCH
+        and not LOVE_POSTSHADER_BUFFER_BACK then
+        return
+    end
     if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
         LOVE_POSTSHADER_BUFFER_RENDER:release()
     end
@@ -183,7 +261,7 @@ love.postshader.refreshScreenSize = function()
     LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
     LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
     LOVE_POSTSHADER_LAST_BUFFER = nil
-    blurVCache:invalidate()
-    blurHCache:invalidate()
-    tiltShiftCache:invalidate()
+    if blurVCache then blurVCache:invalidate() end
+    if blurHCache then blurHCache:invalidate() end
+    if tiltShiftCache then tiltShiftCache:invalidate() end
 end

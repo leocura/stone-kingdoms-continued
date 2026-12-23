@@ -1,6 +1,7 @@
 ---@class Map
 ---@field new fun():Map
 ---@overload fun():Map
+local ffi = require("ffi")
 local Map = _G.class("Map")
 local TerrainConfig = require("terrain.TerrainConfig")
 local TerrainGrid = require("terrain.TerrainGrid")
@@ -16,10 +17,10 @@ function Map:initialize()
     self.animatedTerrain = newAutotable(2)
     self.mapWidthInTiles = self:getMapWidthInTiles()
     self.mapHeightInTiles = self:getMapHeightInTiles()
-    self.collisionMap = _G.ffi.new(
+    self.collisionMap = ffi.new(
         "unsigned char[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
     )
-    self.walkingHeightmap = _G.ffi.new(
+    self.walkingHeightmap = ffi.new(
         "unsigned short[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
     )
     self.terrainGrid = TerrainGrid:new(self.mapWidthInTiles, self.mapHeightInTiles)
@@ -32,8 +33,8 @@ function Map:resize(widthInTiles, heightInTiles)
     if newW == self.mapWidthInTiles and newH == self.mapHeightInTiles then
         return false
     end
-    local newCollision = _G.ffi.new("unsigned char[" .. newW .. "][" .. newH .. "]", {})
-    local newWalkingHeight = _G.ffi.new("unsigned short[" .. newW .. "][" .. newH .. "]", {})
+    local newCollision = ffi.new("unsigned char[" .. newW .. "][" .. newH .. "]", {})
+    local newWalkingHeight = ffi.new("unsigned short[" .. newW .. "][" .. newH .. "]", {})
     local copyW = math.min(self.mapWidthInTiles or 0, newW)
     local copyH = math.min(self.mapHeightInTiles or 0, newH)
     for x = 0, copyW - 1 do
@@ -102,8 +103,6 @@ function Map:setWalkable(gx, gy, walkable)
         if _G.finder and _G.finder.invalidateCache then
             _G.finder:invalidateCache()
         end
-    else
-        -- print("Trying to set out of bounds as walkable..", gx, gy)
     end
 end
 

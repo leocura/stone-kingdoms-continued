@@ -279,9 +279,8 @@ end
 local safeGetTileShadow
 
 local function safeIsWater(map, gx, gy)
-    if _G.getWaterAt then
-        local ok, res = pcall(_G.getWaterAt, gx, gy)
-        if ok and res then
+    if map and map.isWaterAt then
+        if map:isWaterAt(gx, gy) then
             return true
         end
     end

@@ -186,6 +186,9 @@ function lurker.exiterrorstate()
 end
 
 function lurker.update()
+    if not lurker.state then
+        lurker.init()
+    end
     if lurker.state == "init" then
         lurker.exitinitstate()
     end
@@ -256,4 +259,7 @@ function lurker.scan()
     return changed
 end
 
-return lurker.init()
+if _G.debugMode then
+    return lurker.init()
+end
+return lurker

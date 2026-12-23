@@ -23,6 +23,16 @@ _G.terrainBiome = {
 }
 ---@class Terrain
 local Terrain = _G.class("Terrain")
+
+local sharedTileRng = nil
+local function getSeededTileRng(seed)
+    if not sharedTileRng then
+        sharedTileRng = love.math.newRandomGenerator(seed)
+    else
+        sharedTileRng:setSeed(seed)
+    end
+    return sharedTileRng
+end
 function Terrain:initialize(state)
     self.tilesToUpdateInChunk = _G.newAutotable(4)
     self.secondaryTilesToUpdateInChunk = _G.newAutotable(4)
@@ -908,15 +918,12 @@ function Terrain:refreshTile(cx, cy, i, o, force)
         local hillChevronBase
 
         local hillChevronNormalLeft
-        local hillChevronNormalRight
         local hillChevronSunnySideLeft
-        local hillChevronSunnySideRight
         local hillChevronIronLeft
-        local hillChevronIronRight
         local lScale = 1.06666
         if elevationOffsetY ~= 0 then
             local num = tostring(math.max(1, math.min(math.floor(elevationOffsetY / 6), 15) + 1))
-            local rng = love.math.newRandomGenerator(gx + gy * 4096)
+            local rng = getSeededTileRng(gx + gy * 4096)
             local sunnyRand = rng:random(1, 4) + 4
             local normalRand = rng:random(4, 8) + 4
             if self.terrain[cx][cy][i][o] == _G.terrainBiome.scarceGrass then
@@ -950,17 +957,10 @@ function Terrain:refreshTile(cx, cy, i, o, force)
             cliffChevron = tileQuads["rock_cliff (" .. tostring(horizontalX % 31 + 1) .. ")"]
             if isIron then
                 local hillChevronIron = "hill_chevron_14 (" .. normalRand + 4 .. ")"
-                hillChevronIron = tileQuads[hillChevronIron]
-                local x, y, w, h = hillChevronIron:getViewport()
-                hillChevronIronLeft = love.graphics.newQuad(x, y, w, h, _G.objectAtlas)
-                -- hillChevronIronRight = love.graphics.newQuad(x + w / 2, y, w / 2, h, _G.objectAtlas)
+                hillChevronIronLeft = tileQuads[hillChevronIron]
             else
-                local x, y, w, h = hillChevronNormal:getViewport()
-                hillChevronNormalLeft = love.graphics.newQuad(x, y, w, h, _G.objectAtlas)
-                -- hillChevronNormalRight = love.graphics.newQuad(x + w / 2, y, w / 2, h, _G.objectAtlas)
-                x, y, w, h = hillChevronSunnySide:getViewport()
-                hillChevronSunnySideLeft = love.graphics.newQuad(x, y, w, h, _G.objectAtlas)
-                -- hillChevronSunnySideRight = love.graphics.newQuad(x + w / 2, y, w / 2, h, _G.objectAtlas)
+                hillChevronNormalLeft = hillChevronNormal
+                hillChevronSunnySideLeft = hillChevronSunnySide
             end
         end
         local lightValue = 1

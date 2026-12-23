@@ -114,7 +114,7 @@ describe("Pass A graphics & terrain fixes", function()
         it("uses chunk bounds check, global RNG seed, adaptive iron offset, and ignoreStructureOffset", function()
             local src = readFile("terrain/terrain.lua")
             assert.is_nil(src:find("_G%.isGlobalCoordInsideMap%(cx, cy%)", 1))
-            assert.is_truthy(src:find("love%.math%.newRandomGenerator%(gx %+ gy %* 4096%)", 1))
+            assert.is_truthy(src:find("getSeededTileRng%(gx %+ gy %* 4096%)", 1))
             assert.is_truthy(src:find("local ironYOff = %(qh >= 30%) and 0 or 8", 1))
             local offsetPat = "local structureOffset = ignoreStructureOffset and 0 or getStructureOffset%(gx, gy%)"
             assert.is_truthy(src:find(offsetPat, 1))

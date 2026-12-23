@@ -17,10 +17,11 @@ _G.classes = {}
 _G.anim = require("libraries.anim8")
 _G.class = require("libraries.middleclass").class
 _G.inspect = require("libraries.inspect")
-_G.ffi = require("ffi")
 _G.PROF_CAPTURE = false
 _G.prof = require("libraries.jprof")
-_G.prof.connect()
+if _G.PROF_CAPTURE then
+    _G.prof.connect()
+end
 _G.bus = require("libraries.eventbus")
 -- Whether the game is currently paused
 _G.paused = false

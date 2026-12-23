@@ -381,15 +381,17 @@ function game:mousepressed(x, y, button, istouch)
 end
 
 function game:textinput(text)
-    console.textinput(text)
+    if _G.debugMode and console.isEnabled() then
+        console.textinput(text)
+    end
 end
 
 function game:keypressed(key, scancode, isRepeat)
-    if love.keyboard.isScancodeDown("`") and love.keyboard.isScancodeDown("lshift") then
+    if _G.debugMode and love.keyboard.isScancodeDown("`") and love.keyboard.isScancodeDown("lshift") then
         console:toggleEnable()
         return
     end
-    if console.isEnabled() then
+    if _G.debugMode and console.isEnabled() then
         console.keypressed(key, scancode, isRepeat)
         return
     end

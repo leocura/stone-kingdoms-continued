@@ -17,11 +17,11 @@ return function(mood)
         _G.CURRENT_MUSIC = nil
         _G.CURRENT_PLAYLIST_INDEX = 0
     end
-    
+
     local playlist = music[mood]
 
-    -- handle empty playlist
-    if (#playlist == 0) then
+    -- handle empty or unknown playlist
+    if not playlist or (#playlist == 0) then
         return
     end
 
@@ -32,9 +32,13 @@ return function(mood)
         if _G.CURRENT_PLAYLIST_INDEX > #playlist then
             _G.CURRENT_PLAYLIST_INDEX = 1
         end
-        playlist[_G.CURRENT_PLAYLIST_INDEX]:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
-        playlist[_G.CURRENT_PLAYLIST_INDEX]:play()
-        _G.CURRENT_MUSIC = playlist[_G.CURRENT_PLAYLIST_INDEX]
+        local track = music.resolveSource(playlist[_G.CURRENT_PLAYLIST_INDEX])
+        if not track then
+            return
+        end
+        track:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
+        track:play()
+        _G.CURRENT_MUSIC = track
         _G.CURRENT_MUSIC_MOOD = mood
     end
 end

@@ -38,6 +38,9 @@ jobs:
             objects/GameContext.lua \
             objects/SchemaDeserialize.lua \
             objects/State.lua \
+            sounds/music_playlist.lua \
+            sounds/music.lua \
+            objects/Map.lua \
             objects/Economy/ \
             objects/Mixins/ \
             objects/Combat/ \
@@ -153,5 +156,6 @@ jobs:
             spec/variant_ledger_spec.lua \
             shaders/UniformCache.lua \
             spec/orchard_spec.lua \
+            spec/arc03_prf05_sec03_sec07_spec.lua \
             spec/prf02_prf03_arc05_spec.lua \
             spec/vertical_slice_economy_spec.lua

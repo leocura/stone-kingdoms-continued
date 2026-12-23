@@ -503,6 +503,25 @@ function Unit:inferZ()
     -- return (self.i * 0.5 + self.o + ((elevationOffsetY / 90) + 1)) / 74
 end
 
+local function resetSingleLocation(self, cx, cy, xx, yy)
+    local lcx = self.locationsCx
+    local lcy = self.locationsCy
+    local li = self.locationsI
+    local lo = self.locationsO
+    if not lcx then
+        lcx, lcy, li, lo = {}, {}, {}, {}
+        self.locationsCx, self.locationsCy, self.locationsI, self.locationsO = lcx, lcy, li, lo
+    else
+        for idx = 2, #lcx do
+            lcx[idx] = nil
+            lcy[idx] = nil
+            li[idx] = nil
+            lo[idx] = nil
+        end
+    end
+    lcx[1], lcy[1], li[1], lo[1] = cx, cy, xx, yy
+end
+
 function Unit:updatePosition()
     self.previousCx, self.previousCy = self.cx, self.cy
     self.gx, self.gy = self.fx * 0.001, self.fy * 0.001
@@ -513,14 +532,11 @@ function Unit:updatePosition()
     if self.previousCx ~= self.cx or self.previousCy ~= self.cy then
         if not _G.isObjectAt(self.cx, self.cy, xx, yy, self) then
             _G.addObjectAt(self.cx, self.cy, xx, yy, self)
-            for idx, _ in ipairs(self.locationsCx) do
-                _G.removeObjectAt(self.locationsCx[idx], self.locationsCy[idx], self.locationsI[idx],
-                    self.locationsO[idx], self)
+            local lcx, lcy, li, lo = self.locationsCx, self.locationsCy, self.locationsI, self.locationsO
+            for idx = 1, #lcx do
+                _G.removeObjectAt(lcx[idx], lcy[idx], li[idx], lo[idx], self)
             end
-            self.locationsCx = { self.cx }
-            self.locationsCy = { self.cy }
-            self.locationsI = { xx }
-            self.locationsO = { yy }
+            resetSingleLocation(self, self.cx, self.cy, xx, yy)
         end
         _G.freeVertexFromTile(self.previousCx, self.previousCy, self.vertId)
         self.vertId = nil
@@ -537,7 +553,12 @@ function Unit:updatePosition()
                 self.vertId = newVert
                 self.needNewVertAsap = false
                 self.instancemesh = _G.state.objectMesh[self.cx][self.cy]
-                self.vertData = { x, y, qx, qy, qw, qh, 1 }
+                local vd = self.vertData
+                if vd then
+                    vd[1], vd[2], vd[3], vd[4], vd[5], vd[6], vd[7] = x, y, qx, qy, qw, qh, 1
+                else
+                    self.vertData = { x, y, qx, qy, qw, qh, 1 }
+                end
                 local shadowValue = _G.state.map.shadowmap[self.cx][self.cy][self.i][self.o] or 0
                 local elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] or 0
                 local isInShadow = shadowValue > elevationOffsetY
@@ -560,14 +581,11 @@ function Unit:updatePosition()
     local newGX, newGY = math.floor(self.gx % _G.chunkWidth), math.floor(self.gy % _G.chunkWidth)
     if self.originalx ~= newGX or self.originaly ~= newGY then
         _G.addObjectAt(self.cx, self.cy, xx, yy, self)
-        for idx, _ in ipairs(self.locationsCx) do
-            _G.removeObjectAt(self.locationsCx[idx], self.locationsCy[idx], self.locationsI[idx], self.locationsO[idx],
-                self)
+        local lcx, lcy, li, lo = self.locationsCx, self.locationsCy, self.locationsI, self.locationsO
+        for idx = 1, #lcx do
+            _G.removeObjectAt(lcx[idx], lcy[idx], li[idx], lo[idx], self)
         end
-        self.locationsCx = { self.cx }
-        self.locationsCy = { self.cy }
-        self.locationsI = { xx }
-        self.locationsO = { yy }
+        resetSingleLocation(self, self.cx, self.cy, xx, yy)
         self.originalx = newGX
         self.originaly = newGY
         self:updateDirection()
