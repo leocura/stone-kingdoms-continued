@@ -43,9 +43,9 @@ if (...) then
         ['JPS'] = require(_PATH .. '.search.jps')
     }
 
-    -- Will keep track of all nodes expanded during the search
-    -- to easily reset their properties for the next pathfinding call
-    local toClear = {}
+    -- Per-instance expanded-node tracking (`self._toClear`) is reset immediately
+    -- at the end of `getPath()` so FFI-backed `_G.nodes` pointers are never retained
+    -- across grid teardown/reallocation (TST-02).
 
     --- Search modes. Refers to the search modes. In ORTHOGONAL mode, 4-directions are only possible when moving,
     -- including North, East, West, South. In DIAGONAL mode, 8-directions are possible when moving,
@@ -94,6 +94,7 @@ if (...) then
         newPathfinder:setMode('DIAGONAL')
         newPathfinder:setHeuristic('MANHATTAN')
         newPathfinder:setTunnelling(false)
+        newPathfinder._toClear = {}
         return newPathfinder
     end
 
@@ -353,25 +354,35 @@ if (...) then
         --assert(startNode, ('Invalid location [%d, %d]'):format(startX, startY))
         --assert(endNode and self._grid:isWalkableAt(endX, endY),
         --('Invalid or unreachable location [%d, %d]'):format(endX, endY))
-        local _endNode = Finders[self._finder](self, startNode, endNode, clearance, toClear, multipleEndNodes)
-        if _endNode then
-            return Utils.traceBackPath(self, _endNode, startNode)
+        local toClear = self._toClear
+        if not toClear then
+            toClear = {}
+            self._toClear = toClear
         end
-        return nil
+        local _endNode = Finders[self._finder](self, startNode, endNode, clearance, toClear, multipleEndNodes)
+        local path = nil
+        if _endNode then
+            path = Utils.traceBackPath(self, _endNode, startNode)
+        end
+        self:reset()
+        return path
     end
 
-    --- Resets the `pathfinder`. This function is called internally between successive pathfinding calls, so you should not
+    --- Resets the `pathfinder`. This function is called internally at the end of each pathfinding call, so you should not
     -- use it explicitely, unless under specific circumstances.
     -- @class function
     -- @treturn pathfinder self (the calling `pathfinder` itself, can be chained)
     -- @usage local path, len = myFinder:getPath(1,1,5,5)
     function Pathfinder:reset()
-        for node in pairs(toClear) do
-            node._h, node._g, node._f = 0, 0, 0
-            node._opened, node._closed, node.init = false, false, false
-            node._parent = nil
+        local toClear = self._toClear
+        if toClear then
+            for node in pairs(toClear) do
+                node._h, node._g, node._f = 0, 0, 0
+                node._opened, node._closed, node.init = false, false, false
+                node._parent = nil
+            end
         end
-        toClear = {}
+        self._toClear = {}
         return self
     end
 

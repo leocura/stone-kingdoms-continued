@@ -1,5 +1,6 @@
 # Python dependencies for repository utility scripts
 # - scripts/slice_generated_sprites.py requires numpy and Pillow
+# - scripts/build_terrain_atlas.py and scripts/bake_terrain_array.py require numpy and Pillow
 # - scripts/audit_assets.py uses the Python 3 standard library only
-numpy
-Pillow
+numpy==2.1.3
+Pillow==11.1.0

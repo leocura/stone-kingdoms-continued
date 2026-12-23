@@ -1,10 +1,12 @@
 local Deer = require("objects.Units.Deer")
-local Bear = require("objects.Units.Bear")
 
 local UPDATE_PERIOD = 1
 local DEER_STAY_PERIOD = 20
+local MAX_MOVE_ATTEMPTS = 50
 
 local DeerHerds = _G.class("DeerHerds")
+DeerHerds.MAX_MOVE_ATTEMPTS = MAX_MOVE_ATTEMPTS
+
 function DeerHerds:initialize()
     self.updateTimer = UPDATE_PERIOD
     self.initialHerdsSpawned = false
@@ -43,10 +45,10 @@ function DeerHerds:respawnHerd(herdIndex)
     local pointList = self:defineSpawnPoints()
     local spawnPoint = pointList[herdIndex]
     local herd = self.deerHerds[herdIndex]
-    if _G.state.map:isWalkable(spawnPoint.gx, spawnPoint.gy) then
+    if spawnPoint and herd and _G.state.map:isWalkable(spawnPoint.gx, spawnPoint.gy) then
         herd.gx = spawnPoint.gx
         herd.gy = spawnPoint.gy
-        for i = 1, spawnPoint.numberOfDeers do
+        for _ = 1, spawnPoint.numberOfDeers do
             self:spawnDeer(spawnPoint.gx, spawnPoint.gy, herdIndex)
         end
     end
@@ -62,7 +64,7 @@ end
 
 function DeerHerds:spawnDeer(gx, gy, herdIndex)
     local deerChoice = self.deerHerds[herdIndex].numberOfDeers % 3
-    local deerAge = nil
+    local deerAge
     if deerChoice == 0 then
         deerAge = "adult"
     elseif deerChoice == 1 then
@@ -103,7 +105,7 @@ function DeerHerds:spawnInitialHerds()
                 ["migrating"] = false,
                 ["numberOfDeers"] = 0
             }
-            for i = 1, v.numberOfDeers do
+            for _ = 1, v.numberOfDeers do
                 self:spawnDeer(v.gx, v.gy, herdIndex)
             end
         end
@@ -121,15 +123,32 @@ function DeerHerds:updateHerds()
     end
 end
 
-function DeerHerds:moveHerd(herd)
-    local targetX, targetY
-    repeat
-        targetX = herd.gx + math.random(-30, 30)
-        targetY = herd.gy + math.random(-30, 30)
-    until _G.state.map:getWalkable(targetX, targetY) == 0
-    herd.gx = targetX
-    herd.gy = targetY
-    herd.migrating = true
+function DeerHerds:moveHerd(herd, maxAttempts)
+    local attempts = maxAttempts or MAX_MOVE_ATTEMPTS
+    local map = _G.state and _G.state.map
+    if not herd or not map then
+        return false
+    end
+    local mapWidth = map.getMapWidthInTiles and map:getMapWidthInTiles() or nil
+    local mapHeight = map.getMapHeightInTiles and map:getMapHeightInTiles() or mapWidth
+
+    for _ = 1, attempts do
+        local targetX = herd.gx + math.random(-30, 30)
+        local targetY = herd.gy + math.random(-30, 30)
+        local inBounds = (not mapWidth)
+            or (targetX >= 0 and targetX < mapWidth and targetY >= 0 and targetY < mapHeight)
+        if inBounds and map:getWalkable(targetX, targetY) == 0 then
+            herd.gx = targetX
+            herd.gy = targetY
+            herd.migrating = true
+            return true
+        end
+    end
+
+    -- Stranded herd: stay in place and reset timer so we don't spin every frame
+    herd.waitTimer = 0
+    herd.migrating = false
+    return false
 end
 
 function DeerHerds:herdReachedLocation(herdIndex)

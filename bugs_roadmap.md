@@ -1,7 +1,7 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `803ef1c` (*arc 3 prf 5 sec 3, 7*)
+- **Base Commit:** `8dfab33` (*hardening*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
 - **Status Legend:** `[x]` Tackled · `[ ]` Open
 
@@ -18,21 +18,23 @@
   - Checks global coordinates `(self.gx + xx, self.gy + yy)`, bounds `getNextFreeSpot()` to a single re-scan returning `nil` when all spots are blocked, and serializes/restores `Cathedral.freeArmySpots`.
 - [x] **COR-06 — Inverted diagonal speed (`* 1.414`), `self.gy` double-assignment, and animation typos in `WheatFarmer` and `HopsFarmer`** *(Committed in `047ad77`)*
   - Uses `straightWalkSpeed / math.sqrt(2)`, fixes `anchorWorkPosition()` to assign both `self.gx` and `self.gy`, fixes `hoeLandGetAnim()` Northeast/Southeast matching and `GATHER_HOE_NORTHEAST`, and fixes `scytheLandGetAnim()` North transition.
-- [x] **COR-05 — `Quarry` animation overwrite, partial `destroy()`, and deserialization offset mismatch** *(Tackled in `cor05_cor10_prf04_sec05_hardening.patch` on base `803ef1c`)*
+- [x] **COR-05 — `Quarry` animation overwrite, partial `destroy()`, and deserialization offset mismatch** *(Committed in `8dfab33`)*
   - Fixed `ANIM_PULLER_PART2 = "puller_part2"` in `objects/Structures/Quarry.lua` so `an[ANIM_PULLER_PART1]` (19 frames) is no longer overwritten and `QuarryPuller.static:deserialize` properly restores `pullerCallback_2`.
   - Updated `Quarry:destroy()` to remove `QuarryAlias` across the full `0..WIDTH-1` × `0..LENGTH-1` (`0..5` × `0..5`) footprint instead of `0..4`.
   - Shared `STACK_OFFSET_X` (`-5`) and `STACK_OFFSET_Y` (`-33`) between `QuarryStack:initialize` and `QuarryStack.static:deserialize` (also serializing `offsetX`/`offsetY` with legacy fallback), resolved the 2 remaining `luacheck` warnings in `Quarry.lua`, and added `objects/Structures/Quarry.lua` to the strict CI lint gate.
   - Added 3 regression specs in `spec/cor05_cor10_prf04_sec05_spec.lua`.
-- [ ] **COR-07 — Unbounded `repeat ... until` walkability loop in `DeerHerds`**
-  - `objects/Herds/DeerHerds.lua:124-133`: Add an iteration cap so stranded herds cannot hang the main thread.
+- [x] **COR-07 — Unbounded `repeat ... until` walkability loop in `DeerHerds`** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Bounded `DeerHerds:moveHerd(herd, maxAttempts)` in `objects/Herds/DeerHerds.lua` with `MAX_MOVE_ATTEMPTS = 50` and map-bounds checks, resetting `waitTimer = 0` and returning `false` when a herd is stranded so the main thread can never hang.
+  - Removed unused `Bear` require and unused loop variables, added `objects/Herds/DeerHerds.lua` to the strict CI lint gate (0 warnings), and added regression specs in `spec/remaining_issues_spec.lua`.
 
 ## Rendering, Shaders & Terrain
 
 - [x] **COR-01 — Depth buffer clear mismatch (`0` vs `lequal`) between `postshader.lua` and `DualGridRenderer.lua`** *(Committed in `53814fc`, unified with `ARC-02`)*
   - Updated `love.postshader.setBuffer(path, depthClear)` in `shaders/postshader.lua` to accept an explicit `depthClear` value and default to `TerrainPipeline:getDepthClearValue(_G.state)` (`1.0` when `lequal` / Dual-Grid is active, `0.0` for `greater` backends).
   - Updated `states/game.lua` to pass `depthContract.depthClearValue` into `love.postshader.setBuffer("render", depthContract.depthClearValue)`.
-- [ ] **COR-04 — GLSL `int <= float` loop comparison in blur shaders**
-  - `shaders/blurh.glsl:7`, `shaders/blurv.glsl:7`: Change `extern float steps` to `extern int steps = 2;` or cast `float(i) <= steps`.
+- [x] **COR-04 — GLSL `int <= float` loop comparison in blur shaders** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Updated `shaders/blurh.glsl` and `shaders/blurv.glsl` to compare `float(i) <= steps` and multiply offsets by `float fi = float(i)` so strict GLSL/OpenGL ES drivers do not reject implicit `int`/`float` comparisons or arithmetic.
+  - Added shader source regression checks in `spec/remaining_issues_spec.lua`.
 - [x] **ARC-02 — Three coexisting terrain rendering pipelines with divergent depth conventions** *(Committed in `53814fc`)*
   - Added `terrain/TerrainPipeline.lua` as the single authoritative facade and hardware depth contract unifying `"dual_grid"` (`lequal`, clear `1.0`, primary), `"terrain_v2"` (`greater`, clear `0.0`, deprecated Pass C9 fallback), and `"legacy"` (`greater`, clear `0.0`, deprecated tilemap fallback).
   - Routed `states/game.lua`, `objects/objects.lua`, `objects/State.lua`, and `objects/Environment/Iron.lua` + `Stone.lua` through `TerrainPipeline`.
@@ -46,7 +48,7 @@
   - Added `shaders/UniformCache.lua` caching `shader:hasUniform(name)` once per uniform, skipping unchanged scalar/vector/array values, reusing pre-allocated `vec2`/`vec3` buffers (zero per-frame allocations or closures), and logging send errors once per `(shader, uniform)`.
   - Wired `UniformCache` into `terrain/DualGridRenderer.lua`, `terrain/TerrainRenderer.lua`, `shaders/postshader.lua`, and `objects/objects.lua` (eliminating per-frame `sendSafe`/`sendGround`/`sendMain` closures, vector table allocations, and per-chunk `u_chunkOrigin` table churn).
   - Added 3 regression specs in `spec/prf02_prf03_arc05_spec.lua`.
-- [x] **PRF-04 — `ControlMap` full-texture fallback on edge chunks and 0-based non-FFI table** *(Tackled in `cor05_cor10_prf04_sec05_hardening.patch` on base `803ef1c`)*
+- [x] **PRF-04 — `ControlMap` full-texture fallback on edge chunks and 0-based non-FFI table** *(Committed in `8dfab33`)*
   - Replaced the full-texture `replacePixels(self.imageData)` fallback in `terrain/ControlMap.lua` with cached exact-sized edge staging `ImageData` buffers (`self.edgeStaging["<w>x<h>"]` via `getStagingForSize()`), packing directly with stride `subW` and uploading via sub-region `replacePixels(staging, 1, 1, x0, y0)` (and releasing all cached edge buffers in `clear()`).
   - Switched the non-FFI `rawBuffer` fallback to 1-based array indexing (`self.rawBase = 1`, `1..w*h*4`) with `setPixel` fallback when FFI is unavailable, and added `opts.forceLuaTable` for direct testability.
   - Added 2 regression specs in `spec/cor05_cor10_prf04_sec05_spec.lua`.
@@ -59,7 +61,7 @@
 - [x] **COR-09 — Medium controller, entity, and state edge cases** *(Committed in `be6b01e`)*
   - Fixed `0/0` NaN guards in `ReligionController.lua` and `AleController.lua`, reverse-order `table.remove` in `JobController.lua`, empty-table guard in `BuildingManager.lua`, non-square map Y-axis calculations, atomic pile pre-checks in storage controllers, and edge cases in `Unit.lua`, `BuildController.lua`, `TaxController.lua`, `RationController.lua`, `PathController.lua`, `SaveManager.lua`, `LanguageController.lua`, and `terrain/terrain.lua`.
   - Added 21 regression specs in `spec/cor09_edge_cases_spec.lua`.
-- [x] **COR-10 — Startup, config, and minor runtime defects** *(Tackled in `cor05_cor10_prf04_sec05_hardening.patch` on base `803ef1c`)*
+- [x] **COR-10 — Startup, config, and minor runtime defects** *(Committed in `8dfab33`)*
   - Fixed LÖVE 11.4 `0..1` color range (`setColor(1, 1, 1, skAlpha)`) and line-length lint in `states/splash_screen.lua`.
   - Made `"map_fernhaven"` / `"map_grasslands"` matching case-insensitive in `states/game.lua` and `objects/State.lua`.
   - Removed recursive `love.event.quit("quit", 0)` inside `love.quit()` (adding re-entrancy guard + nil-safe `state:destroy()`) and guarded zero-elapsed FPS division in `main.lua`.
@@ -86,15 +88,17 @@
   - Hardened `libraries/bitser.lua` deserialization handlers: added `validate_table_key()` (rejects `nil`/`NaN` table keys in tags `240`/`242`/`253`), `resolve_seen_ref()` (validates type/integer/NaN/bounds on small references and tag `243`), `nil`/`NaN` resource key check on tag `241`, string/registry/deserializer checks on tag `242` (preventing nil-call crashes), and `depth` propagation + `pcall` type/size validation on FFI tags `251`/`252`.
   - Added `MissionController:loadCampaignData(filePath)` in `objects/Controllers/MissionController.lua` wrapping `bitser.loadLoveFile` in `pcall` with strict schema sanitization (numeric integer keys, boolean values, safe `{}` fallback on corrupt/malformed data) and guarded `bitser.dumpLoveFile` with `pcall`.
   - Added 5 regression specs in `spec/arc03_prf05_sec03_sec07_spec.lua`.
-- [ ] **SEC-04 — `SaveManager:copy()` omits `pcall` and FFI type validator**
-  - `objects/Controllers/SaveManager.lua:230`, `objects/Controllers/ErrorHandler.lua:29`: Copy save files as raw bytes via `love.filesystem.read`/`write` instead of round-tripping through `bitser`.
-- [x] **SEC-05 — Unvalidated dynamic `require` / locale paths** *(Tackled in `cor05_cor10_prf04_sec05_hardening.patch` on base `803ef1c`)*
+- [x] **SEC-04 — `SaveManager:copy()` omits `pcall` and FFI type validator** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Refactored `SaveManager:copy()` in `objects/Controllers/SaveManager.lua` to copy `.bin` save payloads as raw bytes via `love.filesystem.read`/`love.filesystem.write` (never round-tripping untrusted save payloads through `bitser.loadLoveFile`), wrapped metadata `bitser.dumpLoveFile` in `pcall` with rollback on failure, and returned `true` or `false, err`.
+  - Updated `objects/Controllers/ErrorHandler.lua` to check `SaveManager:copy()` return status, updated `spec/pass1_security_and_correctness_spec.lua`, and added regression specs in `spec/remaining_issues_spec.lua`.
+- [x] **SEC-05 — Unvalidated dynamic `require` / locale paths** *(Committed in `8dfab33`)*
   - Added `MissionController.isValidMissionName(name)` with strict `^[%w_]+$` + allowlist/filesystem verification in `objects/Controllers/MissionController.lua` before `require("saves.Missions." .. name)`.
   - Added `WaveController.isValidUnitType(unitType)` with strict `^[%a][%w_]*$` + unit-class allowlist verification in `objects/Controllers/WaveController.lua` before `require("objects.Units." .. unitType)`.
   - Added `LanguageController.isValidLangCode(langCode)` with strict `^[A-Za-z]+$` + allowlist validation and `localeFolder` traversal guards (`..` / leading `/`) in `objects/Controllers/LanguageController.lua` before probing `love.filesystem.getInfo`.
   - Added 3 regression specs in `spec/cor05_cor10_prf04_sec05_spec.lua`.
-- [ ] **SEC-06 — Disabled TLS certificate verification in Raven HTTPS sender**
-  - `libraries/raven/senders/luasocket.lua:18-28, 44-64, 78-97`: Enable `verify_ssl = true` with a verified CA bundle when Sentry is enabled.
+- [x] **SEC-06 — Disabled TLS certificate verification in Raven HTTPS sender** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Enabled `verify_ssl = true` by default (`verify = "peer"`) in `libraries/raven/senders/luasocket.lua` with automatic Linux system CA bundle detection (`/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/ssl/cert.pem`) when `cafile` is not explicitly supplied, while retaining opt-out `verify_ssl = false` and injectable `conf.factory` for unit testing.
+  - Added regression specs in `spec/remaining_issues_spec.lua`.
 - [x] **SEC-07 — Unnecessary global `ffi`, unconditional `lurker.init()` / `prof.connect()`, and active debug helpers** *(Committed in `803ef1c`)*
   - Removed `_G.ffi = require("ffi")` from `global.lua` and localized `local ffi = require("ffi")` inside `objects/Map.lua` (also removing an empty `else` branch so `objects/Map.lua` passes strict `luacheck`).
   - Gated `_G.prof.connect()` behind `if _G.PROF_CAPTURE` in `global.lua`, lazy-loaded `lurker` only inside `if _G.debugMode` in `main.lua`, and prevented `lurker.lua` from running `lurker.init()` directory scans on `require` when `_G.debugMode` is false.
@@ -117,25 +121,35 @@
   - Replaced silent shader uniform `pcall`s in `objects/objects.lua` with `UniformCache` (log-once error reporting per uniform name).
   - Replaced `love.filesystem.load("objects/objects.lua")(...)` with `require("objects.objects")` in `states/game.lua` and `states/test.lua` (preserving vararg compatibility in `objects/objects.lua` and `objects/Controllers/BuildController.lua`), and added 3 regression specs in `spec/prf02_prf03_arc05_spec.lua`.
 - [x] **MNT-02 — 1,072 unchecked `luacheck` warnings across 412 non-vendored files** *(Committed in `be6b01e`)*
-  - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig`, resolved all 196 `W11x`/`W12x`/`W13x`/`W14x`/`W4xx` warnings repo-wide, added the repo-wide CI enforcement step (now **0 warnings / 0 errors across 436 files**), and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` to **144 files**.
-- [ ] **MNT-03 — Stale tracked patches, unused vendored libraries, orphan locale, and README link drift**
-  - Remove `pass_c9_2_object_vertid_fix.patch`, untrack `archive/patches/*`, remove unused `libraries/MessagePack.lua` & `libraries/patchy/`, resolve `csk.yaml`, and fix `README.md:48, 58` links.
+  - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig`, resolved all 196 `W11x`/`W12x`/`W13x`/`W14x`/`W4xx` warnings repo-wide, added the repo-wide CI enforcement step (**0 warnings / 0 errors across 437 files**), and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` to **147 files**.
+- [x] **MNT-03 — Stale tracked patches, unused vendored libraries, orphan locale, and README link drift** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Removed all 6 stale tracked patch files under `archive/patches/*` (`pass_c9_2_object_vertid_fix.patch` was already absent on `8dfab33`) and removed the orphan `csk.yaml` locale file.
+  - Audited vendored libraries: confirmed `libraries/MessagePack.lua` is actively required by `libraries/jprof.lua:23` and `libraries/patchy/` is actively required by `libraries/loveframes/skins/StoneKingdoms/skin.lua:1`, so both were retained and documented in `ATTRIBUTION.md`.
+  - Fixed `README.md` CI badge URL (GitHub Actions), `main.zip` download link, `[LICENSE](LICENSE)` link, and added `[ATTRIBUTION.md](ATTRIBUTION.md)` reference.
 
 ## Testing, CI & Operations
 
 - [x] **TST-01 — 3 failing specs in `spec/orchard_spec.lua` breaking CI on HEAD** *(Committed in `d0130bf`)*
   - Fixed `objects/Units/Unit.lua:126` (`waitingForPathTimer`) to accumulate pause-aware `_G.dt` instead of raw `love.timer.getDelta()`, which spiked with multi-second startup deltas under Xvfb and prematurely tripped the 30s pathfinding timeout (`"Going to workplace"` -> `"Go to workplace"`).
   - Updated `spec/orchard_spec.lua` to wait for pathfinding threads via `testState.waitForPathfindingThreads` in `setup()`, replaced unbounded spin loops with a bounded `stepUntil` helper that yields briefly while `"Waiting for path"`, guarded `farm.state == 1` entry before harvesting all trees, and resolved unused-local lint warnings.
-  - Full CI suite (`SDL_AUDIODRIVER=dummy xvfb-run -a love . --test`) passes cleanly: **952 successes, 0 failures, 0 errors** (and passes identically under `SDL_VIDEODRIVER=dummy`).
-- [ ] **TST-02 — `SIGABRT: double free or corruption (!prev)` on teardown under `SDL_VIDEODRIVER=dummy`**
-  - Audit `libraries/pathfinding_thread.lua` FFI allocations and `states/test.lua:74` exit sequence under `valgrind`/ASan.
+  - Full CI suite (`SDL_AUDIODRIVER=dummy xvfb-run -a love . --test`) passes cleanly: **962 successes, 0 failures, 0 errors**.
+- [x] **TST-02 — `SIGABRT: double free or corruption (!prev)` on teardown under `SDL_VIDEODRIVER=dummy`** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Root-caused the heap corruption to module-level `local toClear = {}` in `libraries/jumper/pathfinder.lua:48`: `Pathfinder:getPath()` left FFI `struct node&` references inside `toClear` until the *next* `getPath()` call, causing a use-after-free write into freed glibc heap chunks whenever `_G.nodes` was freed and reallocated between tests (e.g., `spec/fortifications_spec.lua`).
+  - Moved `toClear` to per-instance `self._toClear = {}` and cleared it immediately at the end of `Pathfinder:getPath()` after `traceBackPath()` finishes; also fixed the non-square `mapw` allocation bound in `libraries/jumper/core/utils.lua:94`.
+  - Hardened `libraries/pathfinding_thread.lua` (null-safe idempotent `ffi.C.free`), `objects/State.lua` (idempotent `cleanupPathfindingThreads()`), and `states/test.lua` (`busted.subscribe({ "exit" }, ...)` cleanup hook).
+  - Verified with a 50-iteration LuaJIT FFI stress test, new regression specs in `spec/remaining_issues_spec.lua`, and back-to-back full suite runs under both Xvfb and `SDL_VIDEODRIVER=dummy` (**962 successes, 0 failures, 0 errors, exit 0**).
 - [x] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`** *(Committed in `2fe130b`)*
-  - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`), added 45 critical-path Busted specs across 5 suites, and expanded `.github/workflows/ci.yml` `luacheck` gate (now **144 files**).
-- [ ] **OPS-01 — Unused GPL-3.0+ library inside Apache-2.0 repo and incomplete `ATTRIBUTION.md`**
-  - Delete unused `libraries/lua-star.lua` and document all remaining vendored libraries in `ATTRIBUTION.md`.
-- [ ] **OPS-02 — Broken/drifted `.gitlab-ci.yml` and missing GitHub Actions packaging jobs**
-  - `.gitlab-ci.yml:20-56`, `.github/workflows/ci.yml:16-39`: Retire or repair `.gitlab-ci.yml`, pin tool versions, and consolidate CI/CD on GitHub Actions.
-- [ ] **OPS-03 — Obsolete LÖVE 0.10.2 `.deb`s, unprovenanced `https.dll`/`https.so`, unpinned `requirements.txt`, incomplete `.gitattributes`**
-  - Delete `libraries/love/*.deb`, document/build-pin `https.dll` and `libraries/linux/https.so`, pin `scripts/requirements.txt`, and complete `.gitattributes`.
-- [ ] **OPS-04 — Repo binary bloat (~690 MB shallow) and missing local crash logs when Sentry is disabled**
-  - Evaluate Git LFS for large binary assets and add local crash log writing in `ErrorHandler.lua` when Sentry is off.
+  - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`), added 45 critical-path Busted specs across 5 suites, and expanded `.github/workflows/ci.yml` `luacheck` gate (now **147 files**).
+- [x] **OPS-01 — Unused GPL-3.0+ library inside Apache-2.0 repo and incomplete `ATTRIBUTION.md`** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Deleted unused GPL-3.0+ `libraries/lua-star.lua` (0 references in codebase).
+  - Documented all remaining vendored third-party libraries (including `MessagePack` and `patchy`) with licenses and upstream sources in `ATTRIBUTION.md`.
+- [x] **OPS-02 — Broken/drifted `.gitlab-ci.yml` and missing GitHub Actions packaging jobs** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Removed obsolete `.gitlab-ci.yml` and consolidated CI/CD on `.github/workflows/ci.yml`.
+  - Pinned runner image to `ubuntu-24.04`, added both Xvfb and `SDL_VIDEODRIVER=dummy` test runs, expanded strict `luacheck` to 147 files, and added a `package` job that builds and verifies `stone-kingdoms-continued.love` (`unzip -t` + `actions/upload-artifact@v4`).
+- [x] **OPS-03 — Obsolete LÖVE 0.10.2 `.deb`s, unprovenanced `https.dll`/`https.so`, unpinned `requirements.txt`, incomplete `.gitattributes`** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Deleted obsolete LÖVE 0.10.2 `.deb` packages (`libraries/love/liblove0_0.10.2ppa1_amd64.deb`, `libraries/love/love_0.10.2ppa1_amd64.deb`).
+  - Created `libraries/HTTPS_PROVENANCE.md` documenting provenance, binary metadata, and SHA-256 checksums for `https.dll` and `libraries/linux/https.so`.
+  - Pinned `scripts/requirements.txt` (`numpy==2.1.3`, `Pillow==11.1.0`) and completed binary declarations in `.gitattributes` (removing `*.deb`).
+- [x] **OPS-04 — Repo binary bloat (~690 MB shallow) and missing local crash logs when Sentry is disabled** *(Tackled in `remaining_issues_closure.patch` on base `8dfab33`)*
+  - Added `ErrorHandler.formatCrashReport()` and `ErrorHandler.writeCrashLog()` in `objects/Controllers/ErrorHandler.lua` to write timestamped crash logs under `crashes/crash_<YYYY-MM-DD_HH-MM-SS>.log` even when Sentry reporting is disabled, wired into `love.errorhandler`, and added `ErrorHandler.lua` to the strict CI lint gate (0 warnings).
+  - Added `docs/GIT_LFS_EVALUATION.md` documenting the measured disk footprint, Git LFS cost/benefit analysis, and concrete migration checklist for `sounds/` and `assets/`.

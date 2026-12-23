@@ -4,9 +4,21 @@ local ActionBar = require("states.ui.ActionBar")
 local states = require("states.ui.states")
 local core = require("misc")
 local GameContext = require("objects.GameContext")
+local loader = require("libraries.lily")
 local objects
 
 _G.dt = 0.016
+
+function test.cleanupBeforeExit()
+    if loader and loader.quit then
+        pcall(loader.quit)
+    end
+    if _G.state and _G.state.destroy then
+        pcall(function()
+            _G.state:destroy()
+        end)
+    end
+end
 
 function test.waitForPathfindingThreads(thread1, thread2, timeoutSeconds)
     local timeout = timeoutSeconds or 5.0
@@ -91,7 +103,18 @@ function test:enter()
     if _G.arg and _G.arg[1] == "." then
         table.remove(_G.arg, 1)
     end
+
+    -- Ensure background threads and FFI state are torn down cleanly even when
+    -- busted exits early via os.exit() on test failures (TST-02).
+    local okBusted, busted = pcall(require, "busted")
+    if okBusted and busted and busted.subscribe then
+        busted.subscribe({ "exit" }, function()
+            test.cleanupBeforeExit()
+        end)
+    end
+
     require('spec.objects_spec')
+    test.cleanupBeforeExit()
     love.event.quit("quit", 0)
 end
 

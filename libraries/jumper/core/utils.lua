@@ -91,7 +91,7 @@ if (...) then
         local min_x, max_x = 0, mapw - 1
         local min_y, max_y = 0, maph - 1
         _G.nodes = ffi.cast("node **", ffi.C.calloc(mapw, ffi.sizeof("node*")))
-        for i = 0, maph - 1 do
+        for i = 0, mapw - 1 do
             _G.nodes[i] = ffi.cast("node *", ffi.C.calloc(maph, ffi.sizeof("node")))
         end
         for x = 0, mapw - 1, 1 do

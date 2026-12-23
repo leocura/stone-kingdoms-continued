@@ -6,7 +6,7 @@ on:
 
 jobs:
   test-and-lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -18,10 +18,16 @@ jobs:
           sudo apt-get install -y love xvfb luacheck
           love --version
 
-      - name: Run headless Busted test suite
+      - name: Run headless Busted test suite (Xvfb)
         env:
           SDL_AUDIODRIVER: dummy
         run: xvfb-run -a love . --test
+
+      - name: Run headless Busted test suite (SDL dummy video)
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: love . --test
 
       - name: Enforce repo-wide luacheck undefined-global and shadowing gate (11x-14x, 4xx)
         run: |
@@ -163,4 +169,33 @@ jobs:
             spec/arc03_prf05_sec03_sec07_spec.lua \
             spec/cor05_cor10_prf04_sec05_spec.lua \
             spec/prf02_prf03_arc05_spec.lua \
+            objects/Herds/DeerHerds.lua \
+            objects/Controllers/ErrorHandler.lua \
+            spec/remaining_issues_spec.lua \
             spec/vertical_slice_economy_spec.lua
+
+  package:
+    runs-on: ubuntu-24.04
+    needs: test-and-lint
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install zip/unzip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
+
+      - name: Build and verify .love package
+        run: |
+          zip -9 -r stone-kingdoms-continued.love . \
+            -x '.git*' '.github/*' 'spec/*' 'busted/*' 'docs/*' 'scripts/*' 'archive/*' '*.md' '*.patch'
+          unzip -t stone-kingdoms-continued.love >/dev/null
+          ls -lh stone-kingdoms-continued.love
+
+      - name: Upload .love build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stone-kingdoms-continued-love
+          path: stone-kingdoms-continued.love
+          retention-days: 14

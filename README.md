@@ -12,11 +12,8 @@
 </div>
 
 <div align="center">
-  <a href="https://gitlab.com/stone-kingdoms/stone-kingdoms/-/commits/master">
-    <img alt="pipeline status" src="https://gitlab.com/stone-kingdoms/stone-kingdoms/badges/master/pipeline.svg" />
-  </a>
-  <a href="https://gitlab.com/stone-kingdoms/stone-kingdoms/-/commits/master">
-    <img alt="coverage report" src="https://gitlab.com/stone-kingdoms/stone-kingdoms/badges/master/coverage.svg?min_medium=25&min_acceptable=40&min_good=65" />
+  <a href="https://github.com/leocura/stone-kingdoms-continued/actions/workflows/ci.yml">
+    <img alt="CI status" src="https://github.com/leocura/stone-kingdoms-continued/actions/workflows/ci.yml/badge.svg" />
   </a>
   <a href="https://discord.gg/PRh8SPZxEf">
     <img alt="discord server" src="https://img.shields.io/discord/409340503767777281" />
@@ -41,11 +38,11 @@ decision making as you design and defend your own castles in medieval Europe.
 
 ## Prerequisites for development
 1. Install [Git Large File Storage](https://git-lfs.github.com/)
-2. Install LÖVE 11.4 from the [official website](https://love2d.org/)
+2. Install LÖVE 11.4+ from the [official website](https://love2d.org/)
 
 ## Install from source
 
-1. Download the repository from [here](https://gitlab.com/kaylemaster/stone-kingdoms/-/archive/master/stone-kingdoms-master.zip) or clone via git
+1. Download the repository from [here](https://github.com/leocura/stone-kingdoms-continued/archive/refs/heads/main.zip) or clone via git (`git clone https://github.com/leocura/stone-kingdoms-continued.git`)
 2. Open terminal or command line in the directory where `main.lua` is located
 3. Run `love .` and play!
 
@@ -55,8 +52,8 @@ We can use help in the programming, design and game balance department.
 
 ## License
 
-Stone Kingdoms is licensed under Apache 2.0 License. See LICENSE.md for more details.
+Stone Kingdoms is licensed under the Apache 2.0 License. See [LICENSE](LICENSE) for more details.
 
 Stone Kingdoms uses image assets, property of Firefly Studios' Stronghold (2001).
 
-Please see respective files for license of the libraries located in /libraries or root directory (busted).
+Please see [ATTRIBUTION.md](ATTRIBUTION.md) and the respective files in `/libraries` and `/busted` for third-party library licenses.

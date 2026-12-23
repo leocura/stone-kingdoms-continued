@@ -161,24 +161,46 @@ function State:updateCombatantPosition(unit)
 end
 
 function State:cleanupPathfindingThreads()
-    if self.thread then
+    if not self.thread and not self.thread2 then
+        return
+    end
+    local thread1, thread2 = self.thread, self.thread2
+    self.thread = nil
+    self.thread2 = nil
+    if _G.channel and _G.channel.mapUpdate then
         _G.channel.mapUpdate:clear()
-        _G.channel2.mapUpdate:clear()
         _G.channel.mapUpdate:push("final")
+    end
+    if _G.channel2 and _G.channel2.mapUpdate then
+        _G.channel2.mapUpdate:clear()
         _G.channel2.mapUpdate:push("final")
+    end
+    if _G.channel and _G.channel.request then
         _G.channel.request:clear()
-        _G.channel.receive:clear()
+        if _G.channel.receive then
+            _G.channel.receive:clear()
+        end
         -- send two messages to make sure both threads get a stop message
         _G.channel.request:push({ stop = true })
         _G.channel.request:push({ stop = true })
-        if self.thread:isRunning() then self.thread:wait() end
-        _G.channel.request:push({ stop = true })
-        if self.thread2:isRunning() then self.thread2:wait() end
-        _G.channel.request:clear()
-        _G.channel.receive:clear()
-        love.thread.getChannel("pathfindingReady1"):clear()
-        love.thread.getChannel("pathfindingReady2"):clear()
     end
+    if thread1 and thread1:isRunning() then
+        thread1:wait()
+    end
+    if _G.channel and _G.channel.request then
+        _G.channel.request:push({ stop = true })
+    end
+    if thread2 and thread2:isRunning() then
+        thread2:wait()
+    end
+    if _G.channel and _G.channel.request then
+        _G.channel.request:clear()
+    end
+    if _G.channel and _G.channel.receive then
+        _G.channel.receive:clear()
+    end
+    love.thread.getChannel("pathfindingReady1"):clear()
+    love.thread.getChannel("pathfindingReady2"):clear()
 end
 
 ---@private

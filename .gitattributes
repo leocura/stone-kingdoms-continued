@@ -1,7 +1,27 @@
-*.deb binary
+# Native shared libraries & executables
+*.so binary
+*.dll binary
+*.dylib binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+
+# Images & textures
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
 *.dds binary
 *.dxt5 binary
-*.png binary
+
+# Audio
+*.ogg binary
+*.wav binary
 *.mp3 binary
+
+# Serialized saves, maps & packages
 *.bin binary
-assets/tiles/*.png binary
+*.love binary
+*.zip binary

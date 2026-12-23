@@ -82,11 +82,17 @@ while true do
     until (not mapUpdate)
     if pathRequest then
         if pathRequest.stop then
-            -- Free the memory from the pathfinding nodes
-            for i = 0, mapWidth - 1 do
-                ffi.C.free(_G.nodes[i])
+            -- Free the memory from the pathfinding nodes safely (idempotent)
+            if _G.nodes ~= nil then
+                for i = 0, mapWidth - 1 do
+                    if _G.nodes[i] ~= nil then
+                        ffi.C.free(_G.nodes[i])
+                        _G.nodes[i] = nil
+                    end
+                end
+                ffi.C.free(_G.nodes)
+                _G.nodes = nil
             end
-            ffi.C.free(_G.nodes)
             break
         end
         -- Get all map updates before starting pathfinding

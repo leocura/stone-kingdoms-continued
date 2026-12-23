@@ -234,17 +234,27 @@ function SaveManager:copy(originalName, newName)
     newMetastate.dateCreated = os.date("%Y-%m-%d %X")
     newMetastate.dateModified = newMetastate.dateCreated
 
-    -- Load the original state
+    -- Copy the save payload as raw bytes (avoids bitser deserialization/FFI validator issues)
     local originalSavename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, origFileName)
-    local isCompressed = originalMetastate.compressed ~= false
-    local originalState = bitser.loadLoveFile(originalSavename, isCompressed)
+    local rawBytes, readErr = love.filesystem.read(originalSavename)
+    if not rawBytes then
+        return false, string.format("failed to read save '%s': %s", originalSavename, tostring(readErr))
+    end
 
     -- Save the local files
     local newSavename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, newMetastate.name)
     local newSavenameMeta = string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, newMetastate.name)
 
-    bitser.dumpLoveFile(newSavename, originalState, not isCompressed)
-    bitser.dumpLoveFile(newSavenameMeta, newMetastate, true)
+    local okWrite, writeErr = love.filesystem.write(newSavename, rawBytes)
+    if not okWrite then
+        return false, string.format("failed to write save '%s': %s", newSavename, tostring(writeErr))
+    end
+
+    local okMeta, metaErr = pcall(bitser.dumpLoveFile, newSavenameMeta, newMetastate, true)
+    if not okMeta then
+        love.filesystem.remove(newSavename)
+        return false, string.format("failed to write metadata '%s': %s", newSavenameMeta, tostring(metaErr))
+    end
 
     -- Save new metastate in table of saves
     local newIndex = self:findIndex(newMetastate.name)
@@ -255,6 +265,7 @@ function SaveManager:copy(originalName, newName)
     self.savefiles[newIndex] = newMetastate
 
     self:sortByDate()
+    return true
 end
 
 function SaveManager:load(name)

@@ -86,7 +86,7 @@ describe("Pass 1 security and critical correctness", function()
             assert.is_nil(SaveManager:sanitizeSaveName(nil))
         end)
 
-        it("respects compressed == false in SaveManager:copy", function()
+        it("respects compressed == false in SaveManager:copy via raw-byte copy", function()
             SaveManager.savefiles = {
                 {
                     name = "uncompressed_save",
@@ -95,23 +95,45 @@ describe("Pass 1 security and critical correctness", function()
                     dateModified = "2026-01-01 00:00:00",
                 }
             }
-            local loadArgs = {}
+            local origRead = love.filesystem.read
+            local origWrite = love.filesystem.write
+            local readPath = nil
+            local writtenPath, writtenBytes = nil, nil
+            local loadCalled = false
             local dumpCalls = {}
-            bitser.loadLoveFile = function(fname, decompress)
-                loadArgs = { fname = fname, decompress = decompress }
+
+            love.filesystem.read = function(fname)
+                readPath = fname
+                return "RAW_UNCOMPRESSED_BYTES"
+            end
+            love.filesystem.write = function(fname, data)
+                writtenPath = fname
+                writtenBytes = data
+                return true
+            end
+            bitser.loadLoveFile = function()
+                loadCalled = true
                 return { dummy = true }
             end
-            bitser.dumpLoveFile = function(fname, _, nocompress)
-                dumpCalls[#dumpCalls + 1] = { fname = fname, nocompress = nocompress }
+            bitser.dumpLoveFile = function(fname, data, nocompress)
+                dumpCalls[#dumpCalls + 1] = { fname = fname, data = data, nocompress = nocompress }
             end
 
-            SaveManager:copy("uncompressed_save", "CopiedSave")
+            local ok, err = pcall(function()
+                local copyOk, copyErr = SaveManager:copy("uncompressed_save", "CopiedSave")
+                assert.is_true(copyOk, tostring(copyErr))
+            end)
+            love.filesystem.read = origRead
+            love.filesystem.write = origWrite
+            assert.is_true(ok, tostring(err))
 
-            assert.are.equal(_G.SAVEGAME_DIR .. "/uncompressed_save.bin", loadArgs.fname)
-            assert.is_false(loadArgs.decompress)
-            assert.are.equal(_G.SAVEGAME_DIR .. "/copiedsave.bin", dumpCalls[1].fname)
-            assert.is_true(dumpCalls[1].nocompress)
-            assert.are.equal(_G.SAVEGAME_DIR .. "/copiedsave_metadata.bin", dumpCalls[2].fname)
+            assert.is_false(loadCalled)
+            assert.are.equal(_G.SAVEGAME_DIR .. "/uncompressed_save.bin", readPath)
+            assert.are.equal(_G.SAVEGAME_DIR .. "/copiedsave.bin", writtenPath)
+            assert.are.equal("RAW_UNCOMPRESSED_BYTES", writtenBytes)
+            assert.are.equal(1, #dumpCalls)
+            assert.are.equal(_G.SAVEGAME_DIR .. "/copiedsave_metadata.bin", dumpCalls[1].fname)
+            assert.is_false(dumpCalls[1].data.compressed)
         end)
 
         it("skips corrupt metadata files without crashing in getSaveFiles", function()

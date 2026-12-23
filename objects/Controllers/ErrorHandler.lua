@@ -3,15 +3,83 @@
 
 local utf8 = require("utf8")
 
+local ErrorHandler = {}
+ErrorHandler.CRASH_LOG_DIR = "crashes"
+
 local function error_printer(msg, layer)
     print((debug.traceback("Error: " .. tostring(msg), 1 + (layer or 1)):gsub("\n[^\n]+$", "")))
+end
+
+local function sanitizeUtf8(text)
+    local str = tostring(text or "")
+    local sanitized = {}
+    for char in str:gmatch(utf8.charpattern) do
+        table.insert(sanitized, char)
+    end
+    return table.concat(sanitized)
+end
+
+function ErrorHandler.formatCrashReport(msg, trace, opts)
+    opts = opts or {}
+    local timestamp = opts.timestamp or os.date("%Y-%m-%d %H:%M:%S")
+    local osName = opts.osName or (love and love.system and love.system.getOS and love.system.getOS() or "Unknown")
+    local loveVersion = opts.loveVersion
+    if not loveVersion and love and love.getVersion then
+        local major, minor, rev, codename = love.getVersion()
+        loveVersion = string.format("%s.%s.%s (%s)", tostring(major), tostring(minor), tostring(rev), tostring(codename))
+    end
+    local gameVersion = opts.gameVersion or tostring(_G.version or "unknown")
+    local cleanMsg = sanitizeUtf8(msg)
+    local cleanTrace = sanitizeUtf8(trace or debug.traceback("", 2))
+
+    local lines = {
+        "=== Stone Kingdoms Continued Crash Report ===",
+        "Timestamp: " .. tostring(timestamp),
+        "Game Version: " .. gameVersion,
+        "LÖVE Version: " .. tostring(loveVersion or "unknown"),
+        "OS: " .. tostring(osName),
+        "Sentry Enabled: " .. tostring(opts.sentryEnabled == true),
+        "",
+        "Error:",
+        cleanMsg,
+        "",
+        "Traceback:",
+        cleanTrace,
+        ""
+    }
+    return table.concat(lines, "\n")
+end
+
+function ErrorHandler.writeCrashLog(msg, trace, opts)
+    opts = opts or {}
+    if not love or not love.filesystem then
+        return nil, "love.filesystem unavailable"
+    end
+    local dir = opts.dir or ErrorHandler.CRASH_LOG_DIR
+    local stamp = opts.fileTimestamp or os.date("%Y-%m-%d_%H-%M-%S")
+    local filename = opts.filename or string.format("%s/crash_%s.log", dir, stamp)
+
+    local okDir = love.filesystem.createDirectory(dir)
+    if not okDir then
+        return nil, "failed to create crash log directory: " .. tostring(dir)
+    end
+
+    local report = ErrorHandler.formatCrashReport(msg, trace, opts)
+    local okWrite, writeErr = love.filesystem.write(filename, report)
+    if not okWrite then
+        return nil, "failed to write crash log: " .. tostring(writeErr)
+    end
+    return filename, nil
 end
 
 function love.errorhandler(msg)
     -- Log the error
     local config = require("config_file")
     msg = tostring(msg)
-    if _G.rvn and config.general.enableSentry and not _G.testMode then
+    local sentryEnabled = config.general and config.general.enableSentry == true
+    local trace = debug.traceback("", 2)
+
+    if _G.rvn and sentryEnabled and not _G.testMode then
         local id, err = _G.rvn:captureException({ {
             ["type"] = msg,
         } })
@@ -20,13 +88,28 @@ function love.errorhandler(msg)
         end
     end
 
+    -- Write a local crash log (especially important when Sentry is disabled)
+    if not _G.testMode then
+        local okLog, logPathOrErr, logErr = pcall(ErrorHandler.writeCrashLog, msg, trace, {
+            sentryEnabled = sentryEnabled,
+        })
+        if okLog and logPathOrErr then
+            print("Saved local crash log to: " .. tostring(logPathOrErr))
+        else
+            print("Failed to write local crash log: " .. tostring(logErr or logPathOrErr))
+        end
+    end
+
     error_printer(msg, 2)
 
     -- Try to backup latest autosave
-    if (config.general.autosaveCrashBackup or false) then
+    if (config.general and config.general.autosaveCrashBackup or false) then
         local ok, backupErr = pcall(function()
             local SaveManager = require("objects.Controllers.SaveManager")
-            SaveManager:copy('autosave', 'autosave error backup ' .. os.date("%Y-%m-%d %H-%M-%S"))
+            local copied, copyErr = SaveManager:copy('autosave', 'autosave error backup ' .. os.date("%Y-%m-%d %H-%M-%S"))
+            if copied == false and copyErr then
+                print("Autosave crash backup skipped: " .. tostring(copyErr))
+            end
         end)
         if not ok then
             print("Failed to create autosave crash backup: " .. tostring(backupErr))
@@ -56,26 +139,20 @@ function love.errorhandler(msg)
     end
     if love.joystick then
         -- Stop all joystick vibrations.
-        for i, v in ipairs(love.joystick.getJoysticks()) do
+        for _, v in ipairs(love.joystick.getJoysticks()) do
             v:setVibration()
         end
     end
     if love.audio then love.audio.stop() end
 
     love.graphics.reset()
-    local font = love.graphics.setNewFont(14)
+    love.graphics.setNewFont(14)
 
     love.graphics.setColor(1, 1, 1)
 
-    local trace = debug.traceback()
-
     love.graphics.origin()
 
-    local sanitizedmsg = {}
-    for char in msg:gmatch(utf8.charpattern) do
-        table.insert(sanitizedmsg, char)
-    end
-    sanitizedmsg = table.concat(sanitizedmsg)
+    local sanitizedmsg = sanitizeUtf8(msg)
 
     local err = {}
 
@@ -122,7 +199,7 @@ function love.errorhandler(msg)
     return function()
         love.event.pump()
 
-        for e, a, b, c in love.event.poll() do
+        for e, a in love.event.poll() do
             if e == "quit" then
                 return 1
             elseif e == "keypressed" and a == "escape" then
@@ -152,3 +229,5 @@ function love.errorhandler(msg)
         end
     end
 end
+
+return ErrorHandler
