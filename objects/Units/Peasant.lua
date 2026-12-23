@@ -125,7 +125,7 @@ function Peasant:initialize(gx, gy, quitting)
         end
         self.animation = anim.newAnimation(an[AN_BOWING], 0.12, bowingEnd, AN_BOWING)
     end
-    self.tryTogetAJob = false
+    self.tryToGetAJob = false
 end
 
 function Peasant:load(data)
@@ -189,7 +189,7 @@ function Peasant:getAJob()
             self.state = "Going to door"
         end
     else
-        self.tryTogetAJob = true
+        self.tryToGetAJob = true
     end
 end
 
@@ -273,6 +273,7 @@ end
 
 function Peasant:update()
     if self.tryToGetAJob and self.state == "Waiting" then
+        self.tryToGetAJob = false
         self:getAJob()
     end
     if self.pathState == "Waiting for path" then

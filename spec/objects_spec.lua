@@ -71,6 +71,7 @@ require("spec.prf02_prf03_arc05_spec")
 require("spec.arc03_prf05_sec03_sec07_spec")
 require("spec.cor05_cor10_prf04_sec05_spec")
 require("spec.remaining_issues_spec")
+require("spec.phase0_tactical_fixes_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

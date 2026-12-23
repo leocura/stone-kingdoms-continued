@@ -141,4 +141,15 @@ describe("animation and quad integrity", function()
         end
         assert.is_true(#Crow.static.IDLE_ANIM == 16)
     end)
+
+    it("V-05: indexQuads reverse=true builds palindrome 1..6, 5..1 with zero nil entries", function()
+        local tileQuads = require("objects.object_quads")
+        local frames = _G.indexQuads("body_peasant_bow_n", 6, nil, true)
+        assert.are.equal(11, #frames)
+        local expected = { 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1 }
+        for i, frameNum in ipairs(expected) do
+            assert.is_not_nil(frames[i], "Frame " .. tostring(i) .. " must not be nil")
+            assert.are.equal(tileQuads["body_peasant_bow_n (" .. tostring(frameNum) .. ")"], frames[i])
+        end
+    end)
 end)

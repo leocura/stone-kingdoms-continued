@@ -183,9 +183,9 @@ function CampfireFloatPop.static:deserialize(data)
         end
         obj.animation = _G.anim.newAnimation(an[anData.animationIdentifier], 1, callback, anData.animationIdentifier)
         obj.animation:deserialize(anData)
-        if obj.greenAnimation then
+        if anData.animationIdentifier == ANIM_FLOAT_CIRCLE_RED then
             obj.redAnimation = obj.animation
-        else
+        elseif anData.animationIdentifier == ANIM_FLOAT_CIRCLE_GREEN then
             obj.greenAnimation = obj.animation
         end
     end
@@ -350,7 +350,7 @@ function Campfire:getFreePeasant()
                     Structure.render(self.animatedAlias)
                 end
                 peasant.state = "Waiting"
-                peasant.tryTogetAJob = true
+                peasant.tryToGetAJob = true
                 return peasant
             end
             ::skipThisPeasant::

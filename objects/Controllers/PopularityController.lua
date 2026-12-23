@@ -10,6 +10,7 @@ end
 
 local PopularityController = _G.class("PopularityController")
 PopularityController.static.POPULARITY_INTERVAL = 3
+PopularityController.static.LEVY_PENALTY_INTERVAL = 30
 
 function PopularityController:bindContext(ctx)
     self.ctx = ctx
@@ -66,6 +67,7 @@ function PopularityController:initialize(ctx)
         self.ctx = ctx
     end
     self.timer = self.class.POPULARITY_INTERVAL
+    self.levyPenaltyTimer = self.class.LEVY_PENALTY_INTERVAL
     local rationCtrl = self:getRationController()
     local taxCtrl = self:getTaxController()
     self.moodFoodFactor = rationCtrl and (rationCtrl.moodFoodFactor or rationCtrl.moodFactor) or 0
@@ -105,6 +107,7 @@ function PopularityController:deserialize(data)
         return
     end
     SchemaDeserialize.apply(self, data, POPULARITY_SCHEMA)
+    self.levyPenaltyTimer = self.class.LEVY_PENALTY_INTERVAL
     self.effects = {
         tax = 0,
         rations = 0,
@@ -199,7 +202,25 @@ function PopularityController:update()
         self.fearFactor = fearFactor
         local FeudalLevyController = require("objects.Economy.FeudalLevyController")
         local levyPenalty = FeudalLevyController.getOverduePenalty()
-        local rate = tax + rations + fearFactor + ale + religion - levyPenalty
+        local appliedLevyPenalty = 0
+        local levyInterval = self.class.LEVY_PENALTY_INTERVAL or 30
+        if levyPenalty > 0 then
+            if self.levyPenaltyTimer == nil then
+                self.levyPenaltyTimer = levyInterval
+            else
+                self.levyPenaltyTimer = self.levyPenaltyTimer + self.class.POPULARITY_INTERVAL
+            end
+            if self.levyPenaltyTimer >= levyInterval then
+                appliedLevyPenalty = levyPenalty
+                self.levyPenaltyTimer = self.levyPenaltyTimer - levyInterval
+                if self.levyPenaltyTimer >= levyInterval then
+                    self.levyPenaltyTimer = 0
+                end
+            end
+        else
+            self.levyPenaltyTimer = levyInterval
+        end
+        local rate = tax + rations + fearFactor + ale + religion - appliedLevyPenalty
         self.effects["levyPenalty"] = -levyPenalty
         self.effects["tax"] = tax
         self.effects["rations"] = rations

@@ -40,13 +40,14 @@ local TRADE_ERROR_MESSAGES = {
 }
 
 local ICON_PATHS_BY_CATEGORY = {
-    grain = "assets/ui/market/wheatIcon.png",
-    flour = "assets/ui/market/flourIcon.png",
-    bread = "assets/ui/market/breadIcon.png",
-    ale = "assets/ui/market/aleIcon.png",
-    timber = "assets/ui/market/woodIcon.png",
-    stone = "assets/ui/market/stoneIcon.png",
+    grain = "assets/ui/goods/wheatIcon.png",
+    flour = "assets/ui/goods/flourIcon.png",
+    bread = "assets/ui/goods/breadIcon.png",
+    ale = "assets/ui/goods/aleIcon.png",
+    timber = "assets/ui/goods/woodIcon.png",
+    stone = "assets/ui/goods/stoneIcon.png",
 }
+LedgerOverlay.ICON_PATHS_BY_CATEGORY = ICON_PATHS_BY_CATEGORY
 
 local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "ale" }
 
@@ -252,6 +253,7 @@ function LedgerOverlay.buildLeviesSnapshot(state, ledger)
     local levies = FeudalLevyController.getActiveLevies()
     local overduePenalty = FeudalLevyController.getOverduePenalty()
     local canFulfillById = {}
+    local hasGraceWarning = false
     local gold = (targetState and targetState.gold) or 0
 
     for _, levy in ipairs(levies) do
@@ -262,11 +264,16 @@ function LedgerOverlay.buildLeviesSnapshot(state, ledger)
             hasGoods = bal >= levy.amount
         end
         canFulfillById[levy.id] = (targetState ~= nil) and hasGold and hasGoods
+        if levy.status == "pending" and (levy.monthsRemaining or 0) <= 1 then
+            hasGraceWarning = true
+        end
     end
 
     return {
         levies = levies,
         overduePenalty = overduePenalty,
+        penaltyCadence = "month",
+        hasGraceWarning = hasGraceWarning,
         canFulfillById = canFulfillById,
     }
 end
@@ -451,8 +458,17 @@ local function drawAlertPill()
     LedgerOverlay.alertBounds = { x = ax, y = ay, w = aw, h = ah }
 
     love.graphics.push("all")
+    local dueSoon = false
+    for _, levy in ipairs(activeLevies) do
+        if levy.status == "pending" and (levy.monthsRemaining or 0) <= 1 then
+            dueSoon = true
+            break
+        end
+    end
     if overduePenalty > 0 then
         love.graphics.setColor(0.55, 0.12, 0.12, 0.92)
+    elseif dueSoon then
+        love.graphics.setColor(0.58, 0.34, 0.06, 0.92)
     else
         love.graphics.setColor(0.36, 0.25, 0.08, 0.90)
     end
@@ -462,9 +478,14 @@ local function drawAlertPill()
     love.graphics.rectangle("line", ax, ay, aw, ah, 6, 6)
 
     love.graphics.setColor(0.98, 0.95, 0.86, 1)
-    local label = overduePenalty > 0
-        and string.format("Levy Overdue (%d)!", #activeLevies)
-        or string.format("Royal Levy Due (%d)", #activeLevies)
+    local label
+    if overduePenalty > 0 then
+        label = string.format("Levy Overdue (%d)!", #activeLevies)
+    elseif dueSoon then
+        label = "Levy Due Next Month!"
+    else
+        label = string.format("Royal Levy Due (%d)", #activeLevies)
+    end
     love.graphics.print(label, ax + 10, ay + 7)
     love.graphics.pop()
 end
@@ -555,10 +576,19 @@ local function drawLeviesBody(x, startY, panelW, snap)
 
     local penaltyColor = snap.overduePenalty > 0 and { 0.95, 0.42, 0.42, 1 } or { 0.82, 0.86, 0.72, 1 }
     love.graphics.setColor(penaltyColor[1], penaltyColor[2], penaltyColor[3], penaltyColor[4])
-    love.graphics.print(string.format("Overdue Penalty: -%d popularity", snap.overduePenalty), x + 12, cy + 4)
+    love.graphics.print(
+        string.format("Overdue Penalty: -%d popularity / %s", snap.overduePenalty, snap.penaltyCadence or "month"),
+        x + 12, cy + 4
+    )
+    local msgY = cy + 22
+    if snap.hasGraceWarning and snap.overduePenalty == 0 then
+        love.graphics.setColor(0.98, 0.76, 0.32, 1)
+        love.graphics.print("Grace Warning: Levy due next month", x + 12, msgY)
+        msgY = msgY + 18
+    end
     if LedgerOverlay.statusMessage then
         love.graphics.setColor(0.96, 0.86, 0.54, 1)
-        love.graphics.print(LedgerOverlay.statusMessage, x + 12, cy + 22)
+        love.graphics.print(LedgerOverlay.statusMessage, x + 12, msgY)
     end
 end
 

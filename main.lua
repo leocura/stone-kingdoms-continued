@@ -122,7 +122,6 @@ function love.run()
         love.timer.step()
     end
     _G.dt = 0
-    local consecutiveLargeDts = 0
     -- Main loop time.
     local nextTime = 0
 
@@ -144,16 +143,7 @@ function love.run()
         nextTime = nextTime + 1 / _G.MAX_FPS
         if love.timer then
             love.timer.step()
-            _G.dt = love.timer.getDelta()
-            if _G.dt > 0.5 and consecutiveLargeDts < 3 then
-                -- We prefer the game to slow down on large short spikes
-                -- so the units don't teleport around
-                _G.dt = 0.016
-                consecutiveLargeDts = consecutiveLargeDts + 1
-            elseif _G.dt <= 0.5 then
-                consecutiveLargeDts = 0
-            end
-            _G.dt = _G.dt * _G.speedModifier
+            _G.dt = _G.clampFrameDt(love.timer.getDelta()) * _G.speedModifier
         end
         if _G.paused then
             _G.dt = 0
@@ -189,8 +179,9 @@ function love.run()
         local curTime = love.timer.getTime()
         if nextTime <= curTime then
             nextTime = curTime
+            _G.manualGc(0, 256, false)
         else
-            _G.manualGc(nextTime - curTime, nil, true)
+            _G.manualGc(nextTime - curTime, 256, false)
         end
         if love.graphics then
             love.graphics.present()

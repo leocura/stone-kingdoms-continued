@@ -79,7 +79,7 @@ local an = {
     [WALK_STONE_SOUTHEAST] = fr_walk_stone_se,
     [WALK_STONE_SOUTHWEST] = fr_walk_stone_sw
 }
-local idleDurations = { ["1-5"] = 0.12, ["6-8"] = 0.3, ["9-12"] = 0.12, ["13-14"] = 2 }
+local idleDurations = { ["1-5"] = 0.12, ["6-8"] = 0.3, ["9-12"] = 0.12, ["13-15"] = 2 }
 
 local Ox = _G.class("Ox", Unit)
 function Ox:initialize(gx, gy, parent)

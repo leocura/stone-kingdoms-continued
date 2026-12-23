@@ -102,8 +102,8 @@ function _G.indexQuads(string, endIndex, startIndex, reverse)
         tempArray[#tempArray + 1] = tileQuads[string .. " (" .. tostring(i) .. ")"]
     end
     if reverse then
-        for i = 2, endIndex do
-            tempArray[#tempArray + 1] = tileQuads[string .. " (" .. tostring(endIndex - i) .. ")"]
+        for i = endIndex - 1, startIndex, -1 do
+            tempArray[#tempArray + 1] = tileQuads[string .. " (" .. tostring(i) .. ")"]
         end
     end
     return tempArray
@@ -311,18 +311,34 @@ function _G.playSpeech(speech)
     return true
 end
 
+function _G.clampFrameDt(rawDt, maxDt, fallbackDt)
+    local cap = maxDt or 0.5
+    local fallback = fallbackDt or 0.016
+    if type(rawDt) ~= "number" or rawDt ~= rawDt or rawDt < 0 then
+        return 0
+    end
+    if rawDt > cap then
+        return fallback
+    end
+    return rawDt
+end
+
 function _G.manualGc(timeBudget, safetynetMegabytes, disableOtherwise)
     local startTime = love.timer.getTime()
-    while love.timer.getTime() - startTime < timeBudget do
+    local budget = timeBudget or 0
+    while budget > 0 and love.timer.getTime() - startTime < budget do
         collectgarbage("step", 1)
     end
     -- safety net
-    if safetynetMegabytes and collectgarbage("count") / 1024 > safetynetMegabytes then
+    local ceiling = safetynetMegabytes or 256
+    if collectgarbage("count") / 1024 > ceiling then
         collectgarbage("collect")
     end
-    -- don't collect gc outside this margin
+    -- Only pause GC when explicitly requested; otherwise keep incremental GC active
     if disableOtherwise then
         collectgarbage("stop")
+    else
+        collectgarbage("restart")
     end
 end
 
