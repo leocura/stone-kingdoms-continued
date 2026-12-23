@@ -231,7 +231,7 @@ function game:update(dt)
                 _G.CURRENT_PLAYLIST_INDEX = 0
             end
         else
-            playlist()
+            playlist(nil, dt)
         end
     end
 end

@@ -1,8 +1,31 @@
 local bitser = require("libraries.bitser")
 local Map = require("objects.Map")
 local SaveManager = require("objects.Controllers.SaveManager")
+local RESOURCES = require("objects.Enums.Resources")
 local FOOD = require("objects.Enums.Food")
 local WEAPON = require("objects.Enums.Weapon")
+
+local function buildDefaultCounts(enumTable)
+    local out = {}
+    for _, v in pairs(enumTable) do
+        out[v] = 0
+    end
+    return out
+end
+
+local function mergeCountDefaults(enumTable, saved)
+    local out = buildDefaultCounts(enumTable)
+    if type(saved) == "table" then
+        for k, v in pairs(saved) do
+            if type(v) == "number" and v == v then
+                out[k] = v
+            elseif out[k] == nil and v ~= nil then
+                out[k] = v
+            end
+        end
+    end
+    return out
+end
 local warningTooltip = require("states.ui.warning_tooltip")
 local TileKeeper = require("objects.Controllers.TileKeeper")
 local CompactArray = require("libraries.compact_array")
@@ -56,44 +79,12 @@ function State:initialize()
     self.postitiveBuildings = 0
     self.gameTime = 0 --Represents how long a game running in game time (not real time)
     self.missionNr = nil
-    self.resources = {
-        ["wood"] = 0,
-        ['hop'] = 0,
-        ["stone"] = 0,
-        ["iron"] = 0,
-        ["tar"] = 0,
-        ["flour"] = 0,
-        ["ale"] = 0,
-        ["wheat"] = 0
-    }
-    self.food = {
-        [FOOD.meat] = 0,
-        [FOOD.apples] = 0,
-        [FOOD.bread] = 0,
-        [FOOD.cheese] = 0
-    }
-    self.notFullStockpiles = {
-        ["wood"] = 0,
-        ['hop'] = 0,
-        ["stone"] = 0,
-        ["iron"] = 0,
-        ["tar"] = 0,
-        ["flour"] = 0,
-        ["ale"] = 0,
-        ["wheat"] = 0
-    }
-    self.notFullFoods = {
-        [FOOD.meat] = 0,
-        [FOOD.apples] = 0,
-        [FOOD.bread] = 0,
-        [FOOD.cheese] = 0
-    }
-    self.notFullArmoury = {}
-    self.weapons = {}
-    for _, v in pairs(WEAPON) do
-        self.notFullArmoury[v] = 0
-        self.weapons[v] = 0
-    end
+    self.resources = buildDefaultCounts(RESOURCES)
+    self.food = buildDefaultCounts(FOOD)
+    self.notFullStockpiles = buildDefaultCounts(RESOURCES)
+    self.notFullFoods = buildDefaultCounts(FOOD)
+    self.notFullArmoury = buildDefaultCounts(WEAPON)
+    self.weapons = buildDefaultCounts(WEAPON)
     self.wheatSeasonCounter = 0
     self.wheatGrowingSeason = false
     self.hopsSeasonCounter = 0
@@ -431,7 +422,7 @@ function State:serializeChunkObjects()
             chunkData[cx][cy] = {}
             local data = chunkData[cx][cy]
             if self.chunkObjects[cx][cy] then
-                for _, obj in pairs(_G.state.chunkObjects[cx][cy]) do
+                for _, obj in pairs(self.chunkObjects[cx][cy]) do
                     if self.serializedObjectIds[obj.id] then
                         data[#data + 1] = self.serializedObjectIds[obj.id]
                     else
@@ -471,10 +462,11 @@ function State:serializeActiveEntities()
 end
 
 function State:deserializeActiveEntities(data)
+    self.activeEntities = {}
     for _, obj in ipairs(data) do
-        _G.state.activeEntities[#_G.state.activeEntities + 1] = self:dereferenceObject(obj)
+        self.activeEntities[#self.activeEntities + 1] = self:dereferenceObject(obj)
     end
-    return _G.state.activeEntities
+    return self.activeEntities
 end
 
 function State:deserializeObjects(data)
@@ -692,12 +684,12 @@ function State:deserialize(load)
         self:deserializeActiveEntities(load.activeEntities)
     end
     if not self.newGame then
-        self.resources = load.resources
-        self.food = load.food
-        self.weapons = load.weapons
-        self.notFullStockpiles = load.notFullStockpiles
-        self.notFullFoods = load.notFullFoods
-        self.notFullArmoury = load.notFullArmoury
+        self.resources = mergeCountDefaults(RESOURCES, load.resources)
+        self.food = mergeCountDefaults(FOOD, load.food)
+        self.weapons = mergeCountDefaults(WEAPON, load.weapons)
+        self.notFullStockpiles = mergeCountDefaults(RESOURCES, load.notFullStockpiles)
+        self.notFullFoods = mergeCountDefaults(FOOD, load.notFullFoods)
+        self.notFullArmoury = mergeCountDefaults(WEAPON, load.notFullArmoury)
         self.popularity = load.popularity
         self.gold = load.gold
         self.postitiveBuildings = load.postitiveBuildings
@@ -730,7 +722,7 @@ function State:deserialize(load)
     _G.offsetX, _G.offsetY = load.offsetX or 0, load.offsetY or 0
     self:deserializeChunkObjects(load.chunkObjects)
     self.object = self:deserializeObjects(load.object)
-    _G.state:processLazyReferences()
+    self:processLazyReferences()
     if not self.newGame and _G.WaveController then
         _G.WaveController:deserialize(load.waveController)
     end

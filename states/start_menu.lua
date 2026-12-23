@@ -42,6 +42,7 @@ end
 
 local framesFromStart = 0
 function startMenu:update(dt)
+    playlist("menu", dt)
     if _G.objectAtlas then
         startMenuTimer = startMenuTimer + dt
     end

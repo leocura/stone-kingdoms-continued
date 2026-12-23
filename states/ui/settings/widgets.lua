@@ -151,13 +151,24 @@ local function addSlider(elements, row, defaultValue, cb)
         self.isHolding = true
         self:SetImage(images.scaleHandDown)
     end
+    local function notifySliderRelease(val)
+        if slider.OnRelease then
+            slider:OnRelease(val)
+        end
+    end
+
     scaleHandValue.OnClick = function(self)
+        local wasHolding = self.isHolding
         self.isHolding = false
+        if wasHolding then
+            notifySliderRelease(self.value)
+        end
     end
     scaleHandValue.Update = function(self, overrideRawValue)
         if not love.mouse.isDown(1) and self.isHolding then
             self:SetImage(images.scaleHand)
             self.isHolding = false
+            notifySliderRelease(self.value)
         elseif overrideRawValue then
             applyRawValue(self, overrideRawValue)
         elseif self.isHolding then
@@ -167,6 +178,7 @@ local function addSlider(elements, row, defaultValue, cb)
     end
     sliderScaleBar.OnSliderTrigger = function(self, rawValue)
         scaleHandValue:Update(rawValue)
+        notifySliderRelease(scaleHandValue.value)
     end
     scaleHandValue.OnMouseExit = function(self)
         if not self.isHolding then

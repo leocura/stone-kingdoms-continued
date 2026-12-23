@@ -3,6 +3,7 @@ local music = require("sounds.music")
 local FADE_DURATION = 0.75
 
 local shuffledMoods = {}
+local moodIndices = {}
 local fadingTrack = nil
 local fadingTimer = 0
 local fadingStartVolume = 0
@@ -14,11 +15,24 @@ local function shuffle(x)
     end
 end
 
+local function readTrackVolume(track, fallback)
+    if track and track.getVolume then
+        local ok, vol = pcall(track.getVolume, track)
+        if ok and type(vol) == "number" and vol == vol then
+            return math.max(0, vol)
+        end
+    end
+    return fallback
+end
+
 local function updateFade(dt)
     if not fadingTrack then
         return
     end
-    local delta = dt or _G.dt or 0
+    local delta = dt
+    if delta == nil then
+        delta = _G.dt or 0
+    end
     if delta <= 0 then
         return
     end
@@ -40,6 +54,20 @@ local function updateFade(dt)
     end
 end
 
+local function rescaleFadingTrack(newTargetVolume)
+    if not fadingTrack or type(newTargetVolume) ~= "number" then
+        return
+    end
+    local clamped = math.max(0, newTargetVolume)
+    fadingStartVolume = math.min(fadingStartVolume, clamped)
+    local progress = math.min(1, fadingTimer / FADE_DURATION)
+    local vol = fadingStartVolume * (1 - progress)
+    if fadingTrack.setVolume then
+        pcall(fadingTrack.setVolume, fadingTrack, math.max(0, vol))
+    end
+end
+_G.rescaleMusicPlaylist = rescaleFadingTrack
+
 local function playMusic(mood, dt)
     if mood == nil then
         mood = "peaceful"
@@ -55,14 +83,18 @@ local function playMusic(mood, dt)
         if fadingTrack and fadingTrack ~= _G.CURRENT_MUSIC then
             if love and love.audio and love.audio.stop then
                 pcall(love.audio.stop, fadingTrack)
+            elseif fadingTrack.stop then
+                pcall(fadingTrack.stop, fadingTrack)
             end
+        end
+        if _G.CURRENT_MUSIC_MOOD ~= nil then
+            moodIndices[_G.CURRENT_MUSIC_MOOD] = _G.CURRENT_PLAYLIST_INDEX or 0
         end
         fadingTrack = _G.CURRENT_MUSIC
         fadingTimer = 0
-        fadingStartVolume = targetVolume
+        fadingStartVolume = readTrackVolume(_G.CURRENT_MUSIC, targetVolume)
         _G.CURRENT_MUSIC = nil
-        _G.CURRENT_PLAYLIST_INDEX = 0
-        shuffledMoods[mood] = nil
+        _G.CURRENT_PLAYLIST_INDEX = moodIndices[mood] or 0
     end
 
     local playlist = music[mood]
@@ -78,12 +110,22 @@ local function playMusic(mood, dt)
     end
 
     if not _G.CURRENT_MUSIC or not _G.CURRENT_MUSIC:isPlaying() then
-        _G.CURRENT_PLAYLIST_INDEX = (_G.CURRENT_PLAYLIST_INDEX or 0) + 1
-        if _G.CURRENT_PLAYLIST_INDEX > #playlist then
-            shuffle(playlist)
-            _G.CURRENT_PLAYLIST_INDEX = 1
+        local idx
+        if _G.CURRENT_MUSIC_MOOD == mood then
+            idx = _G.CURRENT_PLAYLIST_INDEX or 0
+        elseif _G.CURRENT_MUSIC_MOOD == nil and _G.CURRENT_PLAYLIST_INDEX == 0 then
+            idx = 0
+        else
+            idx = moodIndices[mood] or _G.CURRENT_PLAYLIST_INDEX or 0
         end
-        local track = music.resolveSource(playlist[_G.CURRENT_PLAYLIST_INDEX])
+        idx = idx + 1
+        if idx > #playlist then
+            shuffle(playlist)
+            idx = 1
+        end
+        _G.CURRENT_PLAYLIST_INDEX = idx
+        moodIndices[mood] = idx
+        local track = music.resolveSource(playlist[idx])
         if not track then
             return
         end

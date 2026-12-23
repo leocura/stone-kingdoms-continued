@@ -152,7 +152,16 @@ closeWindowButton.OnMouseDown = function(self)
 end
 closeWindowButton.OnClick = function(self)
     local Gamestate = require("libraries.gamestate")
-    config:save()
+    local windowSound = package.loaded["states.ui.settings.window_sound"]
+    local flushed = false
+    if windowSound and windowSound.flushSoundConfig then
+        flushed = windowSound.flushSoundConfig(true)
+    elseif _G.flushSoundConfig then
+        flushed = _G.flushSoundConfig(true)
+    end
+    if not flushed then
+        config:save()
+    end
     if Gamestate.current() == require("states.start_menu") then
         loveframes.SetState(states.STATE_MAIN_MENU)
     elseif Gamestate.current() == require("states.game") then

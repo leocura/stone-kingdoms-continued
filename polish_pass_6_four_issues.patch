@@ -1,0 +1,1192 @@
+diff --git a/global.lua b/global.lua
+index de4cb34..393d304 100644
+--- a/global.lua
++++ b/global.lua
+@@ -215,6 +215,8 @@ end
+ 
+ local MAX_CLONED_SOURCES_PER_SFX = 8
+ local activeClonedSfx = setmetatable({}, { __mode = "k" })
++local activeSfxSources = setmetatable({}, { __mode = "k" })
++local activeSpeechSources = setmetatable({}, { __mode = "k" })
+ 
+ local function acquireClonedSfxSource(baseSfx)
+     local pool = activeClonedSfx[baseSfx]
+@@ -261,7 +263,7 @@ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
+     if not sfx then
+         return
+     end
+-    if type(sfx) == "table" then
++    if type(sfx) == "table" and not sfx.getVolumeLimits then
+         if #sfx == 0 then
+             return
+         end
+@@ -282,6 +284,7 @@ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
+     sfx:setPosition((obj.x + (obj.cx - obj.cy) * _G.chunkWidth * _G.tileWidth * 0.5) / 100,
+         (obj.y + (obj.cx + obj.cy) * _G.chunkHeight * _G.tileHeight * 0.5) / 100, 4.1)
+     sfx:setPitch(pitchNum or (1 + love.math.random(-10, 10) / 100))
++    activeSfxSources[sfx] = volumeLimit
+     sfx:play()
+ end
+ 
+@@ -293,7 +296,7 @@ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
+     if not sfx then
+         return
+     end
+-    if type(sfx) == "table" then
++    if type(sfx) == "table" and not sfx.getVolumeLimits then
+         if #sfx == 0 then
+             return
+         end
+@@ -314,6 +317,7 @@ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
+     if not sfx:isRelative() then
+         sfx:setRelative(true)
+     end
++    activeSfxSources[sfx] = volumeLimit
+     sfx:play()
+ end
+ 
+@@ -325,10 +329,97 @@ function _G.playSpeech(speech)
+     end
+     local _, volumeLimit = sfx:getVolumeLimits()
+     sfx:setVolume((_G.OPTIONS.SPEECH_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
++    activeSpeechSources[sfx] = volumeLimit
+     sfx:play()
+     return true
+ end
+ 
++local function rescaleTrackedSources(tracked, channelVolume, masterVolume)
++    local stale = nil
++    for src, volumeLimit in pairs(tracked) do
++        local ok, playing = pcall(src.isPlaying, src)
++        if ok and playing then
++            local limit = volumeLimit
++            if type(limit) ~= "number" and src.getVolumeLimits then
++                local okLim, _, maxLim = pcall(src.getVolumeLimits, src)
++                limit = (okLim and type(maxLim) == "number") and maxLim or 1
++            end
++            if src.setVolume then
++                pcall(src.setVolume, src, (channelVolume * (limit or 1)) * masterVolume)
++            end
++        else
++            stale = stale or {}
++            stale[#stale + 1] = src
++        end
++    end
++    if stale then
++        for i = 1, #stale do
++            tracked[stale[i]] = nil
++        end
++    end
++end
++
++function _G.registerActiveSfx(source, volumeLimit)
++    if not source then
++        return
++    end
++    if type(volumeLimit) ~= "number" and source.getVolumeLimits then
++        local ok, _, maxLim = pcall(source.getVolumeLimits, source)
++        volumeLimit = (ok and type(maxLim) == "number") and maxLim or 1
++    end
++    activeSfxSources[source] = volumeLimit or 1
++end
++
++function _G.rescaleActiveAudio(category)
++    local opts = _G.OPTIONS or {}
++    local master = opts.MASTER_VOLUME or 1
++    local updateAll = (category == nil or category == "all" or category == "master")
++
++    if updateAll or category == "music" then
++        local musicTarget = (opts.MUSIC_VOLUME or 1) * master
++        if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC.isPlaying then
++            local ok, playing = pcall(_G.CURRENT_MUSIC.isPlaying, _G.CURRENT_MUSIC)
++            if ok and playing and _G.CURRENT_MUSIC.setVolume then
++                pcall(_G.CURRENT_MUSIC.setVolume, _G.CURRENT_MUSIC, musicTarget)
++            end
++        end
++        if _G.rescaleMusicPlaylist then
++            pcall(_G.rescaleMusicPlaylist, musicTarget)
++        end
++    end
++
++    if updateAll or category == "sfx" then
++        local sfxVol = opts.SFX_VOLUME or 1
++        rescaleTrackedSources(activeSfxSources, sfxVol, master)
++        for _, pool in pairs(activeClonedSfx) do
++            for i = 1, #pool do
++                local src = pool[i]
++                if src and activeSfxSources[src] == nil then
++                    local ok, playing = pcall(src.isPlaying, src)
++                    if ok and playing then
++                        local limit = 1
++                        if src.getVolumeLimits then
++                            local okLim, _, maxLim = pcall(src.getVolumeLimits, src)
++                            if okLim and type(maxLim) == "number" then
++                                limit = maxLim
++                            end
++                        end
++                        activeSfxSources[src] = limit
++                        if src.setVolume then
++                            pcall(src.setVolume, src, (sfxVol * limit) * master)
++                        end
++                    end
++                end
++            end
++        end
++    end
++
++    if updateAll or category == "speech" then
++        local speechVol = opts.SPEECH_VOLUME or 1
++        rescaleTrackedSources(activeSpeechSources, speechVol, master)
++    end
++end
++
+ function _G.clampFrameDt(rawDt, maxDt, fallbackDt)
+     local cap = maxDt or 0.5
+     local fallback = fallbackDt or 0.016
+diff --git a/main.lua b/main.lua
+index 303e5af..0fb23dc 100644
+--- a/main.lua
++++ b/main.lua
+@@ -107,6 +107,12 @@ function love.quit()
+         return false
+     end
+     isQuitting = true
++    local windowSound = package.loaded["states.ui.settings.window_sound"]
++    if windowSound and windowSound.flushSoundConfig then
++        windowSound.flushSoundConfig(true)
++    elseif _G.flushSoundConfig then
++        _G.flushSoundConfig(true)
++    end
+     loader.quit()
+     if _G.state and _G.state.destroy then
+         _G.state:destroy()
+diff --git a/objects/State.lua b/objects/State.lua
+index 5f404aa..3b8b117 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -1,8 +1,31 @@
+ local bitser = require("libraries.bitser")
+ local Map = require("objects.Map")
+ local SaveManager = require("objects.Controllers.SaveManager")
++local RESOURCES = require("objects.Enums.Resources")
+ local FOOD = require("objects.Enums.Food")
+ local WEAPON = require("objects.Enums.Weapon")
++
++local function buildDefaultCounts(enumTable)
++    local out = {}
++    for _, v in pairs(enumTable) do
++        out[v] = 0
++    end
++    return out
++end
++
++local function mergeCountDefaults(enumTable, saved)
++    local out = buildDefaultCounts(enumTable)
++    if type(saved) == "table" then
++        for k, v in pairs(saved) do
++            if type(v) == "number" and v == v then
++                out[k] = v
++            elseif out[k] == nil and v ~= nil then
++                out[k] = v
++            end
++        end
++    end
++    return out
++end
+ local warningTooltip = require("states.ui.warning_tooltip")
+ local TileKeeper = require("objects.Controllers.TileKeeper")
+ local CompactArray = require("libraries.compact_array")
+@@ -56,44 +79,12 @@ function State:initialize()
+     self.postitiveBuildings = 0
+     self.gameTime = 0 --Represents how long a game running in game time (not real time)
+     self.missionNr = nil
+-    self.resources = {
+-        ["wood"] = 0,
+-        ['hop'] = 0,
+-        ["stone"] = 0,
+-        ["iron"] = 0,
+-        ["tar"] = 0,
+-        ["flour"] = 0,
+-        ["ale"] = 0,
+-        ["wheat"] = 0
+-    }
+-    self.food = {
+-        [FOOD.meat] = 0,
+-        [FOOD.apples] = 0,
+-        [FOOD.bread] = 0,
+-        [FOOD.cheese] = 0
+-    }
+-    self.notFullStockpiles = {
+-        ["wood"] = 0,
+-        ['hop'] = 0,
+-        ["stone"] = 0,
+-        ["iron"] = 0,
+-        ["tar"] = 0,
+-        ["flour"] = 0,
+-        ["ale"] = 0,
+-        ["wheat"] = 0
+-    }
+-    self.notFullFoods = {
+-        [FOOD.meat] = 0,
+-        [FOOD.apples] = 0,
+-        [FOOD.bread] = 0,
+-        [FOOD.cheese] = 0
+-    }
+-    self.notFullArmoury = {}
+-    self.weapons = {}
+-    for _, v in pairs(WEAPON) do
+-        self.notFullArmoury[v] = 0
+-        self.weapons[v] = 0
+-    end
++    self.resources = buildDefaultCounts(RESOURCES)
++    self.food = buildDefaultCounts(FOOD)
++    self.notFullStockpiles = buildDefaultCounts(RESOURCES)
++    self.notFullFoods = buildDefaultCounts(FOOD)
++    self.notFullArmoury = buildDefaultCounts(WEAPON)
++    self.weapons = buildDefaultCounts(WEAPON)
+     self.wheatSeasonCounter = 0
+     self.wheatGrowingSeason = false
+     self.hopsSeasonCounter = 0
+@@ -431,7 +422,7 @@ function State:serializeChunkObjects()
+             chunkData[cx][cy] = {}
+             local data = chunkData[cx][cy]
+             if self.chunkObjects[cx][cy] then
+-                for _, obj in pairs(_G.state.chunkObjects[cx][cy]) do
++                for _, obj in pairs(self.chunkObjects[cx][cy]) do
+                     if self.serializedObjectIds[obj.id] then
+                         data[#data + 1] = self.serializedObjectIds[obj.id]
+                     else
+@@ -471,10 +462,11 @@ function State:serializeActiveEntities()
+ end
+ 
+ function State:deserializeActiveEntities(data)
++    self.activeEntities = {}
+     for _, obj in ipairs(data) do
+-        _G.state.activeEntities[#_G.state.activeEntities + 1] = self:dereferenceObject(obj)
++        self.activeEntities[#self.activeEntities + 1] = self:dereferenceObject(obj)
+     end
+-    return _G.state.activeEntities
++    return self.activeEntities
+ end
+ 
+ function State:deserializeObjects(data)
+@@ -692,12 +684,12 @@ function State:deserialize(load)
+         self:deserializeActiveEntities(load.activeEntities)
+     end
+     if not self.newGame then
+-        self.resources = load.resources
+-        self.food = load.food
+-        self.weapons = load.weapons
+-        self.notFullStockpiles = load.notFullStockpiles
+-        self.notFullFoods = load.notFullFoods
+-        self.notFullArmoury = load.notFullArmoury
++        self.resources = mergeCountDefaults(RESOURCES, load.resources)
++        self.food = mergeCountDefaults(FOOD, load.food)
++        self.weapons = mergeCountDefaults(WEAPON, load.weapons)
++        self.notFullStockpiles = mergeCountDefaults(RESOURCES, load.notFullStockpiles)
++        self.notFullFoods = mergeCountDefaults(FOOD, load.notFullFoods)
++        self.notFullArmoury = mergeCountDefaults(WEAPON, load.notFullArmoury)
+         self.popularity = load.popularity
+         self.gold = load.gold
+         self.postitiveBuildings = load.postitiveBuildings
+@@ -730,7 +722,7 @@ function State:deserialize(load)
+     _G.offsetX, _G.offsetY = load.offsetX or 0, load.offsetY or 0
+     self:deserializeChunkObjects(load.chunkObjects)
+     self.object = self:deserializeObjects(load.object)
+-    _G.state:processLazyReferences()
++    self:processLazyReferences()
+     if not self.newGame and _G.WaveController then
+         _G.WaveController:deserialize(load.waveController)
+     end
+diff --git a/shaders/dual_grid_terrain.glsl b/shaders/dual_grid_terrain.glsl
+index 05bbb0a..313355c 100644
+--- a/shaders/dual_grid_terrain.glsl
++++ b/shaders/dual_grid_terrain.glsl
+@@ -45,11 +45,11 @@ uniform float u_maxElevation;     // grid maximum elevation in SDF tier units
+ uniform float u_elevNormMin;      // default -32.0
+ uniform float u_elevNormMax;      // default 96.0
+ uniform float u_wCliff;           // default 0.06 (TerrainConfig.W_CLIFF)
+-uniform float u_wRamp;            // default 0.45 (TerrainConfig.W_RAMP)
++uniform float u_wRamp;            // default 0.50 (TerrainConfig.W_RAMP)
+ uniform float u_tauFlat;          // default 0.12 (TerrainConfig.TAU_FLAT)
+ uniform float u_tauWalk;          // default 0.65 (TerrainConfig.TAU_WALK)
+-uniform float u_cliffLipHeight;   // default 0.18
+-uniform float u_cliffAoHeight;    // default 0.35
++uniform float u_cliffLipHeight;   // default 0.22 (TerrainConfig.CLIFF_LIP_HEIGHT)
++uniform float u_cliffAoHeight;    // default 0.38 (TerrainConfig.CLIFF_AO_HEIGHT)
+ uniform vec3 u_sunDir;            // normalized directional sun vector
+ 
+ // Phase 6: SDF depth-based water, unified lequal depth key & shadow lightmap
+@@ -623,6 +623,27 @@ vec3 applyMacroOverlay(vec3 col, vec2 p)
+     return col * macroTint;
+ }
+ 
++vec3 applyAtmosphereTint(vec3 col)
++{
++    vec3 bTint = (dot(u_biomeTint, u_biomeTint) > 0.001) ? u_biomeTint : vec3(1.0);
++    vec3 sTint = (dot(u_seasonTint, u_seasonTint) > 0.001) ? u_seasonTint : vec3(1.0);
++    vec3 tinted = col * bTint * sTint;
++    float sat = (u_saturation > 0.001) ? clamp(u_saturation, 0.2, 1.5) : 1.0;
++    float luma = dot(tinted, vec3(0.299, 0.587, 0.114));
++    return mix(vec3(luma), tinted, sat);
++}
++
++vec3 applyShadowLightmap(vec3 col, vec2 p)
++{
++    if (u_useShadowLightmap != 0) {
++        vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
++        float lm = Texel(u_shadowLightmap, lmUv).r;
++        vec3 shTint = (dot(u_shadowTint, u_shadowTint) > 0.001) ? u_shadowTint : vec3(0.58, 0.66, 0.80);
++        return col * mix(shTint, vec3(1.0), lm);
++    }
++    return col;
++}
++
+ int insertSortedUnique(int target, bool archFlag, inout int ids[4], inout bool archs[4], int count)
+ {
+     for (int i = 0; i < 4; ++i) {
+@@ -701,13 +722,11 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+         return vec4(0.18, 0.82, 0.32, 1.0);     // BIT_FLAT_GROUND
+     }
+ 
+-    // Phase 6: Fast-path flat-plane SDF depth-based water shading
++    // Phase 6: Fast-path flat-plane SDF depth-based water shading with shared atmosphere & shadow tinting
+     if (hitWater && u_debugView == 0) {
+         vec3 waterColor = shadeDepthWater(p, waterDepth, sunL);
+-        if (u_useShadowLightmap != 0) {
+-            vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
+-            waterColor *= Texel(u_shadowLightmap, lmUv).r;
+-        }
++        waterColor = applyAtmosphereTint(waterColor);
++        waterColor = applyShadowLightmap(waterColor, p);
+         return vec4(waterColor, 1.0) * color;
+     }
+ 
+@@ -882,12 +901,8 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+     }
+ 
+     // WS-2: Seasonal & biome atmosphere tinting (Stronghold Classic matte palette)
+-    vec3 bTint = (dot(u_biomeTint, u_biomeTint) > 0.001) ? u_biomeTint : vec3(1.0);
+-    vec3 sTint = (dot(u_seasonTint, u_seasonTint) > 0.001) ? u_seasonTint : vec3(1.0);
+-    finalColor *= bTint * sTint;
+-    float sat = (u_saturation > 0.001) ? clamp(u_saturation, 0.2, 1.5) : 1.0;
++    finalColor = applyAtmosphereTint(finalColor);
+     float luma = dot(finalColor, vec3(0.299, 0.587, 0.114));
+-    finalColor = mix(vec3(luma), finalColor, sat);
+     float drought = clamp(u_droughtAmount, 0.0, 1.0);
+     if (drought > 0.001) {
+         vec3 dryCol = mix(vec3(luma), finalColor, 0.72) * vec3(1.06, 0.96, 0.78);
+@@ -901,12 +916,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+     }
+ 
+     // Phase 6: Multiply lit terrain by 1-pass heightmap plateau shadow lightmap tinted by u_shadowTint
+-    if (u_useShadowLightmap != 0) {
+-        vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
+-        float lm = Texel(u_shadowLightmap, lmUv).r;
+-        vec3 shTint = (dot(u_shadowTint, u_shadowTint) > 0.001) ? u_shadowTint : vec3(0.58, 0.66, 0.80);
+-        finalColor *= mix(shTint, vec3(1.0), lm);
+-    }
++    finalColor = applyShadowLightmap(finalColor, p);
+ 
+     return vec4(finalColor, 1.0) * color;
+ }
+diff --git a/sounds/music_playlist.lua b/sounds/music_playlist.lua
+index 759a2f1..d5f1222 100644
+--- a/sounds/music_playlist.lua
++++ b/sounds/music_playlist.lua
+@@ -3,6 +3,7 @@ local music = require("sounds.music")
+ local FADE_DURATION = 0.75
+ 
+ local shuffledMoods = {}
++local moodIndices = {}
+ local fadingTrack = nil
+ local fadingTimer = 0
+ local fadingStartVolume = 0
+@@ -14,11 +15,24 @@ local function shuffle(x)
+     end
+ end
+ 
++local function readTrackVolume(track, fallback)
++    if track and track.getVolume then
++        local ok, vol = pcall(track.getVolume, track)
++        if ok and type(vol) == "number" and vol == vol then
++            return math.max(0, vol)
++        end
++    end
++    return fallback
++end
++
+ local function updateFade(dt)
+     if not fadingTrack then
+         return
+     end
+-    local delta = dt or _G.dt or 0
++    local delta = dt
++    if delta == nil then
++        delta = _G.dt or 0
++    end
+     if delta <= 0 then
+         return
+     end
+@@ -40,6 +54,20 @@ local function updateFade(dt)
+     end
+ end
+ 
++local function rescaleFadingTrack(newTargetVolume)
++    if not fadingTrack or type(newTargetVolume) ~= "number" then
++        return
++    end
++    local clamped = math.max(0, newTargetVolume)
++    fadingStartVolume = math.min(fadingStartVolume, clamped)
++    local progress = math.min(1, fadingTimer / FADE_DURATION)
++    local vol = fadingStartVolume * (1 - progress)
++    if fadingTrack.setVolume then
++        pcall(fadingTrack.setVolume, fadingTrack, math.max(0, vol))
++    end
++end
++_G.rescaleMusicPlaylist = rescaleFadingTrack
++
+ local function playMusic(mood, dt)
+     if mood == nil then
+         mood = "peaceful"
+@@ -55,14 +83,18 @@ local function playMusic(mood, dt)
+         if fadingTrack and fadingTrack ~= _G.CURRENT_MUSIC then
+             if love and love.audio and love.audio.stop then
+                 pcall(love.audio.stop, fadingTrack)
++            elseif fadingTrack.stop then
++                pcall(fadingTrack.stop, fadingTrack)
+             end
+         end
++        if _G.CURRENT_MUSIC_MOOD ~= nil then
++            moodIndices[_G.CURRENT_MUSIC_MOOD] = _G.CURRENT_PLAYLIST_INDEX or 0
++        end
+         fadingTrack = _G.CURRENT_MUSIC
+         fadingTimer = 0
+-        fadingStartVolume = targetVolume
++        fadingStartVolume = readTrackVolume(_G.CURRENT_MUSIC, targetVolume)
+         _G.CURRENT_MUSIC = nil
+-        _G.CURRENT_PLAYLIST_INDEX = 0
+-        shuffledMoods[mood] = nil
++        _G.CURRENT_PLAYLIST_INDEX = moodIndices[mood] or 0
+     end
+ 
+     local playlist = music[mood]
+@@ -78,12 +110,22 @@ local function playMusic(mood, dt)
+     end
+ 
+     if not _G.CURRENT_MUSIC or not _G.CURRENT_MUSIC:isPlaying() then
+-        _G.CURRENT_PLAYLIST_INDEX = (_G.CURRENT_PLAYLIST_INDEX or 0) + 1
+-        if _G.CURRENT_PLAYLIST_INDEX > #playlist then
++        local idx
++        if _G.CURRENT_MUSIC_MOOD == mood then
++            idx = _G.CURRENT_PLAYLIST_INDEX or 0
++        elseif _G.CURRENT_MUSIC_MOOD == nil and _G.CURRENT_PLAYLIST_INDEX == 0 then
++            idx = 0
++        else
++            idx = moodIndices[mood] or _G.CURRENT_PLAYLIST_INDEX or 0
++        end
++        idx = idx + 1
++        if idx > #playlist then
+             shuffle(playlist)
+-            _G.CURRENT_PLAYLIST_INDEX = 1
++            idx = 1
+         end
+-        local track = music.resolveSource(playlist[_G.CURRENT_PLAYLIST_INDEX])
++        _G.CURRENT_PLAYLIST_INDEX = idx
++        moodIndices[mood] = idx
++        local track = music.resolveSource(playlist[idx])
+         if not track then
+             return
+         end
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index bad2fb3..54f7974 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -78,6 +78,7 @@ require("spec.polish_pass_2_spec")
+ require("spec.polish_pass_3_spec")
+ require("spec.polish_pass_4_spec")
+ require("spec.polish_pass_5_spec")
++require("spec.polish_pass_6_spec")
+ require("spec.ws1_single_source_economy_spec")
+ require("spec.ws2_terrain_atmosphere_spec")
+ require("spec.ws4_lifecycle_persistence_spec")
+diff --git a/spec/polish_pass_6_spec.lua b/spec/polish_pass_6_spec.lua
+new file mode 100644
+index 0000000..2071bdf
+--- /dev/null
++++ b/spec/polish_pass_6_spec.lua
+@@ -0,0 +1,516 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it = b.describe, b.it
++
++describe("Polish Pass 6", function()
++    local function readFile(path)
++        local f = assert(io.open(path, "r"))
++        local content = f:read("*a")
++        f:close()
++        return content
++    end
++
++    describe("1. Sound config debounce, quit flush & active SFX/speech rescaling", function()
++        it("keeps window_sound elements widget-only while exposing flushSoundConfig and flushing on debounce, release, and quit", function()
++            local config = require("config_file")
++            local savedConfigSave = config.save
++            local savedGetTime = love.timer.getTime
++            local savedMaster = config.sound.master
++            local savedMusic = config.sound.music
++            local savedEffects = config.sound.effects
++            local savedSpeech = config.sound.speech
++            local savedOpts = {
++                MASTER_VOLUME = _G.OPTIONS.MASTER_VOLUME,
++                MUSIC_VOLUME = _G.OPTIONS.MUSIC_VOLUME,
++                SFX_VOLUME = _G.OPTIONS.SFX_VOLUME,
++                SPEECH_VOLUME = _G.OPTIONS.SPEECH_VOLUME,
++            }
++
++            local now = 10.0
++            local saveCount = 0
++            love.timer.getTime = function()
++                return now
++            end
++            config.save = function()
++                saveCount = saveCount + 1
++            end
++
++            package.loaded["states.ui.settings.window_sound"] = nil
++            local ok, err = pcall(function()
++                local elements = require("states.ui.settings.window_sound")
++                assert.is_table(elements)
++                for _, v in pairs(elements) do
++                    assert.are.equal("table", type(v), "window_sound elements must remain widget-only")
++                end
++                assert.is_function(elements.flushSoundConfig)
++                assert.is_function(elements.isSoundConfigDirty)
++                assert.are.equal(elements.flushSoundConfig, _G.flushSoundConfig)
++                assert.is_false(elements.isSoundConfigDirty())
++
++                -- Locate slider handles (widgets with OnMouseDown and Update)
++                local handles = {}
++                for _, el in pairs(elements) do
++                    if type(el) == "table" and type(el.OnMouseDown) == "function" and type(el.Update) == "function" then
++                        handles[#handles + 1] = el
++                    end
++                end
++                assert.are.equal(4, #handles, "expected 4 sound slider handles")
++
++                -- First drag triggers immediate debounced flush because (10.0 - 0) >= 0.35
++                handles[1]:Update(500)
++                assert.are.equal(1, saveCount)
++                assert.is_false(elements.isSoundConfigDirty())
++
++                -- Rapid drag within 0.35s stays dirty and does not write to disk yet
++                now = 10.10
++                handles[2]:Update(600)
++                assert.are.equal(1, saveCount)
++                assert.is_true(elements.isSoundConfigDirty())
++
++                -- Debounced flush once 0.35s elapses
++                now = 10.50
++                handles[3]:Update(400)
++                assert.are.equal(2, saveCount)
++                assert.is_false(elements.isSoundConfigDirty())
++
++                -- Rapid drag followed by real mouse release flushes immediately via widgets.lua -> OnRelease
++                now = 10.55
++                local savedIsDown = love.mouse.isDown
++                love.mouse.isDown = function() return true end
++                handles[4]:OnMouseDown()
++                handles[4]:Update(750)
++                assert.are.equal(2, saveCount)
++                assert.is_true(elements.isSoundConfigDirty())
++                love.mouse.isDown = function() return false end
++                handles[4]:Update()
++                love.mouse.isDown = savedIsDown
++                assert.are.equal(3, saveCount)
++                assert.is_false(elements.isSoundConfigDirty())
++
++                -- Rapid drag without release -> flushSoundConfig(true) (as called by love.quit) flushes
++                now = 10.60
++                handles[1]:Update(800)
++                assert.are.equal(3, saveCount)
++                assert.is_true(elements.isSoundConfigDirty())
++                assert.is_true(elements.flushSoundConfig(true))
++                assert.are.equal(4, saveCount)
++                assert.is_false(elements.isSoundConfigDirty())
++                -- Second flush when clean is a no-op
++                assert.is_false(elements.flushSoundConfig(true))
++                assert.are.equal(4, saveCount)
++            end)
++
++            config.save = savedConfigSave
++            love.timer.getTime = savedGetTime
++            config.sound.master = savedMaster
++            config.sound.music = savedMusic
++            config.sound.effects = savedEffects
++            config.sound.speech = savedSpeech
++            _G.OPTIONS.MASTER_VOLUME = savedOpts.MASTER_VOLUME
++            _G.OPTIONS.MUSIC_VOLUME = savedOpts.MUSIC_VOLUME
++            _G.OPTIONS.SFX_VOLUME = savedOpts.SFX_VOLUME
++            _G.OPTIONS.SPEECH_VOLUME = savedOpts.SPEECH_VOLUME
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("wires flushSoundConfig(true) into love.quit() in main.lua and settings close", function()
++            local mainSrc = readFile("main.lua")
++            local quitBlock = mainSrc:match("function love%.quit%(%)(.-)\nend")
++            assert.is_not_nil(quitBlock)
++            assert.is_truthy(quitBlock:find("flushSoundConfig%(true%)"))
++
++            local settingsSrc = readFile("states/ui/settings/settings.lua")
++            assert.is_truthy(settingsSrc:find("flushSoundConfig%(true%)"))
++        end)
++
++        it("rescales active SFX, speech, and music sources when volumes change and prunes stopped sources", function()
++            local savedOpts = {
++                MASTER_VOLUME = _G.OPTIONS.MASTER_VOLUME,
++                MUSIC_VOLUME = _G.OPTIONS.MUSIC_VOLUME,
++                SFX_VOLUME = _G.OPTIONS.SFX_VOLUME,
++                SPEECH_VOLUME = _G.OPTIONS.SPEECH_VOLUME,
++            }
++            local savedCurrentMusic = _G.CURRENT_MUSIC
++
++            local function makeMockSource(limit, playing)
++                local src = {
++                    playing = playing ~= false,
++                    vol = 0,
++                    relative = false,
++                    limit = limit or 1,
++                    isPlaying = function(self) return self.playing end,
++                    getVolumeLimits = function(self) return 0, self.limit end,
++                    setVolume = function(self, v) self.vol = v end,
++                    getVolume = function(self) return self.vol end,
++                    setRelative = function(self, r) self.relative = r end,
++                    isRelative = function(self) return self.relative end,
++                    setPosition = function() end,
++                    setPitch = function() end,
++                    play = function(self) self.playing = true end,
++                }
++                src.clone = function()
++                    return makeMockSource(src.limit, true)
++                end
++                return src
++            end
++
++            local ok, err = pcall(function()
++                _G.OPTIONS.MASTER_VOLUME = 1.0
++                _G.OPTIONS.SFX_VOLUME = 1.0
++                _G.OPTIONS.SPEECH_VOLUME = 1.0
++                _G.OPTIONS.MUSIC_VOLUME = 1.0
++
++                local loopingSfx = makeMockSource(0.5, true)
++                local stoppedSfx = makeMockSource(0.8, true)
++                local musicSrc = makeMockSource(1.0, true)
++                _G.CURRENT_MUSIC = musicSrc
++
++                _G.registerActiveSfx(loopingSfx, 0.5)
++                _G.registerActiveSfx(stoppedSfx, 0.8)
++                _G.rescaleActiveAudio("sfx")
++                assert.is_near(0.5, loopingSfx.vol, 1e-6)
++                local globalSrc = readFile("global.lua")
++                assert.is_truthy(globalSrc:find("activeSfxSources%[sfx%] = volumeLimit"))
++                assert.is_truthy(globalSrc:find("activeSpeechSources%[sfx%] = volumeLimit"))
++
++                stoppedSfx.playing = false
++
++                -- Lower SFX volume: active looping SFX rescales, stopped SFX is untouched/pruned
++                _G.OPTIONS.SFX_VOLUME = 0.4
++                _G.rescaleActiveAudio("sfx")
++                assert.is_near(0.2, loopingSfx.vol, 1e-6)
++                assert.is_near(0.8, stoppedSfx.vol, 1e-6)
++
++                -- Lower Master volume: rescales BOTH active SFX and active music
++                _G.OPTIONS.MASTER_VOLUME = 0.5
++                _G.OPTIONS.MUSIC_VOLUME = 0.8
++                _G.rescaleActiveAudio("master")
++                assert.is_near(0.1, loopingSfx.vol, 1e-6)
++                assert.is_near(0.4, musicSrc.vol, 1e-6)
++            end)
++
++            _G.OPTIONS.MASTER_VOLUME = savedOpts.MASTER_VOLUME
++            _G.OPTIONS.MUSIC_VOLUME = savedOpts.MUSIC_VOLUME
++            _G.OPTIONS.SFX_VOLUME = savedOpts.SFX_VOLUME
++            _G.OPTIONS.SPEECH_VOLUME = savedOpts.SPEECH_VOLUME
++            _G.CURRENT_MUSIC = savedCurrentMusic
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++
++    describe("2. Music playlist crossfade & shuffle loose ends", function()
++        it("passes dt from states/game.lua and states/start_menu.lua so crossfades advance while paused", function()
++            local gameSrc = readFile("states/game.lua")
++            assert.is_truthy(gameSrc:find("playlist%(nil, dt%)"))
++
++            local menuSrc = readFile("states/start_menu.lua")
++            assert.is_truthy(menuSrc:find('playlist%("menu", dt%)'))
++        end)
++
++        it("fades from actual track volume, advances when paused (_G.dt == 0), and preserves per-mood permutations across transitions", function()
++            local music = require("sounds.music")
++            package.loaded["sounds.music_playlist"] = nil
++            local playMusic = require("sounds.music_playlist")
++
++            local savedMoodA = music["pp6_mood_a"]
++            local savedMoodB = music["pp6_mood_b"]
++            local savedResolve = music.resolveSource
++            local savedCurrent = _G.CURRENT_MUSIC
++            local savedMood = _G.CURRENT_MUSIC_MOOD
++            local savedIdx = _G.CURRENT_PLAYLIST_INDEX
++            local savedDt = _G.dt
++            local savedPaused = _G.paused
++            local savedOpts = {
++                MASTER_VOLUME = _G.OPTIONS.MASTER_VOLUME,
++                MUSIC_VOLUME = _G.OPTIONS.MUSIC_VOLUME,
++            }
++
++            local function makeTrack(id)
++                local t = {
++                    id = id,
++                    playing = false,
++                    vol = 0,
++                    stopped = false,
++                    isPlaying = function(self) return self.playing end,
++                    getVolume = function(self) return self.vol end,
++                    setVolume = function(self, v) self.vol = v end,
++                    play = function(self) self.playing = true end,
++                    stop = function(self)
++                        self.playing = false
++                        self.stopped = true
++                    end,
++                }
++                return t
++            end
++
++            music["pp6_mood_a"] = { "a1", "a2", "a3" }
++            music["pp6_mood_b"] = { "b1", "b2" }
++            music.resolveSource = function(entry)
++                return makeTrack(entry)
++            end
++
++            _G.OPTIONS.MASTER_VOLUME = 1.0
++            _G.OPTIONS.MUSIC_VOLUME = 1.0
++            _G.CURRENT_MUSIC = nil
++            _G.CURRENT_MUSIC_MOOD = nil
++            _G.CURRENT_PLAYLIST_INDEX = 0
++
++            local ok, err = pcall(function()
++                -- Start mood A, track 1
++                playMusic("pp6_mood_a", 0.016)
++                local firstA = _G.CURRENT_MUSIC
++                assert.is_not_nil(firstA)
++                local firstAId = firstA.id
++
++                -- Simulate track currently playing at reduced volume 0.30 (not targetVolume 1.0)
++                firstA.vol = 0.30
++
++                -- Switch to mood B while paused (_G.dt = 0)
++                _G.paused = true
++                _G.dt = 0
++                playMusic("pp6_mood_b", 0.016)
++                assert.are.equal("pp6_mood_b", _G.CURRENT_MUSIC_MOOD)
++                assert.are_not.equal(firstA, _G.CURRENT_MUSIC)
++
++                -- Advance fade with explicit dt while _G.dt == 0 (halfway through 0.75s)
++                playMusic("pp6_mood_b", 0.375)
++                -- Must fade from 0.30 (not spike to 1.0!) -> ~0.15 at 50% progress
++                assert.is_true(firstA.vol <= 0.16 and firstA.vol >= 0.14,
++                    "expected fading track volume ~0.15 from 0.30 start, got " .. tostring(firstA.vol))
++
++                -- Finish fade
++                playMusic("pp6_mood_b", 0.5)
++                assert.is_near(0, firstA.vol, 1e-6)
++
++                -- Switch back to mood A: must NOT reshuffle or replay firstAId until permutation finishes
++                playMusic("pp6_mood_a", 0.016)
++                local secondAId = _G.CURRENT_MUSIC.id
++                assert.are_not.equal(firstAId, secondAId,
++                    "mood A should resume permutation instead of reshuffling/repeating track 1")
++
++                -- Advance mood A to track 3 -> all 3 distinct tracks played before any repeat
++                _G.CURRENT_MUSIC.playing = false
++                playMusic("pp6_mood_a", 0.016)
++                local thirdAId = _G.CURRENT_MUSIC.id
++                assert.are_not.equal(firstAId, thirdAId)
++                assert.are_not.equal(secondAId, thirdAId)
++            end)
++
++            music["pp6_mood_a"] = savedMoodA
++            music["pp6_mood_b"] = savedMoodB
++            music.resolveSource = savedResolve
++            _G.CURRENT_MUSIC = savedCurrent
++            _G.CURRENT_MUSIC_MOOD = savedMood
++            _G.CURRENT_PLAYLIST_INDEX = savedIdx
++            _G.dt = savedDt
++            _G.paused = savedPaused
++            _G.OPTIONS.MASTER_VOLUME = savedOpts.MASTER_VOLUME
++            _G.OPTIONS.MUSIC_VOLUME = savedOpts.MUSIC_VOLUME
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++
++    describe("3. Dual-grid water fast-path shoreline parity & uniform comment alignment", function()
++        it("applies shared atmosphere tint and shadow lightmap helpers to both water and land", function()
++            local src = readFile("shaders/dual_grid_terrain.glsl")
++            local Config = require("terrain.TerrainConfig")
++
++            -- Shared GLSL helpers exist
++            assert.is_truthy(src:find("vec3 applyAtmosphereTint%(vec3 col%)"))
++            assert.is_truthy(src:find("vec3 applyShadowLightmap%(vec3 col, vec2 p%)"))
++
++            -- Water fast-path uses both shared helpers instead of raw lightmap multiply
++            local waterBlock = src:match("if %(hitWater && u_debugView == 0%)(.-)return vec4%(waterColor")
++            assert.is_not_nil(waterBlock, "water fast-path block not found")
++            assert.is_truthy(waterBlock:find("applyAtmosphereTint%(waterColor%)"))
++            assert.is_truthy(waterBlock:find("applyShadowLightmap%(waterColor, p%)"))
++            assert.is_nil(waterBlock:find("Texel%(u_shadowLightmap"))
++
++            -- Land path also delegates to both shared helpers
++            local afterWater = src:sub((src:find("return vec4%(waterColor", 1) or 1) + 1)
++            assert.is_truthy(afterWater:find("finalColor = applyAtmosphereTint%(finalColor%);"))
++            assert.is_truthy(afterWater:find("finalColor = applyShadowLightmap%(finalColor, p%);"))
++
++            -- Inline uniform default comments match TerrainConfig constants
++            assert.is_truthy(src:find(string.format("u_wRamp;%%s+// default %.2f", Config.W_RAMP)))
++            assert.is_truthy(src:find(string.format("u_cliffLipHeight;%%s+// default %.2f", Config.CLIFF_LIP_HEIGHT)))
++            assert.is_truthy(src:find(string.format("u_cliffAoHeight;%%s+// default %.2f", Config.CLIFF_AO_HEIGHT)))
++        end)
++
++        it("compiles dual_grid_terrain.glsl cleanly when love.graphics.newShader is available", function()
++            if love and love.graphics and love.graphics.newShader then
++                local okSh, shOrErr = pcall(love.graphics.newShader, "shaders/dual_grid_terrain.glsl")
++                assert.is_true(okSh, "dual_grid_terrain.glsl failed to compile: " .. tostring(shOrErr))
++            end
++        end)
++    end)
++
++    describe("4. State self vs _G.state and resource/food/weapon default merges", function()
++        it("uses self instead of _G.state in serializeChunkObjects, deserializeActiveEntities, and processLazyReferences", function()
++            local State = require("objects.State")
++            local savedGlobalState = _G.state
++            local savedChunksWide = _G.chunksWide
++            local savedChunksHigh = _G.chunksHigh
++
++            local ok, err = pcall(function()
++                _G.chunksWide = 1
++                _G.chunksHigh = 1
++
++                -- Create an isolated State-like instance distinct from _G.state
++                local otherGlobal = {
++                    chunkObjects = { [0] = { [0] = { { id = 999, serialize = function() return { id = 999 } end } } } },
++                    activeEntities = { "global_sentinel" },
++                    lazyCalled = false,
++                    processLazyReferences = function(self) self.lazyCalled = true end,
++                }
++                _G.state = otherGlobal
++
++                local myObj = { id = 42, serialize = function() return { id = 42, tag = "mine" } end }
++                local inst = setmetatable({
++                    chunkObjects = { [0] = { [0] = { [myObj] = myObj } } },
++                    serializedObjectIds = {},
++                    activeEntities = { "stale_entity" },
++                    dereferenceObject = function(_, ref) return { deref = ref.id } end,
++                }, { __index = State })
++
++                local chunkData = inst:serializeChunkObjects()
++                assert.are.equal(1, #chunkData[0][0])
++                assert.are.equal(42, chunkData[0][0][1].id)
++
++                local active = inst:deserializeActiveEntities({ { id = 7 }, { id = 8 } })
++                assert.are.equal(inst.activeEntities, active)
++                assert.are.equal(2, #inst.activeEntities)
++                assert.are.equal(7, inst.activeEntities[1].deref)
++                assert.are.equal(8, inst.activeEntities[2].deref)
++                -- Must NOT have mutated _G.state.activeEntities
++                assert.are.equal(1, #otherGlobal.activeEntities)
++                assert.are.equal("global_sentinel", otherGlobal.activeEntities[1])
++            end)
++
++            _G.state = savedGlobalState
++            _G.chunksWide = savedChunksWide
++            _G.chunksHigh = savedChunksHigh
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("merges missing resource, food, and weapon defaults during State:deserialize and calls self:processLazyReferences", function()
++            local State = require("objects.State")
++            local RESOURCES = require("objects.Enums.Resources")
++            local FOOD = require("objects.Enums.Food")
++            local WEAPON = require("objects.Enums.Weapon")
++
++            local stateSrc = readFile("objects/State.lua")
++            assert.is_nil(stateSrc:find("_G%.state:processLazyReferences"))
++            assert.is_truthy(stateSrc:find("self:processLazyReferences%(%)"))
++            assert.is_nil(stateSrc:find("_G%.state%.chunkObjects"))
++            assert.is_nil(stateSrc:find("_G%.state%.activeEntities"))
++
++            -- Exercise State:deserialize with partial/legacy save tables
++            local savedGlobalState = _G.state
++            local savedControllers = {
++                JobController = _G.JobController,
++                TaxController = _G.TaxController,
++                PopularityController = _G.PopularityController,
++                BuildController = _G.BuildController,
++                BuildingManager = _G.BuildingManager,
++                foodpile = _G.foodpile,
++                TimeController = _G.TimeController,
++                ReligionController = _G.ReligionController,
++                HerdController = _G.HerdController,
++                weaponpile = _G.weaponpile,
++                stockpile = _G.stockpile,
++                WaveController = _G.WaveController,
++                DiplomacyController = _G.DiplomacyController,
++                AmbienceController = _G.AmbienceController,
++                LedgerController = _G.LedgerController,
++                AleController = _G.AleController,
++                MissionController = _G.MissionController,
++                SleepController = _G.SleepController,
++                finder = _G.finder,
++            }
++            local noopCtrl = { deserialize = function() end, invalidateCache = function() end }
++            for k in pairs(savedControllers) do
++                _G[k] = noopCtrl
++            end
++            local RationController = require("objects.Controllers.RationController")
++            local savedRationDeser = RationController.deserialize
++            RationController.deserialize = function() end
++
++            local ok, err = pcall(function()
++                local globalLazyCalled = false
++                _G.state = {
++                    processLazyReferences = function()
++                        globalLazyCalled = true
++                    end,
++                }
++
++                local selfLazyCalled = false
++                local inst = setmetatable({
++                    newGame = false,
++                    map = {
++                        deserialize = function() end,
++                        forceRefresh = function() end,
++                        biome = "grasslands",
++                    },
++                    deserializeChunkObjects = function() end,
++                    deserializeObjects = function() return {} end,
++                    processLazyReferences = function()
++                        selfLazyCalled = true
++                    end,
++                    updateKeepUpgradeButton = function() end,
++                }, { __index = State })
++
++                inst:deserialize({
++                    map = {},
++                    serializedObjectIds = {},
++                    resources = { wood = 25, stone = 0 / 0 }, -- missing hop/iron/etc. + NaN stone
++                    food = { [FOOD.bread] = 12 },             -- missing meat/apples/cheese
++                    weapons = nil,                            -- completely missing legacy table
++                    notFullStockpiles = { wood = 2 },
++                    notFullFoods = nil,
++                    notFullArmoury = { [WEAPON.bow] = 1 },
++                    popularity = 60,
++                    gold = 500,
++                    postitiveBuildings = 0,
++                    spawnPointX = 10,
++                    spawnPointY = 10,
++                    chunkObjects = {},
++                    object = {},
++                })
++
++                assert.is_true(selfLazyCalled, "expected self:processLazyReferences() to be called")
++                assert.is_false(globalLazyCalled, "expected _G.state:processLazyReferences() NOT to be called")
++
++                -- Resources merged with defaults + NaN sanitized to 0
++                assert.are.equal(25, inst.resources.wood)
++                assert.are.equal(0, inst.resources.stone)
++                for _, key in pairs(RESOURCES) do
++                    assert.are.equal("number", type(inst.resources[key]), "missing resource default: " .. key)
++                    assert.are.equal("number", type(inst.notFullStockpiles[key]), "missing notFullStockpiles default: " .. key)
++                end
++                assert.are.equal(2, inst.notFullStockpiles.wood)
++
++                -- Food merged with defaults
++                assert.are.equal(12, inst.food[FOOD.bread])
++                for _, key in pairs(FOOD) do
++                    assert.are.equal("number", type(inst.food[key]), "missing food default: " .. key)
++                    assert.are.equal("number", type(inst.notFullFoods[key]), "missing notFullFoods default: " .. key)
++                end
++
++                -- Weapons merged with defaults even when load.weapons == nil
++                for _, key in pairs(WEAPON) do
++                    assert.are.equal(0, inst.weapons[key], "missing weapon default: " .. key)
++                    assert.are.equal("number", type(inst.notFullArmoury[key]), "missing notFullArmoury default: " .. key)
++                end
++                assert.are.equal(1, inst.notFullArmoury[WEAPON.bow])
++            end)
++
++            RationController.deserialize = savedRationDeser
++            for k, v in pairs(savedControllers) do
++                _G[k] = v
++            end
++            _G.state = savedGlobalState
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++end)
+diff --git a/states/game.lua b/states/game.lua
+index 0739c27..01e13fe 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -231,7 +231,7 @@ function game:update(dt)
+                 _G.CURRENT_PLAYLIST_INDEX = 0
+             end
+         else
+-            playlist()
++            playlist(nil, dt)
+         end
+     end
+ end
+diff --git a/states/start_menu.lua b/states/start_menu.lua
+index 7306da6..7c2f10e 100644
+--- a/states/start_menu.lua
++++ b/states/start_menu.lua
+@@ -42,6 +42,7 @@ end
+ 
+ local framesFromStart = 0
+ function startMenu:update(dt)
++    playlist("menu", dt)
+     if _G.objectAtlas then
+         startMenuTimer = startMenuTimer + dt
+     end
+diff --git a/states/ui/settings/settings.lua b/states/ui/settings/settings.lua
+index 7fd9c0a..272e7ab 100644
+--- a/states/ui/settings/settings.lua
++++ b/states/ui/settings/settings.lua
+@@ -152,7 +152,16 @@ closeWindowButton.OnMouseDown = function(self)
+ end
+ closeWindowButton.OnClick = function(self)
+     local Gamestate = require("libraries.gamestate")
+-    config:save()
++    local windowSound = package.loaded["states.ui.settings.window_sound"]
++    local flushed = false
++    if windowSound and windowSound.flushSoundConfig then
++        flushed = windowSound.flushSoundConfig(true)
++    elseif _G.flushSoundConfig then
++        flushed = _G.flushSoundConfig(true)
++    end
++    if not flushed then
++        config:save()
++    end
+     if Gamestate.current() == require("states.start_menu") then
+         loveframes.SetState(states.STATE_MAIN_MENU)
+     elseif Gamestate.current() == require("states.game") then
+diff --git a/states/ui/settings/widgets.lua b/states/ui/settings/widgets.lua
+index 971ff48..4205e38 100644
+--- a/states/ui/settings/widgets.lua
++++ b/states/ui/settings/widgets.lua
+@@ -151,13 +151,24 @@ local function addSlider(elements, row, defaultValue, cb)
+         self.isHolding = true
+         self:SetImage(images.scaleHandDown)
+     end
++    local function notifySliderRelease(val)
++        if slider.OnRelease then
++            slider:OnRelease(val)
++        end
++    end
++
+     scaleHandValue.OnClick = function(self)
++        local wasHolding = self.isHolding
+         self.isHolding = false
++        if wasHolding then
++            notifySliderRelease(self.value)
++        end
+     end
+     scaleHandValue.Update = function(self, overrideRawValue)
+         if not love.mouse.isDown(1) and self.isHolding then
+             self:SetImage(images.scaleHand)
+             self.isHolding = false
++            notifySliderRelease(self.value)
+         elseif overrideRawValue then
+             applyRawValue(self, overrideRawValue)
+         elseif self.isHolding then
+@@ -167,6 +178,7 @@ local function addSlider(elements, row, defaultValue, cb)
+     end
+     sliderScaleBar.OnSliderTrigger = function(self, rawValue)
+         scaleHandValue:Update(rawValue)
++        notifySliderRelease(scaleHandValue.value)
+     end
+     scaleHandValue.OnMouseExit = function(self)
+         if not self.isHolding then
+diff --git a/states/ui/settings/window_sound.lua b/states/ui/settings/window_sound.lua
+index a71013d..80fabf6 100644
+--- a/states/ui/settings/window_sound.lua
++++ b/states/ui/settings/window_sound.lua
+@@ -20,6 +20,15 @@ local function flushSoundConfig(force)
+     return true
+ end
+ 
++local function rescaleAudioCategory(category)
++    if _G.rescaleActiveAudio then
++        _G.rescaleActiveAudio(category)
++    elseif (category == "master" or category == "music")
++        and _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
++        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
++    end
++end
++
+ local function attachReleaseSave(slider)
+     if slider and type(slider) == "table" then
+         local prevRelease = slider.OnRelease
+@@ -39,9 +48,8 @@ local masterSlider = widgets.addSlider(elements, masterRow, config.sound.master,
+     config.sound.master = volume * 100
+     _G.OPTIONS.MASTER_VOLUME = volume
+     soundConfigDirty = true
+-    if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
+-        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
+-    end
++    rescaleAudioCategory("master")
++    flushSoundConfig(false)
+ end)
+ attachReleaseSave(masterSlider)
+ 
+@@ -52,9 +60,8 @@ local musicSlider = widgets.addSlider(elements, musicRow, config.sound.music, fu
+     config.sound.music = volume * 100
+     _G.OPTIONS.MUSIC_VOLUME = volume
+     soundConfigDirty = true
+-    if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
+-        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
+-    end
++    rescaleAudioCategory("music")
++    flushSoundConfig(false)
+ end)
+ attachReleaseSave(musicSlider)
+ 
+@@ -65,6 +72,8 @@ local soundSlider = widgets.addSlider(elements, soundRow, config.sound.effects,
+     config.sound.effects = volume * 100
+     _G.OPTIONS.SFX_VOLUME = volume
+     soundConfigDirty = true
++    rescaleAudioCategory("sfx")
++    flushSoundConfig(false)
+ end)
+ attachReleaseSave(soundSlider)
+ 
+@@ -75,7 +84,20 @@ local speechSlider = widgets.addSlider(elements, speechRow, config.sound.speech,
+     config.sound.speech = volume * 100
+     _G.OPTIONS.SPEECH_VOLUME = volume
+     soundConfigDirty = true
++    rescaleAudioCategory("speech")
++    flushSoundConfig(false)
+ end)
+ attachReleaseSave(speechSlider)
+ 
++-- Expose flushSoundConfig via metatable so pairs(elements) stays widget-only
++setmetatable(elements, {
++    __index = {
++        flushSoundConfig = flushSoundConfig,
++        isSoundConfigDirty = function()
++            return soundConfigDirty
++        end,
++    },
++})
++_G.flushSoundConfig = flushSoundConfig
++
+ return elements

@@ -20,6 +20,15 @@ local function flushSoundConfig(force)
     return true
 end
 
+local function rescaleAudioCategory(category)
+    if _G.rescaleActiveAudio then
+        _G.rescaleActiveAudio(category)
+    elseif (category == "master" or category == "music")
+        and _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
+        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
+    end
+end
+
 local function attachReleaseSave(slider)
     if slider and type(slider) == "table" then
         local prevRelease = slider.OnRelease
@@ -39,9 +48,8 @@ local masterSlider = widgets.addSlider(elements, masterRow, config.sound.master,
     config.sound.master = volume * 100
     _G.OPTIONS.MASTER_VOLUME = volume
     soundConfigDirty = true
-    if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
-        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
-    end
+    rescaleAudioCategory("master")
+    flushSoundConfig(false)
 end)
 attachReleaseSave(masterSlider)
 
@@ -52,9 +60,8 @@ local musicSlider = widgets.addSlider(elements, musicRow, config.sound.music, fu
     config.sound.music = volume * 100
     _G.OPTIONS.MUSIC_VOLUME = volume
     soundConfigDirty = true
-    if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC:isPlaying() then
-        _G.CURRENT_MUSIC:setVolume(_G.OPTIONS.MUSIC_VOLUME * _G.OPTIONS.MASTER_VOLUME)
-    end
+    rescaleAudioCategory("music")
+    flushSoundConfig(false)
 end)
 attachReleaseSave(musicSlider)
 
@@ -65,6 +72,8 @@ local soundSlider = widgets.addSlider(elements, soundRow, config.sound.effects, 
     config.sound.effects = volume * 100
     _G.OPTIONS.SFX_VOLUME = volume
     soundConfigDirty = true
+    rescaleAudioCategory("sfx")
+    flushSoundConfig(false)
 end)
 attachReleaseSave(soundSlider)
 
@@ -75,7 +84,20 @@ local speechSlider = widgets.addSlider(elements, speechRow, config.sound.speech,
     config.sound.speech = volume * 100
     _G.OPTIONS.SPEECH_VOLUME = volume
     soundConfigDirty = true
+    rescaleAudioCategory("speech")
+    flushSoundConfig(false)
 end)
 attachReleaseSave(speechSlider)
+
+-- Expose flushSoundConfig via metatable so pairs(elements) stays widget-only
+setmetatable(elements, {
+    __index = {
+        flushSoundConfig = flushSoundConfig,
+        isSoundConfigDirty = function()
+            return soundConfigDirty
+        end,
+    },
+})
+_G.flushSoundConfig = flushSoundConfig
 
 return elements

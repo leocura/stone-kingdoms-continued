@@ -107,6 +107,12 @@ function love.quit()
         return false
     end
     isQuitting = true
+    local windowSound = package.loaded["states.ui.settings.window_sound"]
+    if windowSound and windowSound.flushSoundConfig then
+        windowSound.flushSoundConfig(true)
+    elseif _G.flushSoundConfig then
+        _G.flushSoundConfig(true)
+    end
     loader.quit()
     if _G.state and _G.state.destroy then
         _G.state:destroy()

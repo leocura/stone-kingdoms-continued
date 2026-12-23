@@ -215,6 +215,8 @@ end
 
 local MAX_CLONED_SOURCES_PER_SFX = 8
 local activeClonedSfx = setmetatable({}, { __mode = "k" })
+local activeSfxSources = setmetatable({}, { __mode = "k" })
+local activeSpeechSources = setmetatable({}, { __mode = "k" })
 
 local function acquireClonedSfxSource(baseSfx)
     local pool = activeClonedSfx[baseSfx]
@@ -261,7 +263,7 @@ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
     if not sfx then
         return
     end
-    if type(sfx) == "table" then
+    if type(sfx) == "table" and not sfx.getVolumeLimits then
         if #sfx == 0 then
             return
         end
@@ -282,6 +284,7 @@ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
     sfx:setPosition((obj.x + (obj.cx - obj.cy) * _G.chunkWidth * _G.tileWidth * 0.5) / 100,
         (obj.y + (obj.cx + obj.cy) * _G.chunkHeight * _G.tileHeight * 0.5) / 100, 4.1)
     sfx:setPitch(pitchNum or (1 + love.math.random(-10, 10) / 100))
+    activeSfxSources[sfx] = volumeLimit
     sfx:play()
 end
 
@@ -293,7 +296,7 @@ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
     if not sfx then
         return
     end
-    if type(sfx) == "table" then
+    if type(sfx) == "table" and not sfx.getVolumeLimits then
         if #sfx == 0 then
             return
         end
@@ -314,6 +317,7 @@ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
     if not sfx:isRelative() then
         sfx:setRelative(true)
     end
+    activeSfxSources[sfx] = volumeLimit
     sfx:play()
 end
 
@@ -325,8 +329,95 @@ function _G.playSpeech(speech)
     end
     local _, volumeLimit = sfx:getVolumeLimits()
     sfx:setVolume((_G.OPTIONS.SPEECH_VOLUME * volumeLimit) * _G.OPTIONS.MASTER_VOLUME)
+    activeSpeechSources[sfx] = volumeLimit
     sfx:play()
     return true
+end
+
+local function rescaleTrackedSources(tracked, channelVolume, masterVolume)
+    local stale = nil
+    for src, volumeLimit in pairs(tracked) do
+        local ok, playing = pcall(src.isPlaying, src)
+        if ok and playing then
+            local limit = volumeLimit
+            if type(limit) ~= "number" and src.getVolumeLimits then
+                local okLim, _, maxLim = pcall(src.getVolumeLimits, src)
+                limit = (okLim and type(maxLim) == "number") and maxLim or 1
+            end
+            if src.setVolume then
+                pcall(src.setVolume, src, (channelVolume * (limit or 1)) * masterVolume)
+            end
+        else
+            stale = stale or {}
+            stale[#stale + 1] = src
+        end
+    end
+    if stale then
+        for i = 1, #stale do
+            tracked[stale[i]] = nil
+        end
+    end
+end
+
+function _G.registerActiveSfx(source, volumeLimit)
+    if not source then
+        return
+    end
+    if type(volumeLimit) ~= "number" and source.getVolumeLimits then
+        local ok, _, maxLim = pcall(source.getVolumeLimits, source)
+        volumeLimit = (ok and type(maxLim) == "number") and maxLim or 1
+    end
+    activeSfxSources[source] = volumeLimit or 1
+end
+
+function _G.rescaleActiveAudio(category)
+    local opts = _G.OPTIONS or {}
+    local master = opts.MASTER_VOLUME or 1
+    local updateAll = (category == nil or category == "all" or category == "master")
+
+    if updateAll or category == "music" then
+        local musicTarget = (opts.MUSIC_VOLUME or 1) * master
+        if _G.CURRENT_MUSIC and _G.CURRENT_MUSIC.isPlaying then
+            local ok, playing = pcall(_G.CURRENT_MUSIC.isPlaying, _G.CURRENT_MUSIC)
+            if ok and playing and _G.CURRENT_MUSIC.setVolume then
+                pcall(_G.CURRENT_MUSIC.setVolume, _G.CURRENT_MUSIC, musicTarget)
+            end
+        end
+        if _G.rescaleMusicPlaylist then
+            pcall(_G.rescaleMusicPlaylist, musicTarget)
+        end
+    end
+
+    if updateAll or category == "sfx" then
+        local sfxVol = opts.SFX_VOLUME or 1
+        rescaleTrackedSources(activeSfxSources, sfxVol, master)
+        for _, pool in pairs(activeClonedSfx) do
+            for i = 1, #pool do
+                local src = pool[i]
+                if src and activeSfxSources[src] == nil then
+                    local ok, playing = pcall(src.isPlaying, src)
+                    if ok and playing then
+                        local limit = 1
+                        if src.getVolumeLimits then
+                            local okLim, _, maxLim = pcall(src.getVolumeLimits, src)
+                            if okLim and type(maxLim) == "number" then
+                                limit = maxLim
+                            end
+                        end
+                        activeSfxSources[src] = limit
+                        if src.setVolume then
+                            pcall(src.setVolume, src, (sfxVol * limit) * master)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if updateAll or category == "speech" then
+        local speechVol = opts.SPEECH_VOLUME or 1
+        rescaleTrackedSources(activeSpeechSources, speechVol, master)
+    end
 end
 
 function _G.clampFrameDt(rawDt, maxDt, fallbackDt)

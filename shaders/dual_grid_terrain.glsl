@@ -45,11 +45,11 @@ uniform float u_maxElevation;     // grid maximum elevation in SDF tier units
 uniform float u_elevNormMin;      // default -32.0
 uniform float u_elevNormMax;      // default 96.0
 uniform float u_wCliff;           // default 0.06 (TerrainConfig.W_CLIFF)
-uniform float u_wRamp;            // default 0.45 (TerrainConfig.W_RAMP)
+uniform float u_wRamp;            // default 0.50 (TerrainConfig.W_RAMP)
 uniform float u_tauFlat;          // default 0.12 (TerrainConfig.TAU_FLAT)
 uniform float u_tauWalk;          // default 0.65 (TerrainConfig.TAU_WALK)
-uniform float u_cliffLipHeight;   // default 0.18
-uniform float u_cliffAoHeight;    // default 0.35
+uniform float u_cliffLipHeight;   // default 0.22 (TerrainConfig.CLIFF_LIP_HEIGHT)
+uniform float u_cliffAoHeight;    // default 0.38 (TerrainConfig.CLIFF_AO_HEIGHT)
 uniform vec3 u_sunDir;            // normalized directional sun vector
 
 // Phase 6: SDF depth-based water, unified lequal depth key & shadow lightmap
@@ -623,6 +623,27 @@ vec3 applyMacroOverlay(vec3 col, vec2 p)
     return col * macroTint;
 }
 
+vec3 applyAtmosphereTint(vec3 col)
+{
+    vec3 bTint = (dot(u_biomeTint, u_biomeTint) > 0.001) ? u_biomeTint : vec3(1.0);
+    vec3 sTint = (dot(u_seasonTint, u_seasonTint) > 0.001) ? u_seasonTint : vec3(1.0);
+    vec3 tinted = col * bTint * sTint;
+    float sat = (u_saturation > 0.001) ? clamp(u_saturation, 0.2, 1.5) : 1.0;
+    float luma = dot(tinted, vec3(0.299, 0.587, 0.114));
+    return mix(vec3(luma), tinted, sat);
+}
+
+vec3 applyShadowLightmap(vec3 col, vec2 p)
+{
+    if (u_useShadowLightmap != 0) {
+        vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
+        float lm = Texel(u_shadowLightmap, lmUv).r;
+        vec3 shTint = (dot(u_shadowTint, u_shadowTint) > 0.001) ? u_shadowTint : vec3(0.58, 0.66, 0.80);
+        return col * mix(shTint, vec3(1.0), lm);
+    }
+    return col;
+}
+
 int insertSortedUnique(int target, bool archFlag, inout int ids[4], inout bool archs[4], int count)
 {
     for (int i = 0; i < 4; ++i) {
@@ -701,13 +722,11 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
         return vec4(0.18, 0.82, 0.32, 1.0);     // BIT_FLAT_GROUND
     }
 
-    // Phase 6: Fast-path flat-plane SDF depth-based water shading
+    // Phase 6: Fast-path flat-plane SDF depth-based water shading with shared atmosphere & shadow tinting
     if (hitWater && u_debugView == 0) {
         vec3 waterColor = shadeDepthWater(p, waterDepth, sunL);
-        if (u_useShadowLightmap != 0) {
-            vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
-            waterColor *= Texel(u_shadowLightmap, lmUv).r;
-        }
+        waterColor = applyAtmosphereTint(waterColor);
+        waterColor = applyShadowLightmap(waterColor, p);
         return vec4(waterColor, 1.0) * color;
     }
 
@@ -882,12 +901,8 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     }
 
     // WS-2: Seasonal & biome atmosphere tinting (Stronghold Classic matte palette)
-    vec3 bTint = (dot(u_biomeTint, u_biomeTint) > 0.001) ? u_biomeTint : vec3(1.0);
-    vec3 sTint = (dot(u_seasonTint, u_seasonTint) > 0.001) ? u_seasonTint : vec3(1.0);
-    finalColor *= bTint * sTint;
-    float sat = (u_saturation > 0.001) ? clamp(u_saturation, 0.2, 1.5) : 1.0;
+    finalColor = applyAtmosphereTint(finalColor);
     float luma = dot(finalColor, vec3(0.299, 0.587, 0.114));
-    finalColor = mix(vec3(luma), finalColor, sat);
     float drought = clamp(u_droughtAmount, 0.0, 1.0);
     if (drought > 0.001) {
         vec3 dryCol = mix(vec3(luma), finalColor, 0.72) * vec3(1.06, 0.96, 0.78);
@@ -901,12 +916,7 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     }
 
     // Phase 6: Multiply lit terrain by 1-pass heightmap plateau shadow lightmap tinted by u_shadowTint
-    if (u_useShadowLightmap != 0) {
-        vec2 lmUv = clamp((p + vec2(0.5)) / max(vec2(1.0), u_mapSize), vec2(0.0), vec2(1.0));
-        float lm = Texel(u_shadowLightmap, lmUv).r;
-        vec3 shTint = (dot(u_shadowTint, u_shadowTint) > 0.001) ? u_shadowTint : vec3(0.58, 0.66, 0.80);
-        finalColor *= mix(shTint, vec3(1.0), lm);
-    }
+    finalColor = applyShadowLightmap(finalColor, p);
 
     return vec4(finalColor, 1.0) * color;
 }
