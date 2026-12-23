@@ -572,6 +572,9 @@ function Unit:updatePosition()
         self.originaly = newGY
         self:updateDirection()
     end
+    if _G.state and _G.state.updateCombatantPosition then
+        _G.state:updateCombatantPosition(self)
+    end
     self:calculatePosition()
 end
 

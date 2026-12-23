@@ -6,6 +6,7 @@ local WEAPON = require("objects.Enums.Weapon")
 local warningTooltip = require("states.ui.warning_tooltip")
 local TileKeeper = require("objects.Controllers.TileKeeper")
 local CompactArray = require("libraries.compact_array")
+local CombatSpatialIndex = require("objects.CombatSpatialIndex")
 
 ---@class State
 ---@field new fun():State
@@ -50,6 +51,7 @@ function State:initialize()
     self.maxPopulation = 5
     self.activeEntities = {}
     self.combatants = {}
+    self.combatSpatialIndex = CombatSpatialIndex:new(16)
     self.lazyReferences = {}
     self.postitiveBuildings = 0
     self.gameTime = 0 --Represents how long a game running in game time (not real time)
@@ -130,6 +132,32 @@ function State:initialize()
     end
 
     self:updateKeepUpgradeButton()
+end
+
+function State:registerCombatant(unit)
+    if not unit then
+        return
+    end
+    self.combatants = self.combatants or {}
+    table.insert(self.combatants, unit)
+    if self.combatSpatialIndex then
+        self.combatSpatialIndex:insert(unit)
+    end
+end
+
+function State:unregisterCombatant(unit)
+    if not unit then
+        return
+    end
+    if self.combatSpatialIndex then
+        self.combatSpatialIndex:remove(unit)
+    end
+end
+
+function State:updateCombatantPosition(unit)
+    if unit and self.combatSpatialIndex and self.combatSpatialIndex:contains(unit) then
+        self.combatSpatialIndex:update(unit)
+    end
 end
 
 function State:cleanupPathfindingThreads()

@@ -2,6 +2,7 @@ local actionBar = require("states.ui.ActionBar")
 local TaxController = _G.class("TaxController")
 local Events = require "objects.Enums.Events"
 local SID = require("objects.Controllers.LanguageController").lines
+local SchemaDeserialize = require("objects.SchemaDeserialize")
 local goldAfterTax
 
 local TAXES = require("objects.Enums.Taxes")
@@ -56,12 +57,26 @@ function TaxController:serialize()
     return data
 end
 
+local TAX_SCHEMA = {
+    taxLevel = { type = "number", min = -1.0, max = 1.6, default = 0 },
+    timer = { type = "number", min = 0, default = 0 },
+    taxText = { type = "string", default = SID.taxes.no },
+    goldFactor = { type = "number", min = -1.0, max = 1.6, default = 0 },
+    moodFactor = { type = "number", min = -24, max = 24, default = 0 },
+    taxOption = { type = "integer", min = 1, max = 10, default = 4 },
+    autoTax = { type = "boolean", default = false },
+}
+
 function TaxController:deserialize(data)
-    for k, v in pairs(data) do
-        self[k] = v
+    if type(data) ~= "table" then
+        self:initialize()
+        return
     end
+    SchemaDeserialize.apply(self, data, TAX_SCHEMA)
     local elements = require("states.ui.keep.keep_tax")
-    elements.SetTax(self.taxOption)
+    if elements and elements.SetTax then
+        elements.SetTax(self.taxOption)
+    end
 end
 
 function TaxController:setTaxLevel(level)

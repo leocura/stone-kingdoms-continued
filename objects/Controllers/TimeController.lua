@@ -1,10 +1,10 @@
 local TimeController = _G.class("TimeController")
-local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
 local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
 local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 local AgronomySystem = require("objects.Economy.AgronomySystem")
+local SchemaDeserialize = require("objects.SchemaDeserialize")
 TimeController.static.TIME_MONTHS = {
     SID.months.jan,
     SID.months.feb,
@@ -41,21 +41,18 @@ function TimeController:serialize()
     return data
 end
 
+local TIME_SCHEMA = {
+    timer = { type = "number", min = 0, default = 0 },
+    month = { type = "integer", coerceNumber = true, wrapMin = 1, wrapMax = 12, default = 1 },
+    year = { type = "integer", min = 0, default = 1000 },
+}
+
 function TimeController:deserialize(data)
     if type(data) ~= "table" then
         self:initialize()
         return
     end
-    for k, v in pairs(data) do
-        self[k] = v
-    end
-    local rawMonth = tonumber(self.month)
-    if not rawMonth or rawMonth ~= rawMonth or rawMonth == math.huge or rawMonth == -math.huge then
-        rawMonth = 1
-    end
-    self.month = ((math.floor(rawMonth) - 1) % 12) + 1
-    self.year = self.year or 1000
-    self.timer = self.timer or 0
+    SchemaDeserialize.apply(self, data, TIME_SCHEMA)
     self.currentMonth = self.class.TIME_MONTHS[self.month] or self.class.TIME_MONTHS[1]
     if type(data.activeShock) == "string"
         and SeasonCalendar.getShockDefinition(data.activeShock)
@@ -126,7 +123,13 @@ function TimeController:getCurrentYear()
 end
 
 function TimeController:setCurrentDate(month, year)
-    self:setCurrentMonth(month)
+    local rawMonth = tonumber(month)
+    if not SchemaDeserialize.isFiniteNumber(rawMonth) then
+        rawMonth = 1
+    end
+    local normalizedMonth = ((math.floor(rawMonth) - 1) % 12) + 1
+    self:setMonth(normalizedMonth)
+    self:setCurrentMonth(normalizedMonth)
     self:setCurrentYear(year)
     return self.year
 end
@@ -203,8 +206,8 @@ function TimeController:update()
         -- Dispatch in-game time changed event
         _G.bus.emit(Events.OnInGameTimeChanged, self.year, self.month)
 
-        -- Reset timer
-        self.timer = 0
+        -- Preserve overshoot across monthly ticks
+        self.timer = math.max(0, self.timer - self.class.TIME_INTERVAL)
     end
 end
 

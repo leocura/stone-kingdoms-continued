@@ -335,11 +335,11 @@ end
 
 ---Checks if the player is currently trying to delete something, then tries to delete the object.
 function DestructionController:update()
-    if _G.DestructionController.active and love.mouse.isDown(1) then
+    if self.active and love.mouse.isDown(1) then
         local mx, my = love.mouse.getPosition()
         local gx, gy = _G.getTerrainTileOnMouse(mx, my)
-        if self.prevGX ~= gx and self.prevGY ~= gy then
-            _G.DestructionController:destroyAtLocation(gx, gy)
+        if self.prevGX ~= gx or self.prevGY ~= gy then
+            self:destroyAtLocation(gx, gy)
             self.prevGX, self.prevGY = gx, gy
         end
     else
@@ -386,6 +386,27 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                 _G.state.map.shadowmap[cx][cy][x][y] = 0
                 _G.state.map:setWalkingHeight(structure.gx, structure.gy, 0)
             else
+                local buildings = require("objects.buildings")
+                if not noRefund then
+                    local buildingDef = structure.class and buildings[structure.class.name]
+                    local cost = buildingDef and buildingDef.cost
+                    if cost then
+                        for t, q in pairs(cost) do
+                            local refund = math.floor((q or 0) / 2)
+                            if refund > 0 then
+                                if t == "gold" then
+                                    _G.state.gold = _G.state.gold + refund
+                                    ActionBar:updateGoldCount()
+                                else
+                                    for _ = 1, refund do
+                                        _G.stockpile:store(t, 1)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                local destroyedTargets = {}
                 for x = 0, structure.class.WIDTH - 1 do
                     for y = 0, structure.class.LENGTH - 1 do
                         -- Set the Terrain under the Structure to scarce grass and remove shadows
@@ -394,33 +415,17 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                         _G.state.map.buildingheightmap[cx][cy][xx][yy] = 0
                         _G.state.map.shadowmap[cx][cy][xx][yy] = 0
                         _G.state.map:setWalkingHeight(structure.gx + x, structure.gy + y, 0)
-                        -- Destroy all the Aliases of a Structure
+                        -- Destroy all the Aliases of a Structure (deduplicated)
                         local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx + x, structure.gy + y, Structure)
                         for _, target in ipairs(targets) do
-                            if target == structure or target.parent == structure then
-                                local buildings = require("objects.buildings")
-                                local building = buildings[target.class.name]
-                                if building and not noRefund then
-                                    local cost = buildings[target.class.name].cost
-                                    if cost then
-                                        for t, q in pairs(cost) do
-                                            if t == "gold" then
-                                                _G.state.gold = _G.state.gold + q / 2
-                                                ActionBar:updateGoldCount()
-                                            else
-                                                for i = 1, q / 2 do
-                                                    _G.stockpile:store(t, 1)
-                                                end
-                                            end
-                                        end
-                                    end
-                                end
+                            if not destroyedTargets[target] and (target == structure or target.parent == structure) then
+                                destroyedTargets[target] = true
                                 target:destroy()
-                                _G.BuildingManager:remove(structure)
                             end
                         end
                     end
                 end
+                _G.BuildingManager:remove(structure)
                 for x = 0, structure.class.WIDTH - 1 do
                     for y = 0, structure.class.LENGTH - 1 do
                         self:revertWalkability(structure.gx + x, structure.gy + y)

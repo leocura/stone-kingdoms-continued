@@ -89,8 +89,12 @@ function Lord:initialize(gx, gy, faction, options)
     self.animated = true
     self.pathState = "No path"
     self.swordOut = false
-    if _G.state and _G.state.combatants then
-        table.insert(_G.state.combatants, self)
+    if _G.state then
+        if _G.state.registerCombatant then
+            _G.state:registerCombatant(self)
+        elseif _G.state.combatants then
+            table.insert(_G.state.combatants, self)
+        end
     end
 end
 
@@ -131,8 +135,12 @@ function Lord:load(data)
     if not data.palleteNumber then
         self:applyFactionPalette(self.faction)
     end
-    if _G.state and _G.state.combatants then
-        table.insert(_G.state.combatants, self)
+    if _G.state then
+        if _G.state.registerCombatant then
+            _G.state:registerCombatant(self)
+        elseif _G.state.combatants then
+            table.insert(_G.state.combatants, self)
+        end
     end
     local anData = data.animation
     if anData and an[anData.animationIdentifier] then
@@ -227,10 +235,15 @@ function Lord:finishDeath()
     if self.toBeDeleted then
         return
     end
-    if _G.state and _G.state.combatants then
-        for i = #_G.state.combatants, 1, -1 do
-            if _G.state.combatants[i] == self then
-                table.remove(_G.state.combatants, i)
+    if _G.state then
+        if _G.state.unregisterCombatant then
+            _G.state:unregisterCombatant(self)
+        end
+        if _G.state.combatants then
+            for i = #_G.state.combatants, 1, -1 do
+                if _G.state.combatants[i] == self then
+                    table.remove(_G.state.combatants, i)
+                end
             end
         end
     end

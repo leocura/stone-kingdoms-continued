@@ -8,6 +8,7 @@ local warningTooltip = require("states.ui.warning_tooltip")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local building = require("objects.buildings")
+local SchemaDeserialize = require("objects.SchemaDeserialize")
 
 local function removeWhileIterating(t, fnKeep)
     local j, n = 1, #t
@@ -94,10 +95,31 @@ function BuildController:serialize()
     return data
 end
 
+local BUILD_SCHEMA = {
+    width = { type = "integer", min = 0, default = 0 },
+    height = { type = "integer", min = 0, default = 0 },
+    active = { type = "boolean", default = false },
+    canAfford = { type = "boolean", default = true },
+    start = { type = "boolean", default = false },
+    gx = { type = "number", default = 0 },
+    gy = { type = "number", default = 0 },
+    FX = { type = "number", default = 0 },
+    FY = { type = "number", default = 0 },
+    previousGx = { type = "number", default = 0 },
+    previousGy = { type = "number", default = 0 },
+    elevationOffsetY = { type = "number", default = 0 },
+    canBuild = { type = "boolean", default = false },
+    previousCanBuild = { type = "boolean", default = false },
+    building = { type = "string", default = "" },
+    cannotBuildBecauseSpecial = { type = "boolean", default = false },
+}
+
 function BuildController:deserialize(data)
-    for k, v in pairs(data) do
-        self[k] = v
+    if type(data) ~= "table" then
+        self:initialize()
+        return
     end
+    SchemaDeserialize.apply(self, data, BUILD_SCHEMA)
     if self.start then
         ActionBar:showGroup(nil)
     end

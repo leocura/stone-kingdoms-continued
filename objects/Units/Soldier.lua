@@ -62,20 +62,71 @@ local function distanceBetween(x1, y1, x2, y2)
     return math.sqrt(dx * dx + dy * dy)
 end
 
+local DIRECTION_SUFFIX = {
+    west = "_w",
+    southwest = "_sw",
+    northwest = "_nw",
+    north = "_n",
+    south = "_s",
+    east = "_e",
+    southeast = "_se",
+    northeast = "_ne",
+}
+
+local animKeyCache = {}
+local validSoundScratch = {}
+local siegeEngineChecked = false
+local cachedSiegeEngine = nil
+
+local function getSiegeEngineClass()
+    if not siegeEngineChecked then
+        siegeEngineChecked = true
+        local ok, mod = pcall(require, "objects.Units.SiegeEngine")
+        if ok then
+            cachedSiegeEngine = mod
+        end
+    end
+    return cachedSiegeEngine
+end
+
+local function getDirectionalAnimKey(animation, direction)
+    local byDir = animKeyCache[animation]
+    if not byDir then
+        byDir = {}
+        animKeyCache[animation] = byDir
+    end
+    local cached = byDir[direction]
+    if cached then
+        return cached
+    end
+    local suffix = DIRECTION_SUFFIX[direction]
+    if not suffix then
+        error("Invalid animation direction!")
+    end
+    cached = animation .. suffix
+    byDir[direction] = cached
+    return cached
+end
+
 local function playSoundList(obj, sounds, disallowMultiple)
     if not sounds or #sounds == 0 or not _G.playSfx then
         return
     end
-    local valid = {}
-    for _, sfx in ipairs(sounds) do
+    local validCount = 0
+    for i = 1, #sounds do
+        local sfx = sounds[i]
         if sfx then
-            valid[#valid + 1] = sfx
+            validCount = validCount + 1
+            validSoundScratch[validCount] = sfx
         end
     end
-    if #valid == 0 then
+    if validCount == 0 then
         return
     end
-    local chosen = valid[math.random(1, #valid)]
+    local chosen = validSoundScratch[math.random(1, validCount)]
+    for i = 1, validCount do
+        validSoundScratch[i] = nil
+    end
     _G.playSfx(obj, chosen, disallowMultiple)
 end
 
@@ -131,8 +182,12 @@ function Soldier:initialize(gx, gy, type, faction)
     self.isDead = false
     self.waitingForPathMaxTime = 60
     self.pathFoundCallback = nil
-    if _G.state and _G.state.combatants then
-        table.insert(_G.state.combatants, self)
+    if _G.state then
+        if _G.state.registerCombatant then
+            _G.state:registerCombatant(self)
+        elseif _G.state.combatants then
+            table.insert(_G.state.combatants, self)
+        end
     end
 
     self:applyFactionPalette(self.faction)
@@ -161,34 +216,13 @@ function Soldier:initialize(gx, gy, type, faction)
 end
 
 function Soldier:getDirectionalAnimation(an, animation, durations, onLoop, direction, randomStart)
-    --TODO: hardcode animations indexes so we don't concatenate strings in game
     if not an then
         return nil
     end
     if direction == "none" or not direction then
         direction = "west"
     end
-    local suffix
-    if direction == "west" then
-        suffix = "_w"
-    elseif direction == "southwest" then
-        suffix = "_sw"
-    elseif direction == "northwest" then
-        suffix = "_nw"
-    elseif direction == "north" then
-        suffix = "_n"
-    elseif direction == "south" then
-        suffix = "_s"
-    elseif direction == "east" then
-        suffix = "_e"
-    elseif direction == "southeast" then
-        suffix = "_se"
-    elseif direction == "northeast" then
-        suffix = "_ne"
-    else
-        error("Invalid animation direction!")
-    end
-    local key = animation .. suffix
+    local key = getDirectionalAnimKey(animation, direction)
     if not an[key] then
         return nil
     end
@@ -284,26 +318,37 @@ function Soldier:getScanRadius()
 end
 
 function Soldier:findNearestHostile(radius)
-    local candidates = _G.state and (_G.state.combatants or _G.state.activeEntities)
+    local state = _G.state
+    local combatants = state and state.combatants
+    local candidates = combatants or (state and state.activeEntities)
     if not candidates then
         return nil
     end
     local maxRadius = radius or self:getScanRadius()
+    local isStandGround = self.stance == "stand_ground"
+    local isDefensiveIdle = self.stance == "defensive" and self.state == "Idle"
     local anchorX, anchorY = self.gx, self.gy
-    if self.stance == "defensive" and self.state == "Idle" and self.homeGX ~= nil and self.homeGY ~= nil then
+    if isDefensiveIdle and self.homeGX ~= nil and self.homeGY ~= nil then
         anchorX, anchorY = self.homeGX, self.homeGY
     end
+    local searchX, searchY = self.gx, self.gy
+    local searchRadius = maxRadius
+    if isStandGround then
+        searchRadius = self.attackRange or 0
+    elseif isDefensiveIdle then
+        searchX, searchY = anchorX, anchorY
+    end
+
     local best = nil
     local bestDist = math.huge
-    for _, obj in ipairs(candidates) do
+    local function consider(obj)
         if obj ~= self and Factions.isHostile(self, obj) then
             local distFromSelf = self:distanceTo(obj)
-            local distFromAnchor = distanceBetween(anchorX, anchorY, obj.gx, obj.gy)
             local withinRange
-            if self.stance == "stand_ground" then
+            if isStandGround then
                 withinRange = distFromSelf <= self.attackRange
-            elseif self.stance == "defensive" and self.state == "Idle" then
-                withinRange = distFromAnchor <= maxRadius
+            elseif isDefensiveIdle then
+                withinRange = distanceBetween(anchorX, anchorY, obj.gx, obj.gy) <= maxRadius
             else
                 withinRange = distFromSelf <= maxRadius
             end
@@ -312,6 +357,19 @@ function Soldier:findNearestHostile(radius)
                 bestDist = distFromSelf
             end
         end
+    end
+
+    local spatialIndex = combatants and state.combatSpatialIndex
+    if spatialIndex then
+        if spatialIndex.count ~= #combatants then
+            spatialIndex:rebuild(combatants)
+        end
+        spatialIndex:queryRadius(searchX, searchY, searchRadius + 1, consider)
+        return best
+    end
+
+    for i = 1, #candidates do
+        consider(candidates[i])
     end
     return best
 end
@@ -516,8 +574,8 @@ function Soldier:performRangedAttack(target)
                     finalDamage = _G.ArrowController:modifyDamageForTile(damage, tx, ty)
                 end
                 if target.faction and not target.isSiege then
-                    local ok, SiegeEngine = pcall(require, "objects.Units.SiegeEngine")
-                    if ok and SiegeEngine and SiegeEngine.static and SiegeEngine.static.getRangedProtectionAt then
+                    local SiegeEngine = getSiegeEngineClass()
+                    if SiegeEngine and SiegeEngine.static and SiegeEngine.static.getRangedProtectionAt then
                         local mult = SiegeEngine.static.getRangedProtectionAt(target.gx, target.gy, target.faction)
                         if mult < 1 then
                             finalDamage = math.max(1, math.floor(finalDamage * mult + 0.5))
@@ -571,6 +629,9 @@ end
 function Soldier:finishDeath()
     if self.toBeDeleted then
         return
+    end
+    if _G.state and _G.state.unregisterCombatant then
+        _G.state:unregisterCombatant(self)
     end
     if self.faction == Factions.PLAYER then
         Unit.die(self)
@@ -978,8 +1039,12 @@ function Soldier:load(data)
         self.state = "Idle"
         resetFromTransientState = true
     end
-    if _G.state and _G.state.combatants then
-        table.insert(_G.state.combatants, self)
+    if _G.state then
+        if _G.state.registerCombatant then
+            _G.state:registerCombatant(self)
+        elseif _G.state.combatants then
+            table.insert(_G.state.combatants, self)
+        end
     end
     if not data.palleteNumber then
         self:applyFactionPalette(self.faction)

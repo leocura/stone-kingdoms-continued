@@ -893,6 +893,7 @@ local function update(dt)
         end)
     end
     if _G.state.combatants then
+        local spatialIndex = _G.state.combatSpatialIndex
         local combatantsToBeDeleted
         local needsCombatantPrune = false
         for idx, obj in ipairs(_G.state.combatants) do
@@ -902,6 +903,11 @@ local function update(dt)
                     combatantsToBeDeleted = {}
                 end
                 combatantsToBeDeleted[idx] = true
+                if spatialIndex then
+                    spatialIndex:remove(obj)
+                end
+            elseif spatialIndex then
+                spatialIndex:update(obj)
             end
         end
         if needsCombatantPrune then

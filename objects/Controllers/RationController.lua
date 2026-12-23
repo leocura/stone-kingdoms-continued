@@ -1,4 +1,5 @@
 local FOOD = require("objects.Enums.Food")
+local SchemaDeserialize = require("objects.SchemaDeserialize")
 
 local colorRed = {200 / 255, 90 / 255, 90 / 255, 1}
 local colorWhite = {1, 1, 1, 1}
@@ -131,29 +132,38 @@ function RationController:serialize()
     return data
 end
 
+local RATION_SCHEMA = {
+    rationLevel = { type = "number", min = 0, max = 2, default = RationController.RATION_LEVELS.NormalRations },
+    timer = { type = "number", min = 0, default = 0 },
+    moodFoodFactor = { type = "number", min = -8, max = 8, default = RationController.MOOD_LEVELS.NormalRations },
+    previousConsumedFoods = { type = "integer", min = 0, default = 0 },
+    consumedFoodsMood = { type = "number", min = -10, max = 10, default = 0 },
+    recentVariantMorale = { type = "number", min = -20, max = 20, default = 0 },
+    recentVariantProductivity = { type = "number", min = -1, max = 1, default = 0 },
+}
+
 function RationController:deserialize(data)
     if type(data) ~= "table" then
         self:initialize()
         return
     end
-    for k, v in pairs(data) do
-        self[k] = v
+    SchemaDeserialize.apply(self, data, RATION_SCHEMA)
+    local cleanRecent = {}
+    if type(data.recentConsumedFoods) == "table" then
+        for _, foodType in ipairs(data.recentConsumedFoods) do
+            if type(foodType) == "string" then
+                cleanRecent[#cleanRecent + 1] = foodType
+            end
+        end
     end
-    self.previousConsumedFoods = self.previousConsumedFoods or 0
-    self.consumedFoodsMood = self.consumedFoodsMood or 0
-    if type(self.recentConsumedFoods) ~= "table" then
-        self.recentConsumedFoods = {}
-    end
-    self.recentVariantMorale = type(data.recentVariantMorale) == "number" and data.recentVariantMorale or 0
-    self.recentVariantProductivity = type(data.recentVariantProductivity) == "number"
-        and data.recentVariantProductivity or 0
+    self.recentConsumedFoods = cleanRecent
     local cleanEntries = {}
     if type(data.recentVariantEntries) == "table" then
         for _, entry in ipairs(data.recentVariantEntries) do
             if type(entry) == "table" then
                 cleanEntries[#cleanEntries + 1] = {
-                    morale = type(entry.morale) == "number" and entry.morale or 0,
-                    productivity = type(entry.productivity) == "number" and entry.productivity or 0,
+                    morale = SchemaDeserialize.isFiniteNumber(entry.morale) and entry.morale or 0,
+                    productivity = SchemaDeserialize.isFiniteNumber(entry.productivity) and entry.productivity or 0,
                 }
             end
         end

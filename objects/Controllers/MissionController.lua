@@ -30,6 +30,8 @@ function MissionController:initialize()
     self.startDate = TimeController:setCurrentDate(1, 1000)
     self.goalsList = ""
     self.startPopularity = 50
+    goldFromTax = 0
+    goldFromTrade = 0
     self.goldFromTax = 0
     self.goldFromTrade = 0
     self.startGold = 1000
@@ -104,6 +106,10 @@ function MissionController:setMissionState(name)
     self.lockedTradeFood = mission.lockedTradeFood
     self.lockedTradeWeapons = mission.lockedTradeWeapons
     self.lockedBuildings = mission.lockedBuildings
+    goldFromTax = 0
+    goldFromTrade = 0
+    self.goldFromTax = 0
+    self.goldFromTrade = 0
     self.youWin = false
     self.youLose = false
     self.failReason = nil
@@ -172,12 +178,12 @@ function MissionController:getLockedBuildings()
     return self.lockedBuildings
 end
 
-_G.bus.on(Events.OnMarketSell, function(quantity_temp, good, goldBeforeTrade, goldAfterTrade)
-    goldFromTrade = goldFromTrade + (goldAfterTrade - goldBeforeTrade)
+_G.bus.on(Events.OnMarketSell, function(_, _, goldBeforeTrade, goldAfterTrade)
+    goldFromTrade = goldFromTrade + ((goldAfterTrade or 0) - (goldBeforeTrade or 0))
 end)
 
-_G.bus.on(Events.OnTaxCollected, function(moodFactor, goldFactor, taxAmount)
-    goldFromTax = goldFromTax + taxAmount
+_G.bus.on(Events.OnTaxCollected, function(_, _, taxAmount)
+    goldFromTax = goldFromTax + (taxAmount or 0)
 end)
 
 function MissionController:Display()
@@ -194,16 +200,18 @@ function MissionController:Display()
         self.goalsList = "Tasks: "
         for key, value in pairs(self.goals) do
             if value["resourceType"] ~= "buildings" and value["resourceType"] ~= "gold" and value["resourceType"] ~= "goldTax" and value["resourceType"] ~= "goldTrade" then
-                if key and value["taskValue"] >= _G.state[value["resourceType"]][value["taskResource"]] then
-                    value["taskDone"] = false
-                else
+                local bucket = _G.state and _G.state[value["resourceType"]]
+                local currentAmount = (bucket and bucket[value["taskResource"]]) or 0
+                if key and currentAmount >= value["taskValue"] then
                     value["taskDone"] = true
+                else
+                    value["taskDone"] = false
                 end
                 if value["taskDone"] == false then
                     self.goalsList = self.goalsList
                         .. "\n" ..
                         value["taskText"] ..
-                        _G.state[value["resourceType"]][value["taskResource"]] .. " / " .. value["taskValue"]
+                        currentAmount .. " / " .. value["taskValue"]
                 else
                     self.goalsList = self.goalsList
                         .. "\n" ..
@@ -211,16 +219,17 @@ function MissionController:Display()
                 end
             end
             if value["resourceType"] == "gold" then
-                if value["taskValue"] >= _G.state.gold then
-                    value["taskDone"] = false
-                else
+                local currentGold = (_G.state and _G.state.gold) or 0
+                if currentGold >= value["taskValue"] then
                     value["taskDone"] = true
+                else
+                    value["taskDone"] = false
                 end
                 if value["taskDone"] == false then
                     self.goalsList = self.goalsList
                         .. "\n" ..
                         value["taskText"] ..
-                        _G.state.gold .. " / " .. value["taskValue"]
+                        currentGold .. " / " .. value["taskValue"]
                 else
                     self.goalsList = self.goalsList
                         .. "\n" ..
@@ -229,10 +238,10 @@ function MissionController:Display()
             end
             if value["resourceType"] == "goldTax" then
                 self.goldFromTax = goldFromTax
-                if value["taskValue"] >= self.goldFromTax then
-                    value["taskDone"] = false
-                else
+                if self.goldFromTax >= value["taskValue"] then
                     value["taskDone"] = true
+                else
+                    value["taskDone"] = false
                 end
                 if value["taskDone"] == false then
                     self.goalsList = self.goalsList
@@ -247,10 +256,10 @@ function MissionController:Display()
             end
             if value["resourceType"] == "goldTrade" then
                 self.goldFromTrade = goldFromTrade
-                if value["taskValue"] >= self.goldFromTrade then
-                    value["taskDone"] = false
-                else
+                if self.goldFromTrade >= value["taskValue"] then
                     value["taskDone"] = true
+                else
+                    value["taskDone"] = false
                 end
                 if value["taskDone"] == false then
                     self.goalsList = self.goalsList
@@ -292,7 +301,7 @@ function MissionController:Display()
         local goalsMet = false
         if next(self.goals) ~= nil then
             goalsMet = true
-            for key, value in pairs(self.goals) do
+            for _, value in pairs(self.goals) do
                 if value["taskDone"] == false then
                     goalsMet = false
                     break

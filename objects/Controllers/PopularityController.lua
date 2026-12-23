@@ -2,6 +2,7 @@ local actionBar = require("states.ui.ActionBar")
 local DefaultRationController = require("objects.Controllers.RationController")
 local Events = require "objects.Enums.Events"
 local GameContext = require("objects.GameContext")
+local SchemaDeserialize = require("objects.SchemaDeserialize")
 
 local function clamp(x, min, max)
     return x < min and min or (x > max and max or x)
@@ -92,11 +93,18 @@ function PopularityController:serialize()
     return data
 end
 
+local POPULARITY_SCHEMA = {
+    moodFoodFactor = { type = "number", min = -24, max = 24, default = 0 },
+    moodTaxFactor = { type = "number", min = -24, max = 24, default = 0 },
+    fearFactor = { type = "number", min = -5, max = 5, default = 0 },
+}
+
 function PopularityController:deserialize(data)
-    for k, v in pairs(data) do
-        self[k] = v
+    if type(data) ~= "table" then
+        self:initialize()
+        return
     end
-    self.fearFactor = data.fearFactor or 0
+    SchemaDeserialize.apply(self, data, POPULARITY_SCHEMA)
     self.effects = {
         tax = 0,
         rations = 0,

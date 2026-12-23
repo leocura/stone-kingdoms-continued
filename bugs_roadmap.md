@@ -1,7 +1,7 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `fa730f4` (*game context and snapshot cleanup*)
+- **Base Commit:** `be6b01e` (*cor 9 and mnt 2*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
 - **Status Legend:** `[x]` Tackled · `[ ]` Open
 
@@ -40,12 +40,13 @@
 
 ## Controllers, Economy & Core Gameplay
 
-- [ ] **COR-08 — Core controller logic bugs (`MissionController`, `TimeController`, `DestructionController`, `ArrowController`)**
-  - `MissionController.lua:12-15, 33-34, 197, 214, 231-232, 249-250`: Reset `goldFromTax`/`goldFromTrade` in `initialize()` and fix `>=` off-by-one target checks.
-  - `TimeController.lua:128-132, 207`: Call `self:setMonth(month)` in `setCurrentDate()` and preserve timer overshoot.
-  - `DestructionController.lua:341, 403-419`: Change `and` to `or` in drag-demolition check and deduplicate multi-tile structure removal/refunds.
-  - `ArrowController.lua:406-408, 432, 513-516, 674, 684`: Clamp `getVerticalSpriteIndex()` to `1..9`, fix `self._hsp` typo, guard `nil` factions in `isHostileFaction`, and bound/re-register knockback.
-- [x] **COR-09 — Medium controller, entity, and state edge cases** *(Tackled in `cor09_and_mnt02_hardening.patch` on base `fa730f4`)*
+- [x] **COR-08 — Core controller logic bugs (`MissionController`, `TimeController`, `DestructionController`, `ArrowController`)** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+  - `MissionController.lua`: Reset module-level `goldFromTax` and `goldFromTrade` in both `initialize()` and `setMissionState()`, nil-guarded bus event deltas, and fixed off-by-one target completion checks (`current >= taskValue`) across resource, gold, `goldTax`, and `goldTrade` goals.
+  - `TimeController.lua`: Updated `setCurrentDate(month, year)` to normalize `month` and set both `self.month` and `self.currentMonth`, and preserved timer overshoot (`self.timer = math.max(0, self.timer - TIME_INTERVAL)`) across monthly ticks.
+  - `DestructionController.lua`: Fixed drag-demolition check (`prevGX ~= gx or prevGY ~= gy`), deduplicated multi-tile structure `destroy()` calls, ensured `BuildingManager:remove(structure)` runs once per structure, and issued integer (`math.floor(q / 2)`) refunds once per demolition.
+  - `ArrowController.lua`: Clamped `getVerticalSpriteIndex()` to `1..9` with NaN guard, fixed `self._hsp` typos to `self.hsp` with early return on impact (stopping post-impact drift), guarded `nil`/neutral factions in `isHostileFaction()`, and bounded `applyDefaultKnockback()` to upper map dimensions with chunk/spatial-index re-registration.
+  - Added 10 regression specs in `spec/cor08_controllers_spec.lua` (registered in `spec/objects_spec.lua`).
+- [x] **COR-09 — Medium controller, entity, and state edge cases** *(Committed in `be6b01e`)*
   - Fixed `0/0` NaN and coverage counting in `ReligionController.lua` (guards `numberOfBuildingsToBless == 0`, enforces `isBuildingBlessable` on blessed count, clears `alreadyBlessing` on `deserialize`) and `AleController.lua` (guards `population <= 0`); confirmed `PopularityController.lua` already reads `moodFoodFactor` cleanly from `fa730f4`.
   - Fixed `JobController.lua` (reverse-order `table.remove` loop, clamped `requestedWorkers >= 0`), `BuildingManager.lua` (empty-table guard before `math.random(1, keyCount)`), `objects/objects.lua` (snapshot-then-destroy in `removeObjectAt`, dynamic `chunkWidth`/`chunkHeight` bounds in `removeObjectFromClassAtGlobal`, removed duplicate `Object.destroy` and moved `Object.destroy(self)` into `objects/Environment/Tree.lua`, preserved class name in `objectFromSubclassAtGlobal` error, nil-guarded `unregisterAnimatedEntity`).
   - Fixed non-square map Y-axis calculations across `misc.lua`, `objects/State.lua`, `objects/buildings.lua`, and `objects/Units/Unit.lua` (`chunksHigh` / `chunkHeight`).
@@ -54,8 +55,10 @@
   - Added 21 regression specs in `spec/cor09_edge_cases_spec.lua` (registered in `spec/objects_spec.lua`) and updated `spec/pass3_hardening_spec.lua` for `LanguageController` fallback.
 - [ ] **COR-10 — Startup, config, and minor runtime defects**
   - `states/splash_screen.lua:74` (LÖVE 0.10 `255` color range), `states/game.lua:74` (`"map_Fernhaven"` vs `"map_fernhaven"` Linux casing), `main.lua:97-101, 177` (`love.quit` recursion & FPS zero-division), `conf.lua:25-47` (`_G.arg` mutation), `config_file.lua:94-115` (`"soud.*"` typos & unvalidated `master`), `SmokeLoop.lua:41-43` (ignores `dt`).
-- [ ] **PRF-01 — `O(N²)` combatant scan and per-hit `pcall(require, ...)` in `Soldier.lua`**
-  - `objects/Units/Soldier.lua:69, 191, 286-317, 519`: Add spatial chunk bucketing for hostile scans, hoist `SiegeEngine` require, and reuse sound lookup tables.
+- [x] **PRF-01 — `O(N²)` combatant scan and per-hit `pcall(require, ...)` in `Soldier.lua`** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+  - Added `objects/CombatSpatialIndex.lua` (16×16 tile spatial buckets with integer-packed cell keys, O(1) insert/move/swap-remove, and zero-allocation radius queries) and wired it into `objects/State.lua` (`registerCombatant`, `unregisterCombatant`, `updateCombatantPosition`), `Soldier.lua`, `Lord.lua`, `Unit.lua`, `objects/objects.lua`, and `ArrowController.lua` splash queries.
+  - Replaced linear combatant scanning in `Soldier:findNearestHostile()` with localized spatial-bucket queries (auto-rebuilding on direct `_G.state.combatants` mutations for full compatibility), hoisted `SiegeEngine` lookup into a lazy-once module cache, reused a scratch array in `playSoundList()`, and memoized directional animation keys in `getDirectionalAnimation()`.
+  - Added 5 regression specs in `spec/prf01_combat_spatial_spec.lua` (registered in `spec/objects_spec.lua`).
 - [ ] **PRF-05 — Hot-path table/RNG/quad allocations and inner-loop `pcall`s**
   - `objects/Units/Unit.lua:518-521, 563-566`, `terrain/terrain.lua:917, 953-960`, `terrain/TerrainRenderer.lua:278-287`, `terrain/TerrainBake.lua:83-88`.
 
@@ -86,11 +89,13 @@
   - Added 11 regression specs in `spec/game_context_spec.lua` (registered in `spec/objects_spec.lua`) and expanded `.github/workflows/ci.yml` `luacheck` gate to 106 clean files.
 - [ ] **ARC-03 — Eager GPU/audio resource allocation at `require` time**
   - `ArrowController.lua:7-13`, `shaders/postshader.lua:26-28`, `sounds/music.lua:14-56`: Lazy-load images, canvases, and audio streams on first use or explicit `init()`.
-- [ ] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers**
-  - `TimeController.lua:49-51`, `TaxController.lua:60-62`, `PopularityController.lua:39-41`, `RationController.lua:138-140`, `BuildController.lua:100-102`: Extract and apply a shared schema-validated deserialization helper.
+- [x] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+  - Extracted `objects/SchemaDeserialize.lua` with strict allowlist-only key application, finite-number checks, `min`/`max` clamping, modular wrapping (`wrapMin`/`wrapMax`), integer flooring, enum validation, and `preserveOnMissing`.
+  - Migrated all 5 remaining blind `pairs(data)` controllers (`TimeController.lua`, `TaxController.lua`, `PopularityController.lua`, `RationController.lua`, and `BuildController.lua`) onto explicit schemas with non-table fallback and unknown-key rejection.
+  - Added 7 regression specs in `spec/arc04_schema_deserialize_spec.lua` (registered in `spec/objects_spec.lua`) and expanded the strict 0-warning CI `luacheck` gate in `.github/workflows/ci.yml` from 115 to **127 files**.
 - [ ] **ARC-05 — Hardcoded 76-line Alias exclusion chain and silent shader uniform `pcall`s**
   - `objects/Object.lua:223-299`, `objects/objects.lua:621-699`, `states/game.lua:38, 56`: Replace class-name chain with `class.IS_ALIAS = true` and log uniform errors once per name.
-- [x] **MNT-02 — 1,072 unchecked `luacheck` warnings across 412 non-vendored files** *(Tackled in `cor09_and_mnt02_hardening.patch` on base `fa730f4`)*
+- [x] **MNT-02 — 1,072 unchecked `luacheck` warnings across 412 non-vendored files** *(Committed in `be6b01e`)*
   - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig:14` and declared the `math.round` global extension.
   - Audited and resolved all 196 `W11x`/`W12x`/`W13x`/`W14x` (undefined/mutated/unused globals) and `W4xx` (variable/argument/upvalue shadowing) warnings across all 424 non-vendored Lua files — including real defects like bare `dt` in `CameraController.lua`, global `_` writes in `DebugView.lua` and `Unit.lua`, bare `chunksWide`/`chunksHigh` in `terrain/terrain.lua`, bare `anim`/`class`/`indexQuads`/`IsoToScreen*`/`BuildingManager`/`objectAt*` across controllers/structures/units/UI, and shadowing across 11 `objects/Animations/*.lua`, 6 structures, `Peasant.lua`, `objects/objects.lua`, `level_2_castle.lua`, settings UI, and `terrain/terrain.lua`.
   - Added a repo-wide CI enforcement step (`luacheck . --exclude-files 'busted/*' 'libraries/*' --only 11 12 13 14 41 42 43` — **0 warnings / 0 errors across 424 files**) and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` from 106 to **115 files** (total repo-wide warnings reduced from 1,032 to 316).

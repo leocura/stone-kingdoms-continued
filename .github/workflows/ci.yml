@@ -34,7 +34,10 @@ jobs:
             conf.lua \
             misc.lua \
             libraries/console.lua \
+            objects/CombatSpatialIndex.lua \
             objects/GameContext.lua \
+            objects/SchemaDeserialize.lua \
+            objects/State.lua \
             objects/Economy/ \
             objects/Mixins/ \
             objects/Combat/ \
@@ -50,6 +53,7 @@ jobs:
             objects/Controllers/BuildController.lua \
             objects/Controllers/BuildingManager.lua \
             objects/Controllers/DefenseController.lua \
+            objects/Controllers/DestructionController.lua \
             objects/Controllers/DiplomacyController.lua \
             objects/Controllers/FoodController.lua \
             objects/Controllers/HerdController.lua \
@@ -57,6 +61,7 @@ jobs:
             objects/Controllers/KeybindManager.lua \
             objects/Controllers/LanguageController.lua \
             objects/Controllers/LedgerController.lua \
+            objects/Controllers/MissionController.lua \
             objects/Controllers/PathController.lua \
             objects/Controllers/PopularityController.lua \
             objects/Controllers/RationController.lua \
@@ -66,6 +71,7 @@ jobs:
             objects/Controllers/SleepController.lua \
             objects/Controllers/StockpileController.lua \
             objects/Controllers/TaxController.lua \
+            objects/Controllers/TimeController.lua \
             objects/Controllers/WaveController.lua \
             objects/Controllers/WeaponController.lua \
             objects/Structures/Barracks.lua \
@@ -76,8 +82,11 @@ jobs:
             objects/Structures/Stockpile.lua \
             objects/Structures/Granary.lua \
             objects/Structures/Armoury.lua \
-            objects/Units/WheatFarmer.lua \
             objects/Units/HopsFarmer.lua \
+            objects/Units/Lord.lua \
+            objects/Units/Soldier.lua \
+            objects/Units/Unit.lua \
+            objects/Units/WheatFarmer.lua \
             terrain/ControlMap.lua \
             terrain/DualGridMesh.lua \
             terrain/DualGridRenderer.lua \
@@ -91,9 +100,11 @@ jobs:
             terrain/TerrainRenderer.lua \
             terrain/TerrainTestFixtures.lua \
             spec/animation_integrity_spec.lua \
+            spec/arc04_schema_deserialize_spec.lua \
             spec/audio_spec.lua \
             spec/biomes_agronomy_chains_spec.lua \
             spec/combat_spec.lua \
+            spec/cor08_controllers_spec.lua \
             spec/cor09_edge_cases_spec.lua \
             spec/defenses_spec.lua \
             spec/dual_grid_phase1_spec.lua \
@@ -125,6 +136,7 @@ jobs:
             spec/path_controller_spec.lua \
             spec/phase7_debt_spec.lua \
             spec/phase8_content_spec.lua \
+            spec/prf01_combat_spatial_spec.lua \
             spec/save_manager_spec.lua \
             spec/seasons_spoilage_spec.lua \
             spec/siege_spec.lua \

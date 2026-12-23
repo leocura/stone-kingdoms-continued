@@ -404,9 +404,12 @@ local function isHostileFaction(projFaction, targetFaction, friendlyFire)
         return true
     end
     if projFaction == nil or targetFaction == nil then
-        return true
+        return false
     end
-    return projFaction ~= targetFaction and targetFaction ~= Factions.NEUTRAL
+    if projFaction == Factions.NEUTRAL or targetFaction == Factions.NEUTRAL then
+        return false
+    end
+    return projFaction ~= targetFaction
 end
 
 local function applyDefaultKnockback(unit, impactGX, impactGY, knockback)
@@ -425,15 +428,25 @@ local function applyDefaultKnockback(unit, impactGX, impactGY, knockback)
     else
         dx, dy = dx / dist, dy / dist
     end
+    local maxW = (map.getMapWidthInTiles and map:getMapWidthInTiles())
+        or ((_G.chunksWide or 8) * (_G.chunkWidth or 64))
+    local maxH = (map.getMapHeightInTiles and map:getMapHeightInTiles())
+        or ((_G.chunksHigh or _G.chunksWide or 8) * (_G.chunkHeight or _G.chunkWidth or 64))
     local steps = math.max(1, math.floor(knockback + 0.5))
     for step = steps, 1, -1 do
         local nx = math.floor((unit.gx or impactGX) + dx * step + 0.5)
         local ny = math.floor((unit.gy or impactGY) + dy * step + 0.5)
-        if nx >= 0 and ny >= 0 and (not map.getWalkable or map:getWalkable(nx, ny) == 0) then
+        if nx >= 0 and ny >= 0 and nx < maxW and ny < maxH
+            and (not map.getWalkable or map:getWalkable(nx, ny) == 0) then
             unit.gx = nx
             unit.gy = ny
             unit.fx = nx * 1000
             unit.fy = ny * 1000
+            if unit.updatePosition and unit.locationsCx then
+                unit:updatePosition()
+            elseif _G.state and _G.state.combatSpatialIndex and _G.state.combatSpatialIndex:contains(unit) then
+                _G.state.combatSpatialIndex:update(unit)
+            end
             return
         end
     end
@@ -503,17 +516,24 @@ end
 function Projectile:getVerticalSpriteIndex(reverse)
     -- we have 9 sprites, so that leaves us at about 20 degrees per sprite
     -- vertical angle is from -90 to +90
-    local verticalAngle = math.deg(self.arrowAngle)
+    local angle = self.arrowAngle
+    if type(angle) ~= "number" or angle ~= angle then
+        return 5
+    end
+    local verticalAngle = math.deg(angle)
     if reverse then
         verticalAngle = -verticalAngle / 2
     end
     if verticalAngle > -10 and verticalAngle <= 10 then
         return 5
     end
+    local idx
     if verticalAngle < 0 then
-        return math.ceil(9 - (verticalAngle + 90) / 20)
+        idx = math.ceil(9 - (verticalAngle + 90) / 20)
+    else
+        idx = math.floor(10 - (verticalAngle + 90) / 20)
     end
-    return math.floor(10 - (verticalAngle + 90) / 20)
+    return math.max(1, math.min(9, idx))
 end
 
 function Projectile:applyImpactEffects(impactGX, impactGY)
@@ -571,7 +591,7 @@ function Projectile:applySplashDamage(impactGX, impactGY)
     local combatants = _G.state and _G.state.combatants
     if combatants then
         local visitedUnits = {}
-        for _, unit in ipairs(combatants) do
+        local function processUnit(unit)
             if unit and not visitedUnits[unit] and not unit.toBeDeleted and not unit.isDead then
                 visitedUnits[unit] = true
                 if isHostileFaction(self.faction, unit.faction, self.friendlyFire) then
@@ -606,6 +626,17 @@ function Projectile:applySplashDamage(impactGX, impactGY)
                         }
                     end
                 end
+            end
+        end
+        local spatialIndex = _G.state and _G.state.combatSpatialIndex
+        if spatialIndex then
+            if spatialIndex.count ~= #combatants then
+                spatialIndex:rebuild(combatants)
+            end
+            spatialIndex:queryRadius(impactGX, impactGY, r + 1, processUnit)
+        else
+            for _, unit in ipairs(combatants) do
+                processUnit(unit)
             end
         end
     end
@@ -671,7 +702,7 @@ function Projectile:update(dt)
     self.vsp = self.vsp + (dt * speedMod * self.gravity)
     local newy = self._y + (self.vsp * dt * speedMod)
     local newx = self._x + (self.hsp * dt * speedMod)
-    if self._hsp ~= 0 then
+    if self.hsp ~= 0 then
         self.arrowAngle = math.atan2(newy - self._y, newx - self._x)
     end
     self._x = newx
@@ -681,11 +712,12 @@ function Projectile:update(dt)
     local tileGX, tileGY = math.floor(self.fx / 10), math.floor(self.fy / 10)
     local elevationOffsetY = getTileElevation(tileGX, tileGY)
     if self.altitude <= elevationOffsetY then
-        self._hsp = 0
+        self.hsp = 0
         self.flying = false
         self:applyImpactEffects(tileGX, tileGY)
         self:onHit(tileGX, tileGY)
         self.toBeDeleted = true
+        return
     end
 
     self.fx = self.fx + (self.hsp * dt * speedMod * math.cos(self.direction))
