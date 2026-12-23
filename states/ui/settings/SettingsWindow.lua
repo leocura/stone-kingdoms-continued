@@ -49,14 +49,18 @@ end
 function SettingsWindow:hideAllElements()
     for _, c in pairs(self.category) do
         for _, v in pairs(c.elements) do
-            v.visible = false
+            if type(v) == "table" then
+                v.visible = false
+            end
         end
     end
 end
 
 function SettingsWindow:showElements(elements)
     for _, v in pairs(elements) do
-        v.visible = true
+        if type(v) == "table" then
+            v.visible = true
+        end
     end
 end
 

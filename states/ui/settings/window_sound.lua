@@ -20,8 +20,6 @@ local function flushSoundConfig(force)
     return true
 end
 
-elements.flushSoundConfig = flushSoundConfig
-
 local function attachReleaseSave(slider)
     if slider and type(slider) == "table" then
         local prevRelease = slider.OnRelease
