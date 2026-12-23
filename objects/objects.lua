@@ -1,8 +1,5 @@
 local objectAtlas = ...
 local newAutotable = _G.newAutotable
-local ScreenToIsoX, ScreenToIsoY = _G.ScreenToIsoX, _G.ScreenToIsoY
-local chunkWidth, chunkHeight = _G.chunkWidth, _G.chunkHeight
-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
 local love = _G.love
 local bit = _G.bit
 local prof = require("libraries.jprof")
@@ -110,13 +107,14 @@ end
 
 local press = location:new()
 ----Calculate center chunk
-local CenterX = math.round(ScreenToIsoX(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
-    _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
-local CenterY = math.round(ScreenToIsoY(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
-    _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
----------------------------------------
-_G.xchunk = math.floor(CenterX / (chunkWidth))
-_G.ychunk = math.floor(CenterY / (chunkWidth))
+if _G.state then
+    local CenterX = math.round(_G.ScreenToIsoX(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
+        _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
+    local CenterY = math.round(_G.ScreenToIsoY(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
+        _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
+    _G.xchunk = math.floor(CenterX / _G.chunkWidth)
+    _G.ychunk = math.floor(CenterY / _G.chunkWidth)
+end
 ----Generate spriteBatch
 -- local canvas = love.graphics.newCanvas()
 if not _G.testMode then
@@ -397,10 +395,10 @@ function _G.objectAtGlobal(gx, gy)
 end
 
 function _G.genObjects(cx, cy)
-    for i = 0, chunkWidth - 1, 1 do
-        for o = 0, chunkHeight - 1, 1 do
-            local gx = chunkWidth * cx + i
-            local gy = chunkWidth * cy + o
+    for i = 0, _G.chunkWidth - 1, 1 do
+        for o = 0, _G.chunkHeight - 1, 1 do
+            local gx = _G.chunkWidth * cx + i
+            local gy = _G.chunkHeight * cy + o
             local treeGenerated = false
             if _G.getWaterAt(gx, gy) then
                 goto continue
@@ -642,14 +640,14 @@ local function drawObject()
                 local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
                 if _G.state.objectBatch[xx][yy] ~= nil then
                     sendGround("u_chunkOrigin", {
-                        (xx - yy) * chunkWidth * tileWidth * 0.5,
-                        (xx + yy) * chunkHeight * tileHeight * 0.5,
+                        (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
+                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
                     })
                     local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
-                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
-                        tileWidth * 0.5 + 0.5)
+                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
+                        _G.tileWidth * 0.5 + 0.5)
                     local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
-                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
+                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
                     love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
                         drawX, drawY, 0,
                         _G.state.scaleX, _G.state.scaleX)
@@ -694,15 +692,15 @@ local function drawObject()
             if _G.state.objectBatch[xx][yy] ~= nil then
                 if shader and shader.send and ((not shader.hasUniform) or shader:hasUniform("u_chunkOrigin")) then
                     pcall(shader.send, shader, "u_chunkOrigin", {
-                        (xx - yy) * chunkWidth * tileWidth * 0.5,
-                        (xx + yy) * chunkHeight * tileHeight * 0.5,
+                        (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
+                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
                     })
                 end
                 local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
-                    (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
-                    tileWidth * 0.5 + 0.5)
+                    (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
+                    _G.tileWidth * 0.5 + 0.5)
                 local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
-                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
+                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
                 love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
                     drawX, drawY, 0,
                     _G.state.scaleX, _G.state.scaleX)
@@ -726,10 +724,10 @@ end
 local function mousepressed(x, y, button)
     local mx, my = x, y
     press.gx, press.gy = _G.getTerrainTileOnMouse(mx, my)
-    press.cx = math.floor(press.gx / chunkWidth)
-    press.cy = math.floor(press.gy / chunkWidth)
-    press.x = (press.gx) % (chunkWidth)
-    press.y = (press.gy) % (chunkWidth)
+    press.cx = math.floor(press.gx / _G.chunkWidth)
+    press.cy = math.floor(press.gy / _G.chunkHeight)
+    press.x = (press.gx) % _G.chunkWidth
+    press.y = (press.gy) % _G.chunkHeight
     if button == 1 then
         local Structure = require("objects.Structure")
         if (not _G.isGlobalCoordInsideMap(press.gx, press.gy)) then
@@ -953,11 +951,33 @@ local function update(dt)
     prof.pop("UPDATE_CHUNK_OBJ")
 end
 
-local tableOfFunctions = {
+local function getCurrentChunk()
+    if _G.state and _G.state.object then
+        return _G.state.object[press.cx][press.cy]
+    end
+    return nil
+end
+
+local function getActiveEntities()
+    if _G.state then
+        return _G.state.activeEntities
+    end
+    return nil
+end
+
+local tableOfFunctions = setmetatable({
     update = update,
     draw = drawObject,
-    chunk = _G.state.object[press.cx][press.cy],
     mousepressed = mousepressed,
-    active = _G.state.activeEntities,
-}
+    getChunk = getCurrentChunk,
+    getActive = getActiveEntities,
+}, {
+    __index = function(_, key)
+        if key == "chunk" then
+            return getCurrentChunk()
+        elseif key == "active" then
+            return getActiveEntities()
+        end
+    end
+})
 return tableOfFunctions

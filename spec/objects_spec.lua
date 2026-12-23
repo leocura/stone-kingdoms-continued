@@ -60,6 +60,7 @@ require("spec.path_controller_spec")
 require("spec.unit_lifecycle_spec")
 require("spec.keybind_manager_spec")
 require("spec.terrain_bake_spec")
+require("spec.game_context_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

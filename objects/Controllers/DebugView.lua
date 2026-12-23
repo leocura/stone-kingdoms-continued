@@ -1,7 +1,5 @@
 local image = love.graphics.newImage("assets/tiles/info_tiles_strip.png")
 local Object = require("objects.Object")
-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
 
 local DebugView = _G.class("DebugView")
 function DebugView:initialize()
@@ -111,9 +109,9 @@ function DebugView:update()
         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
         local type
         self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
-        self.FX = IsoToScreenX(LX, LY) - _G.state.viewXview - ((IsoToScreenX(LX, LY)) - _G.state.viewXview) *
+        self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
             (1 - _G.state.scaleX)
-        self.FY = IsoToScreenY(LX, LY) - _G.state.viewYview - ((IsoToScreenY(LX, LY)) - _G.state.viewYview) *
+        self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
             (1 - _G.state.scaleX)
         self.batch:clear()
         for xx = 0, self.width - 1 do
@@ -151,8 +149,8 @@ function DebugView:update()
                     end
                 end
                 local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                    (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
+                self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
+                    (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
             end
             self.batch:flush()
             self.previousGx = self.gx

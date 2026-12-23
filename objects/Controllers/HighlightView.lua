@@ -1,4 +1,3 @@
-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
 local SID = require("objects.Controllers.LanguageController").lines
 
 local HighlightView = _G.class("HighlightView")
@@ -80,42 +79,42 @@ function HighlightView:update()
     if structure.class.name == "SaxonHall" then
         CCX = CCX - 5
         CCY = CCY + 1
-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
         CCX = CCX + 3
-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
         CCY = CCY - 1
-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
         CCX = OCX
         CCY = OCY
-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenX(RCX, RCY) - ((IsoToScreenX(RCX, RCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(RCX, RCY) - ((_G.IsoToScreenX(RCX, RCY))) *
             (1 - _G.state.scaleX) + _G.tileWidth * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(RCX, RCY) - ((IsoToScreenY(RCX, RCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(RCX, RCY) - ((_G.IsoToScreenY(RCX, RCY))) *
             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
     else
-        self.points[#self.points + 1] = IsoToScreenX(LCX, LCY) - ((IsoToScreenX(LCX, LCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(LCX, LCY) - ((_G.IsoToScreenX(LCX, LCY))) *
             (1 - _G.state.scaleX)
-        self.points[#self.points + 1] = IsoToScreenY(LCX, LCY) - ((IsoToScreenY(LCX, LCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(LCX, LCY) - ((_G.IsoToScreenY(LCX, LCY))) *
             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenX(RCX, RCY) - ((IsoToScreenX(RCX, RCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenX(RCX, RCY) - ((_G.IsoToScreenX(RCX, RCY))) *
             (1 - _G.state.scaleX) + _G.tileWidth * _G.state.scaleX
-        self.points[#self.points + 1] = IsoToScreenY(RCX, RCY) - ((IsoToScreenY(RCX, RCY))) *
+        self.points[#self.points + 1] = _G.IsoToScreenY(RCX, RCY) - ((_G.IsoToScreenY(RCX, RCY))) *
             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
     end
 end

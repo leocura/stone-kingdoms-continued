@@ -13,16 +13,16 @@
 ---@field deserialize fun(object:table, data:table)
 local Object = _G.class("Object")
 local TerrainGrounding = require("terrain.TerrainGrounding")
-local chunkWidth, tileWidth = _G.chunkWidth, _G.tileWidth
-local chunkHeight, tileHeight = _G.chunkHeight, _G.tileHeight
 
 function Object:initialize(gx, gy, type)
-    self.i = (gx) % (chunkWidth)
-    self.o = (gy) % (chunkWidth)
-    self.cx = math.floor(gx / chunkWidth)
-    self.cy = math.floor(gy / chunkWidth)
-    self.x = _G.IsoX + (self.i - self.o) * tileWidth * 0.5
-    self.y = _G.IsoY + (self.i + self.o) * tileHeight * 0.5
+    local cw = _G.chunkWidth
+    local ch = _G.chunkHeight or cw
+    self.i = gx % cw
+    self.o = gy % ch
+    self.cx = math.floor(gx / cw)
+    self.cy = math.floor(gy / ch)
+    self.x = _G.IsoX + (self.i - self.o) * _G.tileWidth * 0.5
+    self.y = _G.IsoY + (self.i + self.o) * _G.tileHeight * 0.5
     self.gx = gx
     self.gy = gy
     self.type = type
@@ -35,11 +35,13 @@ function Object:registerAsActiveEntity()
 end
 
 function Object:isVisibleOnScreen()
+    local cw, ch = _G.chunkWidth, _G.chunkHeight
+    local tw, th = _G.tileWidth, _G.tileHeight
     if not
-        (self.x + (self.cx - self.cy) * chunkWidth * tileWidth * 0.5 < _G.TopLeftX or self.x + (self.cx - self.cy) *
-            chunkWidth * tileWidth * 0.5 > _G.BottomRightX or
-            self.y + (self.cx + self.cy) * chunkHeight * tileHeight * 0.5 <
-            _G.TopLeftY or self.y + (self.cx + self.cy) * chunkHeight * tileHeight * 0.5 > _G.BottomRightY) then
+        (self.x + (self.cx - self.cy) * cw * tw * 0.5 < _G.TopLeftX or self.x + (self.cx - self.cy) *
+            cw * tw * 0.5 > _G.BottomRightX or
+            self.y + (self.cx + self.cy) * ch * th * 0.5 <
+            _G.TopLeftY or self.y + (self.cx + self.cy) * ch * th * 0.5 > _G.BottomRightY) then
         return true
     end
     return false

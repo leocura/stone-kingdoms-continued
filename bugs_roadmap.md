@@ -1,7 +1,7 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `047ad77` (*mnt 01 entity mixin dedup*)
+- **Base Commit:** `2fe130b` (*aff CI*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
 - **Status Legend:** `[x]` Tackled · `[ ]` Open
 
@@ -77,8 +77,12 @@
 
 ## Architecture & Code Health
 
-- [ ] **ARC-01 — Global `_G` singleton coupling (~2,154 references) and load-time snapshots**
-  - `states/game.lua:41-73`, `objects/objects.lua:959`, `misc.lua:1`, `PopularityController.lua:14`: Introduce an explicit game context table and remove load-time `_G` snapshots incrementally.
+- [x] **ARC-01 — Global `_G` singleton coupling (~2,154 references) and load-time snapshots** *(Tackled in `arc01_game_context_and_snapshot_cleanup.patch` on base `2fe130b`)*
+  - Introduced `objects/GameContext.lua` with an explicit service registry, Strangler Fig `_G` mirror/override compatibility (`mirrorGlobals = true`) plus strict isolated mode (`mirrorGlobals = false, fallbackToGlobals = false`), lifecycle `reset()`, and an authoritative ordered `CONTROLLER_MANIFEST`.
+  - Unified controller bootstrapping in `states/game.lua` and `states/test.lua` through `GameContext:bootstrapControllers()`.
+  - Migrated `objects/Controllers/PopularityController.lua` to `GameContext` injection (`initialize(ctx)` / `bindContext(ctx)`), removing its crashy load-time `_G.TaxController` dereference and preserving bound `ctx` across re-initializations.
+  - Eliminated load-time `_G` snapshots in `misc.lua` (`IsoX`/`IsoY`/`tileWidth`/`tileHeight`), `objects/objects.lua` (live-resolving `chunk`/`active` via metatable + dynamic dimensions + nil-safe `_G.state` guard), `objects/Object.lua`, `objects/Controllers/BuildController.lua`, `objects/Controllers/DebugView.lua`, and `objects/Controllers/HighlightView.lua`.
+  - Added 11 regression specs in `spec/game_context_spec.lua` (registered in `spec/objects_spec.lua`, 850 passing specs total) and expanded `.github/workflows/ci.yml` `luacheck` gate to 106 clean files (0 warnings / 0 errors).
 - [ ] **ARC-03 — Eager GPU/audio resource allocation at `require` time**
   - `ArrowController.lua:7-13`, `shaders/postshader.lua:26-28`, `sounds/music.lua:14-56`: Lazy-load images, canvases, and audio streams on first use or explicit `init()`.
 - [ ] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers**
@@ -96,9 +100,9 @@
   - `spec/orchard_spec.lua:89, 93-97, 100, 118`: Verify `OrchardFarmer` transitions and fix test assertions and `farm.state == 0` loop termination.
 - [ ] **TST-02 — `SIGABRT: double free or corruption (!prev)` on teardown under `SDL_VIDEODRIVER=dummy`**
   - Audit `libraries/pathfinding_thread.lua` FFI allocations and `states/test.lua:74` exit sequence under `valgrind`/ASan.
-- [x] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`** *(Tackled in `tst03_ci_lint_and_critical_specs.patch`)*
+- [x] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`** *(Committed in `2fe130b`)*
   - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`) backed by a `pathfindingReady1`/`pathfindingReady2` channel handshake in `libraries/pathfinding_thread.lua` and channel cleanup in `objects/State.lua`.
-  - Added 45 critical-path Busted specs across 5 new suites (`spec/save_manager_spec.lua`, `spec/path_controller_spec.lua`, `spec/unit_lifecycle_spec.lua`, `spec/keybind_manager_spec.lua`, `spec/terrain_bake_spec.lua`), registered in `spec/objects_spec.lua` (840 total passing specs; only the pre-existing 3 `TST-01` failures remain).
+  - Added 45 critical-path Busted specs across 5 new suites (`spec/save_manager_spec.lua`, `spec/path_controller_spec.lua`, `spec/unit_lifecycle_spec.lua`, `spec/keybind_manager_spec.lua`, `spec/terrain_bake_spec.lua`), registered in `spec/objects_spec.lua`.
   - Expanded `.github/workflows/ci.yml` `luacheck` gate from 19 files to 104 clean Lua files (0 warnings / 0 errors).
 - [ ] **OPS-01 — Unused GPL-3.0+ library inside Apache-2.0 repo and incomplete `ATTRIBUTION.md`**
   - Delete unused `libraries/lua-star.lua` and document all remaining vendored libraries in `ATTRIBUTION.md`.

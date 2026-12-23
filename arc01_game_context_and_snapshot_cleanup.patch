@@ -1,0 +1,1569 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a530972..35e9ee7 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -29,6 +29,7 @@ jobs:
+             main.lua \
+             conf.lua \
+             libraries/console.lua \
++            objects/GameContext.lua \
+             objects/Economy/ \
+             objects/Mixins/ \
+             objects/Combat/ \
+@@ -95,6 +96,7 @@ jobs:
+             spec/eventbus_spec.lua \
+             spec/factions_and_diplomacy_spec.lua \
+             spec/fief_trade_levies_spec.lua \
++            spec/game_context_spec.lua \
+             spec/house_upgrade_spec.lua \
+             spec/keybind_manager_spec.lua \
+             spec/market_trade_spec.lua \
+diff --git a/misc.lua b/misc.lua
+index eeced48..7b4e708 100644
+--- a/misc.lua
++++ b/misc.lua
+@@ -1,31 +1,29 @@
+-local IsoX, IsoY = _G.IsoX, _G.IsoY
+-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
+ local loveframes = require("libraries.loveframes")
+ local camera = require("objects.Controllers.CameraController")
+ local easingFunctions = require("libraries.easing")
+ 
+ function ScreenToIsoX(globalX, globalY)
+-    return (((globalX - IsoX) / (tileWidth / 2)) + ((globalY - IsoY) / (tileHeight / 2))) / 2
++    return (((globalX - _G.IsoX) / (_G.tileWidth / 2)) + ((globalY - _G.IsoY) / (_G.tileHeight / 2))) / 2
+ end
+ 
+ function ScreenToIsoY(globalX, globalY)
+-    return (((globalY - IsoY) / (tileHeight / 2)) - ((globalX - IsoX) / (tileWidth / 2))) / 2
++    return (((globalY - _G.IsoY) / (_G.tileHeight / 2)) - ((globalX - _G.IsoX) / (_G.tileWidth / 2))) / 2
+ end
+ 
+ function _G.IsoToScreenX(xx, yy)
+-    return IsoX + ((xx - yy) * tileWidth / 2)
++    return _G.IsoX + ((xx - yy) * _G.tileWidth / 2)
+ end
+ 
+ function _G.IsoToScreenY(xx, yy)
+-    return IsoY + ((xx + yy) * tileHeight / 2)
++    return _G.IsoY + ((xx + yy) * _G.tileHeight / 2)
+ end
+ 
+ function _G.ogIsoToScreenX(xx, yy)
+-    return ((xx - yy) * tileWidth / 2)
++    return ((xx - yy) * _G.tileWidth / 2)
+ end
+ 
+ function _G.ogIsoToScreenY(xx, yy)
+-    return ((xx + yy) * tileHeight / 2)
++    return ((xx + yy) * _G.tileHeight / 2)
+ end
+ 
+ function _G.isChunkCoordinateInsideMap(cx, cy)
+diff --git a/objects/Controllers/BuildController.lua b/objects/Controllers/BuildController.lua
+index ccad2fb..9fecd1e 100644
+--- a/objects/Controllers/BuildController.lua
++++ b/objects/Controllers/BuildController.lua
+@@ -4,8 +4,6 @@ local ActionBar = require("states.ui.ActionBar")
+ local WallController = require("objects.Controllers.WallController")
+ local console = require("libraries.console")
+ local RESOURCES = require("objects.Enums.Resources")
+-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
+-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
+ local warningTooltip = require("states.ui.warning_tooltip")
+ local SID = require("objects.Controllers.LanguageController").lines
+ 
+@@ -130,7 +128,7 @@ function BuildController:set(type, callback)
+     for x = 0, self.width - 1 do
+         for y = 0, self.height - 1 do
+             type = 2
+-            self.batch:add(self.quads[type], (x - y) * tileWidth * 0.5, (x + y) * tileHeight * 0.5, 0, 1.06666, 1)
++            self.batch:add(self.quads[type], (x - y) * _G.tileWidth * 0.5, (x + y) * _G.tileHeight * 0.5, 0, 1.06666, 1)
+         end
+     end
+     self.batch:flush()
+@@ -194,9 +192,9 @@ function BuildController:update()
+         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
+         local type
+         self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+-        self.FX = IsoToScreenX(LX, LY) - _G.state.viewXview - ((IsoToScreenX(LX, LY)) - _G.state.viewXview) *
++        self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
+             (1 - _G.state.scaleX)
+-        self.FY = IsoToScreenY(LX, LY) - _G.state.viewYview - ((IsoToScreenY(LX, LY)) - _G.state.viewYview) *
++        self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
+             (1 - _G.state.scaleX)
+         -- No point to flush the batch everytime
+         if self.lastBuilding ~= self.building or self.previousGx ~= self.gx or self.previousGy ~= self.gy or not self.firstTerrainHeight then
+@@ -315,8 +313,8 @@ function BuildController:update()
+                             end
+                         end
+                         local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
+-                        self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
+-                            (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
++                        self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
++                            (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
+                     end
+                 end
+                 if self.canBuild then
+diff --git a/objects/Controllers/DebugView.lua b/objects/Controllers/DebugView.lua
+index 01a8568..49f069d 100644
+--- a/objects/Controllers/DebugView.lua
++++ b/objects/Controllers/DebugView.lua
+@@ -1,7 +1,5 @@
+ local image = love.graphics.newImage("assets/tiles/info_tiles_strip.png")
+ local Object = require("objects.Object")
+-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
+-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
+ 
+ local DebugView = _G.class("DebugView")
+ function DebugView:initialize()
+@@ -111,9 +109,9 @@ function DebugView:update()
+         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
+         local type
+         self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+-        self.FX = IsoToScreenX(LX, LY) - _G.state.viewXview - ((IsoToScreenX(LX, LY)) - _G.state.viewXview) *
++        self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
+             (1 - _G.state.scaleX)
+-        self.FY = IsoToScreenY(LX, LY) - _G.state.viewYview - ((IsoToScreenY(LX, LY)) - _G.state.viewYview) *
++        self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
+             (1 - _G.state.scaleX)
+         self.batch:clear()
+         for xx = 0, self.width - 1 do
+@@ -151,8 +149,8 @@ function DebugView:update()
+                     end
+                 end
+                 local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
+-                self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
+-                    (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
++                self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
++                    (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
+             end
+             self.batch:flush()
+             self.previousGx = self.gx
+diff --git a/objects/Controllers/HighlightView.lua b/objects/Controllers/HighlightView.lua
+index 1690d27..d7b2185 100644
+--- a/objects/Controllers/HighlightView.lua
++++ b/objects/Controllers/HighlightView.lua
+@@ -1,4 +1,3 @@
+-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
+ local SID = require("objects.Controllers.LanguageController").lines
+ 
+ local HighlightView = _G.class("HighlightView")
+@@ -80,42 +79,42 @@ function HighlightView:update()
+     if structure.class.name == "SaxonHall" then
+         CCX = CCX - 5
+         CCY = CCY + 1
+-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
+             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
+             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+         CCX = CCX + 3
+-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
+             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
+             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+         CCY = CCY - 1
+-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
+             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
+             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+         CCX = OCX
+         CCY = OCY
+-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
+             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
+             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenX(RCX, RCY) - ((IsoToScreenX(RCX, RCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(RCX, RCY) - ((_G.IsoToScreenX(RCX, RCY))) *
+             (1 - _G.state.scaleX) + _G.tileWidth * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(RCX, RCY) - ((IsoToScreenY(RCX, RCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(RCX, RCY) - ((_G.IsoToScreenY(RCX, RCY))) *
+             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+     else
+-        self.points[#self.points + 1] = IsoToScreenX(LCX, LCY) - ((IsoToScreenX(LCX, LCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(LCX, LCY) - ((_G.IsoToScreenX(LCX, LCY))) *
+             (1 - _G.state.scaleX)
+-        self.points[#self.points + 1] = IsoToScreenY(LCX, LCY) - ((IsoToScreenY(LCX, LCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(LCX, LCY) - ((_G.IsoToScreenY(LCX, LCY))) *
+             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenX(CCX, CCY) - ((IsoToScreenX(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(CCX, CCY) - ((_G.IsoToScreenX(CCX, CCY))) *
+             (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(CCX, CCY) - ((IsoToScreenY(CCX, CCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(CCX, CCY) - ((_G.IsoToScreenY(CCX, CCY))) *
+             (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenX(RCX, RCY) - ((IsoToScreenX(RCX, RCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenX(RCX, RCY) - ((_G.IsoToScreenX(RCX, RCY))) *
+             (1 - _G.state.scaleX) + _G.tileWidth * _G.state.scaleX
+-        self.points[#self.points + 1] = IsoToScreenY(RCX, RCY) - ((IsoToScreenY(RCX, RCY))) *
++        self.points[#self.points + 1] = _G.IsoToScreenY(RCX, RCY) - ((_G.IsoToScreenY(RCX, RCY))) *
+             (1 - _G.state.scaleX) + (_G.tileHeight / 2) * _G.state.scaleX - elevationOffsetY * _G.state.scaleX
+     end
+ end
+diff --git a/objects/Controllers/PopularityController.lua b/objects/Controllers/PopularityController.lua
+index 9fe2f45..471e2f9 100644
+--- a/objects/Controllers/PopularityController.lua
++++ b/objects/Controllers/PopularityController.lua
+@@ -1,6 +1,7 @@
+ local actionBar = require("states.ui.ActionBar")
+-local RationController = require("objects.Controllers.RationController")
++local DefaultRationController = require("objects.Controllers.RationController")
+ local Events = require "objects.Enums.Events"
++local GameContext = require("objects.GameContext")
+ 
+ local function clamp(x, min, max)
+     return x < min and min or (x > max and max or x)
+@@ -8,10 +9,66 @@ end
+ 
+ local PopularityController = _G.class("PopularityController")
+ PopularityController.static.POPULARITY_INTERVAL = 3
+-function PopularityController:initialize()
++
++function PopularityController:bindContext(ctx)
++    self.ctx = ctx
++    local taxCtrl = self:getTaxController()
++    if taxCtrl and taxCtrl.moodFactor ~= nil then
++        self.moodTaxFactor = taxCtrl.moodFactor
++    end
++    local rationCtrl = self:getRationController()
++    if rationCtrl then
++        local foodFactor = rationCtrl.moodFoodFactor
++        if foodFactor == nil then
++            foodFactor = rationCtrl.moodFactor
++        end
++        if foodFactor ~= nil then
++            self.moodFoodFactor = foodFactor
++        end
++    end
++    return self
++end
++
++function PopularityController:getState()
++    return GameContext.resolveState(self)
++end
++
++function PopularityController:getTaxController()
++    return GameContext.resolveService(self, "TaxController")
++end
++
++function PopularityController:getRationController()
++    local rationCtrl = GameContext.resolveService(self, "RationController")
++    if rationCtrl ~= nil then
++        return rationCtrl
++    end
++    if self.ctx and not self.ctx.fallbackToGlobals then
++        return nil
++    end
++    return DefaultRationController
++end
++
++function PopularityController:getAleController()
++    return GameContext.resolveService(self, "AleController")
++end
++
++function PopularityController:getReligionController()
++    return GameContext.resolveService(self, "ReligionController")
++end
++
++function PopularityController:getBuildingManager()
++    return GameContext.resolveService(self, "BuildingManager")
++end
++
++function PopularityController:initialize(ctx)
++    if ctx ~= nil then
++        self.ctx = ctx
++    end
+     self.timer = self.class.POPULARITY_INTERVAL
+-    self.moodFoodFactor = RationController.moodFactor
+-    self.moodTaxFactor = _G.TaxController.moodFactor
++    local rationCtrl = self:getRationController()
++    local taxCtrl = self:getTaxController()
++    self.moodFoodFactor = rationCtrl and (rationCtrl.moodFoodFactor or rationCtrl.moodFactor) or 0
++    self.moodTaxFactor = taxCtrl and taxCtrl.moodFactor or 0
+     self.speedPopModifier = 2
+     self.previousSpeedPopModifier = 2
+     self.fearFactor = 0
+@@ -52,15 +109,17 @@ function PopularityController:deserialize(data)
+ end
+ 
+ function PopularityController:calculateFearFactor()
+-    if not _G.BuildingManager or not _G.state then
++    local buildingManager = self:getBuildingManager()
++    local state = self:getState()
++    if not buildingManager or not state then
+         return self.fearFactor or 0
+     end
+-    local positiveCount = _G.BuildingManager:getCountOfPositiveBuildings()
+-    local negativeCount = _G.BuildingManager.getCountOfNegativeBuildings and
+-        _G.BuildingManager:getCountOfNegativeBuildings() or 0
++    local positiveCount = buildingManager:getCountOfPositiveBuildings()
++    local negativeCount = buildingManager.getCountOfNegativeBuildings and
++        buildingManager:getCountOfNegativeBuildings() or 0
+     local net = positiveCount - negativeCount
+     if net > 0 then
+-        local popPenalty = math.max(0, math.ceil((_G.state.population or 0) / 16) - 1)
++        local popPenalty = math.max(0, math.ceil((state.population or 0) / 16) - 1)
+         return clamp(math.max(0, net - popPenalty), 0, 5)
+     elseif net < 0 then
+         return clamp(net, -5, 0)
+@@ -73,7 +132,7 @@ function PopularityController:calculatePositiveBuildingPopularity()
+ end
+ 
+ function PopularityController:getFearFactor()
+-    if _G.BuildingManager and _G.state then
++    if self:getBuildingManager() and self:getState() then
+         self.fearFactor = self:calculateFearFactor()
+     end
+     return self.fearFactor or 0
+@@ -87,31 +146,47 @@ function PopularityController:getProductivityMultiplier()
+     elseif fear < 0 then
+         base = 1.0 - (0.10 * fear)
+     end
+-    local rationProd = RationController.getVariantProductivityBonus
+-        and RationController:getVariantProductivityBonus() or 0
+-    local tierProd = RationController.getTierProductivityDelta
+-        and RationController:getTierProductivityDelta() or 0
+-    local aleProd = (_G.AleController and _G.AleController.getVariantProductivityBonus)
+-        and _G.AleController:getVariantProductivityBonus() or 0
++    local rationCtrl = self:getRationController()
++    local aleCtrl = self:getAleController()
++    local rationProd = (rationCtrl and rationCtrl.getVariantProductivityBonus)
++        and rationCtrl:getVariantProductivityBonus() or 0
++    local tierProd = (rationCtrl and rationCtrl.getTierProductivityDelta)
++        and rationCtrl:getTierProductivityDelta() or 0
++    local aleProd = (aleCtrl and aleCtrl.getVariantProductivityBonus)
++        and aleCtrl:getVariantProductivityBonus() or 0
+     return clamp(base + rationProd + tierProd + aleProd, 0.5, 1.75)
+ end
+ 
+ function PopularityController:getCombatStrengthMultiplier()
+     local fear = self:getFearFactor()
+-    local garrisonMult = RationController.getGarrisonMoraleMultiplier
+-        and RationController:getGarrisonMoraleMultiplier() or 1.0
++    local rationCtrl = self:getRationController()
++    local garrisonMult = (rationCtrl and rationCtrl.getGarrisonMoraleMultiplier)
++        and rationCtrl:getGarrisonMoraleMultiplier() or 1.0
+     return (1.0 + (0.05 * fear)) * garrisonMult
+ end
+ 
+ function PopularityController:update()
+-    local popularityOldValue = _G.state.popularity
+-    if not _G.campfireFloatPop then return end
++    local state = self:getState()
++    if not state then return end
++    local popularityOldValue = state.popularity
++    local campfire = GameContext.resolveService(self, "campfireFloatPop")
++    if not campfire then return end
+     self.timer = self.timer + _G.dt
+     if self.timer >= self.class.POPULARITY_INTERVAL then
+-        local tax = _G.TaxController:getMoodFactor()
+-        local rations = RationController:getMoodLevel()
+-        local _, ale = _G.AleController:getAleCoverageStats()
+-        local _, religion = _G.ReligionController:getCoverageStats()
++        local taxCtrl = self:getTaxController()
++        local rationCtrl = self:getRationController()
++        local aleCtrl = self:getAleController()
++        local religionCtrl = self:getReligionController()
++        local tax = taxCtrl and taxCtrl:getMoodFactor() or 0
++        local rations = rationCtrl and rationCtrl:getMoodLevel() or 0
++        local _, ale = 0, 0
++        if aleCtrl then
++            _, ale = aleCtrl:getAleCoverageStats()
++        end
++        local _, religion = 0, 0
++        if religionCtrl then
++            _, religion = religionCtrl:getCoverageStats()
++        end
+         local fearFactor = math.floor(self:calculateFearFactor())
+         self.fearFactor = fearFactor
+         local FeudalLevyController = require("objects.Economy.FeudalLevyController")
+@@ -124,20 +199,23 @@ function PopularityController:update()
+         self.effects["fearFactor"] = fearFactor
+         self.effects["ale"] = ale
+         self.effects["religion"] = religion
+-        _G.state.popularity = clamp(_G.state.popularity + rate, 0, 100)
+-        if popularityOldValue ~= _G.state.popularity then
+-            _G.bus.emit(Events.OnPopulationChange, popularityOldValue, _G.state.popularity)
++        state.popularity = clamp(state.popularity + rate, 0, 100)
++        if popularityOldValue ~= state.popularity then
++            _G.bus.emit(Events.OnPopulationChange, popularityOldValue, state.popularity)
++        end
++        local bar = GameContext.resolveService(self, "ActionBar") or actionBar
++        if bar and bar.updatePopularityCount then
++            bar:updatePopularityCount()
+         end
+-        actionBar:updatePopularityCount()
+         self.timer = 0
+-        local x = _G.state.popularity
+-        if _G.state.popularity >= 50 then
++        local x = state.popularity
++        if state.popularity >= 50 then
+             self.speedPopModifier = ((100 - x) / 25) * ((100 - x) / 25) * ((100 - x) / 25) * 0.08 + 0.09
+         else
+             self.speedPopModifier = ((x) / 50) * ((x) / 10) * 0.08 + 0.1
+         end
+         if self.previousSpeedPopModifier ~= self.speedPopModifier then
+-            _G.campfireFloatPop:updateSpeed(self.speedPopModifier)
++            campfire:updateSpeed(self.speedPopModifier)
+         end
+         self.previousSpeedPopModifier = self.speedPopModifier
+     end
+diff --git a/objects/GameContext.lua b/objects/GameContext.lua
+new file mode 100644
+index 0000000..dfa482d
+--- /dev/null
++++ b/objects/GameContext.lua
+@@ -0,0 +1,477 @@
++local GameContext = _G.class("GameContext")
++
++local function requireModule(path)
++    return function()
++        return require(path)
++    end
++end
++
++local function requireNewInstance(path)
++    return function()
++        return require(path):new()
++    end
++end
++
++local function loadBuildController(_, objectsModule, objectAtlas)
++    local objectTable = objectsModule and objectsModule.object
++        or (package.loaded["objects.objects"] and package.loaded["objects.objects"].object)
++    local atlas = objectAtlas or _G.objectAtlas
++    return love.filesystem.load("objects/Controllers/BuildController.lua")(objectTable, atlas)
++end
++
++-- Authoritative ordered controller manifest shared by game and test bootstrap paths.
++-- Dependencies appear strictly before dependents (e.g. TaxController/RationController/
++-- AleController/ReligionController precede PopularityController).
++GameContext.static.CONTROLLER_MANIFEST = {
++    {
++        key = "SaveManager",
++        globalKey = "SaveManager",
++        mode = "both",
++        load = requireModule("objects.Controllers.SaveManager"),
++    },
++    {
++        key = "KeybindManager",
++        globalKey = "KeybindManager",
++        mode = "both",
++        load = requireModule("objects.Controllers.KeybindManager"),
++    },
++    {
++        key = "stockpile",
++        globalKey = "stockpile",
++        mode = "both",
++        load = requireModule("objects.Controllers.StockpileController"),
++    },
++    {
++        key = "foodpile",
++        globalKey = "foodpile",
++        mode = "both",
++        load = requireModule("objects.Controllers.FoodController"),
++    },
++    {
++        key = "weaponpile",
++        globalKey = "weaponpile",
++        mode = "both",
++        load = requireModule("objects.Controllers.WeaponController"),
++    },
++    {
++        key = "BrushController",
++        globalKey = "BrushController",
++        mode = "both",
++        load = requireModule("objects.Controllers.BrushController"),
++    },
++    {
++        key = "DestructionController",
++        globalKey = "DestructionController",
++        mode = "both",
++        load = requireNewInstance("objects.Controllers.DestructionController"),
++    },
++    {
++        key = "SleepController",
++        globalKey = "SleepController",
++        mode = "both",
++        load = requireNewInstance("objects.Controllers.SleepController"),
++    },
++    {
++        key = "RationController",
++        globalKey = "RationController",
++        mode = "both",
++        load = requireModule("objects.Controllers.RationController"),
++    },
++    {
++        key = "AleController",
++        globalKey = "AleController",
++        mode = "both",
++        load = requireModule("objects.Controllers.AleController"),
++    },
++    {
++        key = "LedgerController",
++        globalKey = "LedgerController",
++        mode = "both",
++        load = requireModule("objects.Controllers.LedgerController"),
++    },
++    {
++        key = "LedgerOverlay",
++        globalKey = "LedgerOverlay",
++        mode = "game",
++        load = requireModule("states.ui.ledger.ledger_overlay"),
++    },
++    {
++        key = "ReligionController",
++        globalKey = "ReligionController",
++        mode = "both",
++        load = requireModule("objects.Controllers.ReligionController"),
++    },
++    {
++        key = "HerdController",
++        globalKey = "HerdController",
++        mode = "both",
++        load = requireModule("objects.Controllers.HerdController"),
++    },
++    {
++        key = "TaxController",
++        globalKey = "TaxController",
++        mode = "both",
++        load = requireModule("objects.Controllers.TaxController"),
++    },
++    {
++        key = "TimeController",
++        globalKey = "TimeController",
++        mode = "both",
++        load = requireModule("objects.Controllers.TimeController"),
++    },
++    {
++        key = "WaveController",
++        globalKey = "WaveController",
++        mode = "both",
++        load = requireModule("objects.Controllers.WaveController"),
++    },
++    {
++        key = "MissionController",
++        globalKey = "MissionController",
++        mode = "both",
++        load = requireModule("objects.Controllers.MissionController"),
++    },
++    {
++        key = "PopularityController",
++        globalKey = "PopularityController",
++        mode = "both",
++        dependsOn = { "TaxController", "RationController", "AleController", "ReligionController" },
++        load = requireModule("objects.Controllers.PopularityController"),
++    },
++    {
++        key = "ScribeController",
++        globalKey = "ScribeController",
++        mode = "both",
++        load = requireModule("objects.Controllers.ScribeController"),
++    },
++    {
++        key = "BuildController",
++        globalKey = "BuildController",
++        mode = "both",
++        load = loadBuildController,
++    },
++    {
++        key = "JobController",
++        globalKey = "JobController",
++        mode = "both",
++        load = requireModule("objects.Controllers.JobController"),
++    },
++    {
++        key = "BuildingManager",
++        globalKey = "BuildingManager",
++        mode = "both",
++        load = requireModule("objects.Controllers.BuildingManager"),
++    },
++    {
++        key = "Commander",
++        globalKey = "Commander",
++        mode = "both",
++        load = requireModule("objects.Controllers.Commander"),
++    },
++    {
++        key = "ArrowController",
++        globalKey = "ArrowController",
++        mode = "game",
++        load = requireModule("objects.Controllers.ArrowController"),
++    },
++    {
++        key = "DefenseController",
++        globalKey = "DefenseController",
++        mode = "game",
++        load = requireModule("objects.Controllers.DefenseController"),
++        postInit = function(instance)
++            if instance and instance.registerFireHook then
++                instance:registerFireHook()
++            end
++        end,
++    },
++    {
++        key = "BannerController",
++        globalKey = "BannerController",
++        mode = "game",
++        load = requireModule("objects.Controllers.BannerController"),
++    },
++    {
++        key = "DiplomacyController",
++        globalKey = "DiplomacyController",
++        mode = "game",
++        load = requireModule("objects.Controllers.DiplomacyController"),
++        postInit = function(instance)
++            if instance and instance.subscribe then
++                instance:subscribe()
++            end
++        end,
++    },
++    {
++        key = "AmbienceController",
++        globalKey = "AmbienceController",
++        mode = "game",
++        load = requireModule("objects.Controllers.AmbienceController"),
++        postInit = function(instance)
++            if instance and instance.subscribe then
++                instance:subscribe()
++            end
++        end,
++    },
++    {
++        key = "DebugView",
++        globalKey = "DebugView",
++        mode = "both",
++        load = requireModule("objects.Controllers.DebugView"),
++    },
++    {
++        key = "finder",
++        globalKey = "finder",
++        mode = "both",
++        load = requireModule("objects.Controllers.PathController"),
++    },
++}
++
++function GameContext.static.getCurrent()
++    return _G.gameContext
++end
++
++function GameContext.static.setCurrent(ctx)
++    _G.gameContext = ctx
++    return ctx
++end
++
++function GameContext.static.resolveService(instance, key)
++    if instance and instance.ctx then
++        return instance.ctx:get(key)
++    end
++    local current = _G.gameContext
++    if current then
++        return current:get(key)
++    end
++    return _G[key]
++end
++
++function GameContext.static.resolveState(instance)
++    if instance and instance.ctx then
++        return instance.ctx:getState()
++    end
++    local current = _G.gameContext
++    if current then
++        return current:getState()
++    end
++    return _G.state
++end
++
++function GameContext:initialize(opts)
++    opts = opts or {}
++    self.services = {}
++    self.state = opts.state
++    self.objects = opts.objects
++    self.mirrorGlobals = (opts.mirrorGlobals == nil) and true or (opts.mirrorGlobals == true)
++    self.fallbackToGlobals = (opts.fallbackToGlobals == nil) and true or (opts.fallbackToGlobals == true)
++    self.mirroredKeys = {}
++    self.globalKeys = {}
++    self.bootstrapOrder = {}
++
++    if opts.state ~= nil and self.mirrorGlobals then
++        _G.state = opts.state
++        self.mirroredKeys["state"] = true
++    end
++
++    if type(opts.services) == "table" then
++        for key, service in pairs(opts.services) do
++            self:register(key, service)
++        end
++    end
++end
++
++function GameContext:register(key, service, globalKey)
++    assert(type(key) == "string" and #key > 0, "GameContext:register requires a non-empty string key")
++    self.services[key] = service
++    if type(service) == "table" then
++        if type(service.bindContext) == "function" then
++            service:bindContext(self)
++        else
++            service.ctx = self
++        end
++    end
++    if self.mirrorGlobals then
++        local gKey = globalKey or key
++        _G[gKey] = service
++        self.mirroredKeys[gKey] = true
++        self.globalKeys[key] = gKey
++    end
++    return service
++end
++
++function GameContext:unregister(key, globalKey)
++    local existing = self.services[key]
++    self.services[key] = nil
++    if type(existing) == "table" and existing.ctx == self then
++        existing.ctx = nil
++    end
++    if self.mirrorGlobals then
++        local gKey = globalKey or self.globalKeys[key] or key
++        self.globalKeys[key] = nil
++        if self.mirroredKeys[gKey] then
++            _G[gKey] = nil
++            self.mirroredKeys[gKey] = nil
++        end
++    end
++end
++
++function GameContext:has(key)
++    return self.services[key] ~= nil
++end
++
++function GameContext:get(key)
++    if self.mirrorGlobals then
++        local gKey = self.globalKeys[key] or key
++        if self.mirroredKeys[gKey] then
++            return _G[gKey]
++        end
++    end
++    local service = self.services[key]
++    if service ~= nil then
++        return service
++    end
++    if self.fallbackToGlobals then
++        return _G[key]
++    end
++    return nil
++end
++
++function GameContext:require(key)
++    local service = self:get(key)
++    if service == nil then
++        error("GameContext: required service '" .. tostring(key) .. "' is not registered")
++    end
++    return service
++end
++
++function GameContext:getState()
++    if self.mirrorGlobals then
++        return _G.state
++    end
++    if self.state ~= nil then
++        return self.state
++    end
++    if self.fallbackToGlobals then
++        return _G.state
++    end
++    return nil
++end
++
++function GameContext:setState(state)
++    self.state = state
++    if self.mirrorGlobals then
++        _G.state = state
++        self.mirroredKeys["state"] = true
++    end
++    return state
++end
++
++function GameContext:getObjects()
++    if self.objects ~= nil then
++        return self.objects
++    end
++    if self.fallbackToGlobals then
++        return package.loaded["objects.objects"]
++    end
++    return nil
++end
++
++function GameContext:setObjects(objectsModule)
++    self.objects = objectsModule
++    return objectsModule
++end
++
++function GameContext:getIsoOrigin()
++    return _G.IsoX, _G.IsoY
++end
++
++function GameContext:getTileDimensions()
++    return _G.tileWidth, _G.tileHeight
++end
++
++function GameContext:getChunkDimensions()
++    return _G.chunkWidth, _G.chunkHeight
++end
++
++function GameContext:getMapDimensionsInChunks()
++    return _G.chunksWide, _G.chunksHigh
++end
++
++function GameContext:bindAll()
++    for _, service in pairs(self.services) do
++        if type(service) == "table" then
++            if type(service.bindContext) == "function" then
++                service:bindContext(self)
++            else
++                service.ctx = self
++            end
++        end
++    end
++end
++
++function GameContext:bootstrapControllers(opts)
++    opts = opts or {}
++    local mode = opts.mode or "game"
++    local objectsModule = opts.objects or self.objects or package.loaded["objects.objects"]
++    local objectAtlas = opts.objectAtlas or _G.objectAtlas
++    local overrides = opts.overrides or {}
++    local manifest = opts.manifest or GameContext.static.CONTROLLER_MANIFEST
++
++    if objectsModule ~= nil then
++        self.objects = objectsModule
++    end
++
++    self.bootstrapOrder = {}
++    for _, entry in ipairs(manifest) do
++        local includeEntry = (entry.mode == "both") or (entry.mode == mode)
++        if includeEntry then
++            local instance
++            if overrides[entry.key] ~= nil then
++                instance = overrides[entry.key]
++            else
++                instance = entry.load(self, objectsModule, objectAtlas)
++            end
++            self:register(entry.key, instance, entry.globalKey)
++            self.bootstrapOrder[#self.bootstrapOrder + 1] = entry.key
++            if entry.postInit and not opts.skipPostInit then
++                entry.postInit(instance, self)
++            end
++        end
++    end
++
++    if self.mirrorGlobals or opts.setCurrent then
++        GameContext.static.setCurrent(self)
++    end
++    return self
++end
++
++function GameContext:reset(opts)
++    opts = opts or {}
++    for _, service in pairs(self.services) do
++        if type(service) == "table" then
++            if opts.resetServices and type(service.reset) == "function" then
++                service:reset()
++            end
++            if service.ctx == self then
++                service.ctx = nil
++            end
++        end
++    end
++    self.services = {}
++    self.bootstrapOrder = {}
++    self.state = nil
++    self.objects = nil
++    if self.mirrorGlobals and opts.clearGlobals then
++        for gKey in pairs(self.mirroredKeys) do
++            _G[gKey] = nil
++        end
++        self.mirroredKeys = {}
++        self.globalKeys = {}
++        if _G.gameContext == self then
++            _G.gameContext = nil
++        end
++    end
++end
++
++return GameContext
+diff --git a/objects/Object.lua b/objects/Object.lua
+index ee54e58..d6fa5db 100644
+--- a/objects/Object.lua
++++ b/objects/Object.lua
+@@ -13,16 +13,16 @@
+ ---@field deserialize fun(object:table, data:table)
+ local Object = _G.class("Object")
+ local TerrainGrounding = require("terrain.TerrainGrounding")
+-local chunkWidth, tileWidth = _G.chunkWidth, _G.tileWidth
+-local chunkHeight, tileHeight = _G.chunkHeight, _G.tileHeight
+ 
+ function Object:initialize(gx, gy, type)
+-    self.i = (gx) % (chunkWidth)
+-    self.o = (gy) % (chunkWidth)
+-    self.cx = math.floor(gx / chunkWidth)
+-    self.cy = math.floor(gy / chunkWidth)
+-    self.x = _G.IsoX + (self.i - self.o) * tileWidth * 0.5
+-    self.y = _G.IsoY + (self.i + self.o) * tileHeight * 0.5
++    local cw = _G.chunkWidth
++    local ch = _G.chunkHeight or cw
++    self.i = gx % cw
++    self.o = gy % ch
++    self.cx = math.floor(gx / cw)
++    self.cy = math.floor(gy / ch)
++    self.x = _G.IsoX + (self.i - self.o) * _G.tileWidth * 0.5
++    self.y = _G.IsoY + (self.i + self.o) * _G.tileHeight * 0.5
+     self.gx = gx
+     self.gy = gy
+     self.type = type
+@@ -35,11 +35,13 @@ function Object:registerAsActiveEntity()
+ end
+ 
+ function Object:isVisibleOnScreen()
++    local cw, ch = _G.chunkWidth, _G.chunkHeight
++    local tw, th = _G.tileWidth, _G.tileHeight
+     if not
+-        (self.x + (self.cx - self.cy) * chunkWidth * tileWidth * 0.5 < _G.TopLeftX or self.x + (self.cx - self.cy) *
+-            chunkWidth * tileWidth * 0.5 > _G.BottomRightX or
+-            self.y + (self.cx + self.cy) * chunkHeight * tileHeight * 0.5 <
+-            _G.TopLeftY or self.y + (self.cx + self.cy) * chunkHeight * tileHeight * 0.5 > _G.BottomRightY) then
++        (self.x + (self.cx - self.cy) * cw * tw * 0.5 < _G.TopLeftX or self.x + (self.cx - self.cy) *
++            cw * tw * 0.5 > _G.BottomRightX or
++            self.y + (self.cx + self.cy) * ch * th * 0.5 <
++            _G.TopLeftY or self.y + (self.cx + self.cy) * ch * th * 0.5 > _G.BottomRightY) then
+         return true
+     end
+     return false
+diff --git a/objects/objects.lua b/objects/objects.lua
+index 9275832..6fae8f9 100644
+--- a/objects/objects.lua
++++ b/objects/objects.lua
+@@ -1,8 +1,5 @@
+ local objectAtlas = ...
+ local newAutotable = _G.newAutotable
+-local ScreenToIsoX, ScreenToIsoY = _G.ScreenToIsoX, _G.ScreenToIsoY
+-local chunkWidth, chunkHeight = _G.chunkWidth, _G.chunkHeight
+-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
+ local love = _G.love
+ local bit = _G.bit
+ local prof = require("libraries.jprof")
+@@ -110,13 +107,14 @@ end
+ 
+ local press = location:new()
+ ----Calculate center chunk
+-local CenterX = math.round(ScreenToIsoX(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
+-    _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
+-local CenterY = math.round(ScreenToIsoY(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
+-    _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
+----------------------------------------
+-_G.xchunk = math.floor(CenterX / (chunkWidth))
+-_G.ychunk = math.floor(CenterY / (chunkWidth))
++if _G.state then
++    local CenterX = math.round(_G.ScreenToIsoX(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
++        _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
++    local CenterY = math.round(_G.ScreenToIsoY(_G.ScreenWidth / 2 - 16 + _G.state.viewXview,
++        _G.ScreenHeight / 2 - 8 + _G.state.viewYview))
++    _G.xchunk = math.floor(CenterX / _G.chunkWidth)
++    _G.ychunk = math.floor(CenterY / _G.chunkWidth)
++end
+ ----Generate spriteBatch
+ -- local canvas = love.graphics.newCanvas()
+ if not _G.testMode then
+@@ -397,10 +395,10 @@ function _G.objectAtGlobal(gx, gy)
+ end
+ 
+ function _G.genObjects(cx, cy)
+-    for i = 0, chunkWidth - 1, 1 do
+-        for o = 0, chunkHeight - 1, 1 do
+-            local gx = chunkWidth * cx + i
+-            local gy = chunkWidth * cy + o
++    for i = 0, _G.chunkWidth - 1, 1 do
++        for o = 0, _G.chunkHeight - 1, 1 do
++            local gx = _G.chunkWidth * cx + i
++            local gy = _G.chunkHeight * cy + o
+             local treeGenerated = false
+             if _G.getWaterAt(gx, gy) then
+                 goto continue
+@@ -642,14 +640,14 @@ local function drawObject()
+                 local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+                 if _G.state.objectBatch[xx][yy] ~= nil then
+                     sendGround("u_chunkOrigin", {
+-                        (xx - yy) * chunkWidth * tileWidth * 0.5,
+-                        (xx + yy) * chunkHeight * tileHeight * 0.5,
++                        (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
++                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
+                     })
+                     local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+-                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
+-                        tileWidth * 0.5 + 0.5)
++                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
++                        _G.tileWidth * 0.5 + 0.5)
+                     local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
+-                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
++                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
+                     love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
+                         drawX, drawY, 0,
+                         _G.state.scaleX, _G.state.scaleX)
+@@ -694,15 +692,15 @@ local function drawObject()
+             if _G.state.objectBatch[xx][yy] ~= nil then
+                 if shader and shader.send and ((not shader.hasUniform) or shader:hasUniform("u_chunkOrigin")) then
+                     pcall(shader.send, shader, "u_chunkOrigin", {
+-                        (xx - yy) * chunkWidth * tileWidth * 0.5,
+-                        (xx + yy) * chunkHeight * tileHeight * 0.5,
++                        (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
++                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
+                     })
+                 end
+                 local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+-                    (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
+-                    tileWidth * 0.5 + 0.5)
++                    (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
++                    _G.tileWidth * 0.5 + 0.5)
+                 local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
+-                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * chunkHeight * tileHeight * 0.5 + 0.5)
++                    (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
+                 love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
+                     drawX, drawY, 0,
+                     _G.state.scaleX, _G.state.scaleX)
+@@ -726,10 +724,10 @@ end
+ local function mousepressed(x, y, button)
+     local mx, my = x, y
+     press.gx, press.gy = _G.getTerrainTileOnMouse(mx, my)
+-    press.cx = math.floor(press.gx / chunkWidth)
+-    press.cy = math.floor(press.gy / chunkWidth)
+-    press.x = (press.gx) % (chunkWidth)
+-    press.y = (press.gy) % (chunkWidth)
++    press.cx = math.floor(press.gx / _G.chunkWidth)
++    press.cy = math.floor(press.gy / _G.chunkHeight)
++    press.x = (press.gx) % _G.chunkWidth
++    press.y = (press.gy) % _G.chunkHeight
+     if button == 1 then
+         local Structure = require("objects.Structure")
+         if (not _G.isGlobalCoordInsideMap(press.gx, press.gy)) then
+@@ -953,11 +951,33 @@ local function update(dt)
+     prof.pop("UPDATE_CHUNK_OBJ")
+ end
+ 
+-local tableOfFunctions = {
++local function getCurrentChunk()
++    if _G.state and _G.state.object then
++        return _G.state.object[press.cx][press.cy]
++    end
++    return nil
++end
++
++local function getActiveEntities()
++    if _G.state then
++        return _G.state.activeEntities
++    end
++    return nil
++end
++
++local tableOfFunctions = setmetatable({
+     update = update,
+     draw = drawObject,
+-    chunk = _G.state.object[press.cx][press.cy],
+     mousepressed = mousepressed,
+-    active = _G.state.activeEntities,
+-}
++    getChunk = getCurrentChunk,
++    getActive = getActiveEntities,
++}, {
++    __index = function(_, key)
++        if key == "chunk" then
++            return getCurrentChunk()
++        elseif key == "active" then
++            return getActiveEntities()
++        end
++    end
++})
+ return tableOfFunctions
+diff --git a/spec/game_context_spec.lua b/spec/game_context_spec.lua
+new file mode 100644
+index 0000000..f309c29
+--- /dev/null
++++ b/spec/game_context_spec.lua
+@@ -0,0 +1,340 @@
++local b = require("busted")
++local assert = require("luassert")
++
++local describe, it = b.describe, b.it
++
++local GameContext = require("objects.GameContext")
++local Object = require("objects.Object")
++
++describe("ARC-01: GameContext & load-time _G snapshot elimination", function()
++    describe("GameContext service registry and isolation", function()
++        it("registers, retrieves, and requires services in isolated mode without touching _G", function()
++            local sentinelKey = "__arc01_isolated_test_service"
++            assert.is_nil(_G[sentinelKey])
++
++            local ctx = GameContext:new({
++                mirrorGlobals = false,
++                fallbackToGlobals = false,
++            })
++            local svc = { name = "mock" }
++            ctx:register(sentinelKey, svc)
++
++            assert.is_true(ctx:has(sentinelKey))
++            assert.are.equal(svc, ctx:get(sentinelKey))
++            assert.are.equal(svc, ctx:require(sentinelKey))
++            assert.are.equal(ctx, svc.ctx)
++            assert.is_nil(_G[sentinelKey])
++
++            assert.has_error(function()
++                ctx:require("NonExistentService")
++            end)
++
++            ctx:unregister(sentinelKey)
++            assert.is_false(ctx:has(sentinelKey))
++            assert.is_nil(ctx:get(sentinelKey))
++            assert.is_nil(svc.ctx)
++        end)
++
++        it("invokes bindContext(ctx) on services that implement it", function()
++            local ctx = GameContext:new({
++                mirrorGlobals = false,
++                fallbackToGlobals = false,
++            })
++            local boundTo = nil
++            local svc = {
++                bindContext = function(self, incomingCtx)
++                    self.ctx = incomingCtx
++                    boundTo = incomingCtx
++                end,
++            }
++            ctx:register("CustomController", svc)
++            assert.are.equal(ctx, boundTo)
++            assert.are.equal(ctx, svc.ctx)
++        end)
++
++        it("mirrors to _G in Strangler Fig mode and cleans up on reset(clearGlobals=true)", function()
++            local sentinelKey = "__arc01_mirrored_service"
++            local globalAlias = "__arc01_mirrored_global"
++            local resetCalled = false
++            local svc = {
++                reset = function()
++                    resetCalled = true
++                end,
++            }
++
++            local ctx = GameContext:new({
++                mirrorGlobals = true,
++                fallbackToGlobals = false,
++            })
++            ctx:register(sentinelKey, svc, globalAlias)
++            assert.are.equal(svc, _G[globalAlias])
++
++            ctx:reset({ clearGlobals = true, resetServices = true })
++            assert.is_true(resetCalled)
++            assert.is_nil(_G[globalAlias])
++            assert.is_nil(ctx:get(sentinelKey))
++            assert.is_nil(svc.ctx)
++        end)
++
++        it("resolves services via explicit instance.ctx before falling back to globals", function()
++            local ctx = GameContext:new({
++                mirrorGlobals = false,
++                fallbackToGlobals = false,
++            })
++            local mockTax = { moodFactor = 99 }
++            ctx:register("TaxController", mockTax)
++
++            local consumer = { ctx = ctx }
++            assert.are.equal(mockTax, GameContext.resolveService(consumer, "TaxController"))
++            assert.is_nil(GameContext.resolveService(consumer, "AleController"))
++        end)
++    end)
++
++    describe("CONTROLLER_MANIFEST ordering and bootstrap", function()
++        it("declares unique keys with dependencies strictly before dependents", function()
++            local seenIndex = {}
++            for idx, entry in ipairs(GameContext.CONTROLLER_MANIFEST) do
++                assert.is_string(entry.key)
++                assert.is_nil(seenIndex[entry.key], "Duplicate manifest key: " .. tostring(entry.key))
++                seenIndex[entry.key] = idx
++                if entry.dependsOn then
++                    for _, depKey in ipairs(entry.dependsOn) do
++                        assert.is_not_nil(
++                            seenIndex[depKey],
++                            "Dependency '" .. depKey .. "' must precede '" .. entry.key .. "'"
++                        )
++                        assert.is_true(seenIndex[depKey] < idx)
++                    end
++                end
++            end
++        end)
++
++        it("bootstraps mock overrides in deterministic order and filters game-only entries in test mode", function()
++            local events = {}
++            local customManifest = {
++                {
++                    key = "FirstCtrl",
++                    mode = "both",
++                    load = function() return { id = 1 } end,
++                },
++                {
++                    key = "GameOnlyCtrl",
++                    mode = "game",
++                    load = function() return { id = 2 } end,
++                    postInit = function()
++                        events[#events + 1] = "game_post_init"
++                    end,
++                },
++                {
++                    key = "SecondCtrl",
++                    mode = "both",
++                    load = function() return { id = 3 } end,
++                    postInit = function(inst)
++                        events[#events + 1] = "second_" .. tostring(inst.id)
++                    end,
++                },
++            }
++
++            local testCtx = GameContext:new({
++                mirrorGlobals = false,
++                fallbackToGlobals = false,
++            })
++            testCtx:bootstrapControllers({
++                mode = "test",
++                manifest = customManifest,
++            })
++            assert.are.same({ "FirstCtrl", "SecondCtrl" }, testCtx.bootstrapOrder)
++            assert.is_nil(testCtx:get("GameOnlyCtrl"))
++            assert.are.same({ "second_3" }, events)
++
++            events = {}
++            local gameCtx = GameContext:new({
++                mirrorGlobals = false,
++                fallbackToGlobals = false,
++            })
++            gameCtx:bootstrapControllers({
++                mode = "game",
++                manifest = customManifest,
++                overrides = {
++                    SecondCtrl = { id = 99 },
++                },
++            })
++            assert.are.same({ "FirstCtrl", "GameOnlyCtrl", "SecondCtrl" }, gameCtx.bootstrapOrder)
++            assert.are.equal(99, gameCtx:get("SecondCtrl").id)
++            assert.are.same({ "game_post_init", "second_99" }, events)
++        end)
++
++        it("exposes the active test-bootstrapped GameContext with core controllers bound", function()
++            local current = GameContext.getCurrent()
++            assert.is_not_nil(current)
++            assert.are.equal(_G.PopularityController, current:get("PopularityController"))
++            assert.are.equal(current, _G.PopularityController.ctx)
++            assert.are.equal(_G.finder, current:get("finder"))
++            assert.are.equal(_G.stockpile, current:get("stockpile"))
++            assert.are.equal(_G.foodpile, current:get("foodpile"))
++            assert.are.equal(_G.weaponpile, current:get("weaponpile"))
++            assert.are.equal(_G.TaxController, current:get("TaxController"))
++        end)
++    end)
++
++    describe("PopularityController context injection", function()
++        it("initializes safely even when _G.TaxController is nil and uses isolated GameContext", function()
++            local PopularityControllerClass = _G.PopularityController.class
++            local savedTax = _G.TaxController
++            local ok, err = pcall(function()
++                _G.TaxController = nil
++
++                local mockState = { popularity = 50, population = 10 }
++                local updatedSpeed = nil
++                local barUpdated = false
++                local isolatedCtx = GameContext:new({
++                    state = mockState,
++                    mirrorGlobals = false,
++                    fallbackToGlobals = false,
++                    services = {
++                        TaxController = {
++                            moodFactor = -2,
++                            getMoodFactor = function() return -2 end,
++                        },
++                        RationController = {
++                            moodFoodFactor = 4,
++                            getMoodLevel = function() return 4 end,
++                            getVariantProductivityBonus = function() return 0.1 end,
++                            getTierProductivityDelta = function() return 0.05 end,
++                            getGarrisonMoraleMultiplier = function() return 1.2 end,
++                        },
++                        AleController = {
++                            getAleCoverageStats = function() return 1, 2 end,
++                            getVariantProductivityBonus = function() return 0.05 end,
++                        },
++                        ReligionController = {
++                            getCoverageStats = function() return 1, 1 end,
++                        },
++                        BuildingManager = {
++                            getCountOfPositiveBuildings = function() return 3 end,
++                            getCountOfNegativeBuildings = function() return 1 end,
++                        },
++                        campfireFloatPop = {
++                            updateSpeed = function(_, speed)
++                                updatedSpeed = speed
++                            end,
++                        },
++                        ActionBar = {
++                            updatePopularityCount = function()
++                                barUpdated = true
++                            end,
++                        },
++                    },
++                })
++
++                local pop = PopularityControllerClass:new(isolatedCtx)
++                assert.are.equal(4, pop.moodFoodFactor)
++                assert.are.equal(-2, pop.moodTaxFactor)
++                assert.are.equal(2, pop:getFearFactor())
++
++                -- fear = 2 -> base = 1 - 0.10 = 0.90; + 0.10 + 0.05 + 0.05 = 1.10
++                assert.is_true(math.abs(pop:getProductivityMultiplier() - 1.10) < 1e-6)
++                -- fear = 2 -> (1 + 0.10) * 1.2 = 1.32
++                assert.is_true(math.abs(pop:getCombatStrengthMultiplier() - 1.32) < 1e-6)
++
++                pop.timer = PopularityControllerClass.POPULARITY_INTERVAL
++                pop:update()
++                assert.is_true(barUpdated)
++                assert.is_not_nil(updatedSpeed)
++                assert.are.equal(-2, pop.effects.tax)
++                assert.are.equal(4, pop.effects.rations)
++                assert.are.equal(2, pop.effects.ale)
++                assert.are.equal(1, pop.effects.religion)
++                assert.are.equal(2, pop.effects.fearFactor)
++            end)
++            _G.TaxController = savedTax
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++
++    describe("Load-time _G snapshot elimination", function()
++        it("misc.lua coordinate transforms read live _G.IsoX/_G.IsoY/_G.tileWidth/_G.tileHeight", function()
++            local origIsoX, origIsoY = _G.IsoX, _G.IsoY
++            local origTW, origTH = _G.tileWidth, _G.tileHeight
++
++            local ok, err = pcall(function()
++                _G.IsoX = 100
++                _G.IsoY = 200
++                _G.tileWidth = 40
++                _G.tileHeight = 20
++
++                assert.are.equal(100 + (3 - 1) * 20, _G.IsoToScreenX(3, 1))
++                assert.are.equal(200 + (3 + 1) * 10, _G.IsoToScreenY(3, 1))
++                assert.are.equal((3 - 1) * 20, _G.ogIsoToScreenX(3, 1))
++                assert.are.equal((3 + 1) * 10, _G.ogIsoToScreenY(3, 1))
++
++                local sx = _G.IsoToScreenX(5, 2)
++                local sy = _G.IsoToScreenY(5, 2)
++                assert.is_true(math.abs(_G.ScreenToIsoX(sx, sy) - 5) < 1e-6)
++                assert.is_true(math.abs(_G.ScreenToIsoY(sx, sy) - 2) < 1e-6)
++            end)
++
++            _G.IsoX, _G.IsoY = origIsoX, origIsoY
++            _G.tileWidth, _G.tileHeight = origTW, origTH
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("objects.lua active and chunk fields resolve live against the current _G.state", function()
++            local objectsModule = require("objects.objects")
++            local origState = _G.state
++            local fakeActive = { { tag = "live_entity" } }
++            local fakeChunk = { { tag = "live_chunk" } }
++            local fakeState = {
++                activeEntities = fakeActive,
++                object = setmetatable({}, {
++                    __index = function()
++                        return setmetatable({}, {
++                            __index = function()
++                                return fakeChunk
++                            end,
++                        })
++                    end,
++                }),
++            }
++
++            local ok, err = pcall(function()
++                _G.state = fakeState
++                assert.are.equal(fakeActive, objectsModule.active)
++                assert.are.equal(fakeActive, objectsModule.getActive())
++                assert.are.equal(fakeChunk, objectsModule.chunk)
++                assert.are.equal(fakeChunk, objectsModule.getChunk())
++            end)
++
++            _G.state = origState
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("Object:initialize reads live _G.chunkWidth/_G.tileWidth/_G.tileHeight", function()
++            local origCW, origCH = _G.chunkWidth, _G.chunkHeight
++            local origTW, origTH = _G.tileWidth, _G.tileHeight
++            local origIsoX, origIsoY = _G.IsoX, _G.IsoY
++
++            local ok, err = pcall(function()
++                _G.chunkWidth = 16
++                _G.chunkHeight = 16
++                _G.tileWidth = 40
++                _G.tileHeight = 20
++                _G.IsoX = 10
++                _G.IsoY = 20
++
++                local instance = Object:new(18, 17, "test")
++                assert.are.equal(1, instance.cx)
++                assert.are.equal(1, instance.cy)
++                assert.are.equal(2, instance.i)
++                assert.are.equal(1, instance.o)
++                assert.are.equal(10 + (2 - 1) * 20, instance.x)
++                assert.are.equal(20 + (2 + 1) * 10, instance.y)
++            end)
++
++            _G.chunkWidth, _G.chunkHeight = origCW, origCH
++            _G.tileWidth, _G.tileHeight = origTW, origTH
++            _G.IsoX, _G.IsoY = origIsoX, origIsoY
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++end)
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 3586f95..059c544 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -60,6 +60,7 @@ require("spec.path_controller_spec")
+ require("spec.unit_lifecycle_spec")
+ require("spec.keybind_manager_spec")
+ require("spec.terrain_bake_spec")
++require("spec.game_context_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+     setup(function()
+diff --git a/states/game.lua b/states/game.lua
+index ae194ee..2825da1 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -25,6 +25,7 @@ local WorkshopsUI = require("states.ui.workshops.workshops_ui")
+ local UnitsUI = require("states.ui.units.units_control")
+ local UnitDetails = require("states.ui.unit_details.unit_details")
+ local console = require "libraries.console"
++local GameContext = require("objects.GameContext")
+ 
+ local function updateProgress(prgs, lState)
+     progress = prgs or progress
+@@ -38,39 +39,21 @@ local function delayedInit()
+     objects = love.filesystem.load("objects/objects.lua")(objectAtlas)
+     package.loaded["objects.objects"] = objects
+     updateProgress(30)
+-    _G.BrushController = require("objects.Controllers.BrushController")
+-    _G.DestructionController = require("objects.Controllers.DestructionController"):new()
+-    _G.SleepController = require("objects.Controllers.SleepController"):new()
+-    RationController = require("objects.Controllers.RationController")
+-    _G.AleController = require("objects.Controllers.AleController")
+-    _G.LedgerController = require("objects.Controllers.LedgerController")
+-    _G.LedgerOverlay = require("states.ui.ledger.ledger_overlay")
+-    _G.ReligionController = require("objects.Controllers.ReligionController")
+-    _G.HerdController = require("objects.Controllers.HerdController")
+-    _G.TaxController = require("objects.Controllers.TaxController")
+-    _G.TimeController = require("objects.Controllers.TimeController")
+-    _G.WaveController = require("objects.Controllers.WaveController")
+-    _G.MissionController = require("objects.Controllers.MissionController")
+-    _G.PopularityController = require("objects.Controllers.PopularityController")
+-    _G.ScribeController = require("objects.Controllers.ScribeController")
+-    _G.BuildController = love.filesystem.load("objects/Controllers/BuildController.lua")(
+-        package.loaded["objects.objects"].object, objectAtlas)
+-    _G.JobController = require("objects.Controllers.JobController")
+-    _G.BuildingManager = require("objects.Controllers.BuildingManager")
+-    _G.Commander = require("objects.Controllers.Commander")
+-    _G.ArrowController = require("objects.Controllers.ArrowController")
+-    _G.DefenseController = require("objects.Controllers.DefenseController")
+-    _G.DefenseController:registerFireHook()
+-    _G.BannerController = require("objects.Controllers.BannerController")
+-    _G.DiplomacyController = require("objects.Controllers.DiplomacyController")
+-    _G.DiplomacyController:subscribe()
+-    _G.AmbienceController = require("objects.Controllers.AmbienceController")
+-    _G.AmbienceController:subscribe()
+-    _G.DebugView = require("objects.Controllers.DebugView")
++    local ctx = GameContext:new({
++        state = _G.state,
++        objects = objects,
++        mirrorGlobals = true,
++    })
++    ctx:bootstrapControllers({
++        mode = "game",
++        objects = objects,
++        objectAtlas = objectAtlas,
++    })
++    game.ctx = ctx
++    RationController = ctx:get("RationController")
+     updateProgress(35)
+     ----Pathfinding setup
+     updateProgress(40)
+-    _G.finder = require("objects.Controllers.PathController")
+     _G.state.newGame = savegame == "map_Fernhaven" or savegame == "map_Grasslands"
+     if _G.state.newGame then
+         if savegame == "map_Grasslands" then
+diff --git a/states/test.lua b/states/test.lua
+index a9f5548..299f250 100644
+--- a/states/test.lua
++++ b/states/test.lua
+@@ -3,6 +3,7 @@ local loveframes = require("libraries.loveframes")
+ local ActionBar = require("states.ui.ActionBar")
+ local states = require("states.ui.states")
+ local core = require("misc")
++local GameContext = require("objects.GameContext")
+ local objects
+ 
+ _G.dt = 0.016
+@@ -48,30 +49,20 @@ function test:enter()
+     _G.chunksWide, _G.chunksHigh = 2, 2
+     local State = require("objects.State")
+     _G.state = State:new()
+-    objects = love.filesystem.load("objects/objects.lua")(objectAtlas)
++    objects = love.filesystem.load("objects/objects.lua")(_G.objectAtlas)
+     package.loaded["objects.objects"] = objects
+     require("terrain.terrain")
+-    _G.BrushController = require("objects.Controllers.BrushController")
+-    _G.DestructionController = require("objects.Controllers.DestructionController"):new()
+-    _G.SleepController = require("objects.Controllers.SleepController"):new()
+-    _G.RationController = require("objects.Controllers.RationController")
+-    _G.AleController = require("objects.Controllers.AleController")
+-    _G.LedgerController = require("objects.Controllers.LedgerController")
+-    _G.ReligionController = require("objects.Controllers.ReligionController")
+-    _G.HerdController = require("objects.Controllers.HerdController")
+-    _G.TaxController = require("objects.Controllers.TaxController")
+-    _G.TimeController = require("objects.Controllers.TimeController")
+-    _G.WaveController = require("objects.Controllers.WaveController")
+-    _G.MissionController = require("objects.Controllers.MissionController")
+-    _G.PopularityController = require("objects.Controllers.PopularityController")
+-    _G.ScribeController = require("objects.Controllers.ScribeController")
+-    _G.BuildController = love.filesystem.load("objects/Controllers/BuildController.lua")(
+-        package.loaded["objects.objects"].object, objectAtlas)
+-    _G.JobController = require("objects.Controllers.JobController")
+-    _G.BuildingManager = require("objects.Controllers.BuildingManager")
+-    _G.DebugView = require("objects.Controllers.DebugView")
+-    _G.Commander = require("objects.Controllers.Commander")
+-    _G.finder = require("objects.Controllers.PathController")
++    local ctx = GameContext:new({
++        state = _G.state,
++        objects = objects,
++        mirrorGlobals = true,
++    })
++    ctx:bootstrapControllers({
++        mode = "test",
++        objects = objects,
++        objectAtlas = _G.objectAtlas,
++    })
++    test.ctx = ctx
+     _G.state.newGame = true
+     _G.state.viewYview = -50
+     _G.state:allocateMeshes()

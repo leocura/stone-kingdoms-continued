@@ -4,8 +4,6 @@ local ActionBar = require("states.ui.ActionBar")
 local WallController = require("objects.Controllers.WallController")
 local console = require("libraries.console")
 local RESOURCES = require("objects.Enums.Resources")
-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
-local IsoToScreenX, IsoToScreenY = _G.IsoToScreenX, _G.IsoToScreenY
 local warningTooltip = require("states.ui.warning_tooltip")
 local SID = require("objects.Controllers.LanguageController").lines
 
@@ -130,7 +128,7 @@ function BuildController:set(type, callback)
     for x = 0, self.width - 1 do
         for y = 0, self.height - 1 do
             type = 2
-            self.batch:add(self.quads[type], (x - y) * tileWidth * 0.5, (x + y) * tileHeight * 0.5, 0, 1.06666, 1)
+            self.batch:add(self.quads[type], (x - y) * _G.tileWidth * 0.5, (x + y) * _G.tileHeight * 0.5, 0, 1.06666, 1)
         end
     end
     self.batch:flush()
@@ -194,9 +192,9 @@ function BuildController:update()
         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
         local type
         self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
-        self.FX = IsoToScreenX(LX, LY) - _G.state.viewXview - ((IsoToScreenX(LX, LY)) - _G.state.viewXview) *
+        self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
             (1 - _G.state.scaleX)
-        self.FY = IsoToScreenY(LX, LY) - _G.state.viewYview - ((IsoToScreenY(LX, LY)) - _G.state.viewYview) *
+        self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
             (1 - _G.state.scaleX)
         -- No point to flush the batch everytime
         if self.lastBuilding ~= self.building or self.previousGx ~= self.gx or self.previousGy ~= self.gy or not self.firstTerrainHeight then
@@ -315,8 +313,8 @@ function BuildController:update()
                             end
                         end
                         local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                        self.batch:add(self.quads[type], (xx - yy) * tileWidth * 0.5,
-                            (xx + yy) * tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
+                        self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
+                            (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
                     end
                 end
                 if self.canBuild then

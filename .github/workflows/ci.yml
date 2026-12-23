@@ -29,6 +29,7 @@ jobs:
             main.lua \
             conf.lua \
             libraries/console.lua \
+            objects/GameContext.lua \
             objects/Economy/ \
             objects/Mixins/ \
             objects/Combat/ \
@@ -95,6 +96,7 @@ jobs:
             spec/eventbus_spec.lua \
             spec/factions_and_diplomacy_spec.lua \
             spec/fief_trade_levies_spec.lua \
+            spec/game_context_spec.lua \
             spec/house_upgrade_spec.lua \
             spec/keybind_manager_spec.lua \
             spec/market_trade_spec.lua \

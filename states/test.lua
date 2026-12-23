@@ -3,6 +3,7 @@ local loveframes = require("libraries.loveframes")
 local ActionBar = require("states.ui.ActionBar")
 local states = require("states.ui.states")
 local core = require("misc")
+local GameContext = require("objects.GameContext")
 local objects
 
 _G.dt = 0.016
@@ -48,30 +49,20 @@ function test:enter()
     _G.chunksWide, _G.chunksHigh = 2, 2
     local State = require("objects.State")
     _G.state = State:new()
-    objects = love.filesystem.load("objects/objects.lua")(objectAtlas)
+    objects = love.filesystem.load("objects/objects.lua")(_G.objectAtlas)
     package.loaded["objects.objects"] = objects
     require("terrain.terrain")
-    _G.BrushController = require("objects.Controllers.BrushController")
-    _G.DestructionController = require("objects.Controllers.DestructionController"):new()
-    _G.SleepController = require("objects.Controllers.SleepController"):new()
-    _G.RationController = require("objects.Controllers.RationController")
-    _G.AleController = require("objects.Controllers.AleController")
-    _G.LedgerController = require("objects.Controllers.LedgerController")
-    _G.ReligionController = require("objects.Controllers.ReligionController")
-    _G.HerdController = require("objects.Controllers.HerdController")
-    _G.TaxController = require("objects.Controllers.TaxController")
-    _G.TimeController = require("objects.Controllers.TimeController")
-    _G.WaveController = require("objects.Controllers.WaveController")
-    _G.MissionController = require("objects.Controllers.MissionController")
-    _G.PopularityController = require("objects.Controllers.PopularityController")
-    _G.ScribeController = require("objects.Controllers.ScribeController")
-    _G.BuildController = love.filesystem.load("objects/Controllers/BuildController.lua")(
-        package.loaded["objects.objects"].object, objectAtlas)
-    _G.JobController = require("objects.Controllers.JobController")
-    _G.BuildingManager = require("objects.Controllers.BuildingManager")
-    _G.DebugView = require("objects.Controllers.DebugView")
-    _G.Commander = require("objects.Controllers.Commander")
-    _G.finder = require("objects.Controllers.PathController")
+    local ctx = GameContext:new({
+        state = _G.state,
+        objects = objects,
+        mirrorGlobals = true,
+    })
+    ctx:bootstrapControllers({
+        mode = "test",
+        objects = objects,
+        objectAtlas = _G.objectAtlas,
+    })
+    test.ctx = ctx
     _G.state.newGame = true
     _G.state.viewYview = -50
     _G.state:allocateMeshes()

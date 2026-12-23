@@ -1,31 +1,29 @@
-local IsoX, IsoY = _G.IsoX, _G.IsoY
-local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight
 local loveframes = require("libraries.loveframes")
 local camera = require("objects.Controllers.CameraController")
 local easingFunctions = require("libraries.easing")
 
 function ScreenToIsoX(globalX, globalY)
-    return (((globalX - IsoX) / (tileWidth / 2)) + ((globalY - IsoY) / (tileHeight / 2))) / 2
+    return (((globalX - _G.IsoX) / (_G.tileWidth / 2)) + ((globalY - _G.IsoY) / (_G.tileHeight / 2))) / 2
 end
 
 function ScreenToIsoY(globalX, globalY)
-    return (((globalY - IsoY) / (tileHeight / 2)) - ((globalX - IsoX) / (tileWidth / 2))) / 2
+    return (((globalY - _G.IsoY) / (_G.tileHeight / 2)) - ((globalX - _G.IsoX) / (_G.tileWidth / 2))) / 2
 end
 
 function _G.IsoToScreenX(xx, yy)
-    return IsoX + ((xx - yy) * tileWidth / 2)
+    return _G.IsoX + ((xx - yy) * _G.tileWidth / 2)
 end
 
 function _G.IsoToScreenY(xx, yy)
-    return IsoY + ((xx + yy) * tileHeight / 2)
+    return _G.IsoY + ((xx + yy) * _G.tileHeight / 2)
 end
 
 function _G.ogIsoToScreenX(xx, yy)
-    return ((xx - yy) * tileWidth / 2)
+    return ((xx - yy) * _G.tileWidth / 2)
 end
 
 function _G.ogIsoToScreenY(xx, yy)
-    return ((xx + yy) * tileHeight / 2)
+    return ((xx + yy) * _G.tileHeight / 2)
 end
 
 function _G.isChunkCoordinateInsideMap(cx, cy)

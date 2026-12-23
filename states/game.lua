@@ -25,6 +25,7 @@ local WorkshopsUI = require("states.ui.workshops.workshops_ui")
 local UnitsUI = require("states.ui.units.units_control")
 local UnitDetails = require("states.ui.unit_details.unit_details")
 local console = require "libraries.console"
+local GameContext = require("objects.GameContext")
 
 local function updateProgress(prgs, lState)
     progress = prgs or progress
@@ -38,39 +39,21 @@ local function delayedInit()
     objects = love.filesystem.load("objects/objects.lua")(objectAtlas)
     package.loaded["objects.objects"] = objects
     updateProgress(30)
-    _G.BrushController = require("objects.Controllers.BrushController")
-    _G.DestructionController = require("objects.Controllers.DestructionController"):new()
-    _G.SleepController = require("objects.Controllers.SleepController"):new()
-    RationController = require("objects.Controllers.RationController")
-    _G.AleController = require("objects.Controllers.AleController")
-    _G.LedgerController = require("objects.Controllers.LedgerController")
-    _G.LedgerOverlay = require("states.ui.ledger.ledger_overlay")
-    _G.ReligionController = require("objects.Controllers.ReligionController")
-    _G.HerdController = require("objects.Controllers.HerdController")
-    _G.TaxController = require("objects.Controllers.TaxController")
-    _G.TimeController = require("objects.Controllers.TimeController")
-    _G.WaveController = require("objects.Controllers.WaveController")
-    _G.MissionController = require("objects.Controllers.MissionController")
-    _G.PopularityController = require("objects.Controllers.PopularityController")
-    _G.ScribeController = require("objects.Controllers.ScribeController")
-    _G.BuildController = love.filesystem.load("objects/Controllers/BuildController.lua")(
-        package.loaded["objects.objects"].object, objectAtlas)
-    _G.JobController = require("objects.Controllers.JobController")
-    _G.BuildingManager = require("objects.Controllers.BuildingManager")
-    _G.Commander = require("objects.Controllers.Commander")
-    _G.ArrowController = require("objects.Controllers.ArrowController")
-    _G.DefenseController = require("objects.Controllers.DefenseController")
-    _G.DefenseController:registerFireHook()
-    _G.BannerController = require("objects.Controllers.BannerController")
-    _G.DiplomacyController = require("objects.Controllers.DiplomacyController")
-    _G.DiplomacyController:subscribe()
-    _G.AmbienceController = require("objects.Controllers.AmbienceController")
-    _G.AmbienceController:subscribe()
-    _G.DebugView = require("objects.Controllers.DebugView")
+    local ctx = GameContext:new({
+        state = _G.state,
+        objects = objects,
+        mirrorGlobals = true,
+    })
+    ctx:bootstrapControllers({
+        mode = "game",
+        objects = objects,
+        objectAtlas = objectAtlas,
+    })
+    game.ctx = ctx
+    RationController = ctx:get("RationController")
     updateProgress(35)
     ----Pathfinding setup
     updateProgress(40)
-    _G.finder = require("objects.Controllers.PathController")
     _G.state.newGame = savegame == "map_Fernhaven" or savegame == "map_Grasslands"
     if _G.state.newGame then
         if savegame == "map_Grasslands" then
