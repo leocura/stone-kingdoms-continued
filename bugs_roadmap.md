@@ -1,7 +1,7 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `be6b01e` (*cor 9 and mnt 2*)
+- **Base Commit:** `9c2a5af` (*cor 8, arc 4, prf 1*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
 - **Status Legend:** `[x]` Tackled · `[ ]` Open
 
@@ -25,12 +25,15 @@
 
 ## Rendering, Shaders & Terrain
 
-- [ ] **COR-01 — Depth buffer clear mismatch (`0` vs `lequal`) between `postshader.lua` and `DualGridRenderer.lua`**
-  - `shaders/postshader.lua:41-44`, `states/game.lua:276-286`, `terrain/DualGridRenderer.lua:284`, `terrain/TerrainConfig.lua:65`: Clear depth to `1.0` when `lequal` depth testing is active.
+- [x] **COR-01 — Depth buffer clear mismatch (`0` vs `lequal`) between `postshader.lua` and `DualGridRenderer.lua`** *(Tackled in `sec01_sec02_arc02_hardening.patch` on base `9c2a5af`, unified with `ARC-02`)*
+  - Updated `love.postshader.setBuffer(path, depthClear)` in `shaders/postshader.lua` to accept an explicit `depthClear` value and default to `TerrainPipeline:getDepthClearValue(_G.state)` (`1.0` when `lequal` / Dual-Grid is active, `0.0` for `greater` backends).
+  - Updated `states/game.lua` to pass `depthContract.depthClearValue` into `love.postshader.setBuffer("render", depthContract.depthClearValue)`.
 - [ ] **COR-04 — GLSL `int <= float` loop comparison in blur shaders**
   - `shaders/blurh.glsl:7`, `shaders/blurv.glsl:7`: Change `extern float steps` to `extern int steps = 2;` or cast `float(i) <= steps`.
-- [ ] **ARC-02 — Three coexisting terrain rendering pipelines with divergent depth conventions**
-  - `terrain/terrain.lua`, `terrain/TerrainRenderer.lua` + `TerrainBake.lua`, and `terrain/DualGridRenderer.lua` + `TerrainGrid.lua`: Unify terrain interface/depth contract and retire superseded renderers once Dual-Grid reaches parity.
+- [x] **ARC-02 — Three coexisting terrain rendering pipelines with divergent depth conventions** *(Tackled in `sec01_sec02_arc02_hardening.patch` on base `9c2a5af`)*
+  - Added `terrain/TerrainPipeline.lua` as the single authoritative facade and hardware depth contract unifying `"dual_grid"` (`lequal`, clear `1.0`, primary), `"terrain_v2"` (`greater`, clear `0.0`, deprecated Pass C9 fallback), and `"legacy"` (`greater`, clear `0.0`, deprecated tilemap fallback).
+  - Routed `states/game.lua` (update, draw, post-grade gating, `postshader.setBuffer` depth clear, `toggleTerrainRenderer`, and new `setTerrainPipeline` console command), `objects/objects.lua` (sprite/shadow depth modes, grounding shader gating, shadow lightmap lookup, billboard depth bias), `objects/State.lua` (teardown clearing both `TerrainRenderer` and `DualGridRenderer`), and `objects/Environment/Iron.lua` + `Stone.lua` (deposit rendering ownership) through `TerrainPipeline`.
+  - Added `getDepthMode()` / `getDepthClearValue()` self-declaration methods to `terrain/DualGridRenderer.lua` and `terrain/TerrainRenderer.lua`, marked `TerrainRenderer.lua` and `terrain/terrain.lua` as deprecated fallback backends, updated `spec/pass_c1_terrain_renderer_spec.lua` draw-order verification, and added 7 regression specs in `spec/terrain_pipeline_spec.lua` (registered in `spec/objects_spec.lua`).
 - [ ] **PRF-02 — Dual-Grid fragment cost (`raymarchTerrace` + `gl_FragDepth`) and pre-parallax UV derivatives**
   - `shaders/dual_grid_terrain.glsl:375-432, 633-634, 646-648`: Profile integrated-GPU fill-rate, evaluate tile min/max height culling or depth pre-pass, and fix post-parallax UV derivatives.
 - [ ] **PRF-03 — Per-frame shader uniform tables, closures, and `pcall` churn**
@@ -40,7 +43,7 @@
 
 ## Controllers, Economy & Core Gameplay
 
-- [x] **COR-08 — Core controller logic bugs (`MissionController`, `TimeController`, `DestructionController`, `ArrowController`)** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+- [x] **COR-08 — Core controller logic bugs (`MissionController`, `TimeController`, `DestructionController`, `ArrowController`)** *(Committed in `9c2a5af`)*
   - `MissionController.lua`: Reset module-level `goldFromTax` and `goldFromTrade` in both `initialize()` and `setMissionState()`, nil-guarded bus event deltas, and fixed off-by-one target completion checks (`current >= taskValue`) across resource, gold, `goldTax`, and `goldTrade` goals.
   - `TimeController.lua`: Updated `setCurrentDate(month, year)` to normalize `month` and set both `self.month` and `self.currentMonth`, and preserved timer overshoot (`self.timer = math.max(0, self.timer - TIME_INTERVAL)`) across monthly ticks.
   - `DestructionController.lua`: Fixed drag-demolition check (`prevGX ~= gx or prevGY ~= gy`), deduplicated multi-tile structure `destroy()` calls, ensured `BuildingManager:remove(structure)` runs once per structure, and issued integer (`math.floor(q / 2)`) refunds once per demolition.
@@ -55,7 +58,7 @@
   - Added 21 regression specs in `spec/cor09_edge_cases_spec.lua` (registered in `spec/objects_spec.lua`) and updated `spec/pass3_hardening_spec.lua` for `LanguageController` fallback.
 - [ ] **COR-10 — Startup, config, and minor runtime defects**
   - `states/splash_screen.lua:74` (LÖVE 0.10 `255` color range), `states/game.lua:74` (`"map_Fernhaven"` vs `"map_fernhaven"` Linux casing), `main.lua:97-101, 177` (`love.quit` recursion & FPS zero-division), `conf.lua:25-47` (`_G.arg` mutation), `config_file.lua:94-115` (`"soud.*"` typos & unvalidated `master`), `SmokeLoop.lua:41-43` (ignores `dt`).
-- [x] **PRF-01 — `O(N²)` combatant scan and per-hit `pcall(require, ...)` in `Soldier.lua`** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+- [x] **PRF-01 — `O(N²)` combatant scan and per-hit `pcall(require, ...)` in `Soldier.lua`** *(Committed in `9c2a5af`)*
   - Added `objects/CombatSpatialIndex.lua` (16×16 tile spatial buckets with integer-packed cell keys, O(1) insert/move/swap-remove, and zero-allocation radius queries) and wired it into `objects/State.lua` (`registerCombatant`, `unregisterCombatant`, `updateCombatantPosition`), `Soldier.lua`, `Lord.lua`, `Unit.lua`, `objects/objects.lua`, and `ArrowController.lua` splash queries.
   - Replaced linear combatant scanning in `Soldier:findNearestHostile()` with localized spatial-bucket queries (auto-rebuilding on direct `_G.state.combatants` mutations for full compatibility), hoisted `SiegeEngine` lookup into a lazy-once module cache, reused a scratch array in `playSoundList()`, and memoized directional animation keys in `getDirectionalAnimation()`.
   - Added 5 regression specs in `spec/prf01_combat_spatial_spec.lua` (registered in `spec/objects_spec.lua`).
@@ -64,10 +67,13 @@
 
 ## Security, Serialization & Saves
 
-- [ ] **SEC-01 — Arbitrary metatable deserialization in `libraries/bitser.lua`**
-  - `libraries/bitser.lua:32, 351-355`: Default `includeMetatables = false` (or enforce class allowlist) and consume skipped metatable payloads cleanly so stream framing stays aligned.
-- [ ] **SEC-02 — Pre-check LZ4 decompression bomb in `libraries/bitser.lua`**
-  - `libraries/bitser.lua:478-484`: Enforce compressed/frame size bounds before calling `love.data.decompress`.
+- [x] **SEC-01 — Arbitrary metatable deserialization in `libraries/bitser.lua`** *(Tackled in `sec01_sec02_arc02_hardening.patch` on base `9c2a5af`)*
+  - Changed default `includeMetatables` to `false` (added `bitser.isIncludingMetatables()` and `bitser.setMetatableValidator(fn)` allowlist hook).
+  - Always drains/consumes tag `253` metatable payloads during deserialization so byte framing and `seen` back-reference indices remain aligned when metatables are disabled, without attaching arbitrary metatables; added a 128-level recursion depth cap (`MAX_DESERIALIZE_DEPTH`) to block stack-overflow payloads.
+  - Preserved registered class deserialization (`bitser.registerClass` / tag `242`) and added 6 regression specs in `spec/bitser_security_spec.lua`.
+- [x] **SEC-02 — Pre-check LZ4 decompression bomb in `libraries/bitser.lua`** *(Tackled in `sec01_sec02_arc02_hardening.patch` on base `9c2a5af`)*
+  - Enforced `MAX_COMPRESSED_SIZE` (256 MiB default, configurable via `setMaxCompressedSize`) and pre-validated LÖVE's 4-byte little-endian uncompressed size header (`inspectLZ4UncompressedSize`) against `MAX_DECOMPRESSED_SIZE` (plus truncated `< 4`-byte and zero-length payload checks) **before** invoking `love.data.decompress("data", "lz4", serializedData)`.
+  - Added 5 regression specs in `spec/bitser_security_spec.lua` verifying `love.data.decompress` is never invoked on crafted LZ4 bombs, truncated headers, zero-length headers, or oversized compressed inputs, while legitimate compressed/uncompressed round-trips succeed.
 - [ ] **SEC-03 — Missing nil/NaN/bounds guards in `bitser` tag handlers and unguarded `CampaignData.bin` load**
   - `libraries/bitser.lua:348-349, 364-384, 387`, `objects/Controllers/MissionController.lua:321`: Add tag validation and wrap `CampaignData.bin` load in `pcall` + schema checks.
 - [ ] **SEC-04 — `SaveManager:copy()` omits `pcall` and FFI type validator**
@@ -89,16 +95,16 @@
   - Added 11 regression specs in `spec/game_context_spec.lua` (registered in `spec/objects_spec.lua`) and expanded `.github/workflows/ci.yml` `luacheck` gate to 106 clean files.
 - [ ] **ARC-03 — Eager GPU/audio resource allocation at `require` time**
   - `ArrowController.lua:7-13`, `shaders/postshader.lua:26-28`, `sounds/music.lua:14-56`: Lazy-load images, canvases, and audio streams on first use or explicit `init()`.
-- [x] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers** *(Tackled in `cor08_arc04_prf01_hardening.patch` on base `be6b01e`)*
+- [x] **ARC-04 — Blind `pairs(data)` deserialization in legacy controllers** *(Committed in `9c2a5af`)*
   - Extracted `objects/SchemaDeserialize.lua` with strict allowlist-only key application, finite-number checks, `min`/`max` clamping, modular wrapping (`wrapMin`/`wrapMax`), integer flooring, enum validation, and `preserveOnMissing`.
   - Migrated all 5 remaining blind `pairs(data)` controllers (`TimeController.lua`, `TaxController.lua`, `PopularityController.lua`, `RationController.lua`, and `BuildController.lua`) onto explicit schemas with non-table fallback and unknown-key rejection.
-  - Added 7 regression specs in `spec/arc04_schema_deserialize_spec.lua` (registered in `spec/objects_spec.lua`) and expanded the strict 0-warning CI `luacheck` gate in `.github/workflows/ci.yml` from 115 to **127 files**.
+  - Added 7 regression specs in `spec/arc04_schema_deserialize_spec.lua` (registered in `spec/objects_spec.lua`) and expanded the strict 0-warning CI `luacheck` gate in `.github/workflows/ci.yml` from 115 to 127 files (now **132 files** after `sec01_sec02_arc02_hardening.patch`).
 - [ ] **ARC-05 — Hardcoded 76-line Alias exclusion chain and silent shader uniform `pcall`s**
   - `objects/Object.lua:223-299`, `objects/objects.lua:621-699`, `states/game.lua:38, 56`: Replace class-name chain with `class.IS_ALIAS = true` and log uniform errors once per name.
 - [x] **MNT-02 — 1,072 unchecked `luacheck` warnings across 412 non-vendored files** *(Committed in `be6b01e`)*
   - Aligned `.luacheckrc` `max_line_length = 200` with `.editorconfig:14` and declared the `math.round` global extension.
   - Audited and resolved all 196 `W11x`/`W12x`/`W13x`/`W14x` (undefined/mutated/unused globals) and `W4xx` (variable/argument/upvalue shadowing) warnings across all 424 non-vendored Lua files — including real defects like bare `dt` in `CameraController.lua`, global `_` writes in `DebugView.lua` and `Unit.lua`, bare `chunksWide`/`chunksHigh` in `terrain/terrain.lua`, bare `anim`/`class`/`indexQuads`/`IsoToScreen*`/`BuildingManager`/`objectAt*` across controllers/structures/units/UI, and shadowing across 11 `objects/Animations/*.lua`, 6 structures, `Peasant.lua`, `objects/objects.lua`, `level_2_castle.lua`, settings UI, and `terrain/terrain.lua`.
-  - Added a repo-wide CI enforcement step (`luacheck . --exclude-files 'busted/*' 'libraries/*' --only 11 12 13 14 41 42 43` — **0 warnings / 0 errors across 424 files**) and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` from 106 to **115 files** (total repo-wide warnings reduced from 1,032 to 316).
+  - Added a repo-wide CI enforcement step (`luacheck . --exclude-files 'busted/*' 'libraries/*' --only 11 12 13 14 41 42 43` — **0 warnings / 0 errors across 432 files**) and expanded the strict 0-warning CI subset in `.github/workflows/ci.yml` from 106 to 115 files (now **132 files**).
 - [ ] **MNT-03 — Stale tracked patches, unused vendored libraries, orphan locale, and README link drift**
   - Remove `pass_c9_2_object_vertid_fix.patch`, untrack `archive/patches/*`, remove unused `libraries/MessagePack.lua` & `libraries/patchy/`, resolve `csk.yaml`, and fix `README.md:48, 58` links.
 

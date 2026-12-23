@@ -8,7 +8,8 @@ function Iron:initialize(gx, gy, type)
     local _, _, _, lh = self.tile:getViewport()
     self.offsetY = 16 - lh + 3
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
-    if not _G.USE_NEW_TERRAIN_RENDERER then
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    if not TerrainPipeline:ownsResourceDeposits(_G.state) then
         self:render()
     end
     for xx = -2, 2 do

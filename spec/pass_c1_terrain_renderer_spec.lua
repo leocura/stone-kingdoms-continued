@@ -253,7 +253,7 @@ describe("Pass C1: Strangler-Fig TerrainRenderer, Cliffs & Procedural 32x16 Atla
 
         it("draws TerrainRenderer before ground defenses and objects in states/game.lua", function()
             local src = readFile("states/game.lua")
-            local trPos = src:find("_G%.TerrainRenderer:draw%(%)", 1)
+            local trPos = src:find("TerrainPipeline:draw%(", 1) or src:find("_G%.TerrainRenderer:draw%(%)", 1)
             local defPos = src:find("_G%.DefenseController:drawGround%(%)", 1)
             local objPos = src:find("objects%.draw%(%)", 1)
             assert.is_not_nil(trPos)

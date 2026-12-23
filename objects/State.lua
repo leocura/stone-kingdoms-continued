@@ -216,7 +216,10 @@ function State:destroy()
     if _G.AmbienceController and _G.AmbienceController.clear then
         _G.AmbienceController:clear()
     end
-    if _G.TerrainRenderer and _G.TerrainRenderer.clear then
+    local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
+    if okTp and TerrainPipeline and TerrainPipeline.clear then
+        TerrainPipeline:clear()
+    elseif _G.TerrainRenderer and _G.TerrainRenderer.clear then
         _G.TerrainRenderer:clear()
     end
     if _G.ScribeController and _G.ScribeController.clear then

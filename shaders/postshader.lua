@@ -34,14 +34,23 @@ LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
 
 love.postshader = {}
 
-love.postshader.setBuffer = function(path)
+love.postshader.setBuffer = function(path, depthClear)
     if path == "back" then
         love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
     else
         love.graphics.setCanvas({ LOVE_POSTSHADER_BUFFER_RENDER, depth = true })
     end
+    local clearDepth = depthClear
+    if clearDepth == nil then
+        local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
+        if okTp and TerrainPipeline and TerrainPipeline.getDepthClearValue then
+            clearDepth = TerrainPipeline:getDepthClearValue(_G.state)
+        else
+            clearDepth = 0
+        end
+    end
     local r, g, b, a = love.graphics.getBackgroundColor()
-    love.graphics.clear(r, g, b, a, false, 0)
+    love.graphics.clear(r, g, b, a, false, clearDepth)
     LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
 end
 

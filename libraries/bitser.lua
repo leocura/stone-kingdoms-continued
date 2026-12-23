@@ -29,12 +29,15 @@ local buf = nil
 local buf_is_writable = true
 local writable_buf = nil
 local writable_buf_size = nil
-local includeMetatables = true -- togglable with bitser.includeMetatables(false)
+local includeMetatables = false -- default false for safety; togglable with bitser.includeMetatables(true)
+local metatableValidator = nil -- optional predicate(mt) -> boolean for allowlisting metatables
 local allowFFI = false -- togglable with bitser.allowFFI(true)
 local ffiTypeValidator = nil -- optional predicate(ctypeStr) -> boolean for safe FFI allowlisting
 local MAX_STRING_LEN = 32 * 1024 * 1024
 local MAX_TABLE_ENTRIES = 4000000
+local MAX_COMPRESSED_SIZE = 256 * 1024 * 1024
 local MAX_DECOMPRESSED_SIZE = 256 * 1024 * 1024
+local MAX_DESERIALIZE_DEPTH = 128
 local SEEN_LEN = {}
 
 local function Buffer_prereserve(min_size)
@@ -320,7 +323,11 @@ local function validate_table_len(len, bytes_per_entry)
     end
 end
 
-local function deserialize_value(seen)
+local function deserialize_value(seen, depth)
+    depth = (depth or 0) + 1
+    if depth > MAX_DESERIALIZE_DEPTH then
+        error("malformed serialized data: maximum nesting depth exceeded")
+    end
     local t = Buffer_read_byte()
     if t < 128 then
         -- small int
@@ -337,46 +344,60 @@ local function deserialize_value(seen)
     elseif t == 240 or t == 253 then
         -- table
         local v = add_to_seen({}, seen)
-        local len = deserialize_value(seen)
+        local len = deserialize_value(seen, depth)
         validate_table_len(len, 1)
         for i = 1, len do
-            v[i] = deserialize_value(seen)
+            v[i] = deserialize_value(seen, depth)
         end
-        len = deserialize_value(seen)
+        len = deserialize_value(seen, depth)
         validate_table_len(len, 2)
         for _ = 1, len do
-            local key = deserialize_value(seen)
-            v[key] = deserialize_value(seen)
+            local key = deserialize_value(seen, depth)
+            v[key] = deserialize_value(seen, depth)
         end
         if t == 253 then
+            -- Always consume the serialized metatable payload so stream framing
+            -- and `seen` back-reference indices remain aligned even when metatables
+            -- are disabled.
+            local mt = deserialize_value(seen, depth)
             if includeMetatables then
-                setmetatable(v, deserialize_value(seen))
+                if mt ~= nil and type(mt) ~= "table" then
+                    error("malformed serialized data: invalid metatable")
+                end
+                if mt ~= nil and metatableValidator and not metatableValidator(mt) then
+                    error("deserializing disallowed metatable")
+                end
+                if mt ~= nil then
+                    setmetatable(v, mt)
+                end
+            elseif metatableValidator and type(mt) == "table" and metatableValidator(mt) then
+                setmetatable(v, mt)
             end
         end
         return v
     elseif t == 241 then
         -- long resource
         local idx = reserve_seen(seen)
-        local value = resource_registry[deserialize_value(seen)]
+        local value = resource_registry[deserialize_value(seen, depth)]
         seen[idx] = value
         return value
     elseif t == 242 then
         -- instance
         local instance = add_to_seen({}, seen)
-        local classname = deserialize_value(seen)
+        local classname = deserialize_value(seen, depth)
         local class = class_registry[classname]
         local classkey = classkey_registry[classname]
         local deserializer = class_deserialize_registry[classname]
-        local len = deserialize_value(seen)
+        local len = deserialize_value(seen, depth)
         validate_table_len(len, 1)
         for i = 1, len do
-            instance[i] = deserialize_value(seen)
+            instance[i] = deserialize_value(seen, depth)
         end
-        len = deserialize_value(seen)
+        len = deserialize_value(seen, depth)
         validate_table_len(len, 2)
         for _ = 1, len do
-            local key = deserialize_value(seen)
-            instance[key] = deserialize_value(seen)
+            local key = deserialize_value(seen, depth)
+            instance[key] = deserialize_value(seen, depth)
         end
         if classkey then
             instance[classkey] = class
@@ -384,10 +405,10 @@ local function deserialize_value(seen)
         return deserializer(instance, class)
     elseif t == 243 then
         -- reference
-        return seen[deserialize_value(seen) + 1]
+        return seen[deserialize_value(seen, depth) + 1]
     elseif t == 244 then
         -- long string
-        return add_to_seen(Buffer_read_string(deserialize_value(seen)), seen)
+        return add_to_seen(Buffer_read_string(deserialize_value(seen, depth)), seen)
     elseif t == 245 then
         -- long int
         return Buffer_read_data("int32_t[1]", 4)[0]
@@ -472,17 +493,56 @@ return {
             assert(love.filesystem.write(fname, compressedData))
         end
     end,
+    inspectLZ4UncompressedSize = function(data)
+        if type(data) == "string" then
+            if #data < 4 then
+                return nil, "malformed compressed data: truncated LZ4 header"
+            end
+            local b1, b2, b3, b4 = data:byte(1, 4)
+            return b1 + b2 * 256 + b3 * 65536 + b4 * 16777216
+        elseif data and data.getSize and data.getPointer then
+            local sz = data:getSize()
+            if sz < 4 then
+                return nil, "malformed compressed data: truncated LZ4 header"
+            end
+            local hdr = ffi.cast("const uint8_t*", data:getPointer())
+            return hdr[0] + hdr[1] * 256 + hdr[2] * 65536 + hdr[3] * 16777216
+        end
+        return nil, "invalid LZ4 data input"
+    end,
     loadLoveFile = function(fname, decompress)
         local serializedData, err = love.filesystem.newFileData(fname)
         assert(serializedData, err)
         if decompress then
+            local compSize = serializedData:getSize()
+            if compSize < 4 then
+                error("malformed compressed data: truncated LZ4 header")
+            end
+            if compSize > MAX_COMPRESSED_SIZE then
+                error("compressed data exceeds maximum allowed size")
+            end
+            -- LÖVE's LZ4 format prefixes payloads with a 4-byte little-endian uint32
+            -- uncompressed size. Validate it BEFORE invoking love.data.decompress so a
+            -- crafted LZ4 bomb cannot allocate unbounded memory.
+            local hdr = ffi.cast("const uint8_t*", serializedData:getPointer())
+            local declaredSize = hdr[0] + hdr[1] * 256 + hdr[2] * 65536 + hdr[3] * 16777216
+            if declaredSize == 0 then
+                error("malformed compressed data: empty LZ4 payload")
+            end
+            if declaredSize > MAX_DECOMPRESSED_SIZE then
+                error("serialized data exceeds maximum allowed size")
+            end
             serializedData = love.data.decompress("data", "lz4", serializedData)
             assert(serializedData, "failed to decompress serialized data")
         end
-        if serializedData:getSize() > MAX_DECOMPRESSED_SIZE then
+        local finalSize = serializedData:getSize()
+        if finalSize == 0 then
+            error("cannot load value from empty data")
+        end
+        if finalSize > MAX_DECOMPRESSED_SIZE then
             error("serialized data exceeds maximum allowed size")
         end
-        Buffer_newDataReader(serializedData:getPointer(), serializedData:getSize())
+        Buffer_newDataReader(serializedData:getPointer(), finalSize)
         local value = deserialize_value({})
         -- serializedData needs to not be collected early in a tail-call
         -- so make sure deserialize_value returns before loadLoveFile does
@@ -504,6 +564,33 @@ return {
     end,
     includeMetatables = function(bool)
         includeMetatables = not not bool
+    end,
+    isIncludingMetatables = function()
+        return includeMetatables
+    end,
+    setMetatableValidator = function(fn)
+        if fn ~= nil and type(fn) ~= "function" then
+            error("setMetatableValidator expects a function or nil")
+        end
+        metatableValidator = fn
+    end,
+    setMaxDecompressedSize = function(bytes)
+        if type(bytes) ~= "number" or bytes < 1 or bytes ~= floor(bytes) then
+            error("setMaxDecompressedSize expects a positive integer")
+        end
+        MAX_DECOMPRESSED_SIZE = bytes
+    end,
+    getMaxDecompressedSize = function()
+        return MAX_DECOMPRESSED_SIZE
+    end,
+    setMaxCompressedSize = function(bytes)
+        if type(bytes) ~= "number" or bytes < 4 or bytes ~= floor(bytes) then
+            error("setMaxCompressedSize expects an integer >= 4")
+        end
+        MAX_COMPRESSED_SIZE = bytes
+    end,
+    getMaxCompressedSize = function()
+        return MAX_COMPRESSED_SIZE
     end,
     allowFFI = function(bool)
         allowFFI = not not bool

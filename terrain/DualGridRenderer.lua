@@ -319,4 +319,12 @@ end
 DualGridRenderer.CONFIG = Config
 DualGridRenderer.ARRAY_MANIFEST = arrayManifest
 
+function DualGridRenderer:getDepthMode()
+    return Config.DEPTH_MODE
+end
+
+function DualGridRenderer:getDepthClearValue()
+    return (Config.DEPTH_MODE == "lequal" or Config.DEPTH_MODE == "less") and 1.0 or 0.0
+end
+
 return DualGridRenderer:new()

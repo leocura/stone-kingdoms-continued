@@ -9,7 +9,8 @@ function Stone:initialize(gx, gy, type)
     local _, _, _, lh = self.tile:getViewport()
     self.offsetY = 16 - lh + 3
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
-    if not _G.USE_NEW_TERRAIN_RENDERER then
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    if not TerrainPipeline:ownsResourceDeposits(_G.state) then
         self:render()
     end
     for xx = -4, 4 do
@@ -53,7 +54,8 @@ function Stone.static:deserialize(data)
     Object.deserialize(obj, data)
     obj.tileKey = data.tileKey
     obj.tile = tilesStone[data.tileKey]
-    if not _G.USE_NEW_TERRAIN_RENDERER then
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    if not TerrainPipeline:ownsResourceDeposits(_G.state) then
         obj:render()
     end
     _G.addObjectAt(obj.cx, obj.cy, obj.i, obj.o, obj)

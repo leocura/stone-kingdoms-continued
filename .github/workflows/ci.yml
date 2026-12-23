@@ -143,7 +143,12 @@ jobs:
             spec/stage7_hardening_spec.lua \
             spec/storage_controllers_spec.lua \
             spec/stratified_rations_spec.lua \
+            terrain/TerrainPipeline.lua \
+            objects/Environment/Iron.lua \
+            objects/Environment/Stone.lua \
+            spec/bitser_security_spec.lua \
             spec/terrain_bake_spec.lua \
+            spec/terrain_pipeline_spec.lua \
             spec/unit_lifecycle_spec.lua \
             spec/variant_ledger_spec.lua \
             spec/vertical_slice_economy_spec.lua

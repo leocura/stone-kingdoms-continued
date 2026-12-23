@@ -152,13 +152,8 @@ function game:update(dt)
             prof.push("objects")
             objects.update(dt)
             prof.pop("objects")
-            _G.state.Terrain:update()
-            if _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.update then
-                _G.TerrainRenderer:update(dt)
-            end
-            if _G.USE_DUAL_GRID_TERRAIN and _G.DualGridRenderer and _G.DualGridRenderer.update then
-                _G.DualGridRenderer:update(dt)
-            end
+            local TerrainPipeline = require("terrain.TerrainPipeline")
+            TerrainPipeline:update(dt, _G.state)
             prof.push("bcontr")
             HighlightView:update()
             _G.BuildController:update()
@@ -252,21 +247,15 @@ function game:draw()
     if not _G.testMode then
         if _G.loaded then
             local HighlightView = require("objects.Controllers.HighlightView")
-            local debugActive = _G.TerrainRenderer and _G.TerrainRenderer.getDebugMode
-                and (_G.TerrainRenderer:getDebugMode() > 0)
-            local usePostGrade = _G.USE_NEW_TERRAIN_RENDERER and (not debugActive)
-                and love.postshader and love.postshader.applyPostGrade
+            local TerrainPipeline = require("terrain.TerrainPipeline")
+            local depthContract = TerrainPipeline:getDepthContract(_G.state)
+            local usePostGrade = TerrainPipeline:shouldUsePostGrade(_G.state)
             if _G.state.scaleX >= 2.1 or _G.paused or usePostGrade then
-                love.postshader.setBuffer("render")
+                love.postshader.setBuffer("render", depthContract.depthClearValue)
             end
             love.graphics.push()
             love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
-            if _G.USE_DUAL_GRID_TERRAIN and _G.state and _G.state.map and _G.state.map.terrainGrid then
-                _G.DualGridRenderer = _G.DualGridRenderer or require("terrain.DualGridRenderer")
-                _G.DualGridRenderer:draw(_G.state.map.terrainGrid)
-            elseif _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.draw then
-                _G.TerrainRenderer:draw()
-            end
+            TerrainPipeline:draw(_G.state)
             if _G.DefenseController then
                 if _G.DefenseController.drawGround then
                     _G.DefenseController:drawGround()
@@ -589,24 +578,23 @@ console.addCommand("toggleWeather", function()
 end, "Toggle weather ambience overlay on or off.")
 
 console.addCommand("toggleTerrainRenderer", function()
-    _G.USE_NEW_TERRAIN_RENDERER = not _G.USE_NEW_TERRAIN_RENDERER
-    if _G.USE_NEW_TERRAIN_RENDERER then
-        if _G.state and _G.state.Terrain and _G.state.Terrain.clearLegacyTerrainVertices then
-            _G.state.Terrain:clearLegacyTerrainVertices()
-        end
-        if _G.TerrainRenderer and _G.TerrainRenderer.markAllDirty then
-            _G.TerrainRenderer:markAllDirty()
-        end
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    local nextPipeline = _G.USE_NEW_TERRAIN_RENDERER
+        and TerrainPipeline.PIPELINES.LEGACY
+        or TerrainPipeline.PIPELINES.TERRAIN_V2
+    TerrainPipeline:setActivePipeline(nextPipeline, _G.state)
+    print("Active terrain pipeline = " .. tostring(TerrainPipeline:getActiveId(_G.state)))
+end, "Toggle between TerrainV2 (Pass C) and legacy objectMesh terrain via TerrainPipeline.")
+
+console.addCommand("setTerrainPipeline", function(pipelineId)
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    local ok, res = TerrainPipeline:setActivePipeline(pipelineId, _G.state)
+    if ok then
+        print("Active terrain pipeline = " .. tostring(res))
     else
-        if _G.state and _G.state.map and _G.state.map.forceRefresh then
-            _G.state.map:forceRefresh()
-        end
-        if _G.state and _G.state.Terrain and _G.state.Terrain.update then
-            _G.state.Terrain:update()
-        end
+        print("Failed to set terrain pipeline: " .. tostring(res))
     end
-    print("USE_NEW_TERRAIN_RENDERER = " .. tostring(_G.USE_NEW_TERRAIN_RENDERER))
-end, "Toggle between new TerrainRenderer (Pass C) and legacy objectMesh terrain.")
+end, "Select active terrain pipeline (dual_grid | terrain_v2 | legacy).")
 
 console.addCommand("setTerrainDebugMode", function(mode)
     if _G.TerrainRenderer and _G.TerrainRenderer.setDebugMode then

@@ -1,3 +1,5 @@
+-- DEPRECATED FALLBACK RENDERER (legacy tilemap batches, depthMode='greater', depthClear=0.0).
+-- Managed via terrain/TerrainPipeline.lua; logic/biome helpers remain active until Dual-Grid parity.
 local tileQuads = require("objects.object_quads")
 local ScreenToIsoX, ScreenToIsoY = _G.ScreenToIsoX, _G.ScreenToIsoY
 local tileWidth, tileHeight = _G.tileWidth, _G.tileHeight

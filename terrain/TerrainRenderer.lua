@@ -1,3 +1,5 @@
+-- DEPRECATED FALLBACK BACKEND (Pass C9 TerrainV2, depthMode='greater', depthClear=0.0).
+-- Managed via terrain/TerrainPipeline.lua; slated for retirement once Dual-Grid reaches parity.
 local bit = _G.bit or require("bit")
 local manifest = require("assets.tiles.terrain_v2_manifest")
 local TerrainBake = require("terrain.TerrainBake")
@@ -1385,6 +1387,14 @@ function TerrainRenderer:draw()
     love.graphics.setShader()
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setDepthMode()
+end
+
+function TerrainRenderer:getDepthMode()
+    return "greater"
+end
+
+function TerrainRenderer:getDepthClearValue()
+    return 0.0
 end
 
 return TerrainRenderer:new()

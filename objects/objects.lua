@@ -597,26 +597,26 @@ local function drawObject()
     local firstColumn = math.min(tileStartX - tileStartY, tileEndX - tileEndY)
     local lastColumn = math.max(tileStartX - tileStartY, tileEndX - tileEndY)
 
-    local trUniforms = _G.TerrainRenderer and _G.TerrainRenderer.getUniforms and _G.TerrainRenderer:getUniforms()
-    local snowAmt = trUniforms and trUniforms.u_snowAmount or 0.0
-    local shadowTint = trUniforms and trUniforms.u_shadowTint or { 0.58, 0.66, 0.80 }
-    local cloudTex = _G.TerrainRenderer and _G.TerrainRenderer.cloudTex or nil
-    local elapsedTime = trUniforms and trUniforms.u_time or 0.0
-
     local TerrainConfig = require("terrain.TerrainConfig")
-    local DualGridRenderer = require("terrain.DualGridRenderer")
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    local depthContract = TerrainPipeline:getDepthContract(_G.state)
+    local atmo = TerrainPipeline:getAtmosphereUniforms()
+    local snowAmt = atmo.snowAmount
+    local shadowTint = atmo.shadowTint
+    local cloudTex = atmo.cloudTex
+    local elapsedTime = atmo.elapsedTime
+
     local map = _G.state and _G.state.map
-    local useDualGrid = _G.USE_DUAL_GRID_TERRAIN and map and map.terrainGrid and map.terrainGridSynced
-    local lmTex = useDualGrid and DualGridRenderer:getShadowLightmapTexture() or nil
+    local lmTex = TerrainPipeline:getShadowLightmapTexture(_G.state)
     local mapW = map and (map.mapWidthInTiles or (map.terrainGrid and map.terrainGrid.mapW)) or 64
     local mapH = map and (map.mapHeightInTiles or (map.terrainGrid and map.terrainGrid.mapH)) or 64
     local isoOrigin = { _G.IsoX or 0, _G.IsoY or 0 }
     local tileSize = { TerrainConfig.TILE_WIDTH, TerrainConfig.TILE_HEIGHT }
-    local shadowDepthMode = useDualGrid and TerrainConfig.DEPTH_MODE or "greater"
-    local spriteDepthMode = useDualGrid and TerrainConfig.DEPTH_MODE or "greater"
+    local shadowDepthMode = depthContract.shadowDepthMode
+    local spriteDepthMode = depthContract.spriteDepthMode
 
     -- Phase 6: GPU-instanced directional sprite shadows + contact AO + foot shadow lightmap
-    local gShader = (_G.USE_NEW_TERRAIN_RENDERER or useDualGrid) and ensureSpriteGroundingShader() or nil
+    local gShader = depthContract.usesSpriteGrounding and ensureSpriteGroundingShader() or nil
     if gShader then
         love.graphics.setDepthMode(shadowDepthMode, false)
         love.graphics.setColor(1, 1, 1, 1)
@@ -688,7 +688,7 @@ local function drawObject()
         sendMain("u_mapSize", { mapW, mapH })
         sendMain("u_isoOrigin", isoOrigin)
         sendMain("u_tileSize", tileSize)
-        sendMain("u_billboardDepthBias", useDualGrid and TerrainConfig.BILLBOARD_DEPTH_BIAS or 0.0)
+        sendMain("u_billboardDepthBias", depthContract.billboardDepthBias)
     end
     for row = firstRow, lastRow do
         local shift = bit.band(bit.bxor(row, firstColumn), 1)
