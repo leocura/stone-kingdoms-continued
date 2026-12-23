@@ -28,6 +28,7 @@ local channel = {}
 channel.request = love.thread.getChannel("request")
 channel.receive = love.thread.getChannel("receive")
 channel.mapUpdate = love.thread.getChannel("mapUpdate" .. id)
+channel.ready = love.thread.getChannel("pathfindingReady" .. id)
 
 local backupMapUpdates = {}
 local backupMapByKey = {}
@@ -67,6 +68,7 @@ while true do
         applyMapUpdate(mapUpdate)
     end
 end
+channel.ready:push(true)
 
 while true do
     local pathRequest = channel.request:demand(0.5)

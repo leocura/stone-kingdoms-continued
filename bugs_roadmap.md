@@ -1,22 +1,22 @@
 # Stone Kingdoms Continued — Bugs & Tech-Debt Roadmap
 
 - **Repository:** `leocura/stone-kingdoms-continued`
-- **Base Commit:** `ee59776` (*Dual-Grid + SDF terrain revamp (Phases 1-6)*)
+- **Base Commit:** `047ad77` (*mnt 01 entity mixin dedup*)
 - **Order:** Non-prioritized checklist grouped by subsystem (no priority ranking implied)
-- **Status Legend:** `[x]` Tackled in this session (`mnt01_entity_mixins_dedup.patch`) · `[ ]` Open
+- **Status Legend:** `[x]` Tackled · `[ ]` Open
 
 ## Entity Classes & Shared Mixins
 
-- [x] **MNT-01 — Entity class deduplication across rally-spot buildings, storage-pile structures, and crop farmers** *(Tackled in `mnt01_entity_mixins_dedup.patch`)*
+- [x] **MNT-01 — Entity class deduplication across rally-spot buildings, storage-pile structures, and crop farmers** *(Committed in `047ad77`)*
   - Extracted `objects/Mixins/RallySpotMixin.lua` and wired `Barracks`, `StoneBarracks`, `Cathedral`, `EngineersGuild`, and `TunnelersGuild`.
   - Extracted `objects/Mixins/StoragePileMixin.lua` and wired `Stockpile`, `Granary`, and `Armoury`.
   - Extracted `objects/Mixins/CropFarmerMixin.lua` and wired `WheatFarmer` and `HopsFarmer`.
   - Added 19 regression specs in `spec/entity_mixins_spec.lua` (registered in `spec/objects_spec.lua`); 0 `luacheck` warnings across all 14 files.
-- [x] **COR-02 — Storage pile `.key` corruption on `table.remove` in `Stockpile`, `Granary`, and `Armoury`** *(Resolved via `StoragePileMixin` in `mnt01_entity_mixins_dedup.patch`)*
+- [x] **COR-02 — Storage pile `.key` corruption on `table.remove` in `Stockpile`, `Granary`, and `Armoury`** *(Committed in `047ad77`)*
   - Re-indexes `.key` on shifted entries after removal (both on pile depletion and `Armoury:destroy()`), fixes `Armoury:take()` copy-pasted `1..9` loop OOB crash, restores `notFull` counters in fallback `take()`, removes duplicate `StockpileAlias`, and adds nil guard in `Granary:exitHover()`.
-- [x] **COR-03 — Local-coordinate `isWalkable(xx, yy)` & unbounded `getNextFreeSpot` recursion in `Barracks`, `StoneBarracks`, `Cathedral`, `EngineersGuild`, `TunnelersGuild`** *(Resolved via `RallySpotMixin` in `mnt01_entity_mixins_dedup.patch`)*
+- [x] **COR-03 — Local-coordinate `isWalkable(xx, yy)` & unbounded `getNextFreeSpot` recursion in `Barracks`, `StoneBarracks`, `Cathedral`, `EngineersGuild`, `TunnelersGuild`** *(Committed in `047ad77`)*
   - Checks global coordinates `(self.gx + xx, self.gy + yy)`, bounds `getNextFreeSpot()` to a single re-scan returning `nil` when all spots are blocked, and serializes/restores `Cathedral.freeArmySpots`.
-- [x] **COR-06 — Inverted diagonal speed (`* 1.414`), `self.gy` double-assignment, and animation typos in `WheatFarmer` and `HopsFarmer`** *(Resolved via `CropFarmerMixin` in `mnt01_entity_mixins_dedup.patch`)*
+- [x] **COR-06 — Inverted diagonal speed (`* 1.414`), `self.gy` double-assignment, and animation typos in `WheatFarmer` and `HopsFarmer`** *(Committed in `047ad77`)*
   - Uses `straightWalkSpeed / math.sqrt(2)`, fixes `anchorWorkPosition()` to assign both `self.gx` and `self.gy`, fixes `hoeLandGetAnim()` Northeast/Southeast matching and `GATHER_HOE_NORTHEAST`, and fixes `scytheLandGetAnim()` North transition.
 - [ ] **COR-05 — `Quarry` animation overwrite, partial `destroy()`, and deserialization offset mismatch**
   - `objects/Structures/Quarry.lua:34-35, 59-60, 462-466, 480-481, 562-563, 717-721`: `ANIM_PULLER_PART2 = "puller_part1"` overwrites part 1; `destroy()` loops `0..4` instead of `0..5`; `QuarryStack.static:deserialize` omits `-16` / `+5*16-8` offsets.
@@ -96,8 +96,10 @@
   - `spec/orchard_spec.lua:89, 93-97, 100, 118`: Verify `OrchardFarmer` transitions and fix test assertions and `farm.state == 0` loop termination.
 - [ ] **TST-02 — `SIGABRT: double free or corruption (!prev)` on teardown under `SDL_VIDEODRIVER=dummy`**
   - Audit `libraries/pathfinding_thread.lua` FFI allocations and `states/test.lua:74` exit sequence under `valgrind`/ASan.
-- [ ] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`**
-  - `.github/workflows/ci.yml:28-39`, `states/test.lua:55`: Expand CI `luacheck`, add `SaveManager`/`PathController`/`UnitManager` specs, and replace `sleep(0.4)` with bounded thread-ready polling.
+- [x] **TST-03 — Narrow 19-file CI lint subset, low critical-path spec coverage, and fixed `sleep(0.4)`** *(Tackled in `tst03_ci_lint_and_critical_specs.patch`)*
+  - Replaced `love.timer.sleep(0.4)` in `states/test.lua` with bounded thread-ready polling (`test.waitForPathfindingThreads`) backed by a `pathfindingReady1`/`pathfindingReady2` channel handshake in `libraries/pathfinding_thread.lua` and channel cleanup in `objects/State.lua`.
+  - Added 45 critical-path Busted specs across 5 new suites (`spec/save_manager_spec.lua`, `spec/path_controller_spec.lua`, `spec/unit_lifecycle_spec.lua`, `spec/keybind_manager_spec.lua`, `spec/terrain_bake_spec.lua`), registered in `spec/objects_spec.lua` (840 total passing specs; only the pre-existing 3 `TST-01` failures remain).
+  - Expanded `.github/workflows/ci.yml` `luacheck` gate from 19 files to 104 clean Lua files (0 warnings / 0 errors).
 - [ ] **OPS-01 — Unused GPL-3.0+ library inside Apache-2.0 repo and incomplete `ATTRIBUTION.md`**
   - Delete unused `libraries/lua-star.lua` and document all remaining vendored libraries in `ATTRIBUTION.md`.
 - [ ] **OPS-02 — Broken/drifted `.gitlab-ci.yml` and missing GitHub Actions packaging jobs**

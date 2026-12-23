@@ -19,6 +19,8 @@ function State:initialize()
     self:cleanupPathfindingThreads()
     self.tier = 1
     self.map = Map:new()
+    love.thread.getChannel("pathfindingReady1"):clear()
+    love.thread.getChannel("pathfindingReady2"):clear()
     self.thread = love.thread.newThread("libraries/pathfinding_thread.lua")
     self.thread:start("1", self.map:getMapWidthInTiles())
     self.thread2 = love.thread.newThread("libraries/pathfinding_thread.lua")
@@ -146,6 +148,8 @@ function State:cleanupPathfindingThreads()
         if self.thread2:isRunning() then self.thread2:wait() end
         _G.channel.request:clear()
         _G.channel.receive:clear()
+        love.thread.getChannel("pathfindingReady1"):clear()
+        love.thread.getChannel("pathfindingReady2"):clear()
     end
 end
 

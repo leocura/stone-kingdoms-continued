@@ -7,6 +7,41 @@ local objects
 
 _G.dt = 0.016
 
+function test.waitForPathfindingThreads(thread1, thread2, timeoutSeconds)
+    local timeout = timeoutSeconds or 5.0
+    local pollInterval = 0.005
+    local readyChannel1 = love.thread.getChannel("pathfindingReady1")
+    local readyChannel2 = love.thread.getChannel("pathfindingReady2")
+    local ready1 = false
+    local ready2 = false
+    local startTime = love.timer.getTime()
+
+    while not (ready1 and ready2) do
+        local err1 = thread1 and thread1:getError()
+        assert(not err1, err1)
+        local err2 = thread2 and thread2:getError()
+        assert(not err2, err2)
+
+        if not ready1 and readyChannel1:pop() then
+            ready1 = true
+        end
+        if not ready2 and readyChannel2:pop() then
+            ready2 = true
+        end
+        if ready1 and ready2 then
+            break
+        end
+
+        if (love.timer.getTime() - startTime) >= timeout then
+            error(string.format(
+                "Timed out after %.2fs waiting for pathfinding threads (ready1=%s, ready2=%s)",
+                timeout, tostring(ready1), tostring(ready2)
+            ))
+        end
+        love.timer.sleep(pollInterval)
+    end
+end
+
 function test:enter()
     _G.updateKeepUpgradeButton = function()
     end
@@ -52,11 +87,7 @@ function test:enter()
     _G.BuildController:update()
     loveframes.update()
     _G.finder:update()
-    love.timer.sleep(0.4)
-    local error = _G.state.thread:getError()
-    assert(not error, error)
-    error = _G.state.thread2:getError()
-    assert(not error, error)
+    test.waitForPathfindingThreads(_G.state.thread, _G.state.thread2, 5.0)
     loveframes.SetState(states.STATE_INGAME_CONSTRUCTION)
     ActionBar:updateGoldCount()
     ActionBar:updatePopularityCount()

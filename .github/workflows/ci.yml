@@ -23,17 +23,100 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: xvfb-run -a love . --test
 
-      - name: Run luacheck on fork and hardened Lua files
+      - name: Run luacheck on fork, hardened, terrain, mixin, and spec Lua files
         run: |
           luacheck \
-            objects/Economy/ \
-            states/ui/ledger/ \
-            objects/Controllers/KeybindManager.lua \
-            objects/Controllers/LanguageController.lua \
             main.lua \
             conf.lua \
-            states/test.lua \
             libraries/console.lua \
+            objects/Economy/ \
+            objects/Mixins/ \
+            objects/Combat/ \
+            states/ui/ledger/ \
+            states/start_menu.lua \
+            states/states.lua \
+            states/test.lua \
+            objects/Controllers/AILordProfiles.lua \
+            objects/Controllers/AmbienceController.lua \
+            objects/Controllers/ArrowController.lua \
+            objects/Controllers/BannerController.lua \
+            objects/Controllers/DefenseController.lua \
+            objects/Controllers/DiplomacyController.lua \
+            objects/Controllers/FoodController.lua \
+            objects/Controllers/HerdController.lua \
+            objects/Controllers/KeybindManager.lua \
+            objects/Controllers/LanguageController.lua \
+            objects/Controllers/LedgerController.lua \
+            objects/Controllers/PathController.lua \
+            objects/Controllers/PopularityController.lua \
+            objects/Controllers/RenderUtils.lua \
+            objects/Controllers/SaveManager.lua \
+            objects/Controllers/SleepController.lua \
+            objects/Controllers/StockpileController.lua \
+            objects/Controllers/WaveController.lua \
+            objects/Controllers/WeaponController.lua \
+            objects/Structures/Barracks.lua \
+            objects/Structures/StoneBarracks.lua \
+            objects/Structures/Cathedral.lua \
+            objects/Structures/EngineersGuild.lua \
+            objects/Structures/TunnelersGuild.lua \
+            objects/Structures/Stockpile.lua \
+            objects/Structures/Granary.lua \
+            objects/Structures/Armoury.lua \
+            objects/Units/WheatFarmer.lua \
+            objects/Units/HopsFarmer.lua \
+            terrain/ControlMap.lua \
+            terrain/DualGridMesh.lua \
+            terrain/DualGridRenderer.lua \
+            terrain/ShadowLightmap.lua \
+            terrain/TerrainBake.lua \
+            terrain/TerrainBrush.lua \
+            terrain/TerrainConfig.lua \
+            terrain/TerrainDebugOverlay.lua \
+            terrain/TerrainGrid.lua \
+            terrain/TerrainGrounding.lua \
+            terrain/TerrainRenderer.lua \
+            terrain/TerrainTestFixtures.lua \
+            spec/animation_integrity_spec.lua \
+            spec/audio_spec.lua \
+            spec/biomes_agronomy_chains_spec.lua \
+            spec/combat_spec.lua \
+            spec/defenses_spec.lua \
+            spec/dual_grid_phase1_spec.lua \
+            spec/dual_grid_phase2_spec.lua \
+            spec/dual_grid_phase3_spec.lua \
+            spec/dual_grid_phase4_spec.lua \
+            spec/dual_grid_phase5_spec.lua \
+            spec/dual_grid_phase6_spec.lua \
+            spec/economy_wiring_agronomy_spec.lua \
+            spec/economy_wiring_levies_spec.lua \
+            spec/economy_wiring_trade_spec.lua \
+            spec/entity_mixins_spec.lua \
+            spec/eventbus_spec.lua \
+            spec/factions_and_diplomacy_spec.lua \
+            spec/fief_trade_levies_spec.lua \
+            spec/house_upgrade_spec.lua \
+            spec/keybind_manager_spec.lua \
+            spec/market_trade_spec.lua \
             spec/pass1_security_and_correctness_spec.lua \
             spec/pass2_state_economy_and_performance_spec.lua \
-            spec/pass3_hardening_spec.lua
+            spec/pass3_hardening_spec.lua \
+            spec/pass_a_graphics_fixes_spec.lua \
+            spec/pass_b_generated_assets_spec.lua \
+            spec/pass_c1_terrain_renderer_spec.lua \
+            spec/pass_c2_transitions_water_spec.lua \
+            spec/pass_c3_season_biome_atmosphere_spec.lua \
+            spec/pass_c9_terrain_revamp_spec.lua \
+            spec/path_controller_spec.lua \
+            spec/phase7_debt_spec.lua \
+            spec/phase8_content_spec.lua \
+            spec/save_manager_spec.lua \
+            spec/seasons_spoilage_spec.lua \
+            spec/siege_spec.lua \
+            spec/stage7_hardening_spec.lua \
+            spec/storage_controllers_spec.lua \
+            spec/stratified_rations_spec.lua \
+            spec/terrain_bake_spec.lua \
+            spec/unit_lifecycle_spec.lua \
+            spec/variant_ledger_spec.lua \
+            spec/vertical_slice_economy_spec.lua
