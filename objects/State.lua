@@ -151,6 +151,13 @@ function State:unregisterCombatant(unit)
     if self.combatSpatialIndex then
         self.combatSpatialIndex:remove(unit)
     end
+    if self.combatants then
+        for i = #self.combatants, 1, -1 do
+            if self.combatants[i] == unit then
+                table.remove(self.combatants, i)
+            end
+        end
+    end
 end
 
 function State:updateCombatantPosition(unit)
@@ -245,6 +252,17 @@ function State:destroy()
     end
     if _G.ScribeController and _G.ScribeController.clear then
         _G.ScribeController:clear()
+    end
+    self.missionNr = nil
+    self.combatants = {}
+    if self.combatSpatialIndex and self.combatSpatialIndex.clear then
+        self.combatSpatialIndex:clear()
+    end
+    _G.MissionStart = false
+    _G.paused = false
+    _G.speedModifier = 1
+    if _G.SleepController and _G.SleepController.disable then
+        _G.SleepController:disable()
     end
     _G.MissionController:initialize()
     _G.PopularityController:initialize()
@@ -565,6 +583,13 @@ function State:serialize()
     data.religionController = _G.ReligionController:serialize()
     data.herdController = _G.HerdController:serialize()
     data.popularityController = _G.PopularityController:serialize()
+    data.missionNr = self.missionNr
+    if _G.MissionController and _G.MissionController.serialize then
+        data.missionController = _G.MissionController:serialize()
+    end
+    if _G.SleepController and _G.SleepController.serialize then
+        data.sleepController = _G.SleepController:serialize()
+    end
     -- end
     data.verticesPerTile = self.verticesPerTile
     data.chunkObjects = self:serializeChunkObjects()
@@ -700,6 +725,13 @@ function State:deserialize(load)
     end
     if not self.newGame and _G.AleController and _G.AleController.deserialize then
         _G.AleController:deserialize(load.aleController)
+    end
+    self.missionNr = load.missionNr
+    if not self.newGame and _G.MissionController and _G.MissionController.deserialize and load.missionController then
+        _G.MissionController:deserialize(load.missionController)
+    end
+    if not self.newGame and _G.SleepController and _G.SleepController.deserialize and load.sleepController then
+        _G.SleepController:deserialize(load.sleepController)
     end
     local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
     local FeudalLevyController = require("objects.Economy.FeudalLevyController")

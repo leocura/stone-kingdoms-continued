@@ -277,6 +277,9 @@ function BoilingOilPot:serialize()
     data.oilCharges = self.oilCharges ~= nil and self.oilCharges or BoilingOilPot.static.DEFAULT_CHARGES
     data.unlimitedOil = self.unlimitedOil == true
     data.pouring = self.pouring == true
+    if self.assignedEngineer and _G.state and _G.state.serializeObject then
+        data.assignedEngineer = _G.state:serializeObject(self.assignedEngineer)
+    end
     if self.animation then
         data.animation = self.animation:serialize()
     end
@@ -291,7 +294,11 @@ function BoilingOilPot:load(data)
     self.offsetX = data.offsetX or -12
     self.offsetY = data.offsetY or -36
     self.animated = true
-    self.assignedEngineer = nil
+    if data.assignedEngineer and _G.state and _G.state.dereferenceObject and _G.state.rawObjectIds then
+        self.assignedEngineer = _G.state:dereferenceObject(data.assignedEngineer)
+    else
+        self.assignedEngineer = nil
+    end
     self.cooldown = data.cooldown or BoilingOilPot.static.DEFAULT_COOLDOWN
     self.cooldownTimer = data.cooldownTimer or 0
     self.damage = data.damage or BoilingOilPot.static.DEFAULT_DAMAGE

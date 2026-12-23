@@ -43,7 +43,29 @@ end
 ---Disables the Sleep Controller.
 function SleepController:disable()
     self.active = false
-    love.mouse.setCursor(self.cursor)
+    if love and love.mouse and love.mouse.setCursor and self.cursor then
+        love.mouse.setCursor(self.cursor)
+    end
+end
+
+function SleepController:serialize()
+    return {
+        active = self.active == true,
+    }
+end
+
+function SleepController:deserialize(data)
+    self.prevGX = 0
+    self.prevGY = 0
+    local wantActive = type(data) == "table" and data.active == true
+    self.active = wantActive
+    if love and love.mouse and love.mouse.setCursor then
+        if wantActive and self.sleepingCursor then
+            love.mouse.setCursor(self.sleepingCursor)
+        elseif self.cursor then
+            love.mouse.setCursor(self.cursor)
+        end
+    end
 end
 
 ---Halts production to a building at a given location.

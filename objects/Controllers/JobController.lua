@@ -131,13 +131,25 @@ function JobController:serialize()
     return data
 end
 
+local SchemaDeserialize = require("objects.SchemaDeserialize")
+local JOB_SCHEMA = {
+    workers = { type = "integer", min = 0, default = 0 },
+    requestedWorkers = { type = "integer", min = 0, default = 0 },
+}
+
 function JobController:deserialize(data)
     self:initializeWorkplaces()
-    self.workers = data.workers
-    self.requestedWorkers = data.requestedWorkers
-    for k, v in pairs(data.rawlist) do
-        for idx, sv in ipairs(v) do
-            self.list[k][idx] = _G.state:dereferenceObject(sv)
+    SchemaDeserialize.apply(self, type(data) == "table" and data or {}, JOB_SCHEMA)
+    if type(data) == "table" and type(data.rawlist) == "table" then
+        for k, v in pairs(data.rawlist) do
+            if self.list[k] and type(v) == "table" then
+                for idx, sv in ipairs(v) do
+                    local wp = _G.state:dereferenceObject(sv)
+                    if wp then
+                        self.list[k][idx] = wp
+                    end
+                end
+            end
         end
     end
 end

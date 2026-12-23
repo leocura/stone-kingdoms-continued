@@ -445,6 +445,57 @@ function MissionController:loadCampaignData(filePath)
     return sanitized
 end
 
+function MissionController:serialize()
+    return {
+        name = self.name,
+        startDate = self.startDate,
+        goldFromTax = self.goldFromTax or 0,
+        goldFromTrade = self.goldFromTrade or 0,
+        youWin = self.youWin == true,
+        youLose = self.youLose == true,
+        failReason = self.failReason,
+        winOnAllWavesCleared = self.winOnAllWavesCleared == true,
+        lockedTradeResources = self.lockedTradeResources or {},
+        lockedTradeFood = self.lockedTradeFood or {},
+        lockedTradeWeapons = self.lockedTradeWeapons or {},
+        lockedProductionWeapons = self.lockedProductionWeapons or {},
+        lockedBuildings = self.lockedBuildings or {},
+        _startWeaponsApplied = self._startWeaponsApplied == true,
+    }
+end
+
+function MissionController:deserialize(data)
+    if type(data) ~= "table" then
+        return
+    end
+    self.name = data.name or self.name
+    self.startDate = data.startDate or self.startDate
+    self.goldFromTax = tonumber(data.goldFromTax) or 0
+    self.goldFromTrade = tonumber(data.goldFromTrade) or 0
+    goldFromTax = self.goldFromTax
+    goldFromTrade = self.goldFromTrade
+    self.youWin = data.youWin == true
+    self.youLose = data.youLose == true
+    self.failReason = data.failReason
+    self.winOnAllWavesCleared = data.winOnAllWavesCleared == true
+    if type(data.lockedTradeResources) == "table" then
+        self.lockedTradeResources = data.lockedTradeResources
+    end
+    if type(data.lockedTradeFood) == "table" then
+        self.lockedTradeFood = data.lockedTradeFood
+    end
+    if type(data.lockedTradeWeapons) == "table" then
+        self.lockedTradeWeapons = data.lockedTradeWeapons
+    end
+    if type(data.lockedProductionWeapons) == "table" then
+        self.lockedProductionWeapons = data.lockedProductionWeapons
+    end
+    if type(data.lockedBuildings) == "table" then
+        self.lockedBuildings = data.lockedBuildings
+    end
+    self._startWeaponsApplied = data._startWeaponsApplied == true
+end
+
 local instance = MissionController:new()
 
 _G.bus.on(Events.OnMissionFailed, function(reason)

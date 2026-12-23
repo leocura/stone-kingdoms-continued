@@ -1,4 +1,10 @@
 local actionBar = require("states.ui.ActionBar")
+local SchemaDeserialize = require("objects.SchemaDeserialize")
+
+local ALE_SCHEMA = {
+    servedAleMorale = { type = "number", default = 0 },
+    servedAleProductivity = { type = "number", default = 0 },
+}
 
 local COVERED_POPULATION_PER_INN = 30
 local UPDATE_PERIOD = 1
@@ -19,13 +25,7 @@ function AleController:serialize()
 end
 
 function AleController:deserialize(data)
-    if type(data) ~= "table" then
-        self.servedAleMorale = 0
-        self.servedAleProductivity = 0
-        return
-    end
-    self.servedAleMorale = data.servedAleMorale or 0
-    self.servedAleProductivity = data.servedAleProductivity or 0
+    SchemaDeserialize.apply(self, type(data) == "table" and data or {}, ALE_SCHEMA)
 end
 
 function AleController:recordServedAleModifiers(mods)

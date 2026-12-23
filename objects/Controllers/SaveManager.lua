@@ -21,9 +21,13 @@ function SaveManager:initialize()
 
     self.savefileChunkSize = {}
 
-    -- If autosave is turned on, register event listener on in-game time changed
-    if (SaveManager.static.AUTOSAVE_INTERVAL >= 1) then
-        _G.bus.on(Events.OnInGameTimeChanged, function()
+    -- Guard against stacking duplicate autosave listeners across re-initializations
+    if self._autosaveBusHandle and _G.bus and _G.bus.off then
+        _G.bus.off(Events.OnInGameTimeChanged, self._autosaveBusHandle)
+        self._autosaveBusHandle = nil
+    end
+    if (SaveManager.static.AUTOSAVE_INTERVAL >= 1) and _G.bus and _G.bus.on then
+        self._autosaveBusHandle = _G.bus.on(Events.OnInGameTimeChanged, function()
             self:autosave()
         end)
     end
@@ -187,12 +191,51 @@ function SaveManager:save(name)
     end
     metastate.name = safeName
 
-    -- Save the local files
+    -- Atomic save via temp files + verification + swap so a crash cannot corrupt existing saves
     local savename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, metastate.name)
     local savenameMeta = string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, metastate.name)
+    local tmpState = savename .. ".tmp"
+    local tmpMeta = savenameMeta .. ".tmp"
 
-    bitser.dumpLoveFile(savename, state)
-    bitser.dumpLoveFile(savenameMeta, metastate, true)
+    local okState, errState = pcall(bitser.dumpLoveFile, tmpState, state)
+    local stateInfo = okState and love.filesystem.getInfo(tmpState) or nil
+    if not okState or not stateInfo or (stateInfo.size or 0) <= 0 then
+        love.filesystem.remove(tmpState)
+        error("atomic save failed (state): " .. tostring(errState or "empty payload"))
+    end
+
+    local okMeta, errMeta = pcall(bitser.dumpLoveFile, tmpMeta, metastate, true)
+    local metaInfo = okMeta and love.filesystem.getInfo(tmpMeta) or nil
+    if not okMeta or not metaInfo or (metaInfo.size or 0) <= 0 then
+        love.filesystem.remove(tmpState)
+        love.filesystem.remove(tmpMeta)
+        error("atomic save failed (metadata): " .. tostring(errMeta or "empty payload"))
+    end
+
+    local function atomicCommit(tmpPath, finalPath)
+        local saveDir = love.filesystem.getSaveDirectory and love.filesystem.getSaveDirectory()
+        if saveDir and os and os.rename then
+            local src = saveDir .. "/" .. tmpPath
+            local dst = saveDir .. "/" .. finalPath
+            local okRename = os.rename(src, dst)
+            if okRename then
+                return true
+            end
+        end
+        local raw, readErr = love.filesystem.read(tmpPath)
+        if not raw or #raw == 0 then
+            error("atomic commit read failed: " .. tostring(readErr))
+        end
+        local okWrite, writeErr = love.filesystem.write(finalPath, raw)
+        love.filesystem.remove(tmpPath)
+        if not okWrite then
+            error("atomic commit write failed: " .. tostring(writeErr))
+        end
+        return true
+    end
+
+    atomicCommit(tmpState, savename)
+    atomicCommit(tmpMeta, savenameMeta)
 
     -- Save metastate in table of saves
     local index = self:findIndex(metastate.name)
@@ -276,11 +319,19 @@ function SaveManager:load(name)
     local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
     for _, save in ipairs(self.savefiles) do
         if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
-            _G.state.newGame = save.isMap and true or false
             if self.fromPauseMenu then
-                loveframes.TogglePause()
-                loveframes.SetState()
+                if _G.state and _G.state.destroy then
+                    _G.state:destroy()
+                end
+                self.fromPauseMenu = false
+                if loveframes and loveframes.TogglePause then
+                    loveframes.TogglePause()
+                end
+                if loveframes and loveframes.SetState then
+                    loveframes.SetState()
+                end
             end
+            _G.state.newGame = save.isMap and true or false
             _G.state:load(filename, save.compressed)
             return
         end

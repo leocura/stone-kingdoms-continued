@@ -110,13 +110,18 @@ function WeaponController:serialize()
     return data
 end
 
+local SchemaDeserialize = require("objects.SchemaDeserialize")
+local WEAPON_SCHEMA = {
+    nodeList = { type = "table", default = function() return {} end },
+}
+
 function WeaponController:deserialize(data)
-    self.nodeList = data.nodeList or {}
+    SchemaDeserialize.apply(self, type(data) == "table" and data or {}, WEAPON_SCHEMA)
     self.weapons = {}
     for _, v in pairs(WEAPON) do
         self.weapons[v] = {}
     end
-    if type(data.rawWeapon) == "table" then
+    if type(data) == "table" and type(data.rawWeapon) == "table" then
         for weapontype, weaponlist in pairs(data.rawWeapon) do
             self.weapons[weapontype] = {}
             for i, weaponpile in ipairs(weaponlist) do
@@ -132,7 +137,7 @@ function WeaponController:deserialize(data)
         end
     end
     self.list = {}
-    if type(data.armouryList) == "table" then
+    if type(data) == "table" and type(data.armouryList) == "table" then
         for _, v in ipairs(data.armouryList) do
             local armoury = _G.state:dereferenceObject(v)
             if armoury then

@@ -425,7 +425,7 @@ function Campfire:serialize()
         end
     end
     for xx = -2, 4 do
-        freeSpots[xx] = {}
+        freeSpots[xx] = freeSpots[xx] or {}
         for yy = -2, 4 do
             freeSpots[xx][yy] = self.freeSpots[xx][yy]
             if type(freeSpots[xx][yy]) ~= "boolean" and freeSpots[xx][yy] then
@@ -449,8 +449,9 @@ function Campfire:load(data)
     Structure.load(self, data)
     self.freeSpots = _G.newAutotable(2)
     for xx = -3, 5 do
+        local row = data.freeSpots and data.freeSpots[xx]
         for yy = -1, 5 do
-            self.freeSpots[xx][yy] = data.freeSpots[xx][yy]
+            self.freeSpots[xx][yy] = row and row[yy] or nil
             if type(self.freeSpots[xx][yy]) == "table" then
                 self.freeSpots[xx][yy] = _G.state:dereferenceObject(self.freeSpots[xx][yy])
             end

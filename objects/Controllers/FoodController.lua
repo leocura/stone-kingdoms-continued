@@ -144,10 +144,15 @@ function FoodController:serialize()
     return data
 end
 
+local SchemaDeserialize = require("objects.SchemaDeserialize")
+local FOOD_SCHEMA = {
+    nodeList = { type = "table", default = function() return {} end },
+}
+
 function FoodController:deserialize(data)
-    self.nodeList = data.nodeList or {}
+    SchemaDeserialize.apply(self, type(data) == "table" and data or {}, FOOD_SCHEMA)
     self.list = {}
-    if type(data.granaryList) == "table" then
+    if type(data) == "table" and type(data.granaryList) == "table" then
         for _, v in ipairs(data.granaryList) do
             local granary = _G.state:dereferenceObject(v)
             if granary then

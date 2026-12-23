@@ -214,9 +214,15 @@ function BuildingManager:getRandomBuilding()
 end
 
 function BuildingManager:deserialize(data)
+    self:initialize()
+    if type(data) ~= "table" or type(data.rawlist) ~= "table" then
+        return
+    end
     for _, v in ipairs(data.rawlist) do
         local building = _G.state:dereferenceObject(v)
-        self:add(building)
+        if building then
+            self:add(building)
+        end
     end
 end
 
