@@ -167,17 +167,15 @@ describe("Pass 3 input/startup hardening, locale lazy-loading, and console gatin
             assert.are.equal(baseSnapshot, LanguageController.allTranslations["base"].settings.apply)
         end)
 
-        it("raises a clear error message when loading a missing language", function()
+        it("falls back to ENG gracefully when loading a missing language", function()
             _G.currentLang = "ENG"
             LanguageController:initialize()
+            local engApply = LanguageController.lines.settings.apply
             LanguageController.currentLanguage = "NONEXISTENT_LOCALE_XYZ"
 
-            local ok, err = pcall(function()
-                LanguageController:loadLanguage()
-            end)
-            assert.is_false(ok)
-            assert.is_string(err)
-            assert.is_truthy(err:find("missing translations for NONEXISTENT_LOCALE_XYZ", 1, true))
+            local loaded = LanguageController:loadLanguage()
+            assert.is_false(loaded)
+            assert.are.equal(engApply, LanguageController.lines.settings.apply)
         end)
     end)
 

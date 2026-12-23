@@ -27,23 +27,23 @@ function _G.ogIsoToScreenY(xx, yy)
 end
 
 function _G.isChunkCoordinateInsideMap(cx, cy)
-    return (cx >= 0) and (cy >= 0) and (cx < _G.chunksWide) and (cy < _G.chunksWide)
+    return (cx >= 0) and (cy >= 0) and (cx < _G.chunksWide) and (cy < _G.chunksHigh)
 end
 
 function _G.isGlobalCoordInsideMap(gx, gy)
-    local cx, cy, _x, _y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+    local cx, cy = _G.getLocalCoordinatesFromGlobal(gx, gy)
     return _G.isChunkCoordinateInsideMap(cx, cy)
 end
 
 function _G.getLocalCoordinatesFromGlobal(gx, gy)
     local cx = math.floor(gx / _G.chunkWidth)
-    local cy = math.floor(gy / _G.chunkWidth)
+    local cy = math.floor(gy / _G.chunkHeight)
     local x = math.floor(gx % _G.chunkWidth)
-    local y = math.floor(gy % _G.chunkWidth)
+    local y = math.floor(gy % _G.chunkHeight)
     return cx, cy, x, y
 end
 
-function _G.math.round(x, deci)
+function _G.math.round(x)
     -- deci = 10 ^ (deci or 0)
     -- return math.floor(n * deci + .5) / deci
     return x >= 0 and math.floor(x + 0.5) or math.ceil(x - 0.5)
@@ -132,13 +132,13 @@ local function update()
 
     ---------------------------------------
     _G.xchunk = math.floor(CenterX / (_G.chunkWidth))
-    _G.ychunk = math.floor(CenterY / (_G.chunkWidth))
+    _G.ychunk = math.floor(CenterY / (_G.chunkHeight))
     local GX, GY = _G.getTerrainTileOnMouse(-50, -50)
     _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
-    _G.state.topLeftChunkY = math.floor(GY / _G.chunkWidth)
+    _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
     GX, GY = _G.getTerrainTileOnMouse(love.graphics.getWidth() + 50, love.graphics.getHeight() + 50)
     _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
-    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkWidth)
+    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
     _G.currentChunkX = _G.xchunk
     _G.currentChunkY = _G.ychunk
     camera.handleCamera()

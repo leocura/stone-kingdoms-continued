@@ -189,8 +189,8 @@ local function handleCamera()
     local defMX, defMY = love.mouse.getPosition()
     -- Multiply with deltatime for consistent camera movement across all framerates.
     -- Then divide dt with _G.speedModifier to make it not dependent on game Speed.
-    local mx = (defMX - 16 - _G.ScreenWidth / 2) * ((dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewXview
-    local my = (defMY - 8 - _G.ScreenHeight / 2) * ((dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewYview
+    local mx = (defMX - 16 - _G.ScreenWidth / 2) * ((_G.dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewXview
+    local my = (defMY - 8 - _G.ScreenHeight / 2) * ((_G.dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewYview
     local finalScrollSpeed = (_G.scrollSpeed + ((1 - _G.state.scaleX) * 20)) * _G.dt / _G.speedModifier
     if finalScrollSpeed < 5 then
         finalScrollSpeed = 5

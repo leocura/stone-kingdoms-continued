@@ -87,22 +87,22 @@ function Unit:debugDrawPath()
             local nextElevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
             love.graphics.setColor(self.debugColor)
             love.graphics.setLineWidth(3)
-            love.graphics.circle("fill", IsoToScreenX(prevX, prevY) - ((IsoToScreenX(prevX, prevY))) *
+            love.graphics.circle("fill", _G.IsoToScreenX(prevX, prevY) - ((_G.IsoToScreenX(prevX, prevY))) *
                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
-                IsoToScreenY(prevX, prevY) - ((IsoToScreenY(prevX, prevY))) *
+                _G.IsoToScreenY(prevX, prevY) - ((_G.IsoToScreenY(prevX, prevY))) *
                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - prevElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX, 5 * _G.state.scaleX)
-            love.graphics.circle("fill", IsoToScreenX(nextX, nextY) - ((IsoToScreenX(nextX, nextY))) *
+            love.graphics.circle("fill", _G.IsoToScreenX(nextX, nextY) - ((_G.IsoToScreenX(nextX, nextY))) *
                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
-                IsoToScreenY(nextX, nextY) - ((IsoToScreenY(nextX, nextY))) *
+                _G.IsoToScreenY(nextX, nextY) - ((_G.IsoToScreenY(nextX, nextY))) *
                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - nextElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX, 6 * _G.state.scaleX)
             love.graphics.line(
-                IsoToScreenX(prevX, prevY) - ((IsoToScreenX(prevX, prevY))) *
+                _G.IsoToScreenX(prevX, prevY) - ((_G.IsoToScreenX(prevX, prevY))) *
                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
-                IsoToScreenY(prevX, prevY) - ((IsoToScreenY(prevX, prevY))) *
+                _G.IsoToScreenY(prevX, prevY) - ((_G.IsoToScreenY(prevX, prevY))) *
                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - prevElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX,
-                IsoToScreenX(nextX, nextY) - ((IsoToScreenX(nextX, nextY))) *
+                _G.IsoToScreenX(nextX, nextY) - ((_G.IsoToScreenX(nextX, nextY))) *
                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
-                IsoToScreenY(nextX, nextY) - ((IsoToScreenY(nextX, nextY))) *
+                _G.IsoToScreenY(nextX, nextY) - ((_G.IsoToScreenY(nextX, nextY))) *
                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - nextElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX
             )
         end
@@ -131,7 +131,7 @@ function Unit:animate()
             else
                 self.pathState = "none"
                 self.waitingForPathTimer = 0
-                self.state, _ = string.gsub(self.state, "Going", "Go")
+                self.state = (string.gsub(self.state, "Going", "Go"))
             end
         end
     else
@@ -149,8 +149,12 @@ function Unit:animate()
     end
     local changedTiles = self.i ~= self.lastI or self.o ~= self.lastO or self.needNewVertAsap
     updated = updated or changedTiles
+    local movedFxFy = (self.previousFx ~= self.fx or self.previousFy ~= self.fy)
     self.previousFx, self.previousFy = self.fx, self.fy
-    updated = updated or ((self.previousFx ~= self.fx or self.previousFy ~= self.fy) and Object.isVisibleOnScreen(self))
+    updated = updated or (movedFxFy and Object.isVisibleOnScreen(self))
+    local walkMap = _G.state.map and _G.state.map.walkingHeightmap
+    local walkRow = walkMap and walkMap[math.round(self.gx)]
+    local walkHeight = (walkRow and walkRow[math.round(self.gy)]) or 0
     if self.instancemesh and self.animation and updated and self.vertId then
         self.lastUpdated = 0
         local offsetX, offsetY = 0, 0
@@ -159,8 +163,7 @@ function Unit:animate()
                 _G.quadOffset[self.animation:getQuad()][2] or 0
         end
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
-            self.y + (self.offsetY or 0) + offsetY -
-            _G.state.map.walkingHeightmap[math.round(self.gx)][math.round(self.gy)])
+            self.y + (self.offsetY or 0) + offsetY - walkHeight)
 
         local elevationOffsetY = 0
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
@@ -190,8 +193,7 @@ function Unit:animate()
         end
         local instancemesh = _G.state.objectMesh[self.cx][self.cy]
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
-            self.y + (self.offsetY or 0) + offsetY -
-            _G.state.map.walkingHeightmap[math.round(self.gx)][math.round(self.gy)])
+            self.y + (self.offsetY or 0) + offsetY - walkHeight)
 
         local elevationOffsetY = 0
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
@@ -250,8 +252,8 @@ function Unit:requestPath(xx, yy, noPathCallback)
                     local newgx, newgy = self.startx + x, self.starty + y
                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
-                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
                         self:updatePosition()
+                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
                         goto foundWalkable
                     end
                 end
@@ -294,8 +296,8 @@ function Unit:requestPathToMultipleGoals(goals, noPathCallback)
                     local newgx, newgy = self.startx + x, self.starty + y
                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
-                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
                         self:updatePosition()
+                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
                         goto foundWalkable
                     end
                 end
@@ -320,7 +322,7 @@ function Unit:reachedPathEnd()
     if not self.path then
         self.pathState = "none"
         self.waitingForPathTimer = 0
-        self.state, _ = string.gsub(self.state, "Going", "Go")
+        self.state = (string.gsub(self.state, "Going", "Go"))
         return
     end
     if self.nd[1] == nil then
@@ -413,9 +415,9 @@ function Unit:pathfind()
 end
 
 function Unit:calculatePosition()
-    self.x = IsoX + ((self.fx * 0.001) % _G.chunkWidth - (self.fy * 0.001) % _G.chunkWidth) * tileWidth * 0.5 -
+    self.x = _G.IsoX + ((self.fx * 0.001) % _G.chunkWidth - (self.fy * 0.001) % _G.chunkWidth) * _G.tileWidth * 0.5 -
         self.unitOffsetX
-    self.y = IsoY + ((self.fx * 0.001) % _G.chunkWidth + (self.fy * 0.001) % _G.chunkWidth) * tileHeight * 0.5 -
+    self.y = _G.IsoY + ((self.fx * 0.001) % _G.chunkWidth + (self.fy * 0.001) % _G.chunkWidth) * _G.tileHeight * 0.5 -
         self.unitOffsetY
     self.lastX, self.lastY = self.x, self.y
 end
@@ -504,8 +506,8 @@ end
 function Unit:updatePosition()
     self.previousCx, self.previousCy = self.cx, self.cy
     self.gx, self.gy = self.fx * 0.001, self.fy * 0.001
-    self.cx, self.cy = math.floor(math.floor(self.gx) / _G.chunkWidth), math.floor(math.floor(self.gy) / _G.chunkWidth)
-    local xx, yy = math.floor((self.gx) % (_G.chunkWidth)), math.floor((self.gy) % (_G.chunkWidth))
+    self.cx, self.cy = math.floor(math.floor(self.gx) / _G.chunkWidth), math.floor(math.floor(self.gy) / _G.chunkHeight)
+    local xx, yy = math.floor((self.gx) % (_G.chunkWidth)), math.floor((self.gy) % (_G.chunkHeight))
     self.lastI, self.lastO = self.i, self.o
     self.i, self.o = xx, yy
     if self.previousCx ~= self.cx or self.previousCy ~= self.cy then
@@ -524,9 +526,11 @@ function Unit:updatePosition()
         self.vertId = nil
         self.instancemesh = nil
         if self.animation then
+            local walkMap = _G.state.map and _G.state.map.walkingHeightmap
+            local walkRow = walkMap and walkMap[math.floor(self.gx)]
+            local walkHeight = (walkRow and walkRow[math.floor(self.gy)]) or 0
             local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(
-                self.x + (self.offsetX or 0) + _G.offsetX, self.y + (self.offsetY or 0) + _G.offsetY -
-                _G.state.map.walkingHeightmap[math.floor(self.gx)][math.floor(self.gy)])
+                self.x + (self.offsetX or 0) + _G.offsetX, self.y + (self.offsetY or 0) + _G.offsetY - walkHeight)
             local qx, qy, qw, qh = quad:getViewport()
             local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self)
             if newVert then

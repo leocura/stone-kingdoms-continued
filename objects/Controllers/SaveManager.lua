@@ -127,21 +127,31 @@ end
 
 function SaveManager:getNextFreeName()
     if #self.savefiles == 0 then
+        self.lastNameIndex = 1
         return "savefile 1"
     end
-    for i = self.lastNameIndex, 1000 do
-        local potentialName = string.format("savefile %d", i)
-        local found = false
-        for _, v in ipairs(self.savefiles) do
-            if potentialName == v.name then
-                found = true
+    local startIdx = math.max(1, self.lastNameIndex or 1)
+    for pass = 1, 2 do
+        local fromIdx = pass == 1 and startIdx or 1
+        local toIdx = pass == 1 and 1000 or (startIdx - 1)
+        for i = fromIdx, toIdx do
+            local potentialName = string.format("savefile %d", i)
+            local found = false
+            for _, v in ipairs(self.savefiles) do
+                if potentialName == v.name then
+                    found = true
+                    break
+                end
+            end
+            if not found then
+                self.lastNameIndex = i
+                return potentialName
             end
         end
-        if not found then
-            self.lastNameIndex = i
-            return potentialName
-        end
     end
+    local fallbackIdx = #self.savefiles + 1
+    self.lastNameIndex = fallbackIdx
+    return string.format("savefile %d", fallbackIdx)
 end
 
 function SaveManager:delete(name)
@@ -253,12 +263,9 @@ function SaveManager:load(name)
         return
     end
     local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
-    _G.state.newGame = false
     for _, save in ipairs(self.savefiles) do
         if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
-            if save.isMap then
-                _G.state.newGame = true
-            end
+            _G.state.newGame = save.isMap and true or false
             if self.fromPauseMenu then
                 loveframes.TogglePause()
                 loveframes.SetState()

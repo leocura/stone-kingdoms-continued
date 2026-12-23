@@ -118,12 +118,12 @@ local function addLabel(row, w, h, text, xboffset, xscale, yscale)
 
     local button = {
         label = nil,
-        SetText = function(self, text)
-            local textWidth = loveframes.font_vera_bold:getWidth(text)
+        SetText = function(self, labelText)
+            local textWidth = loveframes.font_vera_bold:getWidth(labelText)
             local textHeight = loveframes.font_vera_bold:getHeight()
             self.label:SetPos(row.x + row.width - xboffset + (bw - textWidth) / 2,
                 row.y + (row.height - bh) / 2 + (bh - textHeight) / 2)
-            self.label:SetText({ { color = labelColor }, text })
+            self.label:SetText({ { color = labelColor }, labelText })
         end
     }
 

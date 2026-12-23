@@ -1,0 +1,2528 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 35e9ee7..bbcf997 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -23,11 +23,16 @@ jobs:
+           SDL_AUDIODRIVER: dummy
+         run: xvfb-run -a love . --test
+ 
++      - name: Enforce repo-wide luacheck undefined-global and shadowing gate (11x-14x, 4xx)
++        run: |
++          luacheck . --exclude-files 'busted/*' 'libraries/*' --only 11 12 13 14 41 42 43
++
+       - name: Run luacheck on fork, hardened, terrain, mixin, and spec Lua files
+         run: |
+           luacheck \
+             main.lua \
+             conf.lua \
++            misc.lua \
+             libraries/console.lua \
+             objects/GameContext.lua \
+             objects/Economy/ \
+@@ -38,22 +43,29 @@ jobs:
+             states/states.lua \
+             states/test.lua \
+             objects/Controllers/AILordProfiles.lua \
++            objects/Controllers/AleController.lua \
+             objects/Controllers/AmbienceController.lua \
+             objects/Controllers/ArrowController.lua \
+             objects/Controllers/BannerController.lua \
++            objects/Controllers/BuildController.lua \
++            objects/Controllers/BuildingManager.lua \
+             objects/Controllers/DefenseController.lua \
+             objects/Controllers/DiplomacyController.lua \
+             objects/Controllers/FoodController.lua \
+             objects/Controllers/HerdController.lua \
++            objects/Controllers/JobController.lua \
+             objects/Controllers/KeybindManager.lua \
+             objects/Controllers/LanguageController.lua \
+             objects/Controllers/LedgerController.lua \
+             objects/Controllers/PathController.lua \
+             objects/Controllers/PopularityController.lua \
++            objects/Controllers/RationController.lua \
++            objects/Controllers/ReligionController.lua \
+             objects/Controllers/RenderUtils.lua \
+             objects/Controllers/SaveManager.lua \
+             objects/Controllers/SleepController.lua \
+             objects/Controllers/StockpileController.lua \
++            objects/Controllers/TaxController.lua \
+             objects/Controllers/WaveController.lua \
+             objects/Controllers/WeaponController.lua \
+             objects/Structures/Barracks.lua \
+@@ -82,6 +94,7 @@ jobs:
+             spec/audio_spec.lua \
+             spec/biomes_agronomy_chains_spec.lua \
+             spec/combat_spec.lua \
++            spec/cor09_edge_cases_spec.lua \
+             spec/defenses_spec.lua \
+             spec/dual_grid_phase1_spec.lua \
+             spec/dual_grid_phase2_spec.lua \
+diff --git a/.luacheckrc b/.luacheckrc
+index 6560a1a..f333306 100644
+--- a/.luacheckrc
++++ b/.luacheckrc
+@@ -1,3 +1,11 @@
+ allow_defined = true
++max_line_length = 200
+ ignore = {"212/self"}
+-globals = {"love", "prof", "objectAtlas", "newAutotable", "_G"}
+\ No newline at end of file
++globals = {
++    "love",
++    "prof",
++    "objectAtlas",
++    "newAutotable",
++    "_G",
++    math = { fields = { "round" } },
++}
+\ No newline at end of file
+diff --git a/misc.lua b/misc.lua
+index 7b4e708..66e6c72 100644
+--- a/misc.lua
++++ b/misc.lua
+@@ -27,23 +27,23 @@ function _G.ogIsoToScreenY(xx, yy)
+ end
+ 
+ function _G.isChunkCoordinateInsideMap(cx, cy)
+-    return (cx >= 0) and (cy >= 0) and (cx < _G.chunksWide) and (cy < _G.chunksWide)
++    return (cx >= 0) and (cy >= 0) and (cx < _G.chunksWide) and (cy < _G.chunksHigh)
+ end
+ 
+ function _G.isGlobalCoordInsideMap(gx, gy)
+-    local cx, cy, _x, _y = _G.getLocalCoordinatesFromGlobal(gx, gy)
++    local cx, cy = _G.getLocalCoordinatesFromGlobal(gx, gy)
+     return _G.isChunkCoordinateInsideMap(cx, cy)
+ end
+ 
+ function _G.getLocalCoordinatesFromGlobal(gx, gy)
+     local cx = math.floor(gx / _G.chunkWidth)
+-    local cy = math.floor(gy / _G.chunkWidth)
++    local cy = math.floor(gy / _G.chunkHeight)
+     local x = math.floor(gx % _G.chunkWidth)
+-    local y = math.floor(gy % _G.chunkWidth)
++    local y = math.floor(gy % _G.chunkHeight)
+     return cx, cy, x, y
+ end
+ 
+-function _G.math.round(x, deci)
++function _G.math.round(x)
+     -- deci = 10 ^ (deci or 0)
+     -- return math.floor(n * deci + .5) / deci
+     return x >= 0 and math.floor(x + 0.5) or math.ceil(x - 0.5)
+@@ -132,13 +132,13 @@ local function update()
+ 
+     ---------------------------------------
+     _G.xchunk = math.floor(CenterX / (_G.chunkWidth))
+-    _G.ychunk = math.floor(CenterY / (_G.chunkWidth))
++    _G.ychunk = math.floor(CenterY / (_G.chunkHeight))
+     local GX, GY = _G.getTerrainTileOnMouse(-50, -50)
+     _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
+-    _G.state.topLeftChunkY = math.floor(GY / _G.chunkWidth)
++    _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
+     GX, GY = _G.getTerrainTileOnMouse(love.graphics.getWidth() + 50, love.graphics.getHeight() + 50)
+     _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
+-    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkWidth)
++    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
+     _G.currentChunkX = _G.xchunk
+     _G.currentChunkY = _G.ychunk
+     camera.handleCamera()
+diff --git a/objects/Animations/Archer.lua b/objects/Animations/Archer.lua
+index 3af9ca4..6c8eaee 100644
+--- a/objects/Animations/Archer.lua
++++ b/objects/Animations/Archer.lua
+@@ -10,13 +10,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Crossbowman.lua b/objects/Animations/Crossbowman.lua
+index 9ca1b95..5a9001b 100644
+--- a/objects/Animations/Crossbowman.lua
++++ b/objects/Animations/Crossbowman.lua
+@@ -10,13 +10,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Digger.lua b/objects/Animations/Digger.lua
+index 6083324..2c8f3b8 100644
+--- a/objects/Animations/Digger.lua
++++ b/objects/Animations/Digger.lua
+@@ -10,13 +10,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Engineer.lua b/objects/Animations/Engineer.lua
+index 633ead8..32f6f8a 100644
+--- a/objects/Animations/Engineer.lua
++++ b/objects/Animations/Engineer.lua
+@@ -12,13 +12,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Ladderman.lua b/objects/Animations/Ladderman.lua
+index 2a21cf0..fe0fad9 100644
+--- a/objects/Animations/Ladderman.lua
++++ b/objects/Animations/Ladderman.lua
+@@ -8,13 +8,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Lord.lua b/objects/Animations/Lord.lua
+index be50159..604bf55 100644
+--- a/objects/Animations/Lord.lua
++++ b/objects/Animations/Lord.lua
+@@ -11,13 +11,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Maceman.lua b/objects/Animations/Maceman.lua
+index f95b4e4..73eab2e 100644
+--- a/objects/Animations/Maceman.lua
++++ b/objects/Animations/Maceman.lua
+@@ -13,13 +13,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Monk.lua b/objects/Animations/Monk.lua
+index 0f13283..6505a9b 100644
+--- a/objects/Animations/Monk.lua
++++ b/objects/Animations/Monk.lua
+@@ -9,13 +9,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Pikeman.lua b/objects/Animations/Pikeman.lua
+index eeb0016..3a1da7a 100644
+--- a/objects/Animations/Pikeman.lua
++++ b/objects/Animations/Pikeman.lua
+@@ -10,13 +10,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Spearman.lua b/objects/Animations/Spearman.lua
+index 4ffa856..e037746 100644
+--- a/objects/Animations/Spearman.lua
++++ b/objects/Animations/Spearman.lua
+@@ -10,13 +10,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Animations/Swordsman.lua b/objects/Animations/Swordsman.lua
+index eac1b91..73b49bf 100644
+--- a/objects/Animations/Swordsman.lua
++++ b/objects/Animations/Swordsman.lua
+@@ -11,13 +11,13 @@ local directionalAnimations = {
+ }
+ local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+ 
+-local function multiplyDirections(directionalAnimations, directions)
++local function multiplyDirections(dirAnims, dirList)
+     local animations = {}
+-    for d_a, f in pairs(directionalAnimations) do
++    for d_a, f in pairs(dirAnims) do
+         local endIndex = f["end"]
+         local startIndex = f["start"] or 1
+         local indexQuadsKey = f["indexQuadsName"] or d_a
+-        for k, d in ipairs(directions) do
++        for k, d in ipairs(dirList) do
+             -- build animations for every direction
+             local animationName = indexQuadsKey .. "_" .. d
+             local animationKey = d_a .. "_" .. d
+diff --git a/objects/Controllers/AleController.lua b/objects/Controllers/AleController.lua
+index 69fc414..0c8e190 100644
+--- a/objects/Controllers/AleController.lua
++++ b/objects/Controllers/AleController.lua
+@@ -67,7 +67,7 @@ function AleController:update()
+         self.updateTimer = 0
+         local coverage, bonus = self:getAleCoverageStats()
+         actionBar:updateAleCoverage(coverage, bonus)
+-    else 
++    else
+         self.updateTimer = self.updateTimer + _G.dt
+     end
+ end
+@@ -83,7 +83,11 @@ function AleController:getActiveInnCount()
+ end
+ 
+ function AleController:getCoverage()
+-    return math.min(1.0, self:getActiveInnCount() * COVERED_POPULATION_PER_INN / _G.state.population) * 100
++    local population = _G.state and _G.state.population or 0
++    if population <= 0 then
++        return 0
++    end
++    return math.min(1.0, self:getActiveInnCount() * COVERED_POPULATION_PER_INN / population) * 100
+ end
+ 
+ function AleController:getAleCoverageStats()
+diff --git a/objects/Controllers/BuildController.lua b/objects/Controllers/BuildController.lua
+index 9fecd1e..449133d 100644
+--- a/objects/Controllers/BuildController.lua
++++ b/objects/Controllers/BuildController.lua
+@@ -189,20 +189,45 @@ function BuildController:update()
+         local LX, LY = _G.getTerrainTileOnMouse(MX, MY)
+         LX, LY = LX - math.floor(self.width / 2), LY - math.floor(self.height / 2)
+         self.gx, self.gy = LX, LY
++        local function safeHeightAt(hcx, hcy, hx, hy)
++            if not _G.isChunkCoordinateInsideMap(hcx, hcy) then
++                return 0
++            end
++            local hmap = _G.state.map and _G.state.map.heightmap
++            local c1 = hmap and hmap[hcx]
++            local c2 = c1 and c1[hcy]
++            local c3 = c2 and c2[hx]
++            return (c3 and c3[hy]) or 0
++        end
+         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
+-        local type
+-        self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
++        local tileType
++        self.elevationOffsetY = safeHeightAt(cx, cy, x, y) * 2
+         self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
+             (1 - _G.state.scaleX)
+         self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
+             (1 - _G.state.scaleX)
+         -- No point to flush the batch everytime
+         if self.lastBuilding ~= self.building or self.previousGx ~= self.gx or self.previousGy ~= self.gy or not self.firstTerrainHeight then
++            local mapW = _G.chunkWidth * _G.chunksWide
++            local mapH = _G.chunkHeight * _G.chunksHigh
++            local outOfBounds = (self.gx < 0 or self.gy < 0
++                or self.gx + self.width > mapW
++                or self.gy + self.height > mapH)
++            if outOfBounds then
++                self.canBuild = false
++                self.batch:clear()
++                warningTooltip:ShowTooltip(SID.tips.warning.outOfBounds)
++                self.previousGx = self.gx
++                self.previousGy = self.gy
++                self.previousCanBuild = self.canBuild
++                self.lastBuilding = self.building
++                return
++            end
+             self.canBuild = true
+             self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
+                 self.gy + math.floor(self.height / 2)
+             local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
+-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
++            local firstTerrainHeight = safeHeightAt(fcx, fcy, fxx, fyy) * 2
+             self.firstTerrainHeight = firstTerrainHeight
+             local spec = building[self.building]
+             if spec.overrideRequirements then
+@@ -301,19 +326,19 @@ function BuildController:update()
+                         local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
+                         if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
+                             if self.canBuild then
+-                                type = 2
++                                tileType = 2
+                             else
+-                                type = 3
++                                tileType = 3
+                             end
+                         else
+                             if self.canBuild then
+-                                type = 3
++                                tileType = 3
+                             else
+-                                type = 1
++                                tileType = 1
+                             end
+                         end
+-                        local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
+-                        self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
++                        local elevationOffsetY = safeHeightAt(ccx, ccy, xxx, yyy) * 2
++                        self.batch:add(self.quads[tileType], (xx - yy) * _G.tileWidth * 0.5,
+                             (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
+                     end
+                 end
+@@ -342,7 +367,7 @@ function BuildController:removeResourceNodes()
+     local w, h = building[self.building].w, building[self.building].h
+     for x = 0, w - 1 do
+         for y = 0, h - 1 do
+-            removeWhileIterating(_G.foodpile.nodeList, function(t, i, j)
++            removeWhileIterating(_G.foodpile.nodeList, function(t, i, _)
+                 local node = t[i]
+                 return not (node.gx == self.gx + x and node.gy == self.gy + y)
+             end)
+@@ -369,7 +394,7 @@ local function resourceRequestSound(resource)
+     end
+ end
+ 
+-function BuildController:mousepressed(x, y)
++function BuildController:mousepressed(_, _)
+     if self.resourceSound ~= nil and self.canBuild == false and self.active and self.firstTerrainHeight then
+         resourceRequestSound(self.resourceSound)
+         self.resourceSound = nil
+@@ -479,7 +504,11 @@ end
+ 
+ function BuildController:build(gx, gy, b)
+     self.building = b or self.building
+-    if (self.active or b ~= nil) and self.gx > 0 and self.gx < 512 and self.gy > 0 and self.gy < 512 then
++    local mapW = _G.chunkWidth * _G.chunksWide
++    local mapH = _G.chunkHeight * _G.chunksHigh
++    local buildGx = gx or self.gx
++    local buildGy = gy or self.gy
++    if (self.active or b ~= nil) and buildGx >= 0 and buildGx < mapW and buildGy >= 0 and buildGy < mapH then
+         if self.canBuild then
+             self.canAfford = true
+             if not self.start then
+@@ -500,10 +529,6 @@ function BuildController:build(gx, gy, b)
+                     else
+                         building[self.building]:build(gx, gy)
+                     end
+-                    if self.onBuildCallback then
+-                        self.onBuildCallback()
+-                        self.onBuildCallback = nil
+-                    end
+                     local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                     _G.BuildingManager:add(builtBuilding)
+                     if self.onBuildCallback then
+diff --git a/objects/Controllers/BuildingManager.lua b/objects/Controllers/BuildingManager.lua
+index 54cc793..fcc82f1 100644
+--- a/objects/Controllers/BuildingManager.lua
++++ b/objects/Controllers/BuildingManager.lua
+@@ -143,7 +143,7 @@ function BuildingManager:count(buildingClass)
+         buildingClass = buildingClass.name
+     end
+     local count = 0
+-    for _, v in pairs(self.buildings[buildingClass]) do
++    for _, _ in pairs(self.buildings[buildingClass]) do
+         count = count + 1
+     end
+     return count
+@@ -165,9 +165,10 @@ end
+ ---@return table buildingList   list of all active buildings
+ function BuildingManager:listAllActiveBuildings(withoutWalls)
+     local buildingList = {}
+-    for type, typeBuildings in pairs(self.buildings) do
+-        if not (withoutWalls and (type == "WalkableWoodenWall" or type == "WoodenWall" or type == "WoodenStairs" or type == "StoneWall" or type == "StoneStairs")) then
+-            for key, building in pairs(typeBuildings) do
++    for buildingType, typeBuildings in pairs(self.buildings) do
++        if not (withoutWalls and (buildingType == "WalkableWoodenWall" or buildingType == "WoodenWall"
++            or buildingType == "WoodenStairs" or buildingType == "StoneWall" or buildingType == "StoneStairs")) then
++            for _, building in pairs(typeBuildings) do
+                 table.insert(buildingList, building)
+             end
+         end
+@@ -176,23 +177,26 @@ function BuildingManager:listAllActiveBuildings(withoutWalls)
+ end
+ 
+ --- As the name suggests, returns a random key, value pair of any of the table's properties
+----@param table table table to choose a key from
++---@param tbl table table to choose a key from
+ ---@return any k the randomly chosen key
+ ---@return any v the randomly chosen value at that key
+-local function getRandomTableKey(table)
++local function getRandomTableKey(tbl)
+     local function tableLength(T)
+         local count = 0
+-        for k, v in pairs(T) do
++        for _, _ in pairs(T) do
+             count = count + 1
+         end
+         return count
+     end
+ 
+-    local keyCount = tableLength(table)
++    local keyCount = tableLength(tbl)
++    if keyCount == 0 then
++        return nil, nil
++    end
+     local randomKey = math.random(1, keyCount)
+ 
+     local i = 0
+-    for k, v in pairs(table) do
++    for k, v in pairs(tbl) do
+         i = i + 1
+         if i == randomKey then
+             return k, v
+diff --git a/objects/Controllers/CameraController.lua b/objects/Controllers/CameraController.lua
+index e2255c3..4066d0d 100644
+--- a/objects/Controllers/CameraController.lua
++++ b/objects/Controllers/CameraController.lua
+@@ -189,8 +189,8 @@ local function handleCamera()
+     local defMX, defMY = love.mouse.getPosition()
+     -- Multiply with deltatime for consistent camera movement across all framerates.
+     -- Then divide dt with _G.speedModifier to make it not dependent on game Speed.
+-    local mx = (defMX - 16 - _G.ScreenWidth / 2) * ((dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewXview
+-    local my = (defMY - 8 - _G.ScreenHeight / 2) * ((dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewYview
++    local mx = (defMX - 16 - _G.ScreenWidth / 2) * ((_G.dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewXview
++    local my = (defMY - 8 - _G.ScreenHeight / 2) * ((_G.dt / _G.speedModifier) * CamSpeed / 3) / _G.state.scaleX + _G.state.viewYview
+     local finalScrollSpeed = (_G.scrollSpeed + ((1 - _G.state.scaleX) * 20)) * _G.dt / _G.speedModifier
+     if finalScrollSpeed < 5 then
+         finalScrollSpeed = 5
+diff --git a/objects/Controllers/Commander.lua b/objects/Controllers/Commander.lua
+index b9da578..f86ae1f 100644
+--- a/objects/Controllers/Commander.lua
++++ b/objects/Controllers/Commander.lua
+@@ -1,3 +1,4 @@
++local anim = require("libraries.anim8")
+ local queue = require("libraries.queue")
+ local Events = require("objects.Enums.Events")
+ local Factions = require("objects.Enums.Factions")
+@@ -29,8 +30,8 @@ function WaypointFloat:draw()
+     local gx, gy = self.gx, self.gy
+     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - _G.state.map.walkingHeightmap[self.gx][self.gy]
+-    local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX) - 10 * _G.state.scaleX
+-    local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX) - 5 * _G.state.scaleX
++    local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX) - 10 * _G.state.scaleX
++    local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX) - 5 * _G.state.scaleX
+     love.graphics.draw(
+         waypointSheet,
+         self.animation:getQuad(),
+@@ -480,8 +481,8 @@ function Commander:drawHealthbar(gx, gy, health, maxHealth)
+         walkingHeight = _G.state.map.walkingHeightmap[tileGX][tileGY] or 0
+     end
+     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - walkingHeight
+-    local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+-    local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
++    local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
++    local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+     local safeMax = (maxHealth and maxHealth > 0) and maxHealth or 100
+     local ratio = health / safeMax
+     local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil(ratio * #HEALTHBARS.REGULAR)))
+diff --git a/objects/Controllers/DebugView.lua b/objects/Controllers/DebugView.lua
+index 49f069d..f200762 100644
+--- a/objects/Controllers/DebugView.lua
++++ b/objects/Controllers/DebugView.lua
+@@ -89,7 +89,8 @@ function DebugView:update()
+                 end
+                 self.info = self.info .. "tables and userdata are not shown"
+             end
+-            _, self.lineCount = self.info:gsub("\n", "\n")
++            local _, lineCount = self.info:gsub("\n", "\n")
++            self.lineCount = lineCount
+         elseif self.focus == "pathfinding" then
+             self.info = "(0) Walkable"
+             if _G.state.map:getWalkable(OX, OY) == 1 then
+@@ -101,7 +102,8 @@ function DebugView:update()
+             self.info = self.info .. "\n ELV: " .. elevation
+             self.info = self.info .. "\n cx, cy, i, o: " .. cx .. ", " .. cy .. ", " .. i .. ", " .. o
+             self.info = self.info .. "\n gx, gy: " .. OX .. ", " .. OY
+-            _, self.lineCount = self.info:gsub("\n", "\n")
++            local _, lineCount = self.info:gsub("\n", "\n")
++            self.lineCount = lineCount
+         end
+ 
+         local LX, LY = OX - math.floor(self.width / 2), OY - math.floor(self.height / 2)
+diff --git a/objects/Controllers/FoodController.lua b/objects/Controllers/FoodController.lua
+index 02bbc20..b447af9 100644
+--- a/objects/Controllers/FoodController.lua
++++ b/objects/Controllers/FoodController.lua
+@@ -68,10 +68,19 @@ function FoodController:take(food, amount)
+     end
+     if not food then
+         local totalAvailable = 0
+-        for foodType in pairs(self.food) do
++        local pileAvailable = 0
++        local hasQuantities = false
++        for foodType, foodPile in pairs(self.food) do
+             totalAvailable = totalAvailable + (_G.state.food[foodType] or 0)
++            for idx = 1, #foodPile do
++                local pile = foodPile[idx]
++                if pile and type(pile.quantity) == "number" then
++                    hasQuantities = true
++                    pileAvailable = pileAvailable + pile.quantity
++                end
++            end
+         end
+-        if totalAvailable < amount then
++        if totalAvailable < amount or (hasQuantities and pileAvailable < amount) then
+             return false
+         end
+         local takenFood = 0
+@@ -98,6 +107,21 @@ function FoodController:take(food, amount)
+             return false
+         end
+         local foodPile = self.food[food]
++        if not foodPile or next(foodPile) == nil then
++            return false
++        end
++        local pileAvailable = 0
++        local hasQuantities = false
++        for idx = 1, #foodPile do
++            local pile = foodPile[idx]
++            if pile and type(pile.quantity) == "number" then
++                hasQuantities = true
++                pileAvailable = pileAvailable + pile.quantity
++            end
++        end
++        if hasQuantities and pileAvailable < amount then
++            return false
++        end
+         for _ = 1, amount do
+             if not foodPile or next(foodPile) == nil then
+                 return false
+@@ -121,9 +145,15 @@ function FoodController:serialize()
+ end
+ 
+ function FoodController:deserialize(data)
+-    self.nodeList = data.nodeList
+-    for _, v in ipairs(data.granaryList) do
+-        self.list[#self.list + 1] = _G.state:dereferenceObject(v)
++    self.nodeList = data.nodeList or {}
++    self.list = {}
++    if type(data.granaryList) == "table" then
++        for _, v in ipairs(data.granaryList) do
++            local granary = _G.state:dereferenceObject(v)
++            if granary then
++                self.list[#self.list + 1] = granary
++            end
++        end
+     end
+     self.food = {}
+     for _, v in pairs(FOOD) do
+diff --git a/objects/Controllers/JobController.lua b/objects/Controllers/JobController.lua
+index df42bf7..ae60333 100644
+--- a/objects/Controllers/JobController.lua
++++ b/objects/Controllers/JobController.lua
+@@ -40,9 +40,11 @@ function JobController:add(job, workplace)
+ end
+ 
+ function JobController:remove(job, workplace)
+-    for i = 1, #self.list[job] do
+-        if self.list[job][i] == workplace then
+-            table.remove(self.list[job], i)
++    local list = self.list[job]
++    if not list then return end
++    for i = #list, 1, -1 do
++        if list[i] == workplace then
++            table.remove(list, i)
+         end
+     end
+ end
+@@ -58,7 +60,7 @@ end
+ 
+ function JobController:addAvailableWorker()
+     self.workers = self.workers + 1
+-    self.requestedWorkers = self.requestedWorkers - 1
++    self.requestedWorkers = math.max(0, (self.requestedWorkers or 0) - 1)
+ end
+ 
+ function JobController:makeWorker()
+diff --git a/objects/Controllers/LanguageController.lua b/objects/Controllers/LanguageController.lua
+index 12891ef..81cf7b9 100644
+--- a/objects/Controllers/LanguageController.lua
++++ b/objects/Controllers/LanguageController.lua
+@@ -90,10 +90,14 @@ end
+ function LanguageController:loadLanguage()
+     local langFile = self:ensureLocaleLoaded(self.currentLanguage)
+     if not langFile then
+-        error("missing translations for " .. tostring(self.currentLanguage))
++        print("falling back to ENG translation, did not find for", self.currentLanguage)
++        local fallback = self:ensureLocaleLoaded("ENG") or self.allTranslations["ENG"] or {}
++        self.lines = tableMerge(deepCopy(self.allTranslations["base"]), fallback)
++        return false
+     end
+ 
+     self.lines = tableMerge(deepCopy(self.allTranslations["base"]), langFile)
++    return true
+ end
+ 
+ return LanguageController
+diff --git a/objects/Controllers/MissionController.lua b/objects/Controllers/MissionController.lua
+index 244bc38..146f9f0 100644
+--- a/objects/Controllers/MissionController.lua
++++ b/objects/Controllers/MissionController.lua
+@@ -265,7 +265,7 @@ function MissionController:Display()
+             end
+             if value["resourceType"] == "buildings" then
+                 if _G.BuildingManager:count(value["taskResource"]) ~= nil then
+-                    if BuildingManager:count(value["taskResource"]) >= value["taskValue"] then
++                    if _G.BuildingManager:count(value["taskResource"]) >= value["taskValue"] then
+                         value["taskDone"] = true
+                         self.goalsList = self.goalsList ..
+                             "\n" ..
+@@ -279,7 +279,7 @@ function MissionController:Display()
+                             "Build: " ..
+                             value["taskResource"] ..
+                             ": " ..
+-                            tostring(BuildingManager:count(value["taskResource"])) .. " / " .. value["taskValue"]
++                            tostring(_G.BuildingManager:count(value["taskResource"])) .. " / " .. value["taskValue"]
+                     end
+                 end
+             end
+diff --git a/objects/Controllers/PathController.lua b/objects/Controllers/PathController.lua
+index 36b0315..4b0633a 100644
+--- a/objects/Controllers/PathController.lua
++++ b/objects/Controllers/PathController.lua
+@@ -22,6 +22,7 @@ end
+ 
+ function PathController:invalidateCache()
+     self.cacheGeneration = (self.cacheGeneration or 0) + 1
++    self.onPathFoundCallbacks = {}
+     if self.rememberedCount == 0 and next(self.paths) == nil then
+         self.framesPassed = 0
+         return
+@@ -129,16 +130,18 @@ function PathController:update()
+             pathdata = bitser.loads(pathdata)
+             if not pathdata.found then
+                 if pathdata.uuid then
+-                    self.onPathFoundCallbacks[pathdata.uuid](false)
++                    local cb = self.onPathFoundCallbacks[pathdata.uuid]
+                     self.onPathFoundCallbacks[pathdata.uuid] = nil
++                    if cb then cb(false) end
+                 else
+                     self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
+                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
+                 end
+             else
+                 if pathdata.uuid then
+-                    self.onPathFoundCallbacks[pathdata.uuid](pathdata.nodes)
++                    local cb = self.onPathFoundCallbacks[pathdata.uuid]
+                     self.onPathFoundCallbacks[pathdata.uuid] = nil
++                    if cb then cb(pathdata.nodes) end
+                 else
+                     self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
+                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
+@@ -160,7 +163,11 @@ function PathController:getPath(startx, starty, endx, endy)
+             return 2
+         elseif type(cached) == 'table' then
+             self:_rememberPath(startx, starty, endx, endy)
+-            return cached
++            local copy = {}
++            for idx = 1, #cached do
++                copy[idx] = cached[idx]
++            end
++            return copy
+         end
+     end
+     return false
+diff --git a/objects/Controllers/RationController.lua b/objects/Controllers/RationController.lua
+index 7f7ad95..982020f 100644
+--- a/objects/Controllers/RationController.lua
++++ b/objects/Controllers/RationController.lua
+@@ -79,6 +79,7 @@ local function levelKeyFromValue(val)
+ end
+ 
+ function RationController:initialize()
++    curFood = 1
+     self.rationLevel = self.class.RATION_LEVELS.NormalRations
+     self.timer = 0
+     self.moodFoodFactor = self.class.MOOD_LEVELS.NormalRations
+@@ -482,7 +483,7 @@ function RationController:update()
+     end
+ 
+     for granary, timeLeft in pairs(self.granaries) do
+-        self.granaries[granary] = timeLeft - love.timer.getDelta()
++        self.granaries[granary] = timeLeft - (_G.dt or 0)
+         if self.granaries[granary] <= 0 then
+             granary:exitHover(true)
+             self.granaries[granary] = nil
+diff --git a/objects/Controllers/ReligionController.lua b/objects/Controllers/ReligionController.lua
+index 9d819f9..684750d 100644
+--- a/objects/Controllers/ReligionController.lua
++++ b/objects/Controllers/ReligionController.lua
+@@ -16,7 +16,7 @@ function ReligionController:update()
+         self.updateTimer = 0
+         local coverage, bonus = self:getCoverageStats()
+         actionBar:updateBlessingCoverage(coverage, bonus)
+-    else 
++    else
+         self.updateTimer = self.updateTimer + _G.dt
+     end
+ end
+@@ -45,7 +45,7 @@ function ReligionController:selectBuildingToBless(centerGX, centerGY, radius, bu
+     local skippedDueAlreadyBlessing = {}
+     for i, building in ipairs(buildings) do
+         local dist = _G.manhattanDistance(centerGX, centerGY, building.gx, building.gy)
+-        if dist < radius and 
++        if dist < radius and
+            building.lastBlessed < oldestBlessed and
+            self:isBuildingBlessable(building.class.name) then
+             if not tryNotToBlessSameBuilding or not self.alreadyBlessing[building] then
+@@ -69,28 +69,30 @@ function ReligionController:selectBuildingToBless(centerGX, centerGY, radius, bu
+ end
+ 
+ function ReligionController:isBuildingBlessable(name)
+-    return (name ~= "Stockpile" and 
+-            name ~= "Chapel" and 
+-            name ~= "Church" and 
++    return (name ~= "Stockpile" and
++            name ~= "Chapel" and
++            name ~= "Church" and
+             name ~= "Cathedral")
+ end
+ 
+ function ReligionController:getCoverageStats()
+     local buildings = _G.BuildingManager:getAllPlayerBuildings()
+     local numberOfBuildingsToBless = 0
++    local numberOfBlessedBuildings = 0
+     for _, building in ipairs(buildings) do
+         if self:isBuildingBlessable(building.class.name) then
+             numberOfBuildingsToBless = numberOfBuildingsToBless + 1
+-        end
+-    end
+-    local numberOfBlessedBuildings = 0
+-    for _, building in ipairs(buildings) do
+-        if _G.state.gameTime - building.lastBlessed < ReligionController.static.BLESSING_DURATION then
+-            numberOfBlessedBuildings = numberOfBlessedBuildings + 1
++            if building.lastBlessed and
++                (_G.state.gameTime - building.lastBlessed < ReligionController.static.BLESSING_DURATION) then
++                numberOfBlessedBuildings = numberOfBlessedBuildings + 1
++            end
+         end
+     end
+ 
+-    local coverage = (numberOfBlessedBuildings / numberOfBuildingsToBless) * 100
++    local coverage = 0
++    if numberOfBuildingsToBless > 0 then
++        coverage = (numberOfBlessedBuildings / numberOfBuildingsToBless) * 100
++    end
+     local bonus = 0
+     if coverage >= 100 then
+         bonus = 4
+@@ -118,15 +120,20 @@ function ReligionController:serialize()
+ end
+ 
+ function ReligionController:deserialize(data)
++    self.alreadyBlessing = {}
+     if data then
+-        self.updateTimer = data.updateTimer
+-        for _, v in ipairs(data.alreadyBlessing) do
+-            self.alreadyBlessing[_G.state:dereferenceObject(v.building)] = v.timestamp
++        self.updateTimer = data.updateTimer or UPDATE_PERIOD
++        if type(data.alreadyBlessing) == "table" then
++            for _, v in ipairs(data.alreadyBlessing) do
++                local building = _G.state:dereferenceObject(v.building)
++                if building then
++                    self.alreadyBlessing[building] = v.timestamp
++                end
++            end
+         end
+     else
+         self.updateTimer = UPDATE_PERIOD
+-        self.alreadyBlessing = {}
+     end
+ end
+ 
+-return ReligionController:new()
+\ No newline at end of file
++return ReligionController:new()
+diff --git a/objects/Controllers/SaveManager.lua b/objects/Controllers/SaveManager.lua
+index d534677..c107d76 100644
+--- a/objects/Controllers/SaveManager.lua
++++ b/objects/Controllers/SaveManager.lua
+@@ -127,21 +127,31 @@ end
+ 
+ function SaveManager:getNextFreeName()
+     if #self.savefiles == 0 then
++        self.lastNameIndex = 1
+         return "savefile 1"
+     end
+-    for i = self.lastNameIndex, 1000 do
+-        local potentialName = string.format("savefile %d", i)
+-        local found = false
+-        for _, v in ipairs(self.savefiles) do
+-            if potentialName == v.name then
+-                found = true
++    local startIdx = math.max(1, self.lastNameIndex or 1)
++    for pass = 1, 2 do
++        local fromIdx = pass == 1 and startIdx or 1
++        local toIdx = pass == 1 and 1000 or (startIdx - 1)
++        for i = fromIdx, toIdx do
++            local potentialName = string.format("savefile %d", i)
++            local found = false
++            for _, v in ipairs(self.savefiles) do
++                if potentialName == v.name then
++                    found = true
++                    break
++                end
++            end
++            if not found then
++                self.lastNameIndex = i
++                return potentialName
+             end
+-        end
+-        if not found then
+-            self.lastNameIndex = i
+-            return potentialName
+         end
+     end
++    local fallbackIdx = #self.savefiles + 1
++    self.lastNameIndex = fallbackIdx
++    return string.format("savefile %d", fallbackIdx)
+ end
+ 
+ function SaveManager:delete(name)
+@@ -253,12 +263,9 @@ function SaveManager:load(name)
+         return
+     end
+     local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
+-    _G.state.newGame = false
+     for _, save in ipairs(self.savefiles) do
+         if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
+-            if save.isMap then
+-                _G.state.newGame = true
+-            end
++            _G.state.newGame = save.isMap and true or false
+             if self.fromPauseMenu then
+                 loveframes.TogglePause()
+                 loveframes.SetState()
+diff --git a/objects/Controllers/StockpileController.lua b/objects/Controllers/StockpileController.lua
+index 5d203d9..276f705 100644
+--- a/objects/Controllers/StockpileController.lua
++++ b/objects/Controllers/StockpileController.lua
+@@ -80,6 +80,21 @@ function StockpileController:take(resource, amount)
+         return false
+     end
+     local resTable = self.resources[resource]
++    if not resTable or next(resTable) == nil then
++        return false
++    end
++    local pileAvailable = 0
++    local hasQuantities = false
++    for idx = 1, #resTable do
++        local pile = resTable[idx]
++        if pile and type(pile.quantity) == "number" then
++            hasQuantities = true
++            pileAvailable = pileAvailable + pile.quantity
++        end
++    end
++    if hasQuantities and pileAvailable < amount then
++        return false
++    end
+     for _ = 1, amount do
+         if not resTable or next(resTable) == nil then
+             return false
+diff --git a/objects/Controllers/TaxController.lua b/objects/Controllers/TaxController.lua
+index 746ca5a..49b1cdb 100644
+--- a/objects/Controllers/TaxController.lua
++++ b/objects/Controllers/TaxController.lua
+@@ -95,7 +95,7 @@ function TaxController:update()
+     local goldBeforeTax = _G.state.gold
+     local elements = require("states.ui.keep.keep_tax")
+     self.timer = self.timer + _G.dt
+-    if _G.state.gold < (math.round(_G.state.population * self.goldFactor, 0) * -1) then
++    if _G.state.gold < (math.round(math.max(0, self:getWorkers()) * self.goldFactor, 0) * -1) then
+         _G.TaxController:setTaxLevel(TAXES.NoTaxes)
+         elements.SetTax(4)
+     end
+@@ -138,7 +138,7 @@ function TaxController:update()
+                 _G.TaxController:setTaxLevel(TAXES.LowTaxes)
+                 elements.SetTax(5)
+             end
+-            if _G.state.popularity < 50 then
++            if _G.state.popularity < 52 then
+                 _G.TaxController:setTaxLevel(TAXES.NoTaxes)
+                 elements.SetTax(4)
+             end
+diff --git a/objects/Controllers/WallController.lua b/objects/Controllers/WallController.lua
+index 1b1c241..72d2050 100644
+--- a/objects/Controllers/WallController.lua
++++ b/objects/Controllers/WallController.lua
+@@ -209,8 +209,8 @@ function WallController:draw()
+         end
+         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+         local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+-        local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+-        local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
++        local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
++        local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+         local canAfford = _G.BuildController:isBuildingAffordable(self.wallType, self.buildingCount)
+         if canAfford then
+             love.graphics.draw(
+diff --git a/objects/Controllers/WeaponController.lua b/objects/Controllers/WeaponController.lua
+index 8755a35..9fde280 100644
+--- a/objects/Controllers/WeaponController.lua
++++ b/objects/Controllers/WeaponController.lua
+@@ -59,6 +59,21 @@ function WeaponController:take(weapon, amount)
+         return false
+     end
+     local weaponPile = self.weapons[weapon]
++    if not weaponPile or next(weaponPile) == nil then
++        return false
++    end
++    local pileAvailable = 0
++    local hasQuantities = false
++    for idx = 1, #weaponPile do
++        local pile = weaponPile[idx]
++        if pile and type(pile.quantity) == "number" then
++            hasQuantities = true
++            pileAvailable = pileAvailable + pile.quantity
++        end
++    end
++    if hasQuantities and pileAvailable < amount then
++        return false
++    end
+     for _ = 1, amount do
+         if not weaponPile or next(weaponPile) == nil then
+             return false
+@@ -96,22 +111,34 @@ function WeaponController:serialize()
+ end
+ 
+ function WeaponController:deserialize(data)
+-    self.nodeList = data.nodeList
+-    for weapontype, weaponlist in pairs(data.rawWeapon) do
+-        self.weapons[weapontype] = {}
+-        for i, weaponpile in ipairs(weaponlist) do
+-            self.weapons[weapontype][i] = {}
+-            for sk, sv in pairs(weaponpile) do
+-                if sk == "id" then
+-                    self.weapons[weapontype][i][sk] = _G.state:dereferenceObject(sv)
+-                else
+-                    self.weapons[weapontype][i][sk] = sv
++    self.nodeList = data.nodeList or {}
++    self.weapons = {}
++    for _, v in pairs(WEAPON) do
++        self.weapons[v] = {}
++    end
++    if type(data.rawWeapon) == "table" then
++        for weapontype, weaponlist in pairs(data.rawWeapon) do
++            self.weapons[weapontype] = {}
++            for i, weaponpile in ipairs(weaponlist) do
++                self.weapons[weapontype][i] = {}
++                for sk, sv in pairs(weaponpile) do
++                    if sk == "id" then
++                        self.weapons[weapontype][i][sk] = _G.state:dereferenceObject(sv)
++                    else
++                        self.weapons[weapontype][i][sk] = sv
++                    end
+                 end
+             end
+         end
+     end
+-    for _, v in ipairs(data.armouryList) do
+-        self.list[#self.list + 1] = _G.state:dereferenceObject(v)
++    self.list = {}
++    if type(data.armouryList) == "table" then
++        for _, v in ipairs(data.armouryList) do
++            local armoury = _G.state:dereferenceObject(v)
++            if armoury then
++                self.list[#self.list + 1] = armoury
++            end
++        end
+     end
+ end
+ 
+diff --git a/objects/Environment/Tree.lua b/objects/Environment/Tree.lua
+index ff358ea..fe3cedd 100644
+--- a/objects/Environment/Tree.lua
++++ b/objects/Environment/Tree.lua
+@@ -297,6 +297,7 @@ function Tree:destroy()
+         end
+     end
+     _G.state.map.shadowmap[cx][cy][x][y] = 0
++    Object.destroy(self)
+ end
+ 
+ return Tree
+diff --git a/objects/State.lua b/objects/State.lua
+index e4d833e..e1307d8 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -391,7 +391,7 @@ function State:deserializeObjects(data)
+     for cx = 0, _G.chunksWide - 1 do
+         for cy = 0, _G.chunksHigh - 1 do
+             for i = 0, _G.chunkWidth - 1 do
+-                for o = 0, _G.chunkWidth - 1 do
++                for o = 0, _G.chunkHeight - 1 do
+                     if data[cx][cy][i][o] then
+                         for _, obj in pairs(data[cx][cy][i][o]) do
+                             if obj and next(obj) then
+@@ -414,7 +414,7 @@ function State:serializeObjects()
+             data[cx][cy] = {}
+             for i = 0, _G.chunkWidth - 1 do
+                 data[cx][cy][i] = {}
+-                for o = 0, _G.chunkWidth - 1 do
++                for o = 0, _G.chunkHeight - 1 do
+                     data[cx][cy][i][o] = {}
+                     if self.object[cx][cy][i][o] then
+                         for _, obj in pairs(self.object[cx][cy][i][o]) do
+diff --git a/objects/Structures/Armorer.lua b/objects/Structures/Armorer.lua
+index 36f6a8f..409908c 100644
+--- a/objects/Structures/Armorer.lua
++++ b/objects/Structures/Armorer.lua
+@@ -201,7 +201,7 @@ function Armorer:initialize(gx, gy)
+         , 16)
+         hsl.tileKey = tiles + 1 + tile
+     end
+-    local tileQuads = require("objects.object_quads")
++    tileQuads = require("objects.object_quads")
+     for xx = 0, Armorer.static.WIDTH - 1 do
+         for yy = 0, Armorer.static.LENGTH - 1 do
+             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
+diff --git a/objects/Structures/Blacksmith.lua b/objects/Structures/Blacksmith.lua
+index 0e9253c..b039d64 100644
+--- a/objects/Structures/Blacksmith.lua
++++ b/objects/Structures/Blacksmith.lua
+@@ -315,7 +315,7 @@ function BlacksmithWorkshop:initialize(gx, gy)
+             , 16)
+         hsl.tileKey = tiles + 1 + tile
+     end
+-    local tileQuads = require("objects.object_quads")
++    tileQuads = require("objects.object_quads")
+     for xx = 0, BlacksmithWorkshop.static.WIDTH - 1 do
+         for yy = 0, BlacksmithWorkshop.static.LENGTH - 1 do
+             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
+diff --git a/objects/Structures/DairyFarm.lua b/objects/Structures/DairyFarm.lua
+index fdf941a..b28ec0e 100644
+--- a/objects/Structures/DairyFarm.lua
++++ b/objects/Structures/DairyFarm.lua
+@@ -381,7 +381,7 @@ function DairyFarmAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local tileQuads = require("objects.object_quads")
++tileQuads = require("objects.object_quads")
+ local DairyFarm = _G.class("DairyFarm", Structure)
+ 
+ DairyFarm.static.WIDTH = 3
+diff --git a/objects/Structures/DefenseTower.lua b/objects/Structures/DefenseTower.lua
+index 3786236..08c5535 100644
+--- a/objects/Structures/DefenseTower.lua
++++ b/objects/Structures/DefenseTower.lua
+@@ -43,7 +43,7 @@ function DefenseTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local DefenseTower = class("DefenseTower", Structure)
++local DefenseTower = _G.class("DefenseTower", Structure)
+ DefenseTower.static.WIDTH = 5
+ DefenseTower.static.LENGTH = 5
+ DefenseTower.static.HEIGHT = 17
+diff --git a/objects/Structures/Fletcher.lua b/objects/Structures/Fletcher.lua
+index ebc1430..572bbcb 100644
+--- a/objects/Structures/Fletcher.lua
++++ b/objects/Structures/Fletcher.lua
+@@ -191,7 +191,7 @@ function FletcherWorkshop:initialize(gx, gy)
+             , 16)
+         hsl.tileKey = tiles + 1 + tile
+     end
+-    local tileQuads = require("objects.object_quads")
++    tileQuads = require("objects.object_quads")
+     for xx = 0, FletcherWorkshop.static.WIDTH - 1 do
+         for yy = 0, FletcherWorkshop.static.LENGTH - 1 do
+             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
+diff --git a/objects/Structures/Inn.lua b/objects/Structures/Inn.lua
+index f636d72..98bfb38 100644
+--- a/objects/Structures/Inn.lua
++++ b/objects/Structures/Inn.lua
+@@ -1,3 +1,4 @@
++local anim = require("libraries.anim8")
+ local _, _, _, _ = ...
+ 
+ local Structure = require("objects.Structure")
+@@ -319,7 +320,7 @@ function Inn:initialize(gx, gy)
+         , 16)
+         hsl.tileKey = tiles + 1 + tile
+     end
+-    local tileQuads = require("objects.object_quads")
++    tileQuads = require("objects.object_quads")
+     for xx = 0, Inn.static.WIDTH - 1 do
+         for yy = 0, Inn.static.LENGTH - 1 do
+             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
+diff --git a/objects/Structures/Maypole.lua b/objects/Structures/Maypole.lua
+index b475306..3ab7809 100644
+--- a/objects/Structures/Maypole.lua
++++ b/objects/Structures/Maypole.lua
+@@ -1,3 +1,4 @@
++local anim = require("libraries.anim8")
+ local tileQuads = require("objects.object_quads")
+ local Structure = require("objects.Structure")
+ local Object = require("objects.Object")
+diff --git a/objects/Structures/PerimeterTower.lua b/objects/Structures/PerimeterTower.lua
+index 0d6e416..c93aaa8 100644
+--- a/objects/Structures/PerimeterTower.lua
++++ b/objects/Structures/PerimeterTower.lua
+@@ -43,7 +43,7 @@ function PerimeterTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local PerimeterTower = class("PerimeterTower", Structure)
++local PerimeterTower = _G.class("PerimeterTower", Structure)
+ PerimeterTower.static.WIDTH = 4
+ PerimeterTower.static.LENGTH = 4
+ PerimeterTower.static.HEIGHT = 17
+diff --git a/objects/Structures/Poleturner.lua b/objects/Structures/Poleturner.lua
+index 4372ac5..6e58b3f 100644
+--- a/objects/Structures/Poleturner.lua
++++ b/objects/Structures/Poleturner.lua
+@@ -194,7 +194,7 @@ function PoleturnerWorkshop:initialize(gx, gy)
+             , 16)
+         hsl.tileKey = tiles + 1 + tile
+     end
+-    local tileQuads = require("objects.object_quads")
++    tileQuads = require("objects.object_quads")
+     for xx = 0, PoleturnerWorkshop.static.WIDTH - 1 do
+         for yy = 0, PoleturnerWorkshop.static.LENGTH - 1 do
+             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
+diff --git a/objects/Structures/RoundTower.lua b/objects/Structures/RoundTower.lua
+index cc8458b..929468b 100644
+--- a/objects/Structures/RoundTower.lua
++++ b/objects/Structures/RoundTower.lua
+@@ -43,7 +43,7 @@ function RoundTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local RoundTower = class("RoundTower", Structure)
++local RoundTower = _G.class("RoundTower", Structure)
+ RoundTower.static.WIDTH = 6
+ RoundTower.static.LENGTH = 6
+ RoundTower.static.HEIGHT = 17
+diff --git a/objects/Structures/SquareTower.lua b/objects/Structures/SquareTower.lua
+index 7ea797a..d8822d1 100644
+--- a/objects/Structures/SquareTower.lua
++++ b/objects/Structures/SquareTower.lua
+@@ -43,7 +43,7 @@ function SquareTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local SquareTower = class("SquareTower", Structure)
++local SquareTower = _G.class("SquareTower", Structure)
+ SquareTower.static.WIDTH = 6
+ SquareTower.static.LENGTH = 6
+ SquareTower.static.HEIGHT = 17
+diff --git a/objects/Structures/WoodenDefenseTower.lua b/objects/Structures/WoodenDefenseTower.lua
+index 31e89f7..e859db0 100644
+--- a/objects/Structures/WoodenDefenseTower.lua
++++ b/objects/Structures/WoodenDefenseTower.lua
+@@ -43,7 +43,7 @@ function WoodenDefenseTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local WoodenDefenseTower = class("WoodenDefenseTower", Structure)
++local WoodenDefenseTower = _G.class("WoodenDefenseTower", Structure)
+ WoodenDefenseTower.static.WIDTH = 5
+ WoodenDefenseTower.static.LENGTH = 5
+ WoodenDefenseTower.static.HEIGHT = 17
+diff --git a/objects/Structures/WoodenPerimeterTower.lua b/objects/Structures/WoodenPerimeterTower.lua
+index 005a1f5..726282a 100644
+--- a/objects/Structures/WoodenPerimeterTower.lua
++++ b/objects/Structures/WoodenPerimeterTower.lua
+@@ -43,7 +43,7 @@ function WoodenPerimeterTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local WoodenPerimeterTower = class("WoodenPerimeterTower", Structure)
++local WoodenPerimeterTower = _G.class("WoodenPerimeterTower", Structure)
+ WoodenPerimeterTower.static.WIDTH = 4
+ WoodenPerimeterTower.static.LENGTH = 4
+ WoodenPerimeterTower.static.HEIGHT = 17
+diff --git a/objects/Structures/WoodenTower.lua b/objects/Structures/WoodenTower.lua
+index 9d9409a..aa69439 100644
+--- a/objects/Structures/WoodenTower.lua
++++ b/objects/Structures/WoodenTower.lua
+@@ -42,7 +42,7 @@ function WoodenTowerAlias.static:deserialize(data)
+     return obj
+ end
+ 
+-local WoodenTower = class("WoodenTower", Structure)
++local WoodenTower = _G.class("WoodenTower", Structure)
+ WoodenTower.static.WIDTH = 2
+ WoodenTower.static.LENGTH = 2
+ WoodenTower.static.HEIGHT = 17
+diff --git a/objects/Units/DairyFarmer.lua b/objects/Units/DairyFarmer.lua
+index e67e20a..d9ec929 100644
+--- a/objects/Units/DairyFarmer.lua
++++ b/objects/Units/DairyFarmer.lua
+@@ -21,8 +21,8 @@ local fr_walking_southwest = _G.indexQuads("body_farmer_walk_sw", 16)
+ local fr_walking_west = _G.indexQuads("body_farmer_walk_w", 16)
+ local fr_gather_cheese_east = _G.indexQuads("body_farmer_idle", 10)
+ 
+-local idle = indexQuads("body_farmer_idle", 16)
+-local idle_loop = indexQuads("body_farmer_idle", 16, 12, true)
++local idle = _G.indexQuads("body_farmer_idle", 16)
++local idle_loop = _G.indexQuads("body_farmer_idle", 16, 12, true)
+ 
+ local WALKING_cheese_EAST = "walking_cheese_east"
+ local WALKING_cheese_NORTH = "walking_cheese_north"
+diff --git a/objects/Units/Healer.lua b/objects/Units/Healer.lua
+index 06c1ed7..5eebb3d 100644
+--- a/objects/Units/Healer.lua
++++ b/objects/Units/Healer.lua
+@@ -21,8 +21,8 @@ local fr_healing_healer_northwest = _G.indexQuads("body_healer_heal_nw", 16)
+ local fr_healing_healer_southeast = _G.indexQuads("body_healer_heal_se", 16)
+ local fr_healing_healer_southwest = _G.indexQuads("body_healer_heal_sw", 16)
+ 
+-local idle = indexQuads("body_healer_heal_s", 16)
+-local idle_loop = indexQuads("body_healer_heal_s", 16, 1, true)
++local idle = _G.indexQuads("body_healer_heal_s", 16)
++local idle_loop = _G.indexQuads("body_healer_heal_s", 16, 1, true)
+ 
+ local WALKING_healer_EAST = "walking_healer_east"
+ local WALKING_healer_NORTH = "walking_healer_north"
+diff --git a/objects/Units/Peasant.lua b/objects/Units/Peasant.lua
+index 07a87c7..02b39b4 100644
+--- a/objects/Units/Peasant.lua
++++ b/objects/Units/Peasant.lua
+@@ -195,9 +195,9 @@ end
+ 
+ function Peasant:enlist(soldierClass)
+     -- override callback to become a soldier instead of a worker
+-    self.bowingJobCallback = function(self)
++    self.bowingJobCallback = function(peasant)
+         soldierClass:new(_G.spawnPointX, _G.spawnPointY)
+-        self:remove()
++        peasant:remove()
+     end
+     self:getAJob()
+ end
+diff --git a/objects/Units/Priest.lua b/objects/Units/Priest.lua
+index 7050cf0..50e9a04 100644
+--- a/objects/Units/Priest.lua
++++ b/objects/Units/Priest.lua
+@@ -21,8 +21,8 @@ local fr_blessing_priest_bless_northwest = _G.indexQuads("body_priest_bless_nw",
+ local fr_blessing_priest_bless_southeast = _G.indexQuads("body_priest_bless_se", 16)
+ local fr_blessing_priest_bless_southwest = _G.indexQuads("body_priest_bless_sw", 16)
+ 
+-local idle = indexQuads("body_priest_idle", 16)
+-local idle_loop = indexQuads("body_priest_idle", 16, 12, true)
++local idle = _G.indexQuads("body_priest_idle", 16)
++local idle_loop = _G.indexQuads("body_priest_idle", 16, 12, true)
+ 
+ local WALKING_PRIEST_EAST = "walking_priest_east"
+ local WALKING_PRIEST_NORTH = "walking_priest_north"
+diff --git a/objects/Units/Unit.lua b/objects/Units/Unit.lua
+index 4da5de1..9b63f2c 100644
+--- a/objects/Units/Unit.lua
++++ b/objects/Units/Unit.lua
+@@ -87,22 +87,22 @@ function Unit:debugDrawPath()
+             local nextElevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+             love.graphics.setColor(self.debugColor)
+             love.graphics.setLineWidth(3)
+-            love.graphics.circle("fill", IsoToScreenX(prevX, prevY) - ((IsoToScreenX(prevX, prevY))) *
++            love.graphics.circle("fill", _G.IsoToScreenX(prevX, prevY) - ((_G.IsoToScreenX(prevX, prevY))) *
+                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
+-                IsoToScreenY(prevX, prevY) - ((IsoToScreenY(prevX, prevY))) *
++                _G.IsoToScreenY(prevX, prevY) - ((_G.IsoToScreenY(prevX, prevY))) *
+                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - prevElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX, 5 * _G.state.scaleX)
+-            love.graphics.circle("fill", IsoToScreenX(nextX, nextY) - ((IsoToScreenX(nextX, nextY))) *
++            love.graphics.circle("fill", _G.IsoToScreenX(nextX, nextY) - ((_G.IsoToScreenX(nextX, nextY))) *
+                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
+-                IsoToScreenY(nextX, nextY) - ((IsoToScreenY(nextX, nextY))) *
++                _G.IsoToScreenY(nextX, nextY) - ((_G.IsoToScreenY(nextX, nextY))) *
+                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - nextElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX, 6 * _G.state.scaleX)
+             love.graphics.line(
+-                IsoToScreenX(prevX, prevY) - ((IsoToScreenX(prevX, prevY))) *
++                _G.IsoToScreenX(prevX, prevY) - ((_G.IsoToScreenX(prevX, prevY))) *
+                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
+-                IsoToScreenY(prevX, prevY) - ((IsoToScreenY(prevX, prevY))) *
++                _G.IsoToScreenY(prevX, prevY) - ((_G.IsoToScreenY(prevX, prevY))) *
+                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - prevElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX,
+-                IsoToScreenX(nextX, nextY) - ((IsoToScreenX(nextX, nextY))) *
++                _G.IsoToScreenX(nextX, nextY) - ((_G.IsoToScreenX(nextX, nextY))) *
+                 (1 - _G.state.scaleX) + (_G.tileWidth / 2) * _G.state.scaleX - _G.state.viewXview * _G.state.scaleX,
+-                IsoToScreenY(nextX, nextY) - ((IsoToScreenY(nextX, nextY))) *
++                _G.IsoToScreenY(nextX, nextY) - ((_G.IsoToScreenY(nextX, nextY))) *
+                 (1 - _G.state.scaleX) + _G.tileHeight * _G.state.scaleX - nextElevationOffsetY * _G.state.scaleX - _G.state.viewYview * _G.state.scaleX
+             )
+         end
+@@ -131,7 +131,7 @@ function Unit:animate()
+             else
+                 self.pathState = "none"
+                 self.waitingForPathTimer = 0
+-                self.state, _ = string.gsub(self.state, "Going", "Go")
++                self.state = (string.gsub(self.state, "Going", "Go"))
+             end
+         end
+     else
+@@ -149,8 +149,12 @@ function Unit:animate()
+     end
+     local changedTiles = self.i ~= self.lastI or self.o ~= self.lastO or self.needNewVertAsap
+     updated = updated or changedTiles
++    local movedFxFy = (self.previousFx ~= self.fx or self.previousFy ~= self.fy)
+     self.previousFx, self.previousFy = self.fx, self.fy
+-    updated = updated or ((self.previousFx ~= self.fx or self.previousFy ~= self.fy) and Object.isVisibleOnScreen(self))
++    updated = updated or (movedFxFy and Object.isVisibleOnScreen(self))
++    local walkMap = _G.state.map and _G.state.map.walkingHeightmap
++    local walkRow = walkMap and walkMap[math.round(self.gx)]
++    local walkHeight = (walkRow and walkRow[math.round(self.gy)]) or 0
+     if self.instancemesh and self.animation and updated and self.vertId then
+         self.lastUpdated = 0
+         local offsetX, offsetY = 0, 0
+@@ -159,8 +163,7 @@ function Unit:animate()
+                 _G.quadOffset[self.animation:getQuad()][2] or 0
+         end
+         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
+-            self.y + (self.offsetY or 0) + offsetY -
+-            _G.state.map.walkingHeightmap[math.round(self.gx)][math.round(self.gy)])
++            self.y + (self.offsetY or 0) + offsetY - walkHeight)
+ 
+         local elevationOffsetY = 0
+         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
+@@ -190,8 +193,7 @@ function Unit:animate()
+         end
+         local instancemesh = _G.state.objectMesh[self.cx][self.cy]
+         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
+-            self.y + (self.offsetY or 0) + offsetY -
+-            _G.state.map.walkingHeightmap[math.round(self.gx)][math.round(self.gy)])
++            self.y + (self.offsetY or 0) + offsetY - walkHeight)
+ 
+         local elevationOffsetY = 0
+         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
+@@ -250,8 +252,8 @@ function Unit:requestPath(xx, yy, noPathCallback)
+                     local newgx, newgy = self.startx + x, self.starty + y
+                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
+                         self.fx, self.fy = newgx * 1000, newgy * 1000
+-                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
+                         self:updatePosition()
++                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
+                         goto foundWalkable
+                     end
+                 end
+@@ -294,8 +296,8 @@ function Unit:requestPathToMultipleGoals(goals, noPathCallback)
+                     local newgx, newgy = self.startx + x, self.starty + y
+                     if _G.state.map:getWalkable(newgx, newgy) == 0 then
+                         self.fx, self.fy = newgx * 1000, newgy * 1000
+-                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
+                         self:updatePosition()
++                        self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
+                         goto foundWalkable
+                     end
+                 end
+@@ -320,7 +322,7 @@ function Unit:reachedPathEnd()
+     if not self.path then
+         self.pathState = "none"
+         self.waitingForPathTimer = 0
+-        self.state, _ = string.gsub(self.state, "Going", "Go")
++        self.state = (string.gsub(self.state, "Going", "Go"))
+         return
+     end
+     if self.nd[1] == nil then
+@@ -413,9 +415,9 @@ function Unit:pathfind()
+ end
+ 
+ function Unit:calculatePosition()
+-    self.x = IsoX + ((self.fx * 0.001) % _G.chunkWidth - (self.fy * 0.001) % _G.chunkWidth) * tileWidth * 0.5 -
++    self.x = _G.IsoX + ((self.fx * 0.001) % _G.chunkWidth - (self.fy * 0.001) % _G.chunkWidth) * _G.tileWidth * 0.5 -
+         self.unitOffsetX
+-    self.y = IsoY + ((self.fx * 0.001) % _G.chunkWidth + (self.fy * 0.001) % _G.chunkWidth) * tileHeight * 0.5 -
++    self.y = _G.IsoY + ((self.fx * 0.001) % _G.chunkWidth + (self.fy * 0.001) % _G.chunkWidth) * _G.tileHeight * 0.5 -
+         self.unitOffsetY
+     self.lastX, self.lastY = self.x, self.y
+ end
+@@ -504,8 +506,8 @@ end
+ function Unit:updatePosition()
+     self.previousCx, self.previousCy = self.cx, self.cy
+     self.gx, self.gy = self.fx * 0.001, self.fy * 0.001
+-    self.cx, self.cy = math.floor(math.floor(self.gx) / _G.chunkWidth), math.floor(math.floor(self.gy) / _G.chunkWidth)
+-    local xx, yy = math.floor((self.gx) % (_G.chunkWidth)), math.floor((self.gy) % (_G.chunkWidth))
++    self.cx, self.cy = math.floor(math.floor(self.gx) / _G.chunkWidth), math.floor(math.floor(self.gy) / _G.chunkHeight)
++    local xx, yy = math.floor((self.gx) % (_G.chunkWidth)), math.floor((self.gy) % (_G.chunkHeight))
+     self.lastI, self.lastO = self.i, self.o
+     self.i, self.o = xx, yy
+     if self.previousCx ~= self.cx or self.previousCy ~= self.cy then
+@@ -524,9 +526,11 @@ function Unit:updatePosition()
+         self.vertId = nil
+         self.instancemesh = nil
+         if self.animation then
++            local walkMap = _G.state.map and _G.state.map.walkingHeightmap
++            local walkRow = walkMap and walkMap[math.floor(self.gx)]
++            local walkHeight = (walkRow and walkRow[math.floor(self.gy)]) or 0
+             local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(
+-                self.x + (self.offsetX or 0) + _G.offsetX, self.y + (self.offsetY or 0) + _G.offsetY -
+-                _G.state.map.walkingHeightmap[math.floor(self.gx)][math.floor(self.gy)])
++                self.x + (self.offsetX or 0) + _G.offsetX, self.y + (self.offsetY or 0) + _G.offsetY - walkHeight)
+             local qx, qy, qw, qh = quad:getViewport()
+             local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self)
+             if newVert then
+diff --git a/objects/buildings.lua b/objects/buildings.lua
+index c79d0df..d1e443c 100644
+--- a/objects/buildings.lua
++++ b/objects/buildings.lua
+@@ -163,10 +163,10 @@ local buildings = {
+             local i, o, cxx, cyy
+             for w = gx - 1, self.w + gx do
+                 for h = gy - 1, self.h + gy do
+-                    i = (w) % (chunkWidth)
+-                    o = (h) % (chunkWidth)
+-                    cxx = math.floor(w / chunkWidth)
+-                    cyy = math.floor(h / chunkWidth)
++                    i = (w) % (_G.chunkWidth)
++                    o = (h) % (_G.chunkHeight)
++                    cxx = math.floor(w / _G.chunkWidth)
++                    cyy = math.floor(h / _G.chunkHeight)
+                     if objectFromTypeAt(cxx, cyy, i, o, "Stockpile") or
+                         objectFromTypeAt(cxx, cyy, i, o, "StockpileAlias") then
+                         return true
+@@ -198,10 +198,10 @@ local buildings = {
+             local i, o, cxx, cyy
+             for w = gx - 1, self.w + gx do
+                 for h = gy - 1, self.h + gy do
+-                    i = (w) % (chunkWidth)
+-                    o = (h) % (chunkWidth)
+-                    cxx = math.floor(w / chunkWidth)
+-                    cyy = math.floor(h / chunkWidth)
++                    i = (w) % (_G.chunkWidth)
++                    o = (h) % (_G.chunkHeight)
++                    cxx = math.floor(w / _G.chunkWidth)
++                    cyy = math.floor(h / _G.chunkHeight)
+                     if objectFromTypeAt(cxx, cyy, i, o, "Granary") or objectFromTypeAt(cxx, cyy, i, o, "GranaryAlias") then
+                         return true
+                     end
+@@ -608,10 +608,10 @@ local buildings = {
+             local i, o, cxx, cyy
+             for w = gx - 1, self.w + gx do
+                 for h = gy - 1, self.h + gy do
+-                    i = (w) % (chunkWidth)
+-                    o = (h) % (chunkWidth)
+-                    cxx = math.floor(w / chunkWidth)
+-                    cyy = math.floor(h / chunkWidth)
++                    i = (w) % (_G.chunkWidth)
++                    o = (h) % (_G.chunkHeight)
++                    cxx = math.floor(w / _G.chunkWidth)
++                    cyy = math.floor(h / _G.chunkHeight)
+                     if objectFromTypeAt(cxx, cyy, i, o, "Armoury") or
+                         objectFromTypeAt(cxx, cyy, i, o, "ArmouryAlias") then
+                         return true
+diff --git a/objects/objects.lua b/objects/objects.lua
+index 6fae8f9..d131c81 100644
+--- a/objects/objects.lua
++++ b/objects/objects.lua
+@@ -27,7 +27,7 @@ function _G.recursiveLoadModules(folder, fileTree, modules)
+                 local extension = file:match("^.+(%..+)$")
+                 if extension == ".lua" then
+                     local filename = file:gsub("%.lua", "")
+-                    local filename = filename:gsub("/", ".")
++                    filename = filename:gsub("/", ".")
+                     if string.find(file, "/Units/") or string.find(file, "Environment/") then
+                         local className = string.match(filename, "%.([^.]+)$")
+                         if string.find(className, "Farmer") and not loadedFarmerColortables then
+@@ -53,23 +53,23 @@ function _G.recursiveLoadModules(folder, fileTree, modules)
+                         local folderPath = "colortables/" .. className
+                         local classColortables = {}
+                         if love.filesystem.getInfo(folderPath, "directory") then
+-                            for _, file in ipairs(love.filesystem.getDirectoryItems(folderPath)) do
+-                                local number = string.match(file, "^ColorTable(%d+)%.png$")
++                            for _, colorFile in ipairs(love.filesystem.getDirectoryItems(folderPath)) do
++                                local number = string.match(colorFile, "^ColorTable(%d+)%.png$")
+                                 if number then
+-                                    local filePath = folderPath .. "/" .. file
++                                    local filePath = folderPath .. "/" .. colorFile
+                                     classColortables[number] = love.image.newImageData(filePath)
+-                                    ctables[classColortables[number]] = colortableCounter
++                                    _G.ctables[classColortables[number]] = colortableCounter
+                                     colortableCounter = colortableCounter + 1
+                                     contiguousColortables[colortableCounter] = classColortables[number]
+                                 end
+                             end
+                         end
+-                        colortables[className] = classColortables
++                        _G.colortables[className] = classColortables
+                     end
+                     modules[filename] = require(filename)
+                 end
+             elseif info.type == "directory" then
+-                fileTree = recursiveLoadModules(file, fileTree, modules)
++                fileTree = _G.recursiveLoadModules(file, fileTree, modules)
+             end
+         end
+     end
+@@ -170,10 +170,15 @@ function _G.removeObjectAt(cx, cy, x, y, objectToRemove)
+             end
+             -- If nil, then remove all objects from the specified tile.
+         else
+-            for _, currentObject in ipairs(_G.state.object[cx][cy][x][y]) do
+-                currentObject:destroy()
++            local tileObjects = _G.state.object[cx][cy][x][y]
++            local snapshot = {}
++            for idx = 1, #tileObjects do
++                snapshot[idx] = tileObjects[idx]
+             end
+             _G.state.object[cx][cy][x][y] = {}
++            for idx = 1, #snapshot do
++                snapshot[idx]:destroy()
++            end
+         end
+     end
+ end
+@@ -184,7 +189,7 @@ end
+ ---@param classToRemove string|table Name of the class to remove or the class itself.
+ function _G.removeObjectFromClassAtGlobal(gx, gy, classToRemove)
+     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+-    if x > 63 or y > 64 then
++    if x < 0 or x >= _G.chunkWidth or y < 0 or y >= _G.chunkHeight then
+         print("Trying to remove at position", cx, cy, x, y)
+         error((debug.traceback("Error: global trying to remove out of bounds unit", 1):gsub("\n[^\n]+$", "")))
+     end
+@@ -194,7 +199,6 @@ function _G.removeObjectFromClassAtGlobal(gx, gy, classToRemove)
+                 _G.state.map:setWalkable(gx, gy, 0)
+                 table.remove(_G.state.object[cx][cy][x][y], index)
+                 currentObject:destroy()
+-                Object.destroy(currentObject) --TODO: only here because of pine tree abusing the :destroy method
+                 break
+             end
+         end
+@@ -262,8 +266,9 @@ function _G.objectFromSubclassAtGlobal(gx, gy, objClass)
+         return false
+     end
+     if type(objClass) == "string" then
+-        objClass = _G.getClassByName(objClass)
+-        if not objClass then error(string.format("invalid class name: %s", objClass)) end
++        local className = objClass
++        objClass = _G.getClassByName(className)
++        if not objClass then error(string.format("invalid class name: %s", className)) end
+     end
+     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+     if type(_G.state.object[cx][cy][x][y]) == "table" then
+@@ -319,7 +324,7 @@ end
+ ---@return boolean
+ function _G.objectAt(cx, cy, x, y)
+     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
+-        objectFromTypeAt(cx, cy, x, y, "Stump") then
++        _G.objectFromTypeAt(cx, cy, x, y, "Stump") then
+         return false
+     else
+         return true
+@@ -328,8 +333,8 @@ end
+ 
+ function _G.importantObjectAt(cx, cy, x, y)
+     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
+-        objectFromTypeAt(cx, cy, x, y, "Stump") or objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
+-        objectFromTypeAt(cx, cy, x, y, "Short shrub") then
++        _G.objectFromTypeAt(cx, cy, x, y, "Stump") or _G.objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
++        _G.objectFromTypeAt(cx, cy, x, y, "Short shrub") then
+         return false
+     else
+         return true
+@@ -376,8 +381,8 @@ end
+ function _G.importantObjectAtGlobal(gx, gy)
+     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
+-        objectFromTypeAt(cx, cy, x, y, "Stump") or objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
+-        objectFromTypeAt(cx, cy, x, y, "Short shrub") then
++        _G.objectFromTypeAt(cx, cy, x, y, "Stump") or _G.objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
++        _G.objectFromTypeAt(cx, cy, x, y, "Short shrub") then
+         return false
+     else
+         return true
+@@ -387,7 +392,7 @@ end
+ function _G.objectAtGlobal(gx, gy)
+     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
+     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
+-        objectFromTypeAt(cx, cy, x, y, "Stump") then
++        _G.objectFromTypeAt(cx, cy, x, y, "Stump") then
+         return false
+     else
+         return true
+@@ -409,28 +414,28 @@ function _G.genObjects(cx, cy)
+                 if rand ~= 3 then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx, gy + 1) then
++                if _G.objectAtGlobal(gx, gy + 1) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx, gy - 1) then
++                if _G.objectAtGlobal(gx, gy - 1) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx + 1, gy + 1) then
++                if _G.objectAtGlobal(gx + 1, gy + 1) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx + 1, gy) then
++                if _G.objectAtGlobal(gx + 1, gy) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx + 1, gy - 1) then
++                if _G.objectAtGlobal(gx + 1, gy - 1) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx - 1, gy + 1) then
++                if _G.objectAtGlobal(gx - 1, gy + 1) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx - 1, gy) then
++                if _G.objectAtGlobal(gx - 1, gy) then
+                     goto continue
+                 end
+-                if objectAtGlobal(gx - 1, gy - 1) then
++                if _G.objectAtGlobal(gx - 1, gy - 1) then
+                     goto continue
+                 end
+                 rand = math.random(2)
+@@ -445,7 +450,7 @@ function _G.genObjects(cx, cy)
+                 end
+                 treeGenerated = true
+             elseif not treeGenerated then
+-                if objectAtGlobal(gx, gy - 1) then
++                if _G.objectAtGlobal(gx, gy - 1) then
+                     goto continue
+                 end
+                 local chance = 0
+@@ -520,13 +525,13 @@ function _G.genObjects(cx, cy)
+                 if border then
+                     if love.math.random(1, 2) == 2 then
+                         Stone:new(gx, gy)
+-                        if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
++                        if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
+                             Stone:new(gx, gy - 1)
+                         end
+                     end
+                 else
+                     Stone:new(gx, gy)
+-                    if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
++                    if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
+                         Stone:new(gx, gy - 1)
+                     end
+                 end
+@@ -545,13 +550,13 @@ function _G.genObjects(cx, cy)
+                 if border then
+                     if love.math.random(1, 2) == 2 then
+                         Iron:new(gx, gy)
+-                        if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
++                        if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
+                             Iron:new(gx, gy - 1)
+                         end
+                     end
+                 else
+                     Iron:new(gx, gy)
+-                    if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
++                    if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
+                         Iron:new(gx, gy - 1)
+                     end
+                 end
+@@ -779,7 +784,7 @@ local function mousepressed(x, y, button)
+     elseif button == 3 then
+         -- require("objects.Controllers.Ferdnhoven")
+         -- _G.getTerrainTileOnMouse(mx, my)
+-        if not objectAt(press.cx, press.cy, press.x, press.y) then
++        if not _G.objectAt(press.cx, press.cy, press.x, press.y) then
+             if love.keyboard.isDown("1") then
+                 Rock_1x1:new(press.gx, press.gy)
+             elseif love.keyboard.isDown("2") then
+@@ -830,7 +835,13 @@ function _G.registerAnimatedEntity(obj)
+ end
+ 
+ function _G.unregisterAnimatedEntity(obj)
+-    _G.state.chunkObjects[obj.cx][obj.cy][obj] = nil
++    if not obj or not _G.state or not _G.state.chunkObjects then
++        return
++    end
++    local col = _G.state.chunkObjects[obj.cx]
++    if col and col[obj.cy] then
++        col[obj.cy][obj] = nil
++    end
+ end
+ 
+ local firstUpdate = true
+diff --git a/spec/cor09_edge_cases_spec.lua b/spec/cor09_edge_cases_spec.lua
+new file mode 100644
+index 0000000..99a47cd
+--- /dev/null
++++ b/spec/cor09_edge_cases_spec.lua
+@@ -0,0 +1,454 @@
++local b = require("busted")
++local assert = require("luassert")
++local describe, it, before_each, after_each = b.describe, b.it, b.before_each, b.after_each
++
++local bitser = require("libraries.bitser")
++local ReligionController = require("objects.Controllers.ReligionController")
++local AleController = require("objects.Controllers.AleController")
++local JobController = require("objects.Controllers.JobController")
++local BuildingManager = require("objects.Controllers.BuildingManager")
++local StockpileController = require("objects.Controllers.StockpileController")
++local FoodController = require("objects.Controllers.FoodController")
++local WeaponController = require("objects.Controllers.WeaponController")
++local PathController = require("objects.Controllers.PathController")
++local SaveManager = require("objects.Controllers.SaveManager")
++local LanguageController = require("objects.Controllers.LanguageController")
++local TaxController = require("objects.Controllers.TaxController")
++local RationController = require("objects.Controllers.RationController")
++local TAXES = require("objects.Enums.Taxes")
++
++describe("COR-09 controller, entity, and state edge cases", function()
++    describe("ReligionController", function()
++        local origBM, origState
++        local ctrl
++
++        before_each(function()
++            origBM = _G.BuildingManager
++            origState = _G.state
++            ctrl = ReligionController.class:new()
++        end)
++
++        after_each(function()
++            _G.BuildingManager = origBM
++            _G.state = origState
++        end)
++
++        it("returns 0 coverage and 0 bonus when no blessable buildings exist (no NaN)", function()
++            _G.state = { gameTime = 100 }
++            _G.BuildingManager = {
++                getAllPlayerBuildings = function()
++                    return {
++                        { class = { name = "Stockpile" }, lastBlessed = 95 },
++                        { class = { name = "Chapel" }, lastBlessed = 95 },
++                    }
++                end
++            }
++            local coverage, bonus = ctrl:getCoverageStats()
++            assert.are.equal(0, coverage)
++            assert.are.equal(0, bonus)
++            assert.is_true(coverage == coverage) -- not NaN
++        end)
++
++        it("excludes non-blessable buildings from blessed count", function()
++            _G.state = { gameTime = 100 }
++            _G.BuildingManager = {
++                getAllPlayerBuildings = function()
++                    return {
++                        { class = { name = "Stockpile" }, lastBlessed = 95 },
++                        { class = { name = "House" }, lastBlessed = -1000 },
++                        { class = { name = "Bakery" }, lastBlessed = 90 },
++                    }
++                end
++            }
++            local coverage, bonus = ctrl:getCoverageStats()
++            assert.are.equal(50, coverage)
++            assert.are.equal(2, bonus)
++        end)
++
++        it("clears previous alreadyBlessing entries on deserialize", function()
++            local oldB = { id = 1 }
++            local newB = { id = 2 }
++            _G.state = {
++                dereferenceObject = function(_, ref)
++                    return ref == "new" and newB or nil
++                end
++            }
++            ctrl.alreadyBlessing[oldB] = 10
++            ctrl:deserialize({
++                updateTimer = 2,
++                alreadyBlessing = { { building = "new", timestamp = 42 } }
++            })
++            assert.is_nil(ctrl.alreadyBlessing[oldB])
++            assert.are.equal(42, ctrl.alreadyBlessing[newB])
++        end)
++    end)
++
++    describe("AleController", function()
++        local origState
++        local ctrl
++
++        before_each(function()
++            origState = _G.state
++            ctrl = AleController.class:new()
++        end)
++
++        after_each(function()
++            _G.state = origState
++        end)
++
++        it("returns 0 coverage when population is 0 (no NaN or Inf)", function()
++            _G.state = { population = 0 }
++            ctrl:registerInn({ partyObj = { animated = true } })
++            local coverage, bonus = ctrl:getAleCoverageStats()
++            assert.are.equal(0, coverage)
++            assert.are.equal(0, bonus)
++            assert.is_true(coverage == coverage)
++        end)
++    end)
++
++    describe("JobController", function()
++        local ctrl
++
++        before_each(function()
++            ctrl = JobController.class:new()
++        end)
++
++        it("removes all matching workplace entries cleanly even with duplicates", function()
++            local wpA = { name = "A" }
++            local wpB = { name = "B" }
++            ctrl:add("Woodcutter", wpA)
++            ctrl:add("Woodcutter", wpA)
++            ctrl:add("Woodcutter", wpB)
++            ctrl:remove("Woodcutter", wpA)
++            assert.are.equal(1, #ctrl.list["Woodcutter"])
++            assert.are.equal(wpB, ctrl.list["Woodcutter"][1])
++        end)
++
++        it("clamps requestedWorkers at 0 in addAvailableWorker", function()
++            assert.are.equal(0, ctrl.requestedWorkers)
++            ctrl:addAvailableWorker()
++            assert.are.equal(0, ctrl.requestedWorkers)
++            assert.are.equal(1, ctrl.workers)
++        end)
++    end)
++
++    describe("BuildingManager", function()
++        local origBM
++
++        before_each(function()
++            origBM = _G.BuildingManager
++        end)
++
++        after_each(function()
++            _G.BuildingManager = origBM
++        end)
++
++        it("returns nil from getRandomBuilding when no buildings exist", function()
++            local emptyBM = BuildingManager.class:new()
++            _G.BuildingManager = emptyBM
++            local result = emptyBM:getRandomBuilding()
++            assert.is_nil(result)
++        end)
++    end)
++
++    describe("non-square map Y-axis coordinates (misc.lua)", function()
++        local origCW, origCH, origWide, origHigh
++
++        before_each(function()
++            origCW, origCH = _G.chunkWidth, _G.chunkHeight
++            origWide, origHigh = _G.chunksWide, _G.chunksHigh
++        end)
++
++        after_each(function()
++            _G.chunkWidth, _G.chunkHeight = origCW, origCH
++            _G.chunksWide, _G.chunksHigh = origWide, origHigh
++        end)
++
++        it("uses chunksHigh and chunkHeight for Y-axis checks and conversion", function()
++            _G.chunksWide = 4
++            _G.chunksHigh = 2
++            _G.chunkWidth = 64
++            _G.chunkHeight = 32
++
++            assert.is_true(_G.isChunkCoordinateInsideMap(3, 1))
++            assert.is_false(_G.isChunkCoordinateInsideMap(3, 2))
++
++            local cx, cy, lx, ly = _G.getLocalCoordinatesFromGlobal(70, 40)
++            assert.are.equal(1, cx)
++            assert.are.equal(1, cy)
++            assert.are.equal(6, lx)
++            assert.are.equal(8, ly)
++        end)
++    end)
++
++    describe("objects.lua edge cases", function()
++        local origState
++
++        before_each(function()
++            origState = _G.state
++        end)
++
++        after_each(function()
++            _G.state = origState
++        end)
++
++        it("destroys every object on a tile even when destroy() mutates the tile list", function()
++            local destroyed = {}
++            local tileList = {}
++            _G.state = {
++                object = { [0] = { [0] = { [0] = { [0] = tileList } } } }
++            }
++            local obj1, obj2
++            obj1 = {
++                destroy = function()
++                    destroyed[#destroyed + 1] = "obj1"
++                    table.remove(tileList, 1)
++                end
++            }
++            obj2 = {
++                destroy = function()
++                    destroyed[#destroyed + 1] = "obj2"
++                end
++            }
++            tileList[1] = obj1
++            tileList[2] = obj2
++
++            _G.removeObjectAt(0, 0, 0, 0)
++            assert.are.same({ "obj1", "obj2" }, destroyed)
++            assert.are.equal(0, #_G.state.object[0][0][0][0])
++        end)
++
++        it("safely no-ops unregisterAnimatedEntity when chunk table is absent", function()
++            _G.state = { chunkObjects = {} }
++            assert.has_no.errors(function()
++                _G.unregisterAnimatedEntity({ cx = 99, cy = 99 })
++            end)
++        end)
++
++        it("preserves class name in objectFromSubclassAtGlobal error message", function()
++            local ok, err = pcall(function()
++                _G.objectFromSubclassAtGlobal(1, 1, "NonExistentClassXYZ")
++            end)
++            assert.is_false(ok)
++            assert.is_truthy(tostring(err):find("NonExistentClassXYZ", 1, true))
++        end)
++    end)
++
++    describe("storage controllers atomicity and deserialize list clearing", function()
++        local origState
++
++        before_each(function()
++            origState = _G.state
++        end)
++
++        after_each(function()
++            _G.state = origState
++        end)
++
++        it("StockpileController:take refuses partial mutation when pile quantities are short", function()
++            local ctrl = StockpileController.class:new()
++            local takeCalls = 0
++            local pile = {
++                type = "wood",
++                quantity = 2,
++                id = { parent = { take = function() takeCalls = takeCalls + 1 end } }
++            }
++            _G.state = { resources = { wood = 5 } }
++            ctrl.resources["wood"] = { pile }
++
++            assert.is_false(ctrl:take("wood", 4))
++            assert.are.equal(0, takeCalls)
++        end)
++
++        it("FoodController:deserialize clears self.list before repopulating", function()
++            local ctrl = FoodController.class:new()
++            local g1 = { foodpile = {} }
++            local g2 = { foodpile = {} }
++            _G.state = {
++                dereferenceObject = function(_, ref)
++                    return ref == "g2" and g2 or g1
++                end
++            }
++            ctrl.list = { g1 }
++            ctrl:deserialize({ nodeList = {}, granaryList = { "g2" } })
++            assert.are.equal(1, #ctrl.list)
++            assert.are.equal(g2, ctrl.list[1])
++        end)
++
++        it("WeaponController:deserialize clears self.list before repopulating", function()
++            local ctrl = WeaponController.class:new()
++            local a1 = { id = 1 }
++            local a2 = { id = 2 }
++            _G.state = {
++                dereferenceObject = function(_, ref)
++                    return ref == "a2" and a2 or a1
++                end
++            }
++            ctrl.list = { a1 }
++            ctrl:deserialize({ nodeList = {}, rawWeapon = {}, armouryList = { "a2" } })
++            assert.are.equal(1, #ctrl.list)
++            assert.are.equal(a2, ctrl.list[1])
++        end)
++    end)
++
++    describe("PathController cache safety", function()
++        local origChannel
++        local ctrl
++
++        before_each(function()
++            origChannel = _G.channel
++            local q = {}
++            _G.channel = {
++                request = { push = function(_, item) q[#q + 1] = item end },
++                receive = {
++                    items = {},
++                    push = function(self, item) self.items[#self.items + 1] = item end,
++                    pop = function(self) return table.remove(self.items, 1) end,
++                },
++            }
++            ctrl = PathController.class:new()
++        end)
++
++        after_each(function()
++            _G.channel = origChannel
++        end)
++
++        it("clears pending UUID callbacks on invalidateCache and ignores late replies", function()
++            local called = false
++            ctrl:requestPathToMultipleGoalsWithWalkableTargetArea(
++                1, 1, { { x = 2, y = 2 } }, { { 1, 1 } },
++                function() called = true end
++            )
++            local uuid = next(ctrl.onPathFoundCallbacks)
++            assert.is_string(uuid)
++            ctrl:invalidateCache()
++            assert.is_nil(next(ctrl.onPathFoundCallbacks))
++
++            _G.channel.receive:push(bitser.dumps({ uuid = uuid, found = true, nodes = { { 1, 1 } } }))
++            assert.has_no.errors(function()
++                ctrl:update()
++            end)
++            assert.is_false(called)
++        end)
++
++        it("returns a defensive copy from getPath so caller mutation does not corrupt cache", function()
++            _G.channel.receive:push(bitser.dumps({
++                sx = 1, sy = 1, ex = 3, ey = 3, found = true,
++                nodes = { { 1, 1 }, { 2, 2 }, { 3, 3 } },
++            }))
++            ctrl:update()
++            local first = ctrl:getPath(1, 1, 3, 3)
++            table.remove(first, 1)
++            local second = ctrl:getPath(1, 1, 3, 3)
++            assert.are.equal(3, #second)
++        end)
++    end)
++
++    describe("SaveManager load safety", function()
++        local origState
++
++        before_each(function()
++            origState = _G.state
++        end)
++
++        after_each(function()
++            _G.state = origState
++        end)
++
++        it("does not mutate _G.state.newGame when requested save does not exist", function()
++            local sm = SaveManager.class:new()
++            sm.savefiles = {}
++            _G.state = { newGame = true, load = function() end }
++            sm:load("does_not_exist")
++            assert.is_true(_G.state.newGame)
++        end)
++
++        it("wraps around in getNextFreeName when lastNameIndex is past 1000", function()
++            local sm = SaveManager.class:new()
++            sm.savefiles = { { name = "savefile 2" } }
++            sm.lastNameIndex = 1001
++            assert.are.equal("savefile 1", sm:getNextFreeName())
++        end)
++    end)
++
++    describe("LanguageController fallback", function()
++        local origLang, origAll, origLines
++
++        before_each(function()
++            origLang = LanguageController.currentLanguage
++            origAll = LanguageController.allTranslations
++            origLines = LanguageController.lines
++        end)
++
++        after_each(function()
++            LanguageController.currentLanguage = origLang
++            LanguageController.allTranslations = origAll
++            LanguageController.lines = origLines
++        end)
++
++        it("falls back to ENG instead of throwing on unknown locale", function()
++            LanguageController:initialize()
++            LanguageController.currentLanguage = "ZZZ_UNKNOWN"
++            local ok = LanguageController:loadLanguage()
++            assert.is_false(ok)
++            assert.is_table(LanguageController.lines)
++            assert.is_table(LanguageController.lines.settings)
++        end)
++    end)
++
++    describe("TaxController autoTax deadband fix", function()
++        local origState, origTax, origCampfire, origDt
++
++        before_each(function()
++            origState = _G.state
++            origTax = _G.TaxController
++            origCampfire = _G.campfire
++            origDt = _G.dt
++        end)
++
++        after_each(function()
++            _G.state = origState
++            _G.TaxController = origTax
++            _G.campfire = origCampfire
++            _G.dt = origDt
++        end)
++
++        it("sets NoTaxes when popularity is 50 or 51 under autoTax", function()
++            local ctrl = TaxController.class:new()
++            _G.TaxController = ctrl
++            _G.campfire = { peasants = 0 }
++            _G.state = { gold = 100, population = 10, popularity = 51 }
++            _G.dt = TaxController.class.TAX_INTERVAL
++            ctrl.autoTax = true
++            ctrl:setTaxLevel(TAXES.HighTaxes)
++            ctrl.goldFactor = 1.0
++
++            ctrl:update()
++            assert.are.equal(TaxController.class.TAX_LEVELS[TAXES.NoTaxes], ctrl:getTaxLevel())
++        end)
++    end)
++
++    describe("RationController pause-aware hover timer", function()
++        local origDt
++
++        before_each(function()
++            origDt = _G.dt
++        end)
++
++        after_each(function()
++            _G.dt = origDt
++        end)
++
++        it("does not decrement granary hover timer when _G.dt is 0 (paused)", function()
++            local ctrl = RationController.class:new()
++            local exited = false
++            local fakeGranary = { exitHover = function() exited = true end }
++            ctrl.granaries[fakeGranary] = 0.5
++            ctrl.timer = 0
++            _G.dt = 0
++            ctrl:update()
++            assert.is_false(exited)
++            assert.are.equal(0.5, ctrl.granaries[fakeGranary])
++        end)
++    end)
++end)
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 059c544..2ce9066 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -61,6 +61,7 @@ require("spec.unit_lifecycle_spec")
+ require("spec.keybind_manager_spec")
+ require("spec.terrain_bake_spec")
+ require("spec.game_context_spec")
++require("spec.cor09_edge_cases_spec")
+ -- =======================================================================--
+ describe("addObjectAt", function()
+     setup(function()
+diff --git a/spec/pass3_hardening_spec.lua b/spec/pass3_hardening_spec.lua
+index 8a270e8..a49e7a1 100644
+--- a/spec/pass3_hardening_spec.lua
++++ b/spec/pass3_hardening_spec.lua
+@@ -167,17 +167,15 @@ describe("Pass 3 input/startup hardening, locale lazy-loading, and console gatin
+             assert.are.equal(baseSnapshot, LanguageController.allTranslations["base"].settings.apply)
+         end)
+ 
+-        it("raises a clear error message when loading a missing language", function()
++        it("falls back to ENG gracefully when loading a missing language", function()
+             _G.currentLang = "ENG"
+             LanguageController:initialize()
++            local engApply = LanguageController.lines.settings.apply
+             LanguageController.currentLanguage = "NONEXISTENT_LOCALE_XYZ"
+ 
+-            local ok, err = pcall(function()
+-                LanguageController:loadLanguage()
+-            end)
+-            assert.is_false(ok)
+-            assert.is_string(err)
+-            assert.is_truthy(err:find("missing translations for NONEXISTENT_LOCALE_XYZ", 1, true))
++            local loaded = LanguageController:loadLanguage()
++            assert.is_false(loaded)
++            assert.are.equal(engApply, LanguageController.lines.settings.apply)
+         end)
+     end)
+ 
+diff --git a/states/ui/ActionBar.lua b/states/ui/ActionBar.lua
+index 4e0180c..c8c124f 100644
+--- a/states/ui/ActionBar.lua
++++ b/states/ui/ActionBar.lua
+@@ -1,3 +1,4 @@
++local anim = require("libraries.anim8")
+ local loveframes = require("libraries.loveframes")
+ local states = require("states.ui.states")
+ local base = require("states.ui.base")
+diff --git a/states/ui/construction/level_2_castle.lua b/states/ui/construction/level_2_castle.lua
+index a5c7a63..f062424 100644
+--- a/states/ui/construction/level_2_castle.lua
++++ b/states/ui/construction/level_2_castle.lua
+@@ -175,8 +175,8 @@ function _G.updateKeepUpgradeButton(tier)
+                     ActionBar:unlockTier(2)
+                     castleButton:setOnClick(
+                         function()
+-                            local upgraded = _G.BuildController:upgradeKeep(3)
+-                            if upgraded then
++                            local upgradedTier3 = _G.BuildController:upgradeKeep(3)
++                            if upgradedTier3 then
+                                 castleButton:setImage(fortressImage)
+                                 buildings[1].id = "Fortress"
+                                 buildings[1].name = SID.buildings.fortress.name
+@@ -185,8 +185,8 @@ function _G.updateKeepUpgradeButton(tier)
+                                 ActionBar:unlockTier(3)
+                                 castleButton:setOnClick(
+                                     function()
+-                                        local upgraded = _G.BuildController:upgradeKeep(4)
+-                                        if upgraded then
++                                        local upgradedTier4 = _G.BuildController:upgradeKeep(4)
++                                        if upgradedTier4 then
+                                             castleButton:setImage(strongholdImage)
+                                             buildings[1].id = "Stronghold"
+                                             buildings[1].name = SID.buildings.stronghold.name
+@@ -224,8 +224,8 @@ function _G.updateKeepUpgradeButton(tier)
+                     ActionBar:unlockTier(3)
+                     castleButton:setOnClick(
+                         function()
+-                            local upgraded = _G.BuildController:upgradeKeep(4)
+-                            if upgraded then
++                            local upgradedTier4 = _G.BuildController:upgradeKeep(4)
++                            if upgradedTier4 then
+                                 castleButton:setImage(strongholdImage)
+                                 buildings[1].id = "Stronghold"
+                                 buildings[1].name = SID.buildings.stronghold.name
+diff --git a/states/ui/settings/window_graphics.lua b/states/ui/settings/window_graphics.lua
+index 4402f5b..43388f0 100644
+--- a/states/ui/settings/window_graphics.lua
++++ b/states/ui/settings/window_graphics.lua
+@@ -192,12 +192,12 @@ local function addResolutionLabel(row, w, h, text, xboffset, xscale, yscale)
+ 
+     local button = {
+         label = nil,
+-        SetText = function(self, text)
+-            local textWidth = loveframes.font_vera_bold:getWidth(text)
++        SetText = function(self, labelText)
++            local textWidth = loveframes.font_vera_bold:getWidth(labelText)
+             local textHeight = loveframes.font_vera_bold:getHeight()
+             self.label:SetPos(row.x + row.width - xboffset + (bw - textWidth) / 2,
+                 row.y + (row.height - bh) / 2 + (bh - textHeight) / 2)
+-            self.label:SetText({ { color = labelColor }, text })
++            self.label:SetText({ { color = labelColor }, labelText })
+         end
+     }
+ 
+@@ -291,8 +291,8 @@ local function addResolutionsButtons()
+ 
+     local applyRow = widgets.addRow(settingsWidgets.elements, applyRowIndex, false)
+     settingsWidgets.resolution.buttons.apply = widgets.addButton(settingsWidgets.elements, applyRow, SID.settings.categories.graphics.items.apply, widgets.alignment.RIGHT, function(self)
+-        local currentResolution = resolutions[currentResolutionIndex]
+-        config.video.resolutionWidth, config.video.resolutionHeight = currentResolution.width, currentResolution.height
++        local selectedResolution = resolutions[currentResolutionIndex]
++        config.video.resolutionWidth, config.video.resolutionHeight = selectedResolution.width, selectedResolution.height
+         oldFullscreen = fullscreen
+         oldResolutionIndex = currentResolutionIndex
+         config.video.fullscreen = fullscreen
+diff --git a/states/ui/settings/window_interface.lua b/states/ui/settings/window_interface.lua
+index e298561..f2a6ad0 100644
+--- a/states/ui/settings/window_interface.lua
++++ b/states/ui/settings/window_interface.lua
+@@ -118,12 +118,12 @@ local function addLabel(row, w, h, text, xboffset, xscale, yscale)
+ 
+     local button = {
+         label = nil,
+-        SetText = function(self, text)
+-            local textWidth = loveframes.font_vera_bold:getWidth(text)
++        SetText = function(self, labelText)
++            local textWidth = loveframes.font_vera_bold:getWidth(labelText)
+             local textHeight = loveframes.font_vera_bold:getHeight()
+             self.label:SetPos(row.x + row.width - xboffset + (bw - textWidth) / 2,
+                 row.y + (row.height - bh) / 2 + (bh - textHeight) / 2)
+-            self.label:SetText({ { color = labelColor }, text })
++            self.label:SetText({ { color = labelColor }, labelText })
+         end
+     }
+ 
+diff --git a/terrain/terrain.lua b/terrain/terrain.lua
+index 214e227..521ca46 100644
+--- a/terrain/terrain.lua
++++ b/terrain/terrain.lua
+@@ -645,10 +645,10 @@ function Terrain:updateTerrain(chunkX, chunkY)
+             local lastShadow = self.state.map.shadowmap[cx][cy][i][o]
+             self.state.map.shadowmap[cx][cy][i][o] = math.max(math.max(prevHeight + prevTileheight, prevShadow) - 3.5, 0)
+             if not _G.BuildController.start and lastShadow ~= self.state.map.shadowmap[cx][cy][i][o] then
+-                local cx, cy, i, o = _G.getLocalCoordinatesFromGlobal(gx + 1, gy - 1)
+-                if cx < chunksWide and cy < chunksHigh and cx >= 0 and cy >= 0 then
++                local nextCx, nextCy, nextI, nextO = _G.getLocalCoordinatesFromGlobal(gx + 1, gy - 1)
++                if nextCx < _G.chunksWide and nextCy < _G.chunksHigh and nextCx >= 0 and nextCy >= 0 then
+                     if not _G.BuildController.start then
+-                        self:scheduleTightTerrainUpdate(cx, cy, i, o)
++                        self:scheduleTightTerrainUpdate(nextCx, nextCy, nextI, nextO)
+                     end
+                 end
+             end
+@@ -988,8 +988,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     --     1 - shadowValue - 0.12, lScale)
+                 end
+                 local qx, qy, qw, qh = hillTileNormal:getViewport()
+-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
+-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1 - shadowValue,
++                local hillVertId = _G.getTerrainVertex(cx, cy, i, o)
++                instancemesh:setVertex(hillVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1 - shadowValue,
+                     lScale)
+                 tileOverriden = true
+             end
+@@ -1021,8 +1021,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     --     0.9 + math.min(lightModifier, 0.1) - 0.08, lScale)
+                 end
+                 local qx, qy, qw, qh = hillTileSunnySide:getViewport()
+-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
+-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh,
++                local sunnyVertId = _G.getTerrainVertex(cx, cy, i, o)
++                instancemesh:setVertex(sunnyVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh,
+                     0.9 + math.min(lightModifier, 0.1), lScale)
+                 tileOverriden = true
+             elseif elevationOffsetY ~= 0 then
+@@ -1050,8 +1050,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+                     --     1 - 0.1, lScale)
+                 end
+                 local qx, qy, qw, qh = hillTileNormal:getViewport()
+-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
+-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1, lScale)
++                local elevatedVertId = _G.getTerrainVertex(cx, cy, i, o)
++                instancemesh:setVertex(elevatedVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1, lScale)
+                 tileOverriden = true
+             end
+         end
+@@ -1066,8 +1066,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
+         end
+         if not skipMultiTile and not tileOverriden and t[1] then
+             local qx, qy, qw, qh = t[1]:getViewport()
+-            local vertId = _G.getTerrainVertex(cx, cy, i, o)
+-            instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, elevationOffsetY), qx, qy, qw, qh, lightValue, lScale)
++            local baseVertId = _G.getTerrainVertex(cx, cy, i, o)
++            instancemesh:setVertex(baseVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, elevationOffsetY), qx, qy, qw, qh, lightValue, lScale)
+         end
+     elseif self.terrain[cx][cy][i][o] == _G.terrainBiome.none then
+         local vertId = _G.getTerrainVertex(cx, cy, i, o)
+@@ -1305,10 +1305,10 @@ local function genForest()
+             for y = 1, #forestGen[x] do
+                 local tile = forestGen[x][y]
+                 local neighborsAlive = 0
+-                for I = 0, 9 do
++                for I = 0, 8 do
+                     if I ~= 4 then
+-                        offsetX = math.floor(I % 3) - 1
+-                        offsetY = math.floor(I / 3) - 1
++                        local offsetX = math.floor(I % 3) - 1
++                        local offsetY = math.floor(I / 3) - 1
+ 
+                         if forestGen[x + offsetX] and forestGen[x + offsetX][y + offsetY] and
+                             forestGen[x + offsetX][y + offsetY] then
+@@ -1360,10 +1360,10 @@ local function genStone()
+             for y = 1, #stoneGen[x] do
+                 local tile = stoneGen[x][y]
+                 local neighborsAlive = 0
+-                for I = 0, 9 do
++                for I = 0, 8 do
+                     if I ~= 4 then
+-                        offsetX = math.floor(I % 3) - 1
+-                        offsetY = math.floor(I / 3) - 1
++                        local offsetX = math.floor(I % 3) - 1
++                        local offsetY = math.floor(I / 3) - 1
+ 
+                         if stoneGen[x + offsetX] and stoneGen[x + offsetX][y + offsetY] and
+                             stoneGen[x + offsetX][y + offsetY] then
+@@ -1419,10 +1419,10 @@ local function genIron()
+             for y = 1, #ironGen[x] do
+                 local tile = ironGen[x][y]
+                 local neighborsAlive = 0
+-                for I = 0, 9 do
++                for I = 0, 8 do
+                     if I ~= 4 then
+-                        offsetX = math.floor(I % 3) - 1
+-                        offsetY = math.floor(I / 3) - 1
++                        local offsetX = math.floor(I % 3) - 1
++                        local offsetY = math.floor(I / 3) - 1
+ 
+                         if ironGen[x + offsetX] and ironGen[x + offsetX][y + offsetY] and
+                             ironGen[x + offsetX][y + offsetY] then

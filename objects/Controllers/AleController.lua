@@ -67,7 +67,7 @@ function AleController:update()
         self.updateTimer = 0
         local coverage, bonus = self:getAleCoverageStats()
         actionBar:updateAleCoverage(coverage, bonus)
-    else 
+    else
         self.updateTimer = self.updateTimer + _G.dt
     end
 end
@@ -83,7 +83,11 @@ function AleController:getActiveInnCount()
 end
 
 function AleController:getCoverage()
-    return math.min(1.0, self:getActiveInnCount() * COVERED_POPULATION_PER_INN / _G.state.population) * 100
+    local population = _G.state and _G.state.population or 0
+    if population <= 0 then
+        return 0
+    end
+    return math.min(1.0, self:getActiveInnCount() * COVERED_POPULATION_PER_INN / population) * 100
 end
 
 function AleController:getAleCoverageStats()

@@ -95,7 +95,7 @@ function TaxController:update()
     local goldBeforeTax = _G.state.gold
     local elements = require("states.ui.keep.keep_tax")
     self.timer = self.timer + _G.dt
-    if _G.state.gold < (math.round(_G.state.population * self.goldFactor, 0) * -1) then
+    if _G.state.gold < (math.round(math.max(0, self:getWorkers()) * self.goldFactor, 0) * -1) then
         _G.TaxController:setTaxLevel(TAXES.NoTaxes)
         elements.SetTax(4)
     end
@@ -138,7 +138,7 @@ function TaxController:update()
                 _G.TaxController:setTaxLevel(TAXES.LowTaxes)
                 elements.SetTax(5)
             end
-            if _G.state.popularity < 50 then
+            if _G.state.popularity < 52 then
                 _G.TaxController:setTaxLevel(TAXES.NoTaxes)
                 elements.SetTax(4)
             end

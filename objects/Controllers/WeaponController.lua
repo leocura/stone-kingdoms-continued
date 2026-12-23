@@ -59,6 +59,21 @@ function WeaponController:take(weapon, amount)
         return false
     end
     local weaponPile = self.weapons[weapon]
+    if not weaponPile or next(weaponPile) == nil then
+        return false
+    end
+    local pileAvailable = 0
+    local hasQuantities = false
+    for idx = 1, #weaponPile do
+        local pile = weaponPile[idx]
+        if pile and type(pile.quantity) == "number" then
+            hasQuantities = true
+            pileAvailable = pileAvailable + pile.quantity
+        end
+    end
+    if hasQuantities and pileAvailable < amount then
+        return false
+    end
     for _ = 1, amount do
         if not weaponPile or next(weaponPile) == nil then
             return false
@@ -96,22 +111,34 @@ function WeaponController:serialize()
 end
 
 function WeaponController:deserialize(data)
-    self.nodeList = data.nodeList
-    for weapontype, weaponlist in pairs(data.rawWeapon) do
-        self.weapons[weapontype] = {}
-        for i, weaponpile in ipairs(weaponlist) do
-            self.weapons[weapontype][i] = {}
-            for sk, sv in pairs(weaponpile) do
-                if sk == "id" then
-                    self.weapons[weapontype][i][sk] = _G.state:dereferenceObject(sv)
-                else
-                    self.weapons[weapontype][i][sk] = sv
+    self.nodeList = data.nodeList or {}
+    self.weapons = {}
+    for _, v in pairs(WEAPON) do
+        self.weapons[v] = {}
+    end
+    if type(data.rawWeapon) == "table" then
+        for weapontype, weaponlist in pairs(data.rawWeapon) do
+            self.weapons[weapontype] = {}
+            for i, weaponpile in ipairs(weaponlist) do
+                self.weapons[weapontype][i] = {}
+                for sk, sv in pairs(weaponpile) do
+                    if sk == "id" then
+                        self.weapons[weapontype][i][sk] = _G.state:dereferenceObject(sv)
+                    else
+                        self.weapons[weapontype][i][sk] = sv
+                    end
                 end
             end
         end
     end
-    for _, v in ipairs(data.armouryList) do
-        self.list[#self.list + 1] = _G.state:dereferenceObject(v)
+    self.list = {}
+    if type(data.armouryList) == "table" then
+        for _, v in ipairs(data.armouryList) do
+            local armoury = _G.state:dereferenceObject(v)
+            if armoury then
+                self.list[#self.list + 1] = armoury
+            end
+        end
     end
 end
 

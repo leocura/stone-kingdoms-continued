@@ -21,8 +21,8 @@ local fr_blessing_priest_bless_northwest = _G.indexQuads("body_priest_bless_nw",
 local fr_blessing_priest_bless_southeast = _G.indexQuads("body_priest_bless_se", 16)
 local fr_blessing_priest_bless_southwest = _G.indexQuads("body_priest_bless_sw", 16)
 
-local idle = indexQuads("body_priest_idle", 16)
-local idle_loop = indexQuads("body_priest_idle", 16, 12, true)
+local idle = _G.indexQuads("body_priest_idle", 16)
+local idle_loop = _G.indexQuads("body_priest_idle", 16, 12, true)
 
 local WALKING_PRIEST_EAST = "walking_priest_east"
 local WALKING_PRIEST_NORTH = "walking_priest_north"

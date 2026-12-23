@@ -1,3 +1,4 @@
+local anim = require("libraries.anim8")
 local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local base = require("states.ui.base")

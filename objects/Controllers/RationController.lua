@@ -79,6 +79,7 @@ local function levelKeyFromValue(val)
 end
 
 function RationController:initialize()
+    curFood = 1
     self.rationLevel = self.class.RATION_LEVELS.NormalRations
     self.timer = 0
     self.moodFoodFactor = self.class.MOOD_LEVELS.NormalRations
@@ -482,7 +483,7 @@ function RationController:update()
     end
 
     for granary, timeLeft in pairs(self.granaries) do
-        self.granaries[granary] = timeLeft - love.timer.getDelta()
+        self.granaries[granary] = timeLeft - (_G.dt or 0)
         if self.granaries[granary] <= 0 then
             granary:exitHover(true)
             self.granaries[granary] = nil

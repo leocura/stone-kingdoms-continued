@@ -90,10 +90,14 @@ end
 function LanguageController:loadLanguage()
     local langFile = self:ensureLocaleLoaded(self.currentLanguage)
     if not langFile then
-        error("missing translations for " .. tostring(self.currentLanguage))
+        print("falling back to ENG translation, did not find for", self.currentLanguage)
+        local fallback = self:ensureLocaleLoaded("ENG") or self.allTranslations["ENG"] or {}
+        self.lines = tableMerge(deepCopy(self.allTranslations["base"]), fallback)
+        return false
     end
 
     self.lines = tableMerge(deepCopy(self.allTranslations["base"]), langFile)
+    return true
 end
 
 return LanguageController

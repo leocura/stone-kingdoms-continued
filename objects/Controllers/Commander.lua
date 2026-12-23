@@ -1,3 +1,4 @@
+local anim = require("libraries.anim8")
 local queue = require("libraries.queue")
 local Events = require("objects.Enums.Events")
 local Factions = require("objects.Enums.Factions")
@@ -29,8 +30,8 @@ function WaypointFloat:draw()
     local gx, gy = self.gx, self.gy
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - _G.state.map.walkingHeightmap[self.gx][self.gy]
-    local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX) - 10 * _G.state.scaleX
-    local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX) - 5 * _G.state.scaleX
+    local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX) - 10 * _G.state.scaleX
+    local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX) - 5 * _G.state.scaleX
     love.graphics.draw(
         waypointSheet,
         self.animation:getQuad(),
@@ -480,8 +481,8 @@ function Commander:drawHealthbar(gx, gy, health, maxHealth)
         walkingHeight = _G.state.map.walkingHeightmap[tileGX][tileGY] or 0
     end
     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - walkingHeight
-    local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-    local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+    local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+    local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
     local safeMax = (maxHealth and maxHealth > 0) and maxHealth or 100
     local ratio = health / safeMax
     local barIndex = math.max(1, math.min(#HEALTHBARS.REGULAR, math.ceil(ratio * #HEALTHBARS.REGULAR)))

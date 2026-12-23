@@ -645,10 +645,10 @@ function Terrain:updateTerrain(chunkX, chunkY)
             local lastShadow = self.state.map.shadowmap[cx][cy][i][o]
             self.state.map.shadowmap[cx][cy][i][o] = math.max(math.max(prevHeight + prevTileheight, prevShadow) - 3.5, 0)
             if not _G.BuildController.start and lastShadow ~= self.state.map.shadowmap[cx][cy][i][o] then
-                local cx, cy, i, o = _G.getLocalCoordinatesFromGlobal(gx + 1, gy - 1)
-                if cx < chunksWide and cy < chunksHigh and cx >= 0 and cy >= 0 then
+                local nextCx, nextCy, nextI, nextO = _G.getLocalCoordinatesFromGlobal(gx + 1, gy - 1)
+                if nextCx < _G.chunksWide and nextCy < _G.chunksHigh and nextCx >= 0 and nextCy >= 0 then
                     if not _G.BuildController.start then
-                        self:scheduleTightTerrainUpdate(cx, cy, i, o)
+                        self:scheduleTightTerrainUpdate(nextCx, nextCy, nextI, nextO)
                     end
                 end
             end
@@ -988,8 +988,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     --     1 - shadowValue - 0.12, lScale)
                 end
                 local qx, qy, qw, qh = hillTileNormal:getViewport()
-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1 - shadowValue,
+                local hillVertId = _G.getTerrainVertex(cx, cy, i, o)
+                instancemesh:setVertex(hillVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1 - shadowValue,
                     lScale)
                 tileOverriden = true
             end
@@ -1021,8 +1021,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     --     0.9 + math.min(lightModifier, 0.1) - 0.08, lScale)
                 end
                 local qx, qy, qw, qh = hillTileSunnySide:getViewport()
-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh,
+                local sunnyVertId = _G.getTerrainVertex(cx, cy, i, o)
+                instancemesh:setVertex(sunnyVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh,
                     0.9 + math.min(lightModifier, 0.1), lScale)
                 tileOverriden = true
             elseif elevationOffsetY ~= 0 then
@@ -1050,8 +1050,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
                     --     1 - 0.1, lScale)
                 end
                 local qx, qy, qw, qh = hillTileNormal:getViewport()
-                local vertId = _G.getTerrainVertex(cx, cy, i, o)
-                instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1, lScale)
+                local elevatedVertId = _G.getTerrainVertex(cx, cy, i, o)
+                instancemesh:setVertex(elevatedVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, 0), qx, qy, qw, qh, 1, lScale)
                 tileOverriden = true
             end
         end
@@ -1066,8 +1066,8 @@ function Terrain:refreshTile(cx, cy, i, o, force)
         end
         if not skipMultiTile and not tileOverriden and t[1] then
             local qx, qy, qw, qh = t[1]:getViewport()
-            local vertId = _G.getTerrainVertex(cx, cy, i, o)
-            instancemesh:setVertex(vertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, elevationOffsetY), qx, qy, qw, qh, lightValue, lScale)
+            local baseVertId = _G.getTerrainVertex(cx, cy, i, o)
+            instancemesh:setVertex(baseVertId, t[2], t[3] - elevationOffsetY * 2, inferZ(cx, cy, i, o, elevationOffsetY), qx, qy, qw, qh, lightValue, lScale)
         end
     elseif self.terrain[cx][cy][i][o] == _G.terrainBiome.none then
         local vertId = _G.getTerrainVertex(cx, cy, i, o)
@@ -1305,10 +1305,10 @@ local function genForest()
             for y = 1, #forestGen[x] do
                 local tile = forestGen[x][y]
                 local neighborsAlive = 0
-                for I = 0, 9 do
+                for I = 0, 8 do
                     if I ~= 4 then
-                        offsetX = math.floor(I % 3) - 1
-                        offsetY = math.floor(I / 3) - 1
+                        local offsetX = math.floor(I % 3) - 1
+                        local offsetY = math.floor(I / 3) - 1
 
                         if forestGen[x + offsetX] and forestGen[x + offsetX][y + offsetY] and
                             forestGen[x + offsetX][y + offsetY] then
@@ -1360,10 +1360,10 @@ local function genStone()
             for y = 1, #stoneGen[x] do
                 local tile = stoneGen[x][y]
                 local neighborsAlive = 0
-                for I = 0, 9 do
+                for I = 0, 8 do
                     if I ~= 4 then
-                        offsetX = math.floor(I % 3) - 1
-                        offsetY = math.floor(I / 3) - 1
+                        local offsetX = math.floor(I % 3) - 1
+                        local offsetY = math.floor(I / 3) - 1
 
                         if stoneGen[x + offsetX] and stoneGen[x + offsetX][y + offsetY] and
                             stoneGen[x + offsetX][y + offsetY] then
@@ -1419,10 +1419,10 @@ local function genIron()
             for y = 1, #ironGen[x] do
                 local tile = ironGen[x][y]
                 local neighborsAlive = 0
-                for I = 0, 9 do
+                for I = 0, 8 do
                     if I ~= 4 then
-                        offsetX = math.floor(I % 3) - 1
-                        offsetY = math.floor(I / 3) - 1
+                        local offsetX = math.floor(I % 3) - 1
+                        local offsetY = math.floor(I / 3) - 1
 
                         if ironGen[x + offsetX] and ironGen[x + offsetX][y + offsetY] and
                             ironGen[x + offsetX][y + offsetY] then

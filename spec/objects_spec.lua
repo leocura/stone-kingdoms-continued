@@ -61,6 +61,7 @@ require("spec.unit_lifecycle_spec")
 require("spec.keybind_manager_spec")
 require("spec.terrain_bake_spec")
 require("spec.game_context_spec")
+require("spec.cor09_edge_cases_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

@@ -40,9 +40,11 @@ function JobController:add(job, workplace)
 end
 
 function JobController:remove(job, workplace)
-    for i = 1, #self.list[job] do
-        if self.list[job][i] == workplace then
-            table.remove(self.list[job], i)
+    local list = self.list[job]
+    if not list then return end
+    for i = #list, 1, -1 do
+        if list[i] == workplace then
+            table.remove(list, i)
         end
     end
 end
@@ -58,7 +60,7 @@ end
 
 function JobController:addAvailableWorker()
     self.workers = self.workers + 1
-    self.requestedWorkers = self.requestedWorkers - 1
+    self.requestedWorkers = math.max(0, (self.requestedWorkers or 0) - 1)
 end
 
 function JobController:makeWorker()

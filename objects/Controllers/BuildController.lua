@@ -189,20 +189,45 @@ function BuildController:update()
         local LX, LY = _G.getTerrainTileOnMouse(MX, MY)
         LX, LY = LX - math.floor(self.width / 2), LY - math.floor(self.height / 2)
         self.gx, self.gy = LX, LY
+        local function safeHeightAt(hcx, hcy, hx, hy)
+            if not _G.isChunkCoordinateInsideMap(hcx, hcy) then
+                return 0
+            end
+            local hmap = _G.state.map and _G.state.map.heightmap
+            local c1 = hmap and hmap[hcx]
+            local c2 = c1 and c1[hcy]
+            local c3 = c2 and c2[hx]
+            return (c3 and c3[hy]) or 0
+        end
         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(self.gx, self.gy)
-        local type
-        self.elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
+        local tileType
+        self.elevationOffsetY = safeHeightAt(cx, cy, x, y) * 2
         self.FX = _G.IsoToScreenX(LX, LY) - _G.state.viewXview - ((_G.IsoToScreenX(LX, LY)) - _G.state.viewXview) *
             (1 - _G.state.scaleX)
         self.FY = _G.IsoToScreenY(LX, LY) - _G.state.viewYview - ((_G.IsoToScreenY(LX, LY)) - _G.state.viewYview) *
             (1 - _G.state.scaleX)
         -- No point to flush the batch everytime
         if self.lastBuilding ~= self.building or self.previousGx ~= self.gx or self.previousGy ~= self.gy or not self.firstTerrainHeight then
+            local mapW = _G.chunkWidth * _G.chunksWide
+            local mapH = _G.chunkHeight * _G.chunksHigh
+            local outOfBounds = (self.gx < 0 or self.gy < 0
+                or self.gx + self.width > mapW
+                or self.gy + self.height > mapH)
+            if outOfBounds then
+                self.canBuild = false
+                self.batch:clear()
+                warningTooltip:ShowTooltip(SID.tips.warning.outOfBounds)
+                self.previousGx = self.gx
+                self.previousGy = self.gy
+                self.previousCanBuild = self.canBuild
+                self.lastBuilding = self.building
+                return
+            end
             self.canBuild = true
             self.targetGX, self.targetGY = self.gx + math.floor(self.width / 2),
                 self.gy + math.floor(self.height / 2)
             local fcx, fcy, fxx, fyy = _G.getLocalCoordinatesFromGlobal(self.targetGX, self.targetGY)
-            local firstTerrainHeight = (_G.state.map.heightmap[fcx][fcy][fxx][fyy] or 0) * 2
+            local firstTerrainHeight = safeHeightAt(fcx, fcy, fxx, fyy) * 2
             self.firstTerrainHeight = firstTerrainHeight
             local spec = building[self.building]
             if spec.overrideRequirements then
@@ -301,19 +326,19 @@ function BuildController:update()
                         local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
                         if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
                             if self.canBuild then
-                                type = 2
+                                tileType = 2
                             else
-                                type = 3
+                                tileType = 3
                             end
                         else
                             if self.canBuild then
-                                type = 3
+                                tileType = 3
                             else
-                                type = 1
+                                tileType = 1
                             end
                         end
-                        local elevationOffsetY = (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2
-                        self.batch:add(self.quads[type], (xx - yy) * _G.tileWidth * 0.5,
+                        local elevationOffsetY = safeHeightAt(ccx, ccy, xxx, yyy) * 2
+                        self.batch:add(self.quads[tileType], (xx - yy) * _G.tileWidth * 0.5,
                             (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
                     end
                 end
@@ -342,7 +367,7 @@ function BuildController:removeResourceNodes()
     local w, h = building[self.building].w, building[self.building].h
     for x = 0, w - 1 do
         for y = 0, h - 1 do
-            removeWhileIterating(_G.foodpile.nodeList, function(t, i, j)
+            removeWhileIterating(_G.foodpile.nodeList, function(t, i, _)
                 local node = t[i]
                 return not (node.gx == self.gx + x and node.gy == self.gy + y)
             end)
@@ -369,7 +394,7 @@ local function resourceRequestSound(resource)
     end
 end
 
-function BuildController:mousepressed(x, y)
+function BuildController:mousepressed(_, _)
     if self.resourceSound ~= nil and self.canBuild == false and self.active and self.firstTerrainHeight then
         resourceRequestSound(self.resourceSound)
         self.resourceSound = nil
@@ -479,7 +504,11 @@ end
 
 function BuildController:build(gx, gy, b)
     self.building = b or self.building
-    if (self.active or b ~= nil) and self.gx > 0 and self.gx < 512 and self.gy > 0 and self.gy < 512 then
+    local mapW = _G.chunkWidth * _G.chunksWide
+    local mapH = _G.chunkHeight * _G.chunksHigh
+    local buildGx = gx or self.gx
+    local buildGy = gy or self.gy
+    if (self.active or b ~= nil) and buildGx >= 0 and buildGx < mapW and buildGy >= 0 and buildGy < mapH then
         if self.canBuild then
             self.canAfford = true
             if not self.start then
@@ -499,10 +528,6 @@ function BuildController:build(gx, gy, b)
                         building[self.building]:build(gx, gy, self.currentSprite)
                     else
                         building[self.building]:build(gx, gy)
-                    end
-                    if self.onBuildCallback then
-                        self.onBuildCallback()
-                        self.onBuildCallback = nil
                     end
                     local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
                     _G.BuildingManager:add(builtBuilding)

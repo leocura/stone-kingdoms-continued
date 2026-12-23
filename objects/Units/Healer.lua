@@ -21,8 +21,8 @@ local fr_healing_healer_northwest = _G.indexQuads("body_healer_heal_nw", 16)
 local fr_healing_healer_southeast = _G.indexQuads("body_healer_heal_se", 16)
 local fr_healing_healer_southwest = _G.indexQuads("body_healer_heal_sw", 16)
 
-local idle = indexQuads("body_healer_heal_s", 16)
-local idle_loop = indexQuads("body_healer_heal_s", 16, 1, true)
+local idle = _G.indexQuads("body_healer_heal_s", 16)
+local idle_loop = _G.indexQuads("body_healer_heal_s", 16, 1, true)
 
 local WALKING_healer_EAST = "walking_healer_east"
 local WALKING_healer_NORTH = "walking_healer_north"

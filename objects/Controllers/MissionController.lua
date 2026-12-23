@@ -265,7 +265,7 @@ function MissionController:Display()
             end
             if value["resourceType"] == "buildings" then
                 if _G.BuildingManager:count(value["taskResource"]) ~= nil then
-                    if BuildingManager:count(value["taskResource"]) >= value["taskValue"] then
+                    if _G.BuildingManager:count(value["taskResource"]) >= value["taskValue"] then
                         value["taskDone"] = true
                         self.goalsList = self.goalsList ..
                             "\n" ..
@@ -279,7 +279,7 @@ function MissionController:Display()
                             "Build: " ..
                             value["taskResource"] ..
                             ": " ..
-                            tostring(BuildingManager:count(value["taskResource"])) .. " / " .. value["taskValue"]
+                            tostring(_G.BuildingManager:count(value["taskResource"])) .. " / " .. value["taskValue"]
                     end
                 end
             end

@@ -381,7 +381,7 @@ function DairyFarmAlias.static:deserialize(data)
     return obj
 end
 
-local tileQuads = require("objects.object_quads")
+tileQuads = require("objects.object_quads")
 local DairyFarm = _G.class("DairyFarm", Structure)
 
 DairyFarm.static.WIDTH = 3

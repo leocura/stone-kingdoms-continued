@@ -163,10 +163,10 @@ local buildings = {
             local i, o, cxx, cyy
             for w = gx - 1, self.w + gx do
                 for h = gy - 1, self.h + gy do
-                    i = (w) % (chunkWidth)
-                    o = (h) % (chunkWidth)
-                    cxx = math.floor(w / chunkWidth)
-                    cyy = math.floor(h / chunkWidth)
+                    i = (w) % (_G.chunkWidth)
+                    o = (h) % (_G.chunkHeight)
+                    cxx = math.floor(w / _G.chunkWidth)
+                    cyy = math.floor(h / _G.chunkHeight)
                     if objectFromTypeAt(cxx, cyy, i, o, "Stockpile") or
                         objectFromTypeAt(cxx, cyy, i, o, "StockpileAlias") then
                         return true
@@ -198,10 +198,10 @@ local buildings = {
             local i, o, cxx, cyy
             for w = gx - 1, self.w + gx do
                 for h = gy - 1, self.h + gy do
-                    i = (w) % (chunkWidth)
-                    o = (h) % (chunkWidth)
-                    cxx = math.floor(w / chunkWidth)
-                    cyy = math.floor(h / chunkWidth)
+                    i = (w) % (_G.chunkWidth)
+                    o = (h) % (_G.chunkHeight)
+                    cxx = math.floor(w / _G.chunkWidth)
+                    cyy = math.floor(h / _G.chunkHeight)
                     if objectFromTypeAt(cxx, cyy, i, o, "Granary") or objectFromTypeAt(cxx, cyy, i, o, "GranaryAlias") then
                         return true
                     end
@@ -608,10 +608,10 @@ local buildings = {
             local i, o, cxx, cyy
             for w = gx - 1, self.w + gx do
                 for h = gy - 1, self.h + gy do
-                    i = (w) % (chunkWidth)
-                    o = (h) % (chunkWidth)
-                    cxx = math.floor(w / chunkWidth)
-                    cyy = math.floor(h / chunkWidth)
+                    i = (w) % (_G.chunkWidth)
+                    o = (h) % (_G.chunkHeight)
+                    cxx = math.floor(w / _G.chunkWidth)
+                    cyy = math.floor(h / _G.chunkHeight)
                     if objectFromTypeAt(cxx, cyy, i, o, "Armoury") or
                         objectFromTypeAt(cxx, cyy, i, o, "ArmouryAlias") then
                         return true

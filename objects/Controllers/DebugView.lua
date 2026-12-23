@@ -89,7 +89,8 @@ function DebugView:update()
                 end
                 self.info = self.info .. "tables and userdata are not shown"
             end
-            _, self.lineCount = self.info:gsub("\n", "\n")
+            local _, lineCount = self.info:gsub("\n", "\n")
+            self.lineCount = lineCount
         elseif self.focus == "pathfinding" then
             self.info = "(0) Walkable"
             if _G.state.map:getWalkable(OX, OY) == 1 then
@@ -101,7 +102,8 @@ function DebugView:update()
             self.info = self.info .. "\n ELV: " .. elevation
             self.info = self.info .. "\n cx, cy, i, o: " .. cx .. ", " .. cy .. ", " .. i .. ", " .. o
             self.info = self.info .. "\n gx, gy: " .. OX .. ", " .. OY
-            _, self.lineCount = self.info:gsub("\n", "\n")
+            local _, lineCount = self.info:gsub("\n", "\n")
+            self.lineCount = lineCount
         end
 
         local LX, LY = OX - math.floor(self.width / 2), OY - math.floor(self.height / 2)

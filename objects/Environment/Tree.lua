@@ -297,6 +297,7 @@ function Tree:destroy()
         end
     end
     _G.state.map.shadowmap[cx][cy][x][y] = 0
+    Object.destroy(self)
 end
 
 return Tree

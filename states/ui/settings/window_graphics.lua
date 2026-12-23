@@ -192,12 +192,12 @@ local function addResolutionLabel(row, w, h, text, xboffset, xscale, yscale)
 
     local button = {
         label = nil,
-        SetText = function(self, text)
-            local textWidth = loveframes.font_vera_bold:getWidth(text)
+        SetText = function(self, labelText)
+            local textWidth = loveframes.font_vera_bold:getWidth(labelText)
             local textHeight = loveframes.font_vera_bold:getHeight()
             self.label:SetPos(row.x + row.width - xboffset + (bw - textWidth) / 2,
                 row.y + (row.height - bh) / 2 + (bh - textHeight) / 2)
-            self.label:SetText({ { color = labelColor }, text })
+            self.label:SetText({ { color = labelColor }, labelText })
         end
     }
 
@@ -291,8 +291,8 @@ local function addResolutionsButtons()
 
     local applyRow = widgets.addRow(settingsWidgets.elements, applyRowIndex, false)
     settingsWidgets.resolution.buttons.apply = widgets.addButton(settingsWidgets.elements, applyRow, SID.settings.categories.graphics.items.apply, widgets.alignment.RIGHT, function(self)
-        local currentResolution = resolutions[currentResolutionIndex]
-        config.video.resolutionWidth, config.video.resolutionHeight = currentResolution.width, currentResolution.height
+        local selectedResolution = resolutions[currentResolutionIndex]
+        config.video.resolutionWidth, config.video.resolutionHeight = selectedResolution.width, selectedResolution.height
         oldFullscreen = fullscreen
         oldResolutionIndex = currentResolutionIndex
         config.video.fullscreen = fullscreen

@@ -11,13 +11,13 @@ local directionalAnimations = {
 }
 local directions = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
 
-local function multiplyDirections(directionalAnimations, directions)
+local function multiplyDirections(dirAnims, dirList)
     local animations = {}
-    for d_a, f in pairs(directionalAnimations) do
+    for d_a, f in pairs(dirAnims) do
         local endIndex = f["end"]
         local startIndex = f["start"] or 1
         local indexQuadsKey = f["indexQuadsName"] or d_a
-        for k, d in ipairs(directions) do
+        for k, d in ipairs(dirList) do
             -- build animations for every direction
             local animationName = indexQuadsKey .. "_" .. d
             local animationKey = d_a .. "_" .. d

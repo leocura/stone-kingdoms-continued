@@ -175,8 +175,8 @@ function _G.updateKeepUpgradeButton(tier)
                     ActionBar:unlockTier(2)
                     castleButton:setOnClick(
                         function()
-                            local upgraded = _G.BuildController:upgradeKeep(3)
-                            if upgraded then
+                            local upgradedTier3 = _G.BuildController:upgradeKeep(3)
+                            if upgradedTier3 then
                                 castleButton:setImage(fortressImage)
                                 buildings[1].id = "Fortress"
                                 buildings[1].name = SID.buildings.fortress.name
@@ -185,8 +185,8 @@ function _G.updateKeepUpgradeButton(tier)
                                 ActionBar:unlockTier(3)
                                 castleButton:setOnClick(
                                     function()
-                                        local upgraded = _G.BuildController:upgradeKeep(4)
-                                        if upgraded then
+                                        local upgradedTier4 = _G.BuildController:upgradeKeep(4)
+                                        if upgradedTier4 then
                                             castleButton:setImage(strongholdImage)
                                             buildings[1].id = "Stronghold"
                                             buildings[1].name = SID.buildings.stronghold.name
@@ -224,8 +224,8 @@ function _G.updateKeepUpgradeButton(tier)
                     ActionBar:unlockTier(3)
                     castleButton:setOnClick(
                         function()
-                            local upgraded = _G.BuildController:upgradeKeep(4)
-                            if upgraded then
+                            local upgradedTier4 = _G.BuildController:upgradeKeep(4)
+                            if upgradedTier4 then
                                 castleButton:setImage(strongholdImage)
                                 buildings[1].id = "Stronghold"
                                 buildings[1].name = SID.buildings.stronghold.name

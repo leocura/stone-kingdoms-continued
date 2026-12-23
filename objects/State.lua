@@ -391,7 +391,7 @@ function State:deserializeObjects(data)
     for cx = 0, _G.chunksWide - 1 do
         for cy = 0, _G.chunksHigh - 1 do
             for i = 0, _G.chunkWidth - 1 do
-                for o = 0, _G.chunkWidth - 1 do
+                for o = 0, _G.chunkHeight - 1 do
                     if data[cx][cy][i][o] then
                         for _, obj in pairs(data[cx][cy][i][o]) do
                             if obj and next(obj) then
@@ -414,7 +414,7 @@ function State:serializeObjects()
             data[cx][cy] = {}
             for i = 0, _G.chunkWidth - 1 do
                 data[cx][cy][i] = {}
-                for o = 0, _G.chunkWidth - 1 do
+                for o = 0, _G.chunkHeight - 1 do
                     data[cx][cy][i][o] = {}
                     if self.object[cx][cy][i][o] then
                         for _, obj in pairs(self.object[cx][cy][i][o]) do

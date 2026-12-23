@@ -209,8 +209,8 @@ function WallController:draw()
         end
         local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
         local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2
-        local fx = IsoToScreenX(gx, gy) - _G.state.viewXview - ((IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
-        local fy = IsoToScreenY(gx, gy) - _G.state.viewYview - ((IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
+        local fx = _G.IsoToScreenX(gx, gy) - _G.state.viewXview - ((_G.IsoToScreenX(gx, gy)) - _G.state.viewXview) * (1 - _G.state.scaleX)
+        local fy = _G.IsoToScreenY(gx, gy) - _G.state.viewYview - ((_G.IsoToScreenY(gx, gy)) - _G.state.viewYview) * (1 - _G.state.scaleX)
         local canAfford = _G.BuildController:isBuildingAffordable(self.wallType, self.buildingCount)
         if canAfford then
             love.graphics.draw(

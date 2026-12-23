@@ -23,11 +23,16 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: xvfb-run -a love . --test
 
+      - name: Enforce repo-wide luacheck undefined-global and shadowing gate (11x-14x, 4xx)
+        run: |
+          luacheck . --exclude-files 'busted/*' 'libraries/*' --only 11 12 13 14 41 42 43
+
       - name: Run luacheck on fork, hardened, terrain, mixin, and spec Lua files
         run: |
           luacheck \
             main.lua \
             conf.lua \
+            misc.lua \
             libraries/console.lua \
             objects/GameContext.lua \
             objects/Economy/ \
@@ -38,22 +43,29 @@ jobs:
             states/states.lua \
             states/test.lua \
             objects/Controllers/AILordProfiles.lua \
+            objects/Controllers/AleController.lua \
             objects/Controllers/AmbienceController.lua \
             objects/Controllers/ArrowController.lua \
             objects/Controllers/BannerController.lua \
+            objects/Controllers/BuildController.lua \
+            objects/Controllers/BuildingManager.lua \
             objects/Controllers/DefenseController.lua \
             objects/Controllers/DiplomacyController.lua \
             objects/Controllers/FoodController.lua \
             objects/Controllers/HerdController.lua \
+            objects/Controllers/JobController.lua \
             objects/Controllers/KeybindManager.lua \
             objects/Controllers/LanguageController.lua \
             objects/Controllers/LedgerController.lua \
             objects/Controllers/PathController.lua \
             objects/Controllers/PopularityController.lua \
+            objects/Controllers/RationController.lua \
+            objects/Controllers/ReligionController.lua \
             objects/Controllers/RenderUtils.lua \
             objects/Controllers/SaveManager.lua \
             objects/Controllers/SleepController.lua \
             objects/Controllers/StockpileController.lua \
+            objects/Controllers/TaxController.lua \
             objects/Controllers/WaveController.lua \
             objects/Controllers/WeaponController.lua \
             objects/Structures/Barracks.lua \
@@ -82,6 +94,7 @@ jobs:
             spec/audio_spec.lua \
             spec/biomes_agronomy_chains_spec.lua \
             spec/combat_spec.lua \
+            spec/cor09_edge_cases_spec.lua \
             spec/defenses_spec.lua \
             spec/dual_grid_phase1_spec.lua \
             spec/dual_grid_phase2_spec.lua \

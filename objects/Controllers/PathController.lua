@@ -22,6 +22,7 @@ end
 
 function PathController:invalidateCache()
     self.cacheGeneration = (self.cacheGeneration or 0) + 1
+    self.onPathFoundCallbacks = {}
     if self.rememberedCount == 0 and next(self.paths) == nil then
         self.framesPassed = 0
         return
@@ -129,16 +130,18 @@ function PathController:update()
             pathdata = bitser.loads(pathdata)
             if not pathdata.found then
                 if pathdata.uuid then
-                    self.onPathFoundCallbacks[pathdata.uuid](false)
+                    local cb = self.onPathFoundCallbacks[pathdata.uuid]
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
+                    if cb then cb(false) end
                 else
                     self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
                 end
             else
                 if pathdata.uuid then
-                    self.onPathFoundCallbacks[pathdata.uuid](pathdata.nodes)
+                    local cb = self.onPathFoundCallbacks[pathdata.uuid]
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
+                    if cb then cb(pathdata.nodes) end
                 else
                     self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
                     self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
@@ -160,7 +163,11 @@ function PathController:getPath(startx, starty, endx, endy)
             return 2
         elseif type(cached) == 'table' then
             self:_rememberPath(startx, starty, endx, endy)
-            return cached
+            local copy = {}
+            for idx = 1, #cached do
+                copy[idx] = cached[idx]
+            end
+            return copy
         end
     end
     return false

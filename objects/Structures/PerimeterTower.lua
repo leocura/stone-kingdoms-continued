@@ -43,7 +43,7 @@ function PerimeterTowerAlias.static:deserialize(data)
     return obj
 end
 
-local PerimeterTower = class("PerimeterTower", Structure)
+local PerimeterTower = _G.class("PerimeterTower", Structure)
 PerimeterTower.static.WIDTH = 4
 PerimeterTower.static.LENGTH = 4
 PerimeterTower.static.HEIGHT = 17

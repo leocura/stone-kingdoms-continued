@@ -68,10 +68,19 @@ function FoodController:take(food, amount)
     end
     if not food then
         local totalAvailable = 0
-        for foodType in pairs(self.food) do
+        local pileAvailable = 0
+        local hasQuantities = false
+        for foodType, foodPile in pairs(self.food) do
             totalAvailable = totalAvailable + (_G.state.food[foodType] or 0)
+            for idx = 1, #foodPile do
+                local pile = foodPile[idx]
+                if pile and type(pile.quantity) == "number" then
+                    hasQuantities = true
+                    pileAvailable = pileAvailable + pile.quantity
+                end
+            end
         end
-        if totalAvailable < amount then
+        if totalAvailable < amount or (hasQuantities and pileAvailable < amount) then
             return false
         end
         local takenFood = 0
@@ -98,6 +107,21 @@ function FoodController:take(food, amount)
             return false
         end
         local foodPile = self.food[food]
+        if not foodPile or next(foodPile) == nil then
+            return false
+        end
+        local pileAvailable = 0
+        local hasQuantities = false
+        for idx = 1, #foodPile do
+            local pile = foodPile[idx]
+            if pile and type(pile.quantity) == "number" then
+                hasQuantities = true
+                pileAvailable = pileAvailable + pile.quantity
+            end
+        end
+        if hasQuantities and pileAvailable < amount then
+            return false
+        end
         for _ = 1, amount do
             if not foodPile or next(foodPile) == nil then
                 return false
@@ -121,9 +145,15 @@ function FoodController:serialize()
 end
 
 function FoodController:deserialize(data)
-    self.nodeList = data.nodeList
-    for _, v in ipairs(data.granaryList) do
-        self.list[#self.list + 1] = _G.state:dereferenceObject(v)
+    self.nodeList = data.nodeList or {}
+    self.list = {}
+    if type(data.granaryList) == "table" then
+        for _, v in ipairs(data.granaryList) do
+            local granary = _G.state:dereferenceObject(v)
+            if granary then
+                self.list[#self.list + 1] = granary
+            end
+        end
     end
     self.food = {}
     for _, v in pairs(FOOD) do

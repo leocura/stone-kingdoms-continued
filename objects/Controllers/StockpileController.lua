@@ -80,6 +80,21 @@ function StockpileController:take(resource, amount)
         return false
     end
     local resTable = self.resources[resource]
+    if not resTable or next(resTable) == nil then
+        return false
+    end
+    local pileAvailable = 0
+    local hasQuantities = false
+    for idx = 1, #resTable do
+        local pile = resTable[idx]
+        if pile and type(pile.quantity) == "number" then
+            hasQuantities = true
+            pileAvailable = pileAvailable + pile.quantity
+        end
+    end
+    if hasQuantities and pileAvailable < amount then
+        return false
+    end
     for _ = 1, amount do
         if not resTable or next(resTable) == nil then
             return false

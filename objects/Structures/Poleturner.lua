@@ -194,7 +194,7 @@ function PoleturnerWorkshop:initialize(gx, gy)
             , 16)
         hsl.tileKey = tiles + 1 + tile
     end
-    local tileQuads = require("objects.object_quads")
+    tileQuads = require("objects.object_quads")
     for xx = 0, PoleturnerWorkshop.static.WIDTH - 1 do
         for yy = 0, PoleturnerWorkshop.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then

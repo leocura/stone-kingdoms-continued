@@ -16,7 +16,7 @@ function ReligionController:update()
         self.updateTimer = 0
         local coverage, bonus = self:getCoverageStats()
         actionBar:updateBlessingCoverage(coverage, bonus)
-    else 
+    else
         self.updateTimer = self.updateTimer + _G.dt
     end
 end
@@ -45,7 +45,7 @@ function ReligionController:selectBuildingToBless(centerGX, centerGY, radius, bu
     local skippedDueAlreadyBlessing = {}
     for i, building in ipairs(buildings) do
         local dist = _G.manhattanDistance(centerGX, centerGY, building.gx, building.gy)
-        if dist < radius and 
+        if dist < radius and
            building.lastBlessed < oldestBlessed and
            self:isBuildingBlessable(building.class.name) then
             if not tryNotToBlessSameBuilding or not self.alreadyBlessing[building] then
@@ -69,28 +69,30 @@ function ReligionController:selectBuildingToBless(centerGX, centerGY, radius, bu
 end
 
 function ReligionController:isBuildingBlessable(name)
-    return (name ~= "Stockpile" and 
-            name ~= "Chapel" and 
-            name ~= "Church" and 
+    return (name ~= "Stockpile" and
+            name ~= "Chapel" and
+            name ~= "Church" and
             name ~= "Cathedral")
 end
 
 function ReligionController:getCoverageStats()
     local buildings = _G.BuildingManager:getAllPlayerBuildings()
     local numberOfBuildingsToBless = 0
+    local numberOfBlessedBuildings = 0
     for _, building in ipairs(buildings) do
         if self:isBuildingBlessable(building.class.name) then
             numberOfBuildingsToBless = numberOfBuildingsToBless + 1
-        end
-    end
-    local numberOfBlessedBuildings = 0
-    for _, building in ipairs(buildings) do
-        if _G.state.gameTime - building.lastBlessed < ReligionController.static.BLESSING_DURATION then
-            numberOfBlessedBuildings = numberOfBlessedBuildings + 1
+            if building.lastBlessed and
+                (_G.state.gameTime - building.lastBlessed < ReligionController.static.BLESSING_DURATION) then
+                numberOfBlessedBuildings = numberOfBlessedBuildings + 1
+            end
         end
     end
 
-    local coverage = (numberOfBlessedBuildings / numberOfBuildingsToBless) * 100
+    local coverage = 0
+    if numberOfBuildingsToBless > 0 then
+        coverage = (numberOfBlessedBuildings / numberOfBuildingsToBless) * 100
+    end
     local bonus = 0
     if coverage >= 100 then
         bonus = 4
@@ -118,14 +120,19 @@ function ReligionController:serialize()
 end
 
 function ReligionController:deserialize(data)
+    self.alreadyBlessing = {}
     if data then
-        self.updateTimer = data.updateTimer
-        for _, v in ipairs(data.alreadyBlessing) do
-            self.alreadyBlessing[_G.state:dereferenceObject(v.building)] = v.timestamp
+        self.updateTimer = data.updateTimer or UPDATE_PERIOD
+        if type(data.alreadyBlessing) == "table" then
+            for _, v in ipairs(data.alreadyBlessing) do
+                local building = _G.state:dereferenceObject(v.building)
+                if building then
+                    self.alreadyBlessing[building] = v.timestamp
+                end
+            end
         end
     else
         self.updateTimer = UPDATE_PERIOD
-        self.alreadyBlessing = {}
     end
 end
 

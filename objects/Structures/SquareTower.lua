@@ -43,7 +43,7 @@ function SquareTowerAlias.static:deserialize(data)
     return obj
 end
 
-local SquareTower = class("SquareTower", Structure)
+local SquareTower = _G.class("SquareTower", Structure)
 SquareTower.static.WIDTH = 6
 SquareTower.static.LENGTH = 6
 SquareTower.static.HEIGHT = 17

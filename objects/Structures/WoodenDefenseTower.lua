@@ -43,7 +43,7 @@ function WoodenDefenseTowerAlias.static:deserialize(data)
     return obj
 end
 
-local WoodenDefenseTower = class("WoodenDefenseTower", Structure)
+local WoodenDefenseTower = _G.class("WoodenDefenseTower", Structure)
 WoodenDefenseTower.static.WIDTH = 5
 WoodenDefenseTower.static.LENGTH = 5
 WoodenDefenseTower.static.HEIGHT = 17

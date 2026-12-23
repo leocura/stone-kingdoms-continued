@@ -195,9 +195,9 @@ end
 
 function Peasant:enlist(soldierClass)
     -- override callback to become a soldier instead of a worker
-    self.bowingJobCallback = function(self)
+    self.bowingJobCallback = function(peasant)
         soldierClass:new(_G.spawnPointX, _G.spawnPointY)
-        self:remove()
+        peasant:remove()
     end
     self:getAJob()
 end

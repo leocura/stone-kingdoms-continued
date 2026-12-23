@@ -1,3 +1,4 @@
+local anim = require("libraries.anim8")
 local _, _, _, _ = ...
 
 local Structure = require("objects.Structure")
@@ -319,7 +320,7 @@ function Inn:initialize(gx, gy)
         , 16)
         hsl.tileKey = tiles + 1 + tile
     end
-    local tileQuads = require("objects.object_quads")
+    tileQuads = require("objects.object_quads")
     for xx = 0, Inn.static.WIDTH - 1 do
         for yy = 0, Inn.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then

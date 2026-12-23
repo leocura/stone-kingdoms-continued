@@ -43,7 +43,7 @@ function RoundTowerAlias.static:deserialize(data)
     return obj
 end
 
-local RoundTower = class("RoundTower", Structure)
+local RoundTower = _G.class("RoundTower", Structure)
 RoundTower.static.WIDTH = 6
 RoundTower.static.LENGTH = 6
 RoundTower.static.HEIGHT = 17

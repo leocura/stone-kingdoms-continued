@@ -27,7 +27,7 @@ function _G.recursiveLoadModules(folder, fileTree, modules)
                 local extension = file:match("^.+(%..+)$")
                 if extension == ".lua" then
                     local filename = file:gsub("%.lua", "")
-                    local filename = filename:gsub("/", ".")
+                    filename = filename:gsub("/", ".")
                     if string.find(file, "/Units/") or string.find(file, "Environment/") then
                         local className = string.match(filename, "%.([^.]+)$")
                         if string.find(className, "Farmer") and not loadedFarmerColortables then
@@ -53,23 +53,23 @@ function _G.recursiveLoadModules(folder, fileTree, modules)
                         local folderPath = "colortables/" .. className
                         local classColortables = {}
                         if love.filesystem.getInfo(folderPath, "directory") then
-                            for _, file in ipairs(love.filesystem.getDirectoryItems(folderPath)) do
-                                local number = string.match(file, "^ColorTable(%d+)%.png$")
+                            for _, colorFile in ipairs(love.filesystem.getDirectoryItems(folderPath)) do
+                                local number = string.match(colorFile, "^ColorTable(%d+)%.png$")
                                 if number then
-                                    local filePath = folderPath .. "/" .. file
+                                    local filePath = folderPath .. "/" .. colorFile
                                     classColortables[number] = love.image.newImageData(filePath)
-                                    ctables[classColortables[number]] = colortableCounter
+                                    _G.ctables[classColortables[number]] = colortableCounter
                                     colortableCounter = colortableCounter + 1
                                     contiguousColortables[colortableCounter] = classColortables[number]
                                 end
                             end
                         end
-                        colortables[className] = classColortables
+                        _G.colortables[className] = classColortables
                     end
                     modules[filename] = require(filename)
                 end
             elseif info.type == "directory" then
-                fileTree = recursiveLoadModules(file, fileTree, modules)
+                fileTree = _G.recursiveLoadModules(file, fileTree, modules)
             end
         end
     end
@@ -170,10 +170,15 @@ function _G.removeObjectAt(cx, cy, x, y, objectToRemove)
             end
             -- If nil, then remove all objects from the specified tile.
         else
-            for _, currentObject in ipairs(_G.state.object[cx][cy][x][y]) do
-                currentObject:destroy()
+            local tileObjects = _G.state.object[cx][cy][x][y]
+            local snapshot = {}
+            for idx = 1, #tileObjects do
+                snapshot[idx] = tileObjects[idx]
             end
             _G.state.object[cx][cy][x][y] = {}
+            for idx = 1, #snapshot do
+                snapshot[idx]:destroy()
+            end
         end
     end
 end
@@ -184,7 +189,7 @@ end
 ---@param classToRemove string|table Name of the class to remove or the class itself.
 function _G.removeObjectFromClassAtGlobal(gx, gy, classToRemove)
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
-    if x > 63 or y > 64 then
+    if x < 0 or x >= _G.chunkWidth or y < 0 or y >= _G.chunkHeight then
         print("Trying to remove at position", cx, cy, x, y)
         error((debug.traceback("Error: global trying to remove out of bounds unit", 1):gsub("\n[^\n]+$", "")))
     end
@@ -194,7 +199,6 @@ function _G.removeObjectFromClassAtGlobal(gx, gy, classToRemove)
                 _G.state.map:setWalkable(gx, gy, 0)
                 table.remove(_G.state.object[cx][cy][x][y], index)
                 currentObject:destroy()
-                Object.destroy(currentObject) --TODO: only here because of pine tree abusing the :destroy method
                 break
             end
         end
@@ -262,8 +266,9 @@ function _G.objectFromSubclassAtGlobal(gx, gy, objClass)
         return false
     end
     if type(objClass) == "string" then
-        objClass = _G.getClassByName(objClass)
-        if not objClass then error(string.format("invalid class name: %s", objClass)) end
+        local className = objClass
+        objClass = _G.getClassByName(className)
+        if not objClass then error(string.format("invalid class name: %s", className)) end
     end
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
     if type(_G.state.object[cx][cy][x][y]) == "table" then
@@ -319,7 +324,7 @@ end
 ---@return boolean
 function _G.objectAt(cx, cy, x, y)
     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
-        objectFromTypeAt(cx, cy, x, y, "Stump") then
+        _G.objectFromTypeAt(cx, cy, x, y, "Stump") then
         return false
     else
         return true
@@ -328,8 +333,8 @@ end
 
 function _G.importantObjectAt(cx, cy, x, y)
     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
-        objectFromTypeAt(cx, cy, x, y, "Stump") or objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
-        objectFromTypeAt(cx, cy, x, y, "Short shrub") then
+        _G.objectFromTypeAt(cx, cy, x, y, "Stump") or _G.objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
+        _G.objectFromTypeAt(cx, cy, x, y, "Short shrub") then
         return false
     else
         return true
@@ -376,8 +381,8 @@ end
 function _G.importantObjectAtGlobal(gx, gy)
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
-        objectFromTypeAt(cx, cy, x, y, "Stump") or objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
-        objectFromTypeAt(cx, cy, x, y, "Short shrub") then
+        _G.objectFromTypeAt(cx, cy, x, y, "Stump") or _G.objectFromTypeAt(cx, cy, x, y, "Tall shrub") or
+        _G.objectFromTypeAt(cx, cy, x, y, "Short shrub") then
         return false
     else
         return true
@@ -387,7 +392,7 @@ end
 function _G.objectAtGlobal(gx, gy)
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
     if (type(_G.state.object[cx][cy][x][y]) == "table" and next(_G.state.object[cx][cy][x][y]) == nil) or not _G.state.object[cx][cy][x][y] or
-        objectFromTypeAt(cx, cy, x, y, "Stump") then
+        _G.objectFromTypeAt(cx, cy, x, y, "Stump") then
         return false
     else
         return true
@@ -409,28 +414,28 @@ function _G.genObjects(cx, cy)
                 if rand ~= 3 then
                     goto continue
                 end
-                if objectAtGlobal(gx, gy + 1) then
+                if _G.objectAtGlobal(gx, gy + 1) then
                     goto continue
                 end
-                if objectAtGlobal(gx, gy - 1) then
+                if _G.objectAtGlobal(gx, gy - 1) then
                     goto continue
                 end
-                if objectAtGlobal(gx + 1, gy + 1) then
+                if _G.objectAtGlobal(gx + 1, gy + 1) then
                     goto continue
                 end
-                if objectAtGlobal(gx + 1, gy) then
+                if _G.objectAtGlobal(gx + 1, gy) then
                     goto continue
                 end
-                if objectAtGlobal(gx + 1, gy - 1) then
+                if _G.objectAtGlobal(gx + 1, gy - 1) then
                     goto continue
                 end
-                if objectAtGlobal(gx - 1, gy + 1) then
+                if _G.objectAtGlobal(gx - 1, gy + 1) then
                     goto continue
                 end
-                if objectAtGlobal(gx - 1, gy) then
+                if _G.objectAtGlobal(gx - 1, gy) then
                     goto continue
                 end
-                if objectAtGlobal(gx - 1, gy - 1) then
+                if _G.objectAtGlobal(gx - 1, gy - 1) then
                     goto continue
                 end
                 rand = math.random(2)
@@ -445,7 +450,7 @@ function _G.genObjects(cx, cy)
                 end
                 treeGenerated = true
             elseif not treeGenerated then
-                if objectAtGlobal(gx, gy - 1) then
+                if _G.objectAtGlobal(gx, gy - 1) then
                     goto continue
                 end
                 local chance = 0
@@ -520,13 +525,13 @@ function _G.genObjects(cx, cy)
                 if border then
                     if love.math.random(1, 2) == 2 then
                         Stone:new(gx, gy)
-                        if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
+                        if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
                             Stone:new(gx, gy - 1)
                         end
                     end
                 else
                     Stone:new(gx, gy)
-                    if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
+                    if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
                         Stone:new(gx, gy - 1)
                     end
                 end
@@ -545,13 +550,13 @@ function _G.genObjects(cx, cy)
                 if border then
                     if love.math.random(1, 2) == 2 then
                         Iron:new(gx, gy)
-                        if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
+                        if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
                             Iron:new(gx, gy - 1)
                         end
                     end
                 else
                     Iron:new(gx, gy)
-                    if gy - 1 > 0 and not objectAtGlobal(gx, gy - 1) then
+                    if gy - 1 > 0 and not _G.objectAtGlobal(gx, gy - 1) then
                         Iron:new(gx, gy - 1)
                     end
                 end
@@ -779,7 +784,7 @@ local function mousepressed(x, y, button)
     elseif button == 3 then
         -- require("objects.Controllers.Ferdnhoven")
         -- _G.getTerrainTileOnMouse(mx, my)
-        if not objectAt(press.cx, press.cy, press.x, press.y) then
+        if not _G.objectAt(press.cx, press.cy, press.x, press.y) then
             if love.keyboard.isDown("1") then
                 Rock_1x1:new(press.gx, press.gy)
             elseif love.keyboard.isDown("2") then
@@ -830,7 +835,13 @@ function _G.registerAnimatedEntity(obj)
 end
 
 function _G.unregisterAnimatedEntity(obj)
-    _G.state.chunkObjects[obj.cx][obj.cy][obj] = nil
+    if not obj or not _G.state or not _G.state.chunkObjects then
+        return
+    end
+    local col = _G.state.chunkObjects[obj.cx]
+    if col and col[obj.cy] then
+        col[obj.cy][obj] = nil
+    end
 end
 
 local firstUpdate = true

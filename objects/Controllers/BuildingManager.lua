@@ -143,7 +143,7 @@ function BuildingManager:count(buildingClass)
         buildingClass = buildingClass.name
     end
     local count = 0
-    for _, v in pairs(self.buildings[buildingClass]) do
+    for _, _ in pairs(self.buildings[buildingClass]) do
         count = count + 1
     end
     return count
@@ -165,9 +165,10 @@ end
 ---@return table buildingList   list of all active buildings
 function BuildingManager:listAllActiveBuildings(withoutWalls)
     local buildingList = {}
-    for type, typeBuildings in pairs(self.buildings) do
-        if not (withoutWalls and (type == "WalkableWoodenWall" or type == "WoodenWall" or type == "WoodenStairs" or type == "StoneWall" or type == "StoneStairs")) then
-            for key, building in pairs(typeBuildings) do
+    for buildingType, typeBuildings in pairs(self.buildings) do
+        if not (withoutWalls and (buildingType == "WalkableWoodenWall" or buildingType == "WoodenWall"
+            or buildingType == "WoodenStairs" or buildingType == "StoneWall" or buildingType == "StoneStairs")) then
+            for _, building in pairs(typeBuildings) do
                 table.insert(buildingList, building)
             end
         end
@@ -176,23 +177,26 @@ function BuildingManager:listAllActiveBuildings(withoutWalls)
 end
 
 --- As the name suggests, returns a random key, value pair of any of the table's properties
----@param table table table to choose a key from
+---@param tbl table table to choose a key from
 ---@return any k the randomly chosen key
 ---@return any v the randomly chosen value at that key
-local function getRandomTableKey(table)
+local function getRandomTableKey(tbl)
     local function tableLength(T)
         local count = 0
-        for k, v in pairs(T) do
+        for _, _ in pairs(T) do
             count = count + 1
         end
         return count
     end
 
-    local keyCount = tableLength(table)
+    local keyCount = tableLength(tbl)
+    if keyCount == 0 then
+        return nil, nil
+    end
     local randomKey = math.random(1, keyCount)
 
     local i = 0
-    for k, v in pairs(table) do
+    for k, v in pairs(tbl) do
         i = i + 1
         if i == randomKey then
             return k, v
