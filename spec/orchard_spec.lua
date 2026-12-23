@@ -1,6 +1,5 @@
 local b = require 'busted'
 local assert = require 'luassert'
-local spy = require 'luassert.spy'
 local bitser = require("libraries.bitser")
 
 local describe, it, setup, teardown = b.describe, b.it, b.setup, b.teardown
@@ -8,12 +7,37 @@ local State = require("objects.State")
 local Orchard = require("objects.Structures.Orchard")
 local Structure = require("objects.Structure")
 
+local function stepUntil(worker, predicate, label, maxSteps, timeoutSeconds)
+    local limit = maxSteps or 50000
+    local deadline = love.timer.getTime() + (timeoutSeconds or 5.0)
+    for _ = 1, limit do
+        _G.finder:update()
+        worker:animate()
+        if predicate() then
+            return true
+        end
+        if worker.pathState == "Waiting for path" then
+            love.timer.sleep(0.001)
+        end
+        if love.timer.getTime() >= deadline then
+            break
+        end
+    end
+    error(string.format(
+        "Timed out waiting for %s (worker.state=%s, pathState=%s)",
+        tostring(label), tostring(worker.state), tostring(worker.pathState)
+    ))
+end
+
 -- =======================================================================--
 describe("orchard", function()
     setup(function()
         _G.state = State:new()
         _G.channel.mapUpdate:push("final")
         _G.channel2.mapUpdate:push("final")
+        local testState = require("states.test")
+        testState.waitForPathfindingThreads(_G.state.thread, _G.state.thread2, 5.0)
+        _G.finder:invalidateCache()
     end)
     teardown(function()
         _G.state:destroy()
@@ -51,7 +75,7 @@ describe("orchard", function()
                     local buildingX = farm.gx + xx
                     local buildingY = farm.gy + yy
                     local objects = _G.allObjectsFromSubclassAtGlobal(buildingX, buildingY, Structure)
-                    for i, v in ipairs(objects) do
+                    for _, v in ipairs(objects) do
                         local ref = _G.state:serializeObject(v)
                         _G.state.rawObjectIds[ref._ref] = v:serialize()
                     end
@@ -81,20 +105,23 @@ describe("orchard", function()
             assert.are.same("Going to workplace", worker.state)
         end)
         it("will arrive at workplace", function()
-            repeat
-                -- simulate game loop
-                _G.finder:update()
-                worker:animate()
-            until worker.state ~= "Going to workplace"
+            stepUntil(worker, function()
+                return worker.state ~= "Going to workplace"
+            end, "worker to arrive at workplace")
             assert.are.same("Going to apple tree", worker.state)
+            assert.are.same(1, farm.state)
         end)
         it("will go through all apple trees", function()
-            local farmStates = {}
-            repeat
+            assert.are.same(1, farm.state)
+            local farmStates = { [0] = true }
+            local leftInitialCycle = false
+            stepUntil(worker, function()
                 farmStates[farm.state] = true
-                _G.finder:update()
-                worker:animate()
-            until farm.state == 0
+                if farm.state > 0 then
+                    leftInitialCycle = true
+                end
+                return leftInitialCycle and farm.state == 0
+            end, "worker to harvest all apple trees")
             farmStates[farm.state] = true
             assert.is_true(farmStates[0], "went to 1st apple tree")
             assert.is_true(farmStates[1], "went to 2nd apple tree")
@@ -111,20 +138,17 @@ describe("orchard", function()
         it("will find granary, go to it and store apples", function()
             local Granary = require("objects.Structures.Granary")
             Granary:new(30, 30)
-            repeat
-                _G.finder:update()
-                worker:animate()
-            until worker.state ~= "Go to granary" and worker.state ~= "Going to granary"
+            stepUntil(worker, function()
+                return worker.state ~= "Go to granary" and worker.state ~= "Going to granary"
+            end, "worker to store apples in granary")
             assert.are.same("Go to workplace", worker.state)
             assert.are.same(_G.state.food["apples"], 4, "expected to store 4 apples, but got " .. _G.state.food["apples"] .. " instead")
         end)
     end)
     it("will arrive at workplace after storing in the granary", function()
-        repeat
-            -- simulate game loop
-            _G.finder:update()
-            worker:animate()
-        until worker.state ~= "Go to workplace" and worker.state ~= "Going to workplace"
+        stepUntil(worker, function()
+            return worker.state ~= "Go to workplace" and worker.state ~= "Going to workplace"
+        end, "worker to return to workplace")
         assert.are.same("Going to apple tree", worker.state)
         assert.are.same(1, farm.state)
     end)

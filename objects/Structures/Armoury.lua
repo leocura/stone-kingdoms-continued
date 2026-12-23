@@ -51,6 +51,7 @@ local maxQuantity = {
 }
 
 local ArmouryAlias = _G.class("ArmouryAlias", Structure)
+ArmouryAlias.static.IS_ALIAS = true
 function ArmouryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX, serializeParent)
     local mytype = "Static structure"
     self.parent = parent

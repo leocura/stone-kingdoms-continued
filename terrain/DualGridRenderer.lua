@@ -2,11 +2,13 @@
 -- Phase 2: RG16 SDF mask atlas, RGBA16 ControlMap, DualGridMesh (-0.5, -0.5).
 -- Phase 3: mipmapped 256x256 ArrayImage + domain-warped height-based multi-biome blending.
 -- Phases 4-6 extend this shader & uniform set.
+-- PRF-03: UniformCache eliminates per-frame uniform tables, closures, redundant sends, and silent pcalls.
 
 local Config = require("terrain.TerrainConfig")
 local ControlMap = require("terrain.ControlMap")
 local DualGridMesh = require("terrain.DualGridMesh")
 local ShadowLightmap = require("terrain.ShadowLightmap")
+local UniformCache = require("shaders.UniformCache")
 local sdfManifest = require("assets.tiles.sdf_atlas_manifest")
 local arrayManifest = require("assets.tiles.terrain_array_manifest")
 
@@ -19,6 +21,7 @@ function DualGridRenderer:initialize()
     self.sdfAtlas = nil
     self.terrainArray = nil
     self.shader = nil
+    self.uniformCache = nil
     self.debugView = 0
     self.warpAmpOrganic = 0.14
     self.warpAmpArch = 0.02
@@ -128,10 +131,22 @@ function DualGridRenderer:ensureResources(terrainGrid)
             local okSh, sh = pcall(love.graphics.newShader, "shaders/dual_grid_terrain.glsl")
             if okSh and sh then
                 self.shader = sh
+                self.uniformCache = UniformCache.new(sh, "DualGridRenderer")
             end
         end
     end
     return true
+end
+
+function DualGridRenderer:getUniformCache()
+    local sh = self.shader
+    if not sh then
+        return nil
+    end
+    if not self.uniformCache or self.uniformCache:getShader() ~= sh then
+        self.uniformCache = UniformCache.new(sh, "DualGridRenderer")
+    end
+    return self.uniformCache
 end
 
 function DualGridRenderer:setDebugView(mode)
@@ -189,12 +204,73 @@ function DualGridRenderer:syncDirty(terrainGrid)
     return math.max(rebuilt, uploaded), ms
 end
 
-local function trySend(sh, name, value)
-    if sh.hasUniform and sh:hasUniform(name) then
-        sh:send(name, value)
-    elseif not sh.hasUniform then
-        pcall(sh.send, sh, name, value)
+function DualGridRenderer:sendUniforms(terrainGrid, cmTex, lmTex)
+    local uc = self:getUniformCache()
+    if not uc then
+        return false
     end
+    uc:sendIfChanged("u_controlMap", cmTex)
+    uc:sendIfChanged("u_sdfAtlas", self.sdfAtlas)
+    uc:sendVec2IfChanged("u_mapSize", self.mapW, self.mapH)
+    uc:sendIfChanged("u_debugView", self.debugView)
+    if self.terrainArray then
+        uc:sendIfChanged("u_terrainArray", self.terrainArray)
+        uc:sendIfChanged("u_useArrayTex", 1)
+    else
+        uc:sendIfChanged("u_useArrayTex", 0)
+    end
+    uc:sendIfChanged("u_warpAmpOrganic", self.warpAmpOrganic)
+    uc:sendIfChanged("u_warpAmpArch", self.warpAmpArch)
+    uc:sendIfChanged("u_blendSoftness", self.blendSoftness)
+    uc:sendIfChanged("u_heightContrast", self.heightContrast)
+    uc:sendIfChanged("u_uvScale", self.uvScale)
+    uc:sendIfChanged("u_enableHexTiling", self.enableHexTiling and 1 or 0)
+    uc:sendIfChanged("u_hexScale", self.hexScale)
+    uc:sendIfChanged("u_macroStrength", self.macroStrength)
+    uc:sendIfChanged("u_macroPeriodTiles", self.macroPeriodTiles)
+    -- Phase 5 synchronized elevation, band-width, and cliff shading uniforms
+    local minElev, maxElev = 0.0, 0.0
+    if terrainGrid and terrainGrid.getElevationRange then
+        minElev, maxElev = terrainGrid:getElevationRange()
+    end
+    uc:sendIfChanged("u_enableTerracing", self.enableTerracing and 1 or 0)
+    uc:sendIfChanged("u_minElevation", minElev)
+    uc:sendIfChanged("u_maxElevation", maxElev)
+    uc:sendIfChanged("u_elevNormMin", Config.ELEVATION_NORM_MIN)
+    uc:sendIfChanged("u_elevNormMax", Config.ELEVATION_NORM_MAX)
+    uc:sendIfChanged("u_wCliff", Config.W_CLIFF)
+    uc:sendIfChanged("u_wRamp", Config.W_RAMP)
+    uc:sendIfChanged("u_tauFlat", Config.TAU_FLAT)
+    uc:sendIfChanged("u_tauWalk", Config.TAU_WALK)
+    uc:sendIfChanged("u_cliffLipHeight", Config.CLIFF_LIP_HEIGHT)
+    uc:sendIfChanged("u_cliffAoHeight", Config.CLIFF_AO_HEIGHT)
+    local sunDir = Config.SUN_DIR
+    uc:sendVec3IfChanged("u_sunDir", sunDir[1], sunDir[2], sunDir[3])
+    -- Phase 6: SDF depth-based water, unified lequal z_iso depth & shadow raymarch lightmap
+    uc:sendIfChanged("u_enableWater", self.enableWater and 1 or 0)
+    uc:sendIfChanged("u_waterHeight", self.waterHeight)
+    uc:sendIfChanged("u_time", self.elapsedTime)
+    local shallow = Config.WATER_SHALLOW_COLOR
+    local deep = Config.WATER_DEEP_COLOR
+    local foam = Config.WATER_FOAM_COLOR
+    uc:sendVec3IfChanged("u_waterShallowColor", shallow[1], shallow[2], shallow[3])
+    uc:sendVec3IfChanged("u_waterDeepColor", deep[1], deep[2], deep[3])
+    uc:sendVec3IfChanged("u_waterFoamColor", foam[1], foam[2], foam[3])
+    uc:sendIfChanged("u_waterFoamWidth", Config.WATER_FOAM_WIDTH)
+    uc:sendIfChanged("u_waterAbsorption", Config.WATER_ABSORPTION)
+    uc:sendIfChanged("u_enableDepthWrite", self.enableDepthWrite and 1 or 0)
+    uc:sendIfChanged("u_isoDepthElevWeight", Config.ISO_DEPTH_ELEV_WEIGHT)
+    if lmTex then
+        uc:sendIfChanged("u_shadowLightmap", lmTex)
+        uc:sendIfChanged("u_useShadowLightmap", 1)
+    else
+        uc:sendIfChanged("u_useShadowLightmap", 0)
+    end
+    local lut = self.allowRotationLUT
+    if lut and #lut == 8 then
+        uc:sendArrayIfChanged("u_allowRotation", lut)
+    end
+    return true
 end
 
 function DualGridRenderer:draw(terrainGrid, viewBounds)
@@ -210,74 +286,12 @@ function DualGridRenderer:draw(terrainGrid, viewBounds)
     if not sh or not self.sdfAtlas or not cmTex then
         return 0
     end
-    trySend(sh, "u_controlMap", cmTex)
-    trySend(sh, "u_sdfAtlas", self.sdfAtlas)
-    trySend(sh, "u_mapSize", { self.mapW, self.mapH })
-    trySend(sh, "u_debugView", self.debugView)
-    if self.terrainArray then
-        trySend(sh, "u_terrainArray", self.terrainArray)
-        trySend(sh, "u_useArrayTex", 1)
-    else
-        trySend(sh, "u_useArrayTex", 0)
-    end
-    trySend(sh, "u_warpAmpOrganic", self.warpAmpOrganic)
-    trySend(sh, "u_warpAmpArch", self.warpAmpArch)
-    trySend(sh, "u_blendSoftness", self.blendSoftness)
-    trySend(sh, "u_heightContrast", self.heightContrast)
-    trySend(sh, "u_uvScale", self.uvScale)
-    trySend(sh, "u_enableHexTiling", self.enableHexTiling and 1 or 0)
-    trySend(sh, "u_hexScale", self.hexScale)
-    trySend(sh, "u_macroStrength", self.macroStrength)
-    trySend(sh, "u_macroPeriodTiles", self.macroPeriodTiles)
-    -- Phase 5 synchronized elevation, band-width, and cliff shading uniforms
-    local minElev, maxElev = 0.0, 0.0
-    if terrainGrid.getElevationRange then
-        minElev, maxElev = terrainGrid:getElevationRange()
-    end
-    trySend(sh, "u_enableTerracing", self.enableTerracing and 1 or 0)
-    trySend(sh, "u_minElevation", minElev)
-    trySend(sh, "u_maxElevation", maxElev)
-    trySend(sh, "u_elevNormMin", Config.ELEVATION_NORM_MIN)
-    trySend(sh, "u_elevNormMax", Config.ELEVATION_NORM_MAX)
-    trySend(sh, "u_wCliff", Config.W_CLIFF)
-    trySend(sh, "u_wRamp", Config.W_RAMP)
-    trySend(sh, "u_tauFlat", Config.TAU_FLAT)
-    trySend(sh, "u_tauWalk", Config.TAU_WALK)
-    trySend(sh, "u_cliffLipHeight", Config.CLIFF_LIP_HEIGHT)
-    trySend(sh, "u_cliffAoHeight", Config.CLIFF_AO_HEIGHT)
-    trySend(sh, "u_sunDir", Config.SUN_DIR)
-    -- Phase 6: SDF depth-based water, unified lequal z_iso depth & shadow raymarch lightmap
-    trySend(sh, "u_enableWater", self.enableWater and 1 or 0)
-    trySend(sh, "u_waterHeight", self.waterHeight)
-    trySend(sh, "u_time", self.elapsedTime)
-    trySend(sh, "u_waterShallowColor", Config.WATER_SHALLOW_COLOR)
-    trySend(sh, "u_waterDeepColor", Config.WATER_DEEP_COLOR)
-    trySend(sh, "u_waterFoamColor", Config.WATER_FOAM_COLOR)
-    trySend(sh, "u_waterFoamWidth", Config.WATER_FOAM_WIDTH)
-    trySend(sh, "u_waterAbsorption", Config.WATER_ABSORPTION)
-    trySend(sh, "u_enableDepthWrite", self.enableDepthWrite and 1 or 0)
-    trySend(sh, "u_isoDepthElevWeight", Config.ISO_DEPTH_ELEV_WEIGHT)
     local lmTex = nil
     if self.enableShadowLightmap and self.shadowLightmap then
         self.shadowLightmap:update(terrainGrid, cmTex, false)
         lmTex = self.shadowLightmap:getTexture()
     end
-    if lmTex then
-        trySend(sh, "u_shadowLightmap", lmTex)
-        trySend(sh, "u_useShadowLightmap", 1)
-    else
-        trySend(sh, "u_useShadowLightmap", 0)
-    end
-    local lut = self.allowRotationLUT
-    if lut and #lut == 8 then
-        if sh.hasUniform and sh:hasUniform("u_allowRotation") then
-            local unpackFn = _G.unpack or table.unpack
-            pcall(sh.send, sh, "u_allowRotation", unpackFn(lut))
-        elseif not sh.hasUniform then
-            local unpackFn = _G.unpack or table.unpack
-            pcall(sh.send, sh, "u_allowRotation", unpackFn(lut))
-        end
-    end
+    self:sendUniforms(terrainGrid, cmTex, lmTex)
     local prevDepthMode, prevDepthWrite = nil, nil
     if self.enableDepthWrite and love.graphics.getDepthMode and love.graphics.setDepthMode then
         prevDepthMode, prevDepthWrite = love.graphics.getDepthMode()
@@ -312,6 +326,7 @@ function DualGridRenderer:clear()
     self.sdfAtlas = nil
     self.terrainArray = nil
     self.shader = nil
+    self.uniformCache = nil
     self.mapW = 0
     self.mapH = 0
 end

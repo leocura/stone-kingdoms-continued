@@ -5,6 +5,7 @@ local Object = require("objects.Object")
 local VARIANT_COUNT = 3
 
 local StatueAlias = _G.class("StatueAlias", Structure)
+StatueAlias.static.IS_ALIAS = true
 function StatueAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "StatueAlias")
     self.tile = tile

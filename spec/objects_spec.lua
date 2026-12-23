@@ -67,6 +67,7 @@ require("spec.arc04_schema_deserialize_spec")
 require("spec.prf01_combat_spatial_spec")
 require("spec.bitser_security_spec")
 require("spec.terrain_pipeline_spec")
+require("spec.prf02_prf03_arc05_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

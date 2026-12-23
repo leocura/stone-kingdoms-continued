@@ -25,6 +25,7 @@ local function getDefenseController()
 end
 
 local DrawbridgeAlias = _G.class("DrawbridgeAlias", Structure)
+DrawbridgeAlias.static.IS_ALIAS = true
 function DrawbridgeAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy, "DrawbridgeAlias")

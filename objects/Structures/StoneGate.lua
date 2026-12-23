@@ -9,6 +9,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local StoneGateAlias = _G.class("StoneGateAlias", Structure)
+StoneGateAlias.static.IS_ALIAS = true
 function StoneGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy)

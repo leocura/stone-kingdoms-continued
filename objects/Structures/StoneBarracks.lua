@@ -6,6 +6,7 @@ local SID = require("objects.Controllers.LanguageController").lines
 
 local tiles, quadArray = _G.indexBuildingQuads("barracks (2)", true)
 local StoneBarracksAlias = _G.class("StoneBarracksAlias", Structure)
+StoneBarracksAlias.static.IS_ALIAS = true
 function StoneBarracksAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

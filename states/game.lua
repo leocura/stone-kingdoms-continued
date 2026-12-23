@@ -36,8 +36,7 @@ end
 
 local function delayedInit()
     updateProgress(20)
-    objects = love.filesystem.load("objects/objects.lua")(objectAtlas)
-    package.loaded["objects.objects"] = objects
+    objects = require("objects.objects")
     updateProgress(30)
     local ctx = GameContext:new({
         state = _G.state,

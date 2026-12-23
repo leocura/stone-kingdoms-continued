@@ -636,6 +636,7 @@ function MineStack:take()
 end
 
 local MineAlias = _G.class("MineAlias", Structure)
+MineAlias.static.IS_ALIAS = true
 function MineAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy, "Mine alias")

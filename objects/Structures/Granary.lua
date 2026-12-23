@@ -55,6 +55,7 @@ local maxQuantity = {
 }
 
 local GranaryAlias = _G.class("GranaryAlias", Structure)
+GranaryAlias.static.IS_ALIAS = true
 function GranaryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX, serializeParent)
     local mytype = "Static structure"
     self.parent = parent

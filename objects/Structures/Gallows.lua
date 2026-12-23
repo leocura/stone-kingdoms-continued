@@ -10,6 +10,7 @@ local an = {
 }
 
 local GallowsAlias = _G.class("GallowsAlias", Structure)
+GallowsAlias.static.IS_ALIAS = true
 function GallowsAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "GallowsAlias")
     self.tile = tile

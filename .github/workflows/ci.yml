@@ -151,4 +151,7 @@ jobs:
             spec/terrain_pipeline_spec.lua \
             spec/unit_lifecycle_spec.lua \
             spec/variant_ledger_spec.lua \
+            shaders/UniformCache.lua \
+            spec/orchard_spec.lua \
+            spec/prf02_prf03_arc05_spec.lua \
             spec/vertical_slice_economy_spec.lua

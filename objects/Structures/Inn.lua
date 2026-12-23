@@ -232,6 +232,7 @@ function InnAnimation.static:deserialize(data)
 end
 
 local InnAlias = _G.class("InnAlias", Structure)
+InnAlias.static.IS_ALIAS = true
 function InnAlias:initialize(tile, tileIsInterior, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

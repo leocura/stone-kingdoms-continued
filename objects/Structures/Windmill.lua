@@ -267,6 +267,7 @@ function WindmillShadow:deactivate()
 end
 
 local WindmillAlias = _G.class("WindmillAlias", Structure)
+WindmillAlias.static.IS_ALIAS = true
 function WindmillAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy, "Windmill alias")

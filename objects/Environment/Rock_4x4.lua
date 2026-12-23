@@ -3,6 +3,8 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local Rock_4x4Alias = _G.class("Rock_4x4Alias", Structure)
+Rock_4x4Alias.static.IS_ALIAS = true
+Rock_4x4Alias.static.unserializable = true
 Rock_4x4Alias.static.unserializable = true
 function Rock_4x4Alias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"

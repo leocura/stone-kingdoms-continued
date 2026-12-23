@@ -237,6 +237,7 @@ function SwordCrafting:deactivate()
 end
 
 local BlacksmithAlias = _G.class("BlacksmithAlias", Structure)
+BlacksmithAlias.static.IS_ALIAS = true
 function BlacksmithAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

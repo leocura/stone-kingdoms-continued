@@ -9,6 +9,7 @@ local OrchardTree = require("objects.Environment.OrchardTree")
 local tiles, quadArray = _G.indexBuildingQuads("farm (3)")
 
 local OrchardAlias = class("OrchardAlias", Structure)
+OrchardAlias.static.IS_ALIAS = true
 function OrchardAlias:initialize(tile, gx, gy, parent, offsetY, offsetX, unwalkable)
     local mytype = "Static structure"
     self.parent = parent

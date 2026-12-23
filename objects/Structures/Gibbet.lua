@@ -10,6 +10,7 @@ local an = {
 }
 
 local GibbetAlias = _G.class("GibbetAlias", Structure)
+GibbetAlias.static.IS_ALIAS = true
 function GibbetAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "GibbetAlias")
     self.tile = tile

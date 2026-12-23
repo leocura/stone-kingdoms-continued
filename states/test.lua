@@ -49,8 +49,7 @@ function test:enter()
     _G.chunksWide, _G.chunksHigh = 2, 2
     local State = require("objects.State")
     _G.state = State:new()
-    objects = love.filesystem.load("objects/objects.lua")(_G.objectAtlas)
-    package.loaded["objects.objects"] = objects
+    objects = require("objects.objects")
     require("terrain.terrain")
     local ctx = GameContext:new({
         state = _G.state,

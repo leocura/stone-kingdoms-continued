@@ -28,6 +28,7 @@ local buildingQuads = {
 }
 
 local OxTetherAlias = _G.class("OxTetherAlias", Structure)
+OxTetherAlias.static.IS_ALIAS = true
 function OxTetherAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy)

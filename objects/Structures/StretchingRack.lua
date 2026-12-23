@@ -3,6 +3,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local StretchingRackAlias = _G.class("StretchingRackAlias", Structure)
+StretchingRackAlias.static.IS_ALIAS = true
 function StretchingRackAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "StretchingRackAlias")
     self.tile = tile

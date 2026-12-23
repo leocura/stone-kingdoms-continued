@@ -332,6 +332,7 @@ function CowBreeding:deactivate()
 end
 
 local DairyFarmAlias = _G.class("DairyFarmAlias", Structure)
+DairyFarmAlias.static.IS_ALIAS = true
 function DairyFarmAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

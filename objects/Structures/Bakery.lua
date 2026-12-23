@@ -231,6 +231,7 @@ function BakeryCooking:deactivate()
 end
 
 local BakeryAlias = _G.class("BakeryAlias", Structure)
+BakeryAlias.static.IS_ALIAS = true
 function BakeryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

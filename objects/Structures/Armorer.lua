@@ -128,6 +128,7 @@ function ShieldCrafting:deactivate()
 end
 
 local ArmorerAlias = _G.class("ArmorerAlias", Structure)
+ArmorerAlias.static.IS_ALIAS = true
 function ArmorerAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

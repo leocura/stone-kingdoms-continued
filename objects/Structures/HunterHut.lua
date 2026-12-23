@@ -191,6 +191,7 @@ end
 
 
 local HunterHutAlias = _G.class("HunterHutAlias", Structure)
+HunterHutAlias.static.IS_ALIAS = true
 function HunterHutAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

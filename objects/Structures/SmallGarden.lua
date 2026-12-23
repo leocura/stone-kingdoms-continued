@@ -3,6 +3,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local SmallGardenAlias = _G.class("SmallGardenAlias", Structure)
+SmallGardenAlias.static.IS_ALIAS = true
 function SmallGardenAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "SmallGardenAlias")
     self.tile = tile

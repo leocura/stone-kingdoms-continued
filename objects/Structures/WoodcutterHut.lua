@@ -329,6 +329,7 @@ function WoodcutterHutSawing.static:deserialize(data)
 end
 
 local WoodcutterHutAlias = _G.class("WoodcutterHutAlias", Structure)
+WoodcutterHutAlias.static.IS_ALIAS = true
 function WoodcutterHutAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

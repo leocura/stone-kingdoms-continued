@@ -123,7 +123,7 @@ function Unit:animate()
         _G.playSfx(self, footstepFx)
     end
     if self.pathState == "Waiting for path" then
-        self.waitingForPathTimer = self.waitingForPathTimer + love.timer.getDelta()
+        self.waitingForPathTimer = self.waitingForPathTimer + (_G.dt or love.timer.getDelta())
         if self.waitingForPathTimer > (self.waitingForPathMaxTime or 30) then
             if self.noPathCallback then
                 self.noPathCallback()

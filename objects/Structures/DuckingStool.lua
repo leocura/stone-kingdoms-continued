@@ -10,6 +10,7 @@ local an = {
 }
 
 local DuckingStoolAlias = _G.class("DuckingStoolAlias", Structure)
+DuckingStoolAlias.static.IS_ALIAS = true
 function DuckingStoolAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "DuckingStoolAlias")
     self.tile = tile

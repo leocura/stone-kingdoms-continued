@@ -3,6 +3,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local LargePondAlias = _G.class("LargePondAlias", Structure)
+LargePondAlias.static.IS_ALIAS = true
 function LargePondAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "LargePondAlias")
     self.tile = tile

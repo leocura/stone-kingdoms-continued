@@ -10,6 +10,7 @@ local an = {
 }
 
 local RackAlias = _G.class("RackAlias", Structure)
+RackAlias.static.IS_ALIAS = true
 function RackAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "RackAlias")
     self.tile = tile

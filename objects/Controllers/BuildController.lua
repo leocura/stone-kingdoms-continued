@@ -1,4 +1,5 @@
-local _, objectAtlas = ...
+local _, secondArg = ...
+local objectAtlas = (type(secondArg) == "userdata" or type(secondArg) == "table") and secondArg or _G.objectAtlas
 local image = love.graphics.newImage("assets/tiles/info_tiles_strip.png")
 local ActionBar = require("states.ui.ActionBar")
 local WallController = require("objects.Controllers.WallController")

@@ -195,6 +195,7 @@ function CampfireFloatPop.static:deserialize(data)
 end
 
 local CampfireAlias = _G.class("CampfireAlias", Structure)
+CampfireAlias.static.IS_ALIAS = true
 function CampfireAlias:initialize(gx, gy, parent, animatedAlias)
     self.parent = parent
     Structure.initialize(self, gx, gy, "Campfire alias")

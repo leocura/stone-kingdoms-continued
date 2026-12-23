@@ -8,6 +8,7 @@ local tiles, quadArray = _G.indexBuildingQuads("apothecary_inside")
 local tilesExt, quadArrayExt = _G.indexBuildingQuads("apothecary")
 
 local ApothecaryAlias = _G.class("ApothecaryAlias", Structure)
+ApothecaryAlias.static.IS_ALIAS = true
 local Apothecary = _G.class("Apothecary", Structure)
 
 local ANIM_PREPERING_MEDICINE = "Preparing_medicine"

@@ -102,6 +102,7 @@ function PitchRigCooking:deactivate()
 end
 
 local PitchRigAlias = _G.class("PitchRigAlias", Structure)
+PitchRigAlias.static.IS_ALIAS = true
 function PitchRigAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

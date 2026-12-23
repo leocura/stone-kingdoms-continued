@@ -20,6 +20,8 @@ function SaxonHallDoor:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 local SaxonHallAlias = _G.class("SaxonHallAlias", Structure)
+SaxonHallAlias.static.IS_ALIAS = true
+SaxonHallAlias.static.unserializable = true
 function SaxonHallAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

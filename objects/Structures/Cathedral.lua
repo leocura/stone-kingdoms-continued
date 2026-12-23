@@ -6,6 +6,7 @@ local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
 local tiles, quadArray = _G.indexBuildingQuads("church_large", true)
 local CathedralAlias = _G.class("CathedralAlias", Structure)
+CathedralAlias.static.IS_ALIAS = true
 function CathedralAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

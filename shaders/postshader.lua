@@ -23,6 +23,9 @@ SOFTWARE.
 ]]
 -- Edited to only include tiltshift
 if _G.testMode then return end
+
+local UniformCache = require("shaders.UniformCache")
+
 LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
 LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
 LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
@@ -31,6 +34,10 @@ LOVE_POSTSHADER_LAST_BUFFER = nil
 LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
 LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
 LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
+
+local blurVCache = UniformCache.new(LOVE_POSTSHADER_BLURV, "postshader.blurv")
+local blurHCache = UniformCache.new(LOVE_POSTSHADER_BLURH, "postshader.blurh")
+local tiltShiftCache = UniformCache.new(LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
 
 love.postshader = {}
 
@@ -60,11 +67,12 @@ love.postshader.addTiltshift = function(steps)
     love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
     love.graphics.setBlendMode("alpha")
 
-    -- Blur Shader
-    LOVE_POSTSHADER_BLURV:send("screen", { love.graphics.getWidth(), love.graphics.getHeight() })
-    LOVE_POSTSHADER_BLURH:send("screen", { love.graphics.getWidth(), love.graphics.getHeight() })
-    LOVE_POSTSHADER_BLURV:send("steps", steps)
-    LOVE_POSTSHADER_BLURH:send("steps", steps)
+    -- Blur Shader (reuses cached vec2 buffers and skips unchanged uniforms)
+    local w, h = love.graphics.getWidth(), love.graphics.getHeight()
+    blurVCache:sendVec2IfChanged("screen", w, h)
+    blurHCache:sendVec2IfChanged("screen", w, h)
+    blurVCache:sendIfChanged("steps", steps)
+    blurHCache:sendIfChanged("steps", steps)
 
     love.graphics.setShader(LOVE_POSTSHADER_BLURV)
     love.graphics.draw(LOVE_POSTSHADER_BUFFER_RENDER)
@@ -74,7 +82,7 @@ love.postshader.addTiltshift = function(steps)
     love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK)
 
     love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
-    LOVE_POSTSHADER_TILT_SHIFT:send("imgBuffer", LOVE_POSTSHADER_BUFFER_RENDER)
+    tiltShiftCache:sendIfChanged("imgBuffer", LOVE_POSTSHADER_BUFFER_RENDER)
     love.graphics.setShader(LOVE_POSTSHADER_TILT_SHIFT)
     love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
 
@@ -98,12 +106,16 @@ end
 
 
 local LOVE_POSTSHADER_POST_GRADE = nil
+local LOVE_POSTSHADER_POST_GRADE_CACHE = nil
 local LOVE_POSTSHADER_LUTS = nil
 
 local function ensurePostGradeResources()
     if LOVE_POSTSHADER_POST_GRADE == nil then
         local okSh, sh = pcall(love.graphics.newShader, "shaders/post_grade.glsl")
         LOVE_POSTSHADER_POST_GRADE = okSh and sh or false
+        if LOVE_POSTSHADER_POST_GRADE then
+            LOVE_POSTSHADER_POST_GRADE_CACHE = UniformCache.new(LOVE_POSTSHADER_POST_GRADE, "postshader.post_grade")
+        end
     end
     if LOVE_POSTSHADER_LUTS == nil then
         LOVE_POSTSHADER_LUTS = {}
@@ -130,27 +142,24 @@ love.postshader.applyPostGrade = function(seasonName, snowAmount)
     love.graphics.setBlendMode("alpha")
     love.graphics.setCanvas()
     love.graphics.setColor(1, 1, 1, 1)
-    if LOVE_POSTSHADER_POST_GRADE then
+    if LOVE_POSTSHADER_POST_GRADE and LOVE_POSTSHADER_POST_GRADE_CACHE then
         local sh = LOVE_POSTSHADER_POST_GRADE
+        local uc = LOVE_POSTSHADER_POST_GRADE_CACHE
         local lut = LOVE_POSTSHADER_LUTS and LOVE_POSTSHADER_LUTS[seasonName or "Spring"]
         local snow = tonumber(snowAmount) or 0.0
-        local function sendSafe(name, val)
-            if val ~= nil and ((not sh.hasUniform) or sh:hasUniform(name)) then
-                pcall(sh.send, sh, name, val)
-            end
-        end
-        sendSafe("u_hasLut", lut and 1.0 or 0.0)
+        uc:sendIfChanged("u_hasLut", lut and 1.0 or 0.0)
         if lut then
-            sendSafe("u_lutTex", lut)
+            uc:sendIfChanged("u_lutTex", lut)
         end
-        sendSafe("u_lutStrength", 0.55)
-        sendSafe("u_exposure", 1.04)
-        sendSafe("u_hazeStrength", 0.03)
-        sendSafe("u_hazeColor", {
+        uc:sendIfChanged("u_lutStrength", 0.55)
+        uc:sendIfChanged("u_exposure", 1.04)
+        uc:sendIfChanged("u_hazeStrength", 0.03)
+        uc:sendVec3IfChanged(
+            "u_hazeColor",
             0.74 + 0.14 * snow,
             0.79 + 0.12 * snow,
-            0.86 + 0.10 * snow,
-        })
+            0.86 + 0.10 * snow
+        )
         love.graphics.setShader(sh)
         love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
         love.graphics.setShader()
@@ -174,4 +183,7 @@ love.postshader.refreshScreenSize = function()
     LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
     LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
     LOVE_POSTSHADER_LAST_BUFFER = nil
+    blurVCache:invalidate()
+    blurHCache:invalidate()
+    tiltShiftCache:invalidate()
 end

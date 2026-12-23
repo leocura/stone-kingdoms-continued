@@ -119,6 +119,7 @@ local maxQuantity = {
 }
 
 local StockpileAlias = _G.class("StockpileAlias", Structure)
+StockpileAlias.static.IS_ALIAS = true
 function StockpileAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy, "Stockpile alias")

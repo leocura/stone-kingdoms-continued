@@ -19,6 +19,7 @@
 //   base AO, and smooth SDF slopes shaded by N dot L_sun.
 
 varying vec2 v_worldGrid;
+varying vec2 v_chunkElevBounds;
 
 uniform Image u_controlMap;       // RGBA16, nearest (R=biome/255, G=elev, B=slopeR, A=flags/255)
 uniform Image u_sdfAtlas;         // RG16 512x512 (4x4 slots, 128x128 each, 2px gutter)
@@ -66,9 +67,11 @@ uniform Image u_shadowLightmap;    // 1-pass heightmap shadow raymarch output (r
 uniform int u_useShadowLightmap;   // 1 = multiply lit terrain by sampled plateau shadows
 
 #ifdef VERTEX
+attribute vec2 VertexElevBounds;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     v_worldGrid = VertexTexCoord.xy;
+    v_chunkElevBounds = VertexElevBounds;
     return transform_projection * vertex_position;
 }
 #endif
@@ -343,12 +346,23 @@ void raymarchTerrace(vec2 p0, out vec2 hitP, out float hitH, out vec2 hitGrad, o
 {
     hitWater = false;
     waterDepth = 0.0;
-    float span = u_maxElevation - u_minElevation;
+
+    // Intersect global elevation range with conservative per-chunk ray-footprint bounds (PRF-02)
+    float localMinH = max(u_minElevation, v_chunkElevBounds.x);
+    float localMaxH = min(u_maxElevation, v_chunkElevBounds.y);
+    if (localMaxH < localMinH) {
+        localMinH = u_minElevation;
+        localMaxH = u_maxElevation;
+    }
+    float span = localMaxH - localMinH;
+    bool waterPossible = (u_enableWater != 0) && (localMinH < u_waterHeight);
+
+    // Fast path: flat chunks (span <= 0.001) skip all 24 raymarch steps + 5 binary-search iterations
     if (u_enableTerracing == 0 || span <= 0.001) {
-        hitH = u_minElevation;
+        hitH = localMinH;
         hitP = (u_enableTerracing == 0) ? p0 : (p0 + vec2(hitH, hitH));
         evalHeightAndGrad(hitP, hitH, hitGrad, hitBandW);
-        if (u_enableWater != 0 && hitH < u_waterHeight) {
+        if (waterPossible && hitH < u_waterHeight) {
             hitWater = true;
             vec2 waterP = (u_enableTerracing == 0) ? hitP : (p0 + vec2(u_waterHeight, u_waterHeight));
             float bedH = (u_enableTerracing == 0) ? hitH : evalHeightOnly(waterP);
@@ -360,8 +374,8 @@ void raymarchTerrace(vec2 p0, out vec2 hitP, out float hitH, out vec2 hitGrad, o
         return;
     }
 
-    float hTop = u_maxElevation + 0.05;
-    float hBot = u_minElevation - 0.05;
+    float hTop = localMaxH + 0.05;
+    float hBot = localMinH - 0.05;
     if (u_enableWater != 0) {
         hBot = max(hBot, u_waterHeight);
     }
@@ -388,7 +402,7 @@ void raymarchTerrace(vec2 p0, out vec2 hitP, out float hitH, out vec2 hitGrad, o
     }
 
     if (!found) {
-        if (u_enableWater != 0 && u_minElevation < u_waterHeight) {
+        if (waterPossible) {
             hitWater = true;
             hitH = u_waterHeight;
             hitP = p0 + vec2(u_waterHeight, u_waterHeight);
@@ -398,26 +412,28 @@ void raymarchTerrace(vec2 p0, out vec2 hitP, out float hitH, out vec2 hitGrad, o
             hitBandW = u_wCliff;
             return;
         }
-        hitH = u_minElevation;
+        hitH = localMinH;
         hitP = p0 + vec2(hitH, hitH);
         evalHeightAndGrad(hitP, hitH, hitGrad, hitBandW);
         return;
     }
 
-    // 5 binary search refinements -> < 0.005 tier precision (~0.08 px)
-    for (int i = 0; i < 5; ++i) {
-        float midH = 0.5 * (loH + hiH);
-        float fieldH = evalHeightOnly(p0 + vec2(midH, midH));
-        if (fieldH >= midH) {
-            loH = midH;
-        } else {
-            hiH = midH;
+    // 5 binary search refinements -> < 0.005 tier precision (~0.08 px); skip when already bracketed tightly
+    if (hiH - loH > 1e-4) {
+        for (int i = 0; i < 5; ++i) {
+            float midH = 0.5 * (loH + hiH);
+            float fieldH = evalHeightOnly(p0 + vec2(midH, midH));
+            if (fieldH >= midH) {
+                loH = midH;
+            } else {
+                hiH = midH;
+            }
         }
     }
 
     hitH = 0.5 * (loH + hiH);
     hitP = p0 + vec2(hitH, hitH);
-    if (u_enableWater != 0 && hitH <= u_waterHeight + 0.001) {
+    if (waterPossible && hitH <= u_waterHeight + 0.001) {
         hitWater = true;
         vec2 waterP = p0 + vec2(u_waterHeight, u_waterHeight);
         float bedH = evalHeightOnly(waterP);
@@ -629,10 +645,10 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
 {
     vec2 p = v_worldGrid;
     vec2 baseUv = p * u_uvScale;
-    // Continuous screen-space derivatives computed in uniform control flow
-    vec2 uvDx = dFdx(baseUv);
-    vec2 uvDy = dFdy(baseUv);
-    float fwidthP = length(fwidth(p)) * 0.5;
+    // Pre-parallax reference derivatives in uniform control flow (used to clamp cliff silhouette spikes)
+    vec2 baseUvDx = dFdx(baseUv);
+    vec2 baseUvDy = dFdy(baseUv);
+    float baseFwidthP = length(fwidth(p)) * 0.5;
 
     vec2 hitP;
     float surfH;
@@ -642,6 +658,19 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     float waterDepth;
     raymarchTerrace(p, hitP, surfH, surfGrad, surfBandW, hitWater, waterDepth);
     p = hitP;
+
+    // Post-parallax screen-space derivatives (still in uniform control flow) with silhouette spike clamp (PRF-02)
+    vec2 hitUv = p * u_uvScale;
+    vec2 postUvDx = dFdx(hitUv);
+    vec2 postUvDy = dFdy(hitUv);
+    const float MAX_DERIV_SCALE = 2.5;
+    float maxDxLen = max(length(baseUvDx), 1e-6) * MAX_DERIV_SCALE;
+    float maxDyLen = max(length(baseUvDy), 1e-6) * MAX_DERIV_SCALE;
+    float postDxLen = length(postUvDx);
+    float postDyLen = length(postUvDy);
+    vec2 uvDx = (postDxLen > maxDxLen) ? (postUvDx * (maxDxLen / postDxLen)) : postUvDx;
+    vec2 uvDy = (postDyLen > maxDyLen) ? (postUvDy * (maxDyLen / postDyLen)) : postUvDy;
+    float fwidthP = min(length(fwidth(p)) * 0.5, baseFwidthP * MAX_DERIV_SCALE);
 
     if (u_enableDepthWrite != 0) {
         gl_FragDepth = computeIsoDepth(p, surfH);

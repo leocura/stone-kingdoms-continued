@@ -5,6 +5,7 @@ local Object = require("objects.Object")
 local VARIANT_COUNT = 2
 
 local ShrineAlias = _G.class("ShrineAlias", Structure)
+ShrineAlias.static.IS_ALIAS = true
 function ShrineAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "ShrineAlias")
     self.tile = tile

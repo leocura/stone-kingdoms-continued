@@ -14,6 +14,7 @@ local farmlandTilesStage6 = { tileQuads["tile_farmland_hops_1 (7)"], tileQuads["
 local farmlandTilesStage7 = { tileQuads["tile_farmland_hops_1 (8)"], tileQuads["tile_farmland_hops_2 (8)"] }
 
 local HopsFarmAlias = _G.class("HopsFarmAlias", Structure)
+HopsFarmAlias.static.IS_ALIAS = true
 function HopsFarmAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

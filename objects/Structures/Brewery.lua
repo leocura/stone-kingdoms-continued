@@ -137,6 +137,7 @@ function BreweryCooking:deactivate()
 end
 
 local BreweryAlias = _G.class("BreweryAlias", Structure)
+BreweryAlias.static.IS_ALIAS = true
 function BreweryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

@@ -114,6 +114,7 @@ function BowCrafting:deactivate()
 end
 
 local FletcherAlias = _G.class("FletcherAlias", Structure)
+FletcherAlias.static.IS_ALIAS = true
 function FletcherAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

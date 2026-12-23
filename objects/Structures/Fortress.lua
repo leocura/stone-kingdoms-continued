@@ -20,6 +20,8 @@ function FortressDoor:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 local FortressAlias = _G.class("FortressAlias", Structure)
+FortressAlias.static.IS_ALIAS = true
+FortressAlias.static.unserializable = true
 function FortressAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

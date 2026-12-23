@@ -1,4 +1,6 @@
-local objectAtlas = ...
+local firstArg = ...
+local objectAtlas = (type(firstArg) == "userdata" or type(firstArg) == "table") and firstArg or _G.objectAtlas
+local UniformCache = require("shaders.UniformCache")
 local newAutotable = _G.newAutotable
 local love = _G.love
 local bit = _G.bit
@@ -572,6 +574,8 @@ if not _G.testMode then
     shader:send("colortables", colortableVolume)
 end
 local spriteGroundingShader = nil
+local spriteGroundingUniformCache = nil
+local mainShaderUniformCache = nil
 local spriteGroundingInit = false
 
 local function ensureSpriteGroundingShader()
@@ -610,44 +614,46 @@ local function drawObject()
     local lmTex = TerrainPipeline:getShadowLightmapTexture(_G.state)
     local mapW = map and (map.mapWidthInTiles or (map.terrainGrid and map.terrainGrid.mapW)) or 64
     local mapH = map and (map.mapHeightInTiles or (map.terrainGrid and map.terrainGrid.mapH)) or 64
-    local isoOrigin = { _G.IsoX or 0, _G.IsoY or 0 }
-    local tileSize = { TerrainConfig.TILE_WIDTH, TerrainConfig.TILE_HEIGHT }
+    local isoX, isoY = _G.IsoX or 0, _G.IsoY or 0
+    local tileW, tileH = TerrainConfig.TILE_WIDTH, TerrainConfig.TILE_HEIGHT
     local shadowDepthMode = depthContract.shadowDepthMode
     local spriteDepthMode = depthContract.spriteDepthMode
 
     -- Phase 6: GPU-instanced directional sprite shadows + contact AO + foot shadow lightmap
     local gShader = depthContract.usesSpriteGrounding and ensureSpriteGroundingShader() or nil
     if gShader then
+        if not spriteGroundingUniformCache or spriteGroundingUniformCache:getShader() ~= gShader then
+            spriteGroundingUniformCache = UniformCache.new(gShader, "objects.sprite_grounding")
+        end
+        local guc = spriteGroundingUniformCache
         love.graphics.setDepthMode(shadowDepthMode, false)
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.setShader(gShader)
-        local function sendGround(name, val)
-            if val ~= nil and ((not gShader.hasUniform) or gShader:hasUniform(name)) then
-                pcall(gShader.send, gShader, name, val)
-            end
+        if type(shadowTint) == "table" then
+            guc:sendVec3IfChanged("u_shadowTint", shadowTint[1], shadowTint[2], shadowTint[3])
         end
-        sendGround("u_shadowTint", shadowTint)
-        sendGround("u_shadowAlpha", 0.24)
+        guc:sendIfChanged("u_shadowAlpha", 0.24)
         local tb = _G.TerrainRenderer and _G.TerrainRenderer.bake
-        local skew = (tb and tb.class and tb.class.SPRITE_SHADOW_SKEW) or { 0.48, 0.14 }
-        sendGround("u_sunSkew", skew)
-        sendGround("u_useShadowLightmap", lmTex and 1 or 0)
+        local skew = tb and tb.class and tb.class.SPRITE_SHADOW_SKEW
+        guc:sendVec2IfChanged("u_sunSkew", (skew and skew[1]) or 0.48, (skew and skew[2]) or 0.14)
+        guc:sendIfChanged("u_useShadowLightmap", lmTex and 1 or 0)
         if lmTex then
-            sendGround("u_shadowLightmap", lmTex)
+            guc:sendIfChanged("u_shadowLightmap", lmTex)
         end
-        sendGround("u_mapSize", { mapW, mapH })
-        sendGround("u_isoOrigin", isoOrigin)
-        sendGround("u_tileSize", tileSize)
-        sendGround("u_shadowDepthBias", TerrainConfig.SHADOW_DEPTH_BIAS)
+        guc:sendVec2IfChanged("u_mapSize", mapW, mapH)
+        guc:sendVec2IfChanged("u_isoOrigin", isoX, isoY)
+        guc:sendVec2IfChanged("u_tileSize", tileW, tileH)
+        guc:sendIfChanged("u_shadowDepthBias", TerrainConfig.SHADOW_DEPTH_BIAS)
         for row = firstRow, lastRow do
             local shift = bit.band(bit.bxor(row, firstColumn), 1)
             for column = firstColumn + shift, lastColumn, 2 do
                 local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
                 if _G.state.objectBatch[xx][yy] ~= nil then
-                    sendGround("u_chunkOrigin", {
+                    guc:sendVec2IfChanged(
+                        "u_chunkOrigin",
                         (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
-                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
-                    })
+                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5
+                    )
                     local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
                         (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
                         _G.tileWidth * 0.5 + 0.5)
@@ -664,42 +670,44 @@ local function drawObject()
     love.graphics.setDepthMode(spriteDepthMode, true)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setShader(shader)
+    local muc = nil
     if shader and shader.send then
-        local function sendMain(name, val)
-            if val ~= nil and ((not shader.hasUniform) or shader:hasUniform(name)) then
-                pcall(shader.send, shader, name, val)
-            end
+        if not mainShaderUniformCache or mainShaderUniformCache:getShader() ~= shader then
+            mainShaderUniformCache = UniformCache.new(shader, "objects.main")
         end
-        sendMain("u_snowAmount", snowAmt)
-        sendMain("u_groundFootTint", {
+        muc = mainShaderUniformCache
+        muc:sendIfChanged("u_snowAmount", snowAmt)
+        muc:sendVec3IfChanged(
+            "u_groundFootTint",
             0.42 + 0.44 * snowAmt,
             0.48 + 0.42 * snowAmt,
-            0.34 + 0.61 * snowAmt,
-        })
-        sendMain("u_time", elapsedTime)
-        sendMain("u_hasCloud", cloudTex and 1.0 or 0.0)
+            0.34 + 0.61 * snowAmt
+        )
+        muc:sendIfChanged("u_time", elapsedTime)
+        muc:sendIfChanged("u_hasCloud", cloudTex and 1.0 or 0.0)
         if cloudTex then
-            sendMain("u_cloudTex", cloudTex)
+            muc:sendIfChanged("u_cloudTex", cloudTex)
         end
-        sendMain("u_useShadowLightmap", lmTex and 1 or 0)
+        muc:sendIfChanged("u_useShadowLightmap", lmTex and 1 or 0)
         if lmTex then
-            sendMain("u_shadowLightmap", lmTex)
+            muc:sendIfChanged("u_shadowLightmap", lmTex)
         end
-        sendMain("u_mapSize", { mapW, mapH })
-        sendMain("u_isoOrigin", isoOrigin)
-        sendMain("u_tileSize", tileSize)
-        sendMain("u_billboardDepthBias", depthContract.billboardDepthBias)
+        muc:sendVec2IfChanged("u_mapSize", mapW, mapH)
+        muc:sendVec2IfChanged("u_isoOrigin", isoX, isoY)
+        muc:sendVec2IfChanged("u_tileSize", tileW, tileH)
+        muc:sendIfChanged("u_billboardDepthBias", depthContract.billboardDepthBias)
     end
     for row = firstRow, lastRow do
         local shift = bit.band(bit.bxor(row, firstColumn), 1)
         for column = firstColumn + shift, lastColumn, 2 do
             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
             if _G.state.objectBatch[xx][yy] ~= nil then
-                if shader and shader.send and ((not shader.hasUniform) or shader:hasUniform("u_chunkOrigin")) then
-                    pcall(shader.send, shader, "u_chunkOrigin", {
+                if muc then
+                    muc:sendVec2IfChanged(
+                        "u_chunkOrigin",
                         (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
-                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5,
-                    })
+                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5
+                    )
                 end
                 local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
                     (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *

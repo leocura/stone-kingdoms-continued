@@ -5,6 +5,7 @@ local Object = require("objects.Object")
 local VARIANT_COUNT = 7
 
 local GraveyardAlias = _G.class("GraveyardAlias", Structure)
+GraveyardAlias.static.IS_ALIAS = true
 function GraveyardAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "GraveyardAlias")
     self.tile = tile

@@ -117,6 +117,7 @@ function SpearCrafting:deactivate()
 end
 
 local PoleturnerAlias = _G.class("PoleturnerAlias", Structure)
+PoleturnerAlias.static.IS_ALIAS = true
 function PoleturnerAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

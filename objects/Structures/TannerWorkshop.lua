@@ -167,6 +167,7 @@ function LeatherCrafting:deactivate()
 end
 
 local TannerWorkshopAlias = _G.class("TannerWorkshopAlias", Structure)
+TannerWorkshopAlias.static.IS_ALIAS = true
 function TannerWorkshopAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

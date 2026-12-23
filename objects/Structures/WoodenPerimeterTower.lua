@@ -4,6 +4,7 @@ local Object = require("objects.Object")
 local Structure = require("objects.Structure")
 
 local WoodenPerimeterTowerAlias = _G.class("WoodenPerimeterTowerAlias", Structure)
+WoodenPerimeterTowerAlias.static.IS_ALIAS = true
 function WoodenPerimeterTowerAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

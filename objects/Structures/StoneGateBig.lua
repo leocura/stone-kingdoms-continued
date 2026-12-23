@@ -15,6 +15,7 @@ local function getLargePortcullisImage()
 end
 
 local StoneGateBigAlias = _G.class("StoneGateBigAlias", Structure)
+StoneGateBigAlias.static.IS_ALIAS = true
 function StoneGateBigAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy)

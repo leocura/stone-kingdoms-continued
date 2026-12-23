@@ -5,6 +5,7 @@ local Events = require("objects.Enums.Events")
 
 local tiles, quadArray = _G.indexBuildingQuads("house_big (1)", true)
 local BigResidenceAlias = _G.class("BigResidenceAlias", Structure)
+BigResidenceAlias.static.IS_ALIAS = true
 function BigResidenceAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

@@ -6,6 +6,7 @@ local SID = require("objects.Controllers.LanguageController").lines
 
 local tiles, quadArray = _G.indexBuildingQuads("market", true)
 local MarketAlias = _G.class("MarketAlias", Structure)
+MarketAlias.static.IS_ALIAS = true
 function MarketAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

@@ -19,6 +19,8 @@ function StrongholdDoor:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 local StrongholdAlias = _G.class("StrongholdAlias", Structure)
+StrongholdAlias.static.IS_ALIAS = true
+StrongholdAlias.static.unserializable = true
 function StrongholdAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

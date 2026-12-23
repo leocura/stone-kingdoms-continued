@@ -3,6 +3,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local WellAlias = _G.class("WellAlias", Structure)
+WellAlias.static.IS_ALIAS = true
 function WellAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "WellAlias")
     self.tile = tile

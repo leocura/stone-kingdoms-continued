@@ -566,6 +566,7 @@ function QuarryStack.static:deserialize(data)
 end
 
 local QuarryAlias = _G.class("QuarryAlias", Structure)
+QuarryAlias.static.IS_ALIAS = true
 function QuarryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy, "Quarry alias")

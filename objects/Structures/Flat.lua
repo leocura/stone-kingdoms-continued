@@ -5,6 +5,7 @@ local Events = require("objects.Enums.Events")
 
 local tiles, quadArray = _G.indexBuildingQuads("housing (2)", true)
 local FlatAlias = _G.class("FlatAlias", Structure)
+FlatAlias.static.IS_ALIAS = true
 function FlatAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

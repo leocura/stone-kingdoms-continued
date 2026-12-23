@@ -20,6 +20,8 @@ function WoodenKeepDoor:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 local WoodenKeepAlias = _G.class("WoodenKeepAlias", Structure)
+WoodenKeepAlias.static.IS_ALIAS = true
+WoodenKeepAlias.static.unserializable = true
 function WoodenKeepAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

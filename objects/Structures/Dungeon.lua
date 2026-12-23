@@ -10,6 +10,7 @@ local an = {
 }
 
 local DungeonAlias = _G.class("DungeonAlias", Structure)
+DungeonAlias.static.IS_ALIAS = true
 function DungeonAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "DungeonAlias")
     self.tile = tile

@@ -20,6 +20,8 @@ function KeepDoor:initialize(tile, gx, gy, parent, offsetY, offsetX)
 end
 
 local KeepAlias = _G.class("KeepAlias", Structure)
+KeepAlias.static.IS_ALIAS = true
+KeepAlias.static.unserializable = true
 function KeepAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

@@ -7,6 +7,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
 local WoodenGateAlias = _G.class("WoodenGateAlias", Structure)
+WoodenGateAlias.static.IS_ALIAS = true
 function WoodenGateAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
     Structure.initialize(self, gx, gy)

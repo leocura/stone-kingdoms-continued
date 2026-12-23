@@ -4,6 +4,7 @@ local Object = require("objects.Object")
 
 local tiles, quadArray = _G.indexBuildingQuads("stable", true)
 local StableAlias = _G.class("StableAlias", Structure)
+StableAlias.static.IS_ALIAS = true
 function StableAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

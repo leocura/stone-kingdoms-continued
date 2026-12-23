@@ -13,6 +13,7 @@ local an = {
 }
 
 local MaypoleAlias = _G.class("MaypoleAlias", Structure)
+MaypoleAlias.static.IS_ALIAS = true
 function MaypoleAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     Structure.initialize(self, gx, gy, "MaypoleAlias")
     self.tile = tile

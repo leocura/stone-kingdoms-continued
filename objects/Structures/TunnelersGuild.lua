@@ -6,6 +6,7 @@ local SID = require("objects.Controllers.LanguageController").lines
 
 local tiles, quadArray = _G.indexBuildingQuads("siege_building (2)", true)
 local TunnelersGuildAlias = _G.class("TunnelersGuildAlias", Structure)
+TunnelersGuildAlias.static.IS_ALIAS = true
 function TunnelersGuildAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     local mytype = "Static structure"
     self.parent = parent

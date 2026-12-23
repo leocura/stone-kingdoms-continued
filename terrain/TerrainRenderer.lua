@@ -3,6 +3,7 @@
 local bit = _G.bit or require("bit")
 local manifest = require("assets.tiles.terrain_v2_manifest")
 local TerrainBake = require("terrain.TerrainBake")
+local UniformCache = require("shaders.UniformCache")
 
 local TerrainRenderer = _G.class("TerrainRenderer")
 
@@ -1260,39 +1261,52 @@ function TerrainRenderer:rebuildChunk(cx, cy)
     return #combined
 end
 
+function TerrainRenderer:getUniformCache()
+    local sh = self.shader
+    if not sh or not sh.send then
+        return nil
+    end
+    if not self.uniformCache or self.uniformCache:getShader() ~= sh then
+        self.uniformCache = UniformCache.new(sh, "TerrainRenderer")
+    end
+    return self.uniformCache
+end
+
 function TerrainRenderer:sendShaderUniforms()
-    if not self.shader or not self.shader.send then
+    local uc = self:getUniformCache()
+    if not uc then
         return
     end
-    local sh = self.shader
-    local function sendSafe(name, val)
-        if val == nil then
-            return
-        end
-        if (not sh.hasUniform) or sh:hasUniform(name) then
-            pcall(sh.send, sh, name, val)
-        end
-    end
     for name, val in pairs(self.uniforms) do
-        sendSafe(name, val)
+        if type(val) == "table" then
+            if #val == 2 then
+                uc:sendVec2IfChanged(name, val[1], val[2])
+            elseif #val == 3 then
+                uc:sendVec3IfChanged(name, val[1], val[2], val[3])
+            else
+                uc:sendIfChanged(name, val)
+            end
+        else
+            uc:sendIfChanged(name, val)
+        end
     end
     local bakeTex = self.bake and self.bake:getTexture() or nil
     local bw, bh = 1, 1
     if self.bake then
         bw, bh = self.bake:getDimensions()
     end
-    sendSafe("u_mapSize", { math.max(1, bw), math.max(1, bh) })
-    sendSafe("u_hasBake", bakeTex and 1.0 or 0.0)
+    uc:sendVec2IfChanged("u_mapSize", math.max(1, bw), math.max(1, bh))
+    uc:sendIfChanged("u_hasBake", bakeTex and 1.0 or 0.0)
     if bakeTex then
-        sendSafe("u_bakeTex", bakeTex)
+        uc:sendIfChanged("u_bakeTex", bakeTex)
     end
-    sendSafe("u_hasDetail", self.detailAtlas and 1.0 or 0.0)
+    uc:sendIfChanged("u_hasDetail", self.detailAtlas and 1.0 or 0.0)
     if self.detailAtlas then
-        sendSafe("u_detailAtlas", self.detailAtlas)
+        uc:sendIfChanged("u_detailAtlas", self.detailAtlas)
     end
-    sendSafe("u_hasCloud", self.cloudTex and 1.0 or 0.0)
+    uc:sendIfChanged("u_hasCloud", self.cloudTex and 1.0 or 0.0)
     if self.cloudTex then
-        sendSafe("u_cloudTex", self.cloudTex)
+        uc:sendIfChanged("u_cloudTex", self.cloudTex)
     end
 end
 
