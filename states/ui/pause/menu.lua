@@ -146,4 +146,44 @@ exit.OnClick = function()
     frMenu.requestExit()
 end
 
+function frMenu.relayout()
+    local newScaleY = (h.percent[100]) / (patternImage:getHeight() - 2)
+    local newScaleX = (w.percent[100]) / (patternImage:getWidth() - 2)
+    patternBg:SetScale(newScaleX, newScaleY)
+    patternBg:SetPos(-2, -2)
+
+    local newScale = (h.percent[PAUSE_MENU_SCALE]) / backgroundImage:getHeight()
+    local newBaseHeight = math.min(53 * newScale, 53)
+    local newFont = newBaseHeight < 50 and loveframes.font_times_new_normal_large
+        or loveframes.font_times_new_normal_large_48
+    local newLabelWidth = 0
+    for _, value in pairs(buttonLabels) do
+        newLabelWidth = math.max(newLabelWidth, newFont:getWidth(value))
+    end
+    local newBaseWidth = math.max(198 * newScale, newLabelWidth + 30)
+
+    menuBg:SetScale(newScale, newScale)
+    menuBg:SetPos(w.percent[50], 0)
+
+    frMenu.x = offsetX * newScale + menuBg.x - (menuBg:GetImageWidth() / 2) * newScale
+    frMenu.y = offsetY * newScale + menuBg.y
+    frMenu.width = menuBg:GetImageWidth() * newScale - offsetX * newScale - paddingRight * newScale
+    frMenu.height = menuBg:GetImageHeight() * newScale - offsetY * newScale - paddingBottom * newScale
+
+    resume:SetPos(frMenu.x, frMenu.y)
+    resume:SetSize(newBaseWidth, newBaseHeight)
+    save:SetPos(frMenu.x, frMenu.y + newBaseHeight + 2 * 10 * newScale)
+    save:SetSize(newBaseWidth, newBaseHeight)
+    options:SetPos(frMenu.x, frMenu.y + newBaseHeight * 2 + 3 * 10 * newScale)
+    options:SetSize(newBaseWidth, newBaseHeight)
+    load:SetPos(frMenu.x, frMenu.y + newBaseHeight * 3 + 4 * 10 * newScale)
+    load:SetSize(newBaseWidth, newBaseHeight)
+    exit:SetPos(frMenu.x, frMenu.y + newBaseHeight * 4 + 4 * 10 * newScale * 2)
+    exit:SetSize(newBaseWidth, newBaseHeight)
+end
+
+if base and base.registerRelayout then
+    base.registerRelayout(frMenu.relayout)
+end
+
 return frMenu

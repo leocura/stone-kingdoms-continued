@@ -1,7 +1,5 @@
-local Gamestate = require("libraries.gamestate")
 local SaveManager = require("objects.Controllers.SaveManager")
 local loveframes = require("libraries.loveframes")
-local game = require("states.game")
 local base = require("states.ui.base")
 local states = require("states.ui.states")
 local SID = require("objects.Controllers.LanguageController").lines
@@ -91,6 +89,40 @@ exitButton:SetText(buttonLabels.Exit)
 exitButton:SetSkin("StoneKingdoms")
 exitButton.OnClick = function(self)
     love.event.quit("quit", 0)
+end
+
+function frMenu.relayout()
+    local newScale = (h.percent[MENU_SCALE]) / backgroundImage:getHeight()
+    local newSpacing = 20 * newScale
+    frMenu.x = offsetX * newScale + w.percent[50] - (backgroundImage:getWidth() / 2) * newScale
+    frMenu.y = offsetY * newScale + 720 * newScale
+    frMenu.width = backgroundImage:getWidth() * newScale - offsetX * newScale - paddingRight * newScale
+    frMenu.height = backgroundImage:getHeight() * newScale - offsetY * newScale - paddingBottom * newScale
+
+    local newBaseHeight = math.min(53 * newScale, 53)
+    local newFont = newBaseHeight < 50 and loveframes.font_times_new_normal_large
+        or loveframes.font_times_new_normal_large_48
+    local newLabelWidth = 0
+    for _, value in pairs(buttonLabels) do
+        newLabelWidth = math.max(newLabelWidth, newFont:getWidth(value))
+    end
+    local newBaseWidth = math.max(210 * newScale, newLabelWidth + 30)
+    local newButtonX = frMenu.x - ((newBaseWidth - (210 * newScale)) / 2)
+
+    freebuildButton:SetPos(newButtonX, frMenu.y - newBaseHeight - newSpacing)
+    freebuildButton:SetSize(newBaseWidth, newBaseHeight)
+    campaignButton:SetPos(newButtonX, frMenu.y)
+    campaignButton:SetSize(newBaseWidth, newBaseHeight)
+    loadButton:SetPos(newButtonX, frMenu.y + newBaseHeight + newSpacing)
+    loadButton:SetSize(newBaseWidth, newBaseHeight)
+    optionsButton:SetPos(newButtonX, frMenu.y + (newBaseHeight * 2) + newSpacing * 2)
+    optionsButton:SetSize(newBaseWidth, newBaseHeight)
+    exitButton:SetPos(newButtonX, frMenu.y + (newBaseHeight * 3) + newSpacing * 5)
+    exitButton:SetSize(newBaseWidth, newBaseHeight)
+end
+
+if base and base.registerRelayout then
+    base.registerRelayout(frMenu.relayout)
 end
 
 return frMenu

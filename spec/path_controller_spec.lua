@@ -89,7 +89,7 @@ describe("PathController critical-path coverage (TST-03)", function()
         it("pushes single-goal and multi-goal payloads to the request channel", function()
             controller:requestPath(2, 3, 10, 11)
             local req1 = _G.channel.request:pop()
-            assert.are.same({ sx = 2, sy = 3, ex = 10, ey = 11 }, req1)
+            assert.are.same({ sx = 2, sy = 3, ex = 10, ey = 11, generation = 0 }, req1)
 
             local goals = { { x = 8, y = 8 }, { x = 9, y = 9 } }
             controller:requestPathToMultipleGoals(2, 3, goals)

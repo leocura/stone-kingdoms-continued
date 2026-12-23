@@ -85,8 +85,16 @@ end
 
 function love.resize(width, height)
     local uiBase = package.loaded["states.ui.base"]
-    if uiBase and uiBase.updateDimensions then
-        uiBase.updateDimensions(width, height)
+    if uiBase and uiBase.onResize then
+        uiBase.onResize(width, height)
+    else
+        if uiBase and uiBase.updateDimensions then
+            uiBase.updateDimensions(width, height)
+        end
+        if width and height then
+            _G.ScreenWidth = width
+            _G.ScreenHeight = height
+        end
     end
     if love.postshader and love.postshader.refreshScreenSize then
         love.postshader.refreshScreenSize()

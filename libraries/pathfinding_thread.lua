@@ -135,6 +135,7 @@ while true do
             pathToSend.sx = pathRequest.sx
             pathToSend.sy = pathRequest.sy
             pathToSend.found = false
+            pathToSend.generation = pathRequest.generation
             if pathRequest.uuid then
                 pathToSend.uuid = pathRequest.uuid
             end
@@ -174,6 +175,7 @@ while true do
                     ex = pathRequest.ex,
                     ey = pathRequest.ey,
                     found = false,
+                    generation = pathRequest.generation,
                 }
                 if pathRequest.uuid then
                     noPathFound.uuid = pathRequest.uuid
@@ -210,6 +212,7 @@ while true do
                         noPathFound.uuid = pathRequest.uuid
                     end
                     noPathFound.found = false
+                    noPathFound.generation = pathRequest.generation
                     channel.receive:push(bitser.dumps(noPathFound))
                     goto continue
                 end
@@ -226,6 +229,7 @@ while true do
             if pathRequest.uuid then
                 pathToSend.uuid = pathRequest.uuid
             end
+            pathToSend.generation = pathRequest.generation
             pathToSend.nodes = {}
             local offsetCount = 0
             local exitedLocalBuilding = false

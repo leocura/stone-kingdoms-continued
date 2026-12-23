@@ -1,13 +1,11 @@
 local widgets = require("states.ui.settings.widgets")
-local settingsFrames = require("states.ui.settings.settings_frames")
-local frames, _ = settingsFrames[1], settingsFrames[2]
 local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local config = require("config_file")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local resolutions = {}
-local currentResolutionIndex = 0
+local currentResolutionIndex
 local currentDisplayIndex = config.video.display
 
 local oldFullscreen = config.video.fullscreen
@@ -37,40 +35,54 @@ local settingsWidgets = {
     end
 }
 
-local function getAvailableResolutions()
+local function getAvailableResolutions(displayIndex)
     local result = {}
-    local modes = love.window.getFullscreenModes(config.video.display)
-    for i, mode in ipairs(modes) do
+    local targetDisplay = displayIndex or currentDisplayIndex or config.video.display or 1
+    local modes = love.window.getFullscreenModes(targetDisplay) or {}
+    for _, mode in ipairs(modes) do
         result[#result + 1] = mode
     end
     return result
 end
 
-local function getCurrentResolution()
-    local resolutionW, resolutionH
-    resolutionW, resolutionH = love.window.getMode()
+local function findResolutionIndex(width, height)
     for i, r in ipairs(resolutions) do
-        if (r.width == resolutionW and r.height == resolutionH) then
+        if r.width == width and r.height == height then
             return i
         end
     end
+    return nil
+end
 
-    return #resolutions
+local function getCurrentResolution()
+    if #resolutions == 0 then
+        return 0
+    end
+    local resolutionW, resolutionH = love.window.getMode()
+    return findResolutionIndex(resolutionW, resolutionH) or #resolutions
 end
 
 local function getAvailableDisplays()
     local result = {}
-    local count = love.window.getDisplayCount()
+    local count = (love.window.getDisplayCount and love.window.getDisplayCount()) or 1
     for i = 1, count do
-        result[#result + 1] = "[" .. i .. "] " .. love.window.getDisplayName(i)
+        local name = (love.window.getDisplayName and love.window.getDisplayName(i)) or ("Display " .. i)
+        result[#result + 1] = "[" .. i .. "] " .. name
     end
     return result
 end
 
-resolutions = getAvailableResolutions()
-currentResolutionIndex = getCurrentResolution()
 local displays = getAvailableDisplays()
-local currentDisplay = displays[currentDisplayIndex]
+if #displays > 0 then
+    if type(currentDisplayIndex) ~= "number" or currentDisplayIndex < 1 or currentDisplayIndex > #displays then
+        currentDisplayIndex = 1
+    end
+else
+    currentDisplayIndex = 1
+end
+local currentDisplay = displays[currentDisplayIndex] or "[1] Display 1"
+resolutions = getAvailableResolutions(currentDisplayIndex)
+currentResolutionIndex = getCurrentResolution()
 
 local oldResolutionIndex = currentResolutionIndex
 local oldDisplayIndex = currentDisplayIndex
@@ -101,7 +113,19 @@ local function toggleApplyButton()
     end
 end
 
+local function formatResolutionLabel(res)
+    if not res then
+        return tostring(config.video.resolutionWidth or 1280) .. " x " .. tostring(config.video.resolutionHeight or 720)
+    end
+    return tostring(res.width) .. " x " .. tostring(res.height)
+end
+
 local function changeCurrentResolution(index)
+    if #resolutions == 0 then
+        currentResolutionIndex = 0
+        toggleApplyButton()
+        return
+    end
     if index > #resolutions then
         index = 1
     elseif index < 1 then
@@ -110,22 +134,43 @@ local function changeCurrentResolution(index)
 
     currentResolutionIndex = index
     local currentResolution = resolutions[currentResolutionIndex]
-    local text = tostring(currentResolution.width) .. " x " .. tostring(currentResolution.height)
-    settingsWidgets.resolution.buttons.current:SetText(text)
+    if settingsWidgets.resolution.buttons.current then
+        settingsWidgets.resolution.buttons.current:SetText(formatResolutionLabel(currentResolution))
+    end
 
     toggleApplyButton()
 end
 
 local function changeCurrentDisplay(index)
+    if #displays == 0 then
+        return
+    end
     if index > #displays then
         index = 1
     elseif index < 1 then
         index = #displays
     end
 
+    local prevResolution = resolutions[currentResolutionIndex]
     currentDisplayIndex = index
     currentDisplay = displays[currentDisplayIndex]
-    settingsWidgets.resolution.buttons.monitorCurrent:SetText(currentDisplay)
+    if settingsWidgets.resolution.buttons.monitorCurrent then
+        settingsWidgets.resolution.buttons.monitorCurrent:SetText(currentDisplay)
+    end
+
+    resolutions = getAvailableResolutions(currentDisplayIndex)
+    if #resolutions > 0 then
+        local matched = prevResolution and findResolutionIndex(prevResolution.width, prevResolution.height)
+        currentResolutionIndex = matched or getCurrentResolution()
+        if currentResolutionIndex < 1 or currentResolutionIndex > #resolutions then
+            currentResolutionIndex = 1
+        end
+    else
+        currentResolutionIndex = 0
+    end
+    if settingsWidgets.resolution.buttons.current then
+        settingsWidgets.resolution.buttons.current:SetText(formatResolutionLabel(resolutions[currentResolutionIndex]))
+    end
 
     toggleApplyButton()
 end
@@ -306,17 +351,29 @@ local function addResolutionsButtons()
         config.video.display = currentDisplayIndex
         config:save()
         if love and love.window and love.window.updateMode then
+            local fullscreenType = config.video.fullscreenType
+            if fullscreenType ~= "desktop" and fullscreenType ~= "exclusive" then
+                fullscreenType = borderless and "desktop" or "exclusive"
+            end
+            local resizable = config.video.resizable
+            if resizable == nil then
+                resizable = true
+            end
             local applied = love.window.updateMode(selectedResolution.width, selectedResolution.height, {
                 fullscreen = fullscreen,
-                fullscreentype = borderless and "desktop" or "exclusive",
+                fullscreentype = fullscreenType,
+                borderless = borderless,
                 vsync = vsync and 1 or 0,
                 display = currentDisplayIndex,
-                resizable = true,
+                resizable = resizable,
             })
             if applied then
                 local base = require("states.ui.base")
                 if base and base.onResize then
                     base.onResize(selectedResolution.width, selectedResolution.height)
+                end
+                if love.postshader and love.postshader.refreshScreenSize then
+                    love.postshader.refreshScreenSize()
                 end
                 toggleApplyButton()
                 return

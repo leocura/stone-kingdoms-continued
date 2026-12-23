@@ -67,6 +67,7 @@ function Object:render()
         local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self)
         if newVert ~= false then
             self.vertId = newVert
+            self.vertCx, self.vertCy = self.cx, self.cy
             self.lastI, self.lastO = self.i, self.o
         else
             if not _G.testMode then
@@ -86,7 +87,7 @@ function Object:render()
 end
 
 function Object:onVertChange(oldVert, newVert)
-    local cx, cy = self.cx, self.cy
+    local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
     self.previousVertId = oldVert
     self.vertId = newVert
     local instancemesh = _G.state.objectMesh[cx][cy]
@@ -107,7 +108,21 @@ function Object:inferZ()
     return (math.round(self.gx) * 0.5 + math.round(self.gy) + (((elevationOffsetY + 1) / 90))) / 3081
 end
 
+local function adjustVertexCoordsForChunk(self, x, y, targetCx, targetCy)
+    local dcx = self.cx - targetCx
+    local dcy = self.cy - targetCy
+    if dcx == 0 and dcy == 0 then
+        return x, y
+    end
+    local cw = _G.chunkWidth
+    local ch = _G.chunkHeight or cw
+    local tw = _G.tileWidth
+    local th = _G.tileHeight
+    return x + (dcx - dcy) * cw * tw * 0.5, y + (dcx + dcy) * ch * th * 0.5
+end
+
 function Object:renderAlias()
+    if self.toBeDeleted then return end
     if self.vertId then
         return self:updateVertex()
     end
@@ -119,10 +134,18 @@ function Object:renderAlias()
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
-        local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(self.gx - 1, self.gy - 1)
+        local aliasGx = math.max(0, self.gx - 1)
+        local aliasGy = math.max(0, self.gy - 1)
+        local cx, cy = _G.getLocalCoordinatesFromGlobal(aliasGx, aliasGy)
+        local meshRow = _G.state.objectMesh[cx]
+        local targetMesh = meshRow and meshRow[cy]
+        if not targetMesh then
+            return
+        end
         local newVert = _G.getFreeVertexFromTile(cx, cy, self)
         if newVert ~= false then
             self.vertId = newVert
+            self.vertCx, self.vertCy = cx, cy
             self.lastI, self.lastO = self.i, self.o
         else
             if not _G.testMode then
@@ -130,7 +153,8 @@ function Object:renderAlias()
             end
             return
         end
-        self.instancemesh = _G.state.objectMesh[self.cx][self.cy]
+        x, y = adjustVertexCoordsForChunk(self, x, y, cx, cy)
+        self.instancemesh = targetMesh
         self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, self.lScale or 1)
     end
 end
@@ -160,7 +184,10 @@ end
 
 function Object:destroy()
     if self.vertId then
-        _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
+        _G.freeVertexFromTile(self.vertCx or self.cx, self.vertCy or self.cy, self.vertId)
+        self.vertId = nil
+        self.vertCx = nil
+        self.vertCy = nil
     end
     _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
     _G.state.chunkObjects[self.cx][self.cy][self] = nil
@@ -176,7 +203,13 @@ function Object:updateVertex()
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
-        self.instancemesh = _G.state.objectMesh[self.cx][self.cy]
+        local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
+        local meshRow = _G.state.objectMesh[cx]
+        self.instancemesh = meshRow and meshRow[cy]
+        if not self.instancemesh then
+            return
+        end
+        x, y = adjustVertexCoordsForChunk(self, x, y, cx, cy)
         self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, self.lScale or 1)
     end
 end

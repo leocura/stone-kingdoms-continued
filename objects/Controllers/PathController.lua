@@ -86,7 +86,8 @@ function PathController:requestPath(startx, starty, endx, endy)
         sx = startx,
         sy = starty,
         ex = endx,
-        ey = endy
+        ey = endy,
+        generation = self.cacheGeneration or 0
     })
 end
 
@@ -94,7 +95,8 @@ function PathController:requestPathToMultipleGoals(startx, starty, endNodes)
     _G.channel.request:push({
         sx = startx,
         sy = starty,
-        endNodes = endNodes
+        endNodes = endNodes,
+        generation = self.cacheGeneration or 0
     })
 end
 
@@ -108,7 +110,8 @@ function PathController:requestPathToMultipleGoalsWithWalkableTargetArea(centerx
         sy = centery,
         endNodes = endNodes,
         walkableNodes = walkableNodes,
-        uuid = uuid
+        uuid = uuid,
+        generation = self.cacheGeneration or 0
     })
     self.onPathFoundCallbacks[uuid] = onPathFoundCallback
 end
@@ -128,7 +131,13 @@ function PathController:update()
         pathdata = _G.channel.receive:pop()
         if pathdata then
             pathdata = bitser.loads(pathdata)
-            if not pathdata.found then
+            local currentGen = self.cacheGeneration or 0
+            local msgGen = pathdata.generation
+            if (msgGen ~= nil and msgGen ~= currentGen) or (msgGen == nil and currentGen > 0) then
+                if pathdata.uuid then
+                    self.onPathFoundCallbacks[pathdata.uuid] = nil
+                end
+            elseif not pathdata.found then
                 if pathdata.uuid then
                     local cb = self.onPathFoundCallbacks[pathdata.uuid]
                     self.onPathFoundCallbacks[pathdata.uuid] = nil

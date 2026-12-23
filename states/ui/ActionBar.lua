@@ -114,6 +114,37 @@ function ActionBar:initialize()
     end)
     self.firstAnimation:pause()
     self.animation = self.firstAnimation
+    self._relayoutFn = function()
+        self:relayout()
+    end
+    if base and base.registerRelayout then
+        base.registerRelayout(self._relayoutFn)
+    end
+end
+
+function ActionBar:relayout()
+    if not self.element then
+        return
+    end
+    local scale_1 = (w.percent[ACTION_BAR_USER_SCALE_W]) / ActionBar.actionBarImage:getWidth()
+    local scale_2 = (h.percent[ACTION_BAR_USER_SCALE_H]) / ActionBar.actionBarImage:getHeight()
+    local scale = math.min(scale_1, scale_2)
+    self.element:SetScale(scale, scale)
+    self.element:SetPos(w.percent[50], h.percent[100] - self.element:GetImageHeight() * self.element:GetScaleY())
+    if self.rowBackground then
+        self.rowBackground:SetScale(scale, scale)
+    end
+    local baseX = self.element:GetX() - self.element:GetOffsetX() * scale
+    local baseY = self.element:GetY() - self.element:GetOffsetY() * scale
+    if self.popularityText then
+        self.popularityText:SetPos(baseX + 1039 * scale, baseY + 110 * scale)
+    end
+    if self.goldText then
+        self.goldText:SetPos(baseX + 1018 * scale, baseY + 133 * scale)
+    end
+    if self.populationText then
+        self.populationText:SetPos(baseX + 1021 * scale, baseY + 149 * scale)
+    end
 end
 
 function ActionBar:switchMode(mode)
@@ -245,7 +276,6 @@ function ActionBar:switchMode(mode)
         buildingHover:SetState(states.STATE_RELIGION)
         self:showGroup(mode)
     else
-        local previousState = loveframes.GetState()
         loveframes.SetState(states.STATE_INGAME_CONSTRUCTION)
         self.popularityText:SetState(states.STATE_INGAME_CONSTRUCTION)
         self.populationText:SetState(states.STATE_INGAME_CONSTRUCTION)
@@ -287,7 +317,6 @@ function ActionBar:draw()
 end
 
 function ActionBar:updatePopularityCount()
-    local color
     if _G.state.popularity == nil then
         return
     end
@@ -403,7 +432,7 @@ function ActionBar:activateButton(position)
     end
 end
 
-function ActionBar:keypressed(key, scancode)
+function ActionBar:keypressed(key, _scancode)
     local event = keybindManager:getEventForKeypress(key)
     if event == EVENT.ActionBar1 then
         self:activateButton(1)
