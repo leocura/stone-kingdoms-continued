@@ -1,5 +1,7 @@
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local tileQuads = require("objects.object_quads")
+local RallySpotMixin = require("objects.Mixins.RallySpotMixin")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local tiles, quadArray = _G.indexBuildingQuads("barracks (2)", true)
@@ -47,13 +49,30 @@ function StoneBarracksAlias.static:deserialize(data)
     return obj
 end
 
+local function isBarracksSpotExcluded(xx, yy)
+    return (xx < 5 and yy < 5)
+        or (xx == 7 and yy == 2)
+        or (xx == 2 and yy == 7)
+        or (xx == 7 and yy == 7)
+end
+
 local StoneBarracks = _G.class("StoneBarracks", Structure)
+StoneBarracks:include(RallySpotMixin)
 
 StoneBarracks.static.WIDTH = 5
 StoneBarracks.static.LENGTH = 5
 StoneBarracks.static.HEIGHT = 17
 StoneBarracks.static.DESTRUCTIBLE = true
 StoneBarracks.static.HOVERTEXT = SID.objects.hoverText.stoneBarracks
+StoneBarracks.static.RALLY_SPOT_CONFIG = {
+    field = "freeSpots",
+    minX = 0,
+    maxX = 9,
+    minY = 0,
+    maxY = 9,
+    isExcluded = isBarracksSpotExcluded,
+    terrainOnInit = "scarceGrass"
+}
 
 function StoneBarracks:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "StoneBarracks")
@@ -68,11 +87,10 @@ function StoneBarracks:initialize(gx, gy)
         hsl.tileKey = tile
     end
     for tile = 1, tiles do
-        local hsl = StoneBarracksAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self, -self.offsetY + 8 * tile
-        , 16)
+        local hsl = StoneBarracksAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
+            -self.offsetY + 8 * tile, 16)
         hsl.tileKey = tiles + 1 + tile
     end
-    local tileQuads = require("objects.object_quads")
     for xx = 0, StoneBarracks.static.WIDTH - 1 do
         for yy = 0, StoneBarracks.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -85,46 +103,12 @@ function StoneBarracks:initialize(gx, gy)
             _G.terrainSetTileAt(self.gx + xx, self.gy + yy, _G.terrainBiome.scarceGrass)
         end
     end
-    self.freeSpots = _G.newAutotable(2)
-    for xx = 0, 9 do
-        for yy = 0, 9 do
-            if not (xx < 5 and yy < 5) and not (xx == 7 and yy == 2) and not (xx == 2 and yy == 7) and not (xx == 7 and yy == 7) then
-                self.freeSpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-                _G.terrainSetTileAt(self.gx + xx, self.gy + yy, _G.terrainBiome.scarceGrass)
-            end
-        end
-    end
+    self:initRallySpots()
     self:applyBuildingHeightMap()
 end
 
 function StoneBarracks:anyFreeSpots()
-    return true
-end
-
-function StoneBarracks:freeAllSpots()
-    for xx = 0, 9 do
-        for yy = 0, 9 do
-            if not (xx < 5 and yy < 5) and not (xx == 7 and yy == 2) and not (xx == 2 and yy == 7) and not (xx == 7 and yy == 7) then
-                self.freeSpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-            end
-        end
-    end
-end
-
-function StoneBarracks:getNextFreeSpot(soldier)
-    for xx = 0, 9 do
-        for yy = 0, 9 do
-            if not (xx < 5 and yy < 5) and not (xx == 7 and yy == 2) and not (xx == 2 and yy == 7) and not (xx == 7 and yy == 7) then
-                if self.freeSpots[xx][yy] == true then
-                    self.freeSpots[xx][yy] = soldier
-                    _G.soldiers = _G.soldiers + 1
-                    return self.gx + xx, self.gy + yy, "south"
-                end
-            end
-        end
-    end
-    self:freeAllSpots()
-    return self:getNextFreeSpot(soldier)
+    return self:hasFreeRallySpot()
 end
 
 function StoneBarracks:onClick()
@@ -136,6 +120,7 @@ end
 function StoneBarracks:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    self:loadRallySpots(data.freeSpots)
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end
@@ -151,17 +136,7 @@ function StoneBarracks:serialize()
     data.health = self.health
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
-    local freeSpots = {}
-    for xx = 0, 9 do
-        freeSpots[xx] = {}
-        for yy = 0, 9 do
-            freeSpots[xx][yy] = self.freeSpots[xx][yy]
-            if type(freeSpots[xx][yy]) ~= "boolean" and freeSpots[xx][yy] then
-                freeSpots[xx][yy] = _G.state:serializeObject(freeSpots[xx][yy])
-            end
-        end
-    end
-    data.freeSpots = freeSpots
+    data.freeSpots = self:serializeRallySpots()
     return data
 end
 

@@ -1,6 +1,7 @@
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local StoragePileMixin = require("objects.Mixins.StoragePileMixin")
 local tiles, quadArray = _G.indexBuildingQuads("stockpile")
 local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
@@ -13,7 +14,7 @@ local newQuad = love.graphics.newQuad(vx, vy, vw - 2, vh, _G.imageW, _G.imageH)
 quadArray[#quadArray] = newQuad
 local quadMap = {
     ["wood"] = {},
-    ['hop'] = {},
+    ["hop"] = {},
     ["stone"] = {},
     ["iron"] = {},
     ["tar"] = {},
@@ -116,6 +117,7 @@ local maxQuantity = {
     ["tar"] = 16,
     ["ale"] = 16
 }
+
 local StockpileAlias = _G.class("StockpileAlias", Structure)
 function StockpileAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
     self.parent = parent
@@ -161,11 +163,33 @@ function StockpileAlias.static:deserialize(data)
 end
 
 local Stockpile = _G.class("Stockpile", Structure)
+Stockpile:include(StoragePileMixin)
+
 Stockpile.static.WIDTH = 5
 Stockpile.static.LENGTH = 5
 Stockpile.static.HEIGHT = 12
 Stockpile.static.DESTRUCTIBLE = false
 Stockpile.static.HOVERTEXT = SID.objects.hoverText.stockpile
+Stockpile.static.STORAGE_PILE_CONFIG = {
+    pileField = "stockpile",
+    globalController = function()
+        return _G.stockpile
+    end,
+    globalItemsKey = "resources",
+    stateCountKey = "resources",
+    stateNotFullKey = "notFullStockpiles",
+    maxQuantity = maxQuantity,
+    quadMap = quadMap,
+    offsetY = pileOffsetY,
+    requireGlobalList = true,
+    registerGlobalOnLoad = true,
+    onUpdateVisual = function()
+        if actionBar and actionBar.updateStockpileResourcesCount then
+            actionBar:updateStockpileResourcesCount()
+        end
+    end
+}
+
 function Stockpile:initialize(gx, gy, type)
     type = type or "Stockpile"
     Structure.initialize(self, gx, gy, type)
@@ -196,7 +220,6 @@ function Stockpile:initialize(gx, gy, type)
     self.aliases = {
         StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4 - 1, self),
         StockpileAlias:new(tileQuads["empty"], self.gx + 4 - 1, self.gy + 4, self),
-        StockpileAlias:new(tileQuads["empty"], self.gx + 4 - 1, self.gy + 4, self),
         StockpileAlias:new(tileQuads["empty"], self.gx + 3, self.gy + 1, self),
         StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 3, self),
         StockpileAlias:new(tileQuads["empty"], self.gx + 3, self.gy + 3, self),
@@ -218,7 +241,7 @@ function Stockpile:initialize(gx, gy, type)
 
     for tile = 1, tiles do
         local stp = StockpileAlias:new(
-            quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self, -self.offsetY + 8 * tile, 16, nil)
+            quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self, -self.offsetY + 8 * tile, 16)
         stp.tileKey = tiles + 1 + tile
         self.aliases[#self.aliases + 1] = stp
     end
@@ -240,35 +263,7 @@ function Stockpile:initialize(gx, gy, type)
         end
     end
 
-    self.stockpile = {}
-    self.stockpile[1] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 1
-    }
-    self.stockpile[2] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 2
-    }
-    self.stockpile[3] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 3
-    }
-    self.stockpile[4] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 4
-    }
+    self:initStoragePiles(4)
     self.stockpile[1].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 1, self, 32 - 4, -16)
     self.stockpile[2].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 4, self, 32 - 4, -16)
     self.stockpile[3].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 1, self, 32 - 4, -16)
@@ -298,163 +293,31 @@ function Stockpile:onClick()
     ActionBar:switchMode("stockpile")
 end
 
-function Stockpile:store(resource)
-    for index = 1, 4 do
-        if self.stockpile[index].type == resource and self.stockpile[index].quantity < maxQuantity[resource] then
-            self.stockpile[index].quantity = self.stockpile[index].quantity + 1
-            _G.state.resources[resource] = _G.state.resources[resource] + 1
-            self:updateStockpile(index)
-            return true
-        end
-    end
-    local found = false
-    if not found then
-        for index = 1, 4 do
-            local currPile = self.stockpile[index]
-            if currPile.empty then
-                currPile.empty = false
-                currPile.type = resource
-                currPile.quantity = 1
-                _G.state.notFullStockpiles[currPile.type] = _G.state.notFullStockpiles[currPile.type] + 1
-                _G.state.resources[resource] = _G.state.resources[resource] + 1
-                currPile.key = #_G.stockpile.resources[resource] + 1
-                _G.stockpile.resources[resource][currPile.key] = currPile
-                self:updateStockpile(index)
-                found = true
-                break
-            end
-        end
-    end
-    if not found then
-        return false
-    else
-        return true
-    end
-end
-
-function Stockpile:take(resource, from)
-    if from.type == resource and from.quantity > 0 then
-        if from.quantity == maxQuantity[resource] then
-            _G.state.notFullStockpiles[resource] = _G.state.notFullStockpiles[resource] + 1
-        end
-        from.quantity = from.quantity - 1
-        _G.state.resources[resource] = _G.state.resources[resource] - 1
-        self:updateStockpile(from)
-        return true
-    end
-    for index = 1, 4 do
-        if self.stockpile[index].type == resource and self.stockpile[index].quantity > 0 then
-            self.stockpile[index].quantity = self.stockpile[index].quantity - 1
-            _G.state.resources[resource] = _G.state.resources[resource] - 1
-            self:updateStockpile(index)
-            return true
-        end
-    end
-    return false
-end
-
 function Stockpile:updateStockpile(index)
-    local pile
-    if type(index) ~= "number" then
-        pile = index
-    else
-        pile = self.stockpile[index]
-    end
-    if not _G.stockpile.resources[pile.type] then
-        return
-    end
-    if pile.quantity == 0 then
-        table.remove(_G.stockpile.resources[pile.type], pile.key)
-        _G.state.notFullStockpiles[pile.type] = _G.state.notFullStockpiles[pile.type] - 1
-        pile.quantity = -1
-        pile.type = nil
-        pile.empty = true
-        pile.id.tile = tileQuads["empty"]
-        pile.id:render()
-        return
-    elseif pile.quantity < 0 then
-        pile.id.tile = tileQuads["empty"]
-        pile.id:render()
-        return
-    end
-    pile.id.tile = quadMap[pile.type][pile.quantity]
-    pile.id.additionalOffsetY = pileOffsetY[pile.type][pile.quantity]
-    pile.id.offsetY = pile.id.additionalOffsetY - pile.id.baseOffsetY
-    pile.id:render()
-    if pile.quantity == maxQuantity[pile.type] then
-        _G.state.notFullStockpiles[pile.type] = _G.state.notFullStockpiles[pile.type] - 1
-    end
-    actionBar:updateStockpileResourcesCount()
+    self:updateStoragePile(index)
 end
 
 function Stockpile:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     self:registerNode()
-    self.stockpile = {}
-    self.stockpile[1] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 1
-    }
-    self.stockpile[2] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 2
-    }
-    self.stockpile[3] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 3
-    }
-    self.stockpile[4] = {
-        id = nil,
-        empty = true,
-        type = nil,
-        quantity = 0,
-        index = 4
-    }
-
     self.health = data.health
     self.offsetX = data.offsetX
     self.offsetY = data.offsetY
 
     _G.stockpile.list[(#_G.stockpile.list or 0) + 1] = self
 
-    for idx, v in ipairs(data.stPileRaw) do
-        for sk, sv in pairs(v) do
-            if sk == "id" then
-                self.stockpile[idx][sk] = _G.state:dereferenceObject(sv)
-                self.stockpile[idx][sk].parent = self
-            else
-                self.stockpile[idx][sk] = sv
-            end
-        end
-        if v.quantity > 0 then
-            if type(_G.stockpile.resources[v.type]) == "table" then
-                local newKey = #_G.stockpile.resources[v.type] + 1
-                _G.stockpile.resources[v.type][newKey] = self.stockpile[idx]
-                self.stockpile[idx].key = newKey
-            else
-                _G.stockpile.resources[v.type] = { self.stockpile[idx] }
-            end
-        end
-    end
-    self.aliases = {}
+    self:deserializeStoragePiles(data.stPileRaw)
     data.stPileRaw = nil
+
+    self.aliases = {}
     for i, v in ipairs(data.aliases) do
         self.aliases[i] = _G.state:dereferenceObject(v)
         self.aliases[i].parent = self
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
-    for idx, _ in ipairs(self.stockpile) do
+    for idx = 1, #self.stockpile do
         self:updateStockpile(idx)
     end
 end
@@ -467,20 +330,10 @@ function Stockpile:serialize()
             data[k] = v
         end
     end
-    data.stPileRaw = {}
+    data.stPileRaw = self:serializeStoragePiles()
     data.health = self.health
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
-    for _, piles in ipairs(self.stockpile) do
-        data.stPileRaw[#data.stPileRaw + 1] = {}
-        for sk, sv in pairs(piles) do
-            if sk == "id" then
-                data.stPileRaw[#data.stPileRaw][sk] = _G.state:serializeObject(sv)
-            else
-                data.stPileRaw[#data.stPileRaw][sk] = sv
-            end
-        end
-    end
     data.aliases = {}
     for i, v in ipairs(self.aliases) do
         data.aliases[i] = _G.state:serializeObject(v)

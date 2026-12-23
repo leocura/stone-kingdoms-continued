@@ -1,5 +1,7 @@
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local tileQuads = require("objects.object_quads")
+local RallySpotMixin = require("objects.Mixins.RallySpotMixin")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
 local tiles, quadArray = _G.indexBuildingQuads("church_large", true)
@@ -52,11 +54,19 @@ local cathedralFx = {
 }
 
 local Cathedral = _G.class("Cathedral", Structure)
+Cathedral:include(RallySpotMixin)
 
 Cathedral.static.WIDTH = 13
 Cathedral.static.LENGTH = 13
 Cathedral.static.HEIGHT = 17
 Cathedral.static.DESTRUCTIBLE = true
+Cathedral.static.RALLY_SPOT_CONFIG = {
+    field = "freeArmySpots",
+    minX = 1,
+    maxX = 17,
+    minY = 14,
+    maxY = 17
+}
 
 function Cathedral:initialize(gx, gy)
     _G.JobController:add("Priest", self)
@@ -76,11 +86,10 @@ function Cathedral:initialize(gx, gy)
         hsl.tileKey = tile
     end
     for tile = 1, tiles do
-        local hsl = CathedralAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self, -self.offsetY + 8 * tile
-        , 16)
+        local hsl = CathedralAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
+            -self.offsetY + 8 * tile, 16)
         hsl.tileKey = tiles + 1 + tile
     end
-    local tileQuads = require("objects.object_quads")
     for xx = 0, Cathedral.static.WIDTH - 1 do
         for yy = 0, Cathedral.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -93,48 +102,14 @@ function Cathedral:initialize(gx, gy)
             _G.terrainSetTileAt(self.gx + xx, self.gy + yy, _G.terrainBiome.scarceGrass)
         end
     end
-    self.freeArmySpots = _G.newAutotable(2)
-    for xx = 1, 17 do
-        for yy = 14, 17 do
-            self.freeArmySpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-        end
-    end
+    self:initRallySpots()
     self:applyBuildingHeightMap()
 
     self.float = NotEnoughWorkersFloat:new(self.gx, self.gy, 0, -64)
 end
 
-function Cathedral:freeAllSpots()
-    for xx = 1, 17 do
-        for yy = 14, 17 do
-            self.freeArmySpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-        end
-    end
-end
-
 function Cathedral:anyFreeArmySpots()
-    for xx = 1, 17 do
-        for yy = 14, 17 do
-            if self.freeArmySpots[xx][yy] == true then
-                return true
-            end
-        end
-    end
-    return false
-end
-
-function Cathedral:getNextFreeSpot(soldier)
-    for xx = 1, 17 do
-        for yy = 14, 17 do
-            if self.freeArmySpots[xx][yy] == true then
-                self.freeArmySpots[xx][yy] = soldier
-                _G.soldiers = _G.soldiers + 1
-                return self.gx + xx, self.gy + yy, "south"
-            end
-        end
-    end
-    self:freeAllSpots()
-    return self:getNextFreeSpot(soldier)
+    return self:hasFreeRallySpot()
 end
 
 function Cathedral:destroy()
@@ -184,7 +159,7 @@ function Cathedral:join(worker)
 end
 
 function Cathedral:exitTowardsStockpile()
-    self:findExitPointTo("Stockpile", function(found, path)
+    self:findExitPointTo("Stockpile", function(found)
         if found then
             self:sendWorkerToBlessBuilding()
         else
@@ -215,6 +190,7 @@ function Cathedral:load(data)
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
     end
+    self:loadRallySpots(data.freeArmySpots)
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end
@@ -231,6 +207,7 @@ function Cathedral:serialize()
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
     data.freeSpots = self.freeSpots
+    data.freeArmySpots = self:serializeRallySpots()
     if self.worker then
         data.worker = _G.state:serializeObject(self.worker)
     end

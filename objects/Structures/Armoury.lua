@@ -1,6 +1,7 @@
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local StoragePileMixin = require("objects.Mixins.StoragePileMixin")
 
 local tiles, quadArray = _G.indexBuildingQuads("armory (1)")
 local tilesExt, quadArrayExt = _G.indexBuildingQuads("armory (2)")
@@ -12,7 +13,7 @@ for _, v in pairs(WEAPON) do
 end
 
 local armouryFx = {
-    ["weapons"] = {_G.fx["stckweap2"],},
+    ["weapons"] = { _G.fx["stckweap2"] },
 }
 
 for i = 1, 16 do
@@ -22,7 +23,8 @@ for i = 1, 16 do
     quadMap[WEAPON.pike][#quadMap[WEAPON.pike] + 1] = tileQuads["pike_goods (" .. tostring(i) .. ")"]
     quadMap[WEAPON.mace][#quadMap[WEAPON.mace] + 1] = tileQuads["mace_goods (" .. tostring(i) .. ")"]
     quadMap[WEAPON.sword][#quadMap[WEAPON.sword] + 1] = tileQuads["sword_goods (" .. tostring(i) .. ")"]
-    quadMap[WEAPON.leatherArmor][#quadMap[WEAPON.leatherArmor] + 1] = tileQuads["leather_goods (" .. tostring(i) .. ")"]
+    quadMap[WEAPON.leatherArmor][#quadMap[WEAPON.leatherArmor] + 1] =
+        tileQuads["leather_goods (" .. tostring(i) .. ")"]
     quadMap[WEAPON.shield][#quadMap[WEAPON.shield] + 1] = tileQuads["shield_goods (" .. tostring(i) .. ")"]
 end
 
@@ -47,7 +49,6 @@ local maxQuantity = {
     [WEAPON.leatherArmor] = 16,
     [WEAPON.shield] = 16,
 }
-
 
 local ArmouryAlias = _G.class("ArmouryAlias", Structure)
 function ArmouryAlias:initialize(tile, gx, gy, parent, offsetY, offsetX, serializeParent)
@@ -100,12 +101,35 @@ function ArmouryAlias.static:deserialize(data)
 end
 
 local Armoury = _G.class("Armoury", Structure)
+Armoury:include(StoragePileMixin)
 
 Armoury.static.WIDTH = 4
 Armoury.static.LENGTH = 4
 Armoury.static.HEIGHT = 18
 Armoury.static.ALIAS_NAME = "ArmouryAlias"
 Armoury.static.DESTRUCTIBLE = true
+Armoury.static.STORAGE_PILE_CONFIG = {
+    pileField = "weaponpile",
+    globalController = function()
+        return _G.weaponpile
+    end,
+    globalItemsKey = "weapons",
+    stateCountKey = "weapons",
+    stateNotFullKey = "notFullArmoury",
+    maxQuantity = maxQuantity,
+    quadMap = quadMap,
+    offsetY = goodsOffsetY,
+    requireGlobalList = false,
+    registerGlobalOnLoad = false,
+    onStore = function(self)
+        _G.playSfx(self, armouryFx["weapons"])
+    end,
+    onUpdateVisual = function(self, _, induced)
+        if not induced then
+            self:enterHover(true)
+        end
+    end
+}
 
 function Armoury:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "Armoury")
@@ -120,23 +144,12 @@ function Armoury:initialize(gx, gy)
         hsl.tileKey = tile
     end
     for tile = 1, tiles do
-        local hsl = ArmouryAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self, -self.offsetY + 8 * tile
-            , 16)
+        local hsl = ArmouryAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
+            -self.offsetY + 8 * tile, 16)
         hsl.tileKey = tiles + 1 + tile
     end
 
-
-    self.weaponpile = {}
-    for i = 1, 4 do
-        self.weaponpile[i] = {
-            id = nil,
-            empty = true,
-            type = nil,
-            quantity = 0,
-            index = i
-        }
-    end
-
+    self:initStoragePiles(4)
     self.weaponpile[1].id = ArmouryAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 1, self, 0, -8 - 6, true)
     self.weaponpile[2].id = ArmouryAlias:new(tileQuads["empty"], self.gx + 3, self.gy + 1, self, 3, -8 - 6 - 3, true)
     self.weaponpile[3].id = ArmouryAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 3, self, 0, -8 - 6, true)
@@ -161,7 +174,6 @@ function Armoury:initialize(gx, gy)
 
     _G.weaponpile.list[(#_G.weaponpile.list or 0) + 1] = self
 
-    local tileQuads = require("objects.object_quads")
     for xx = 0, Armoury.static.WIDTH - 1 do
         for yy = 0, Armoury.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -174,19 +186,18 @@ function Armoury:initialize(gx, gy)
 end
 
 function Armoury:destroy()
-    _G.arrayRemove(_G.weaponpile.nodeList, function(t, i, j)
+    _G.arrayRemove(_G.weaponpile.nodeList, function(_, i)
         local pile = _G.weaponpile.nodeList[i]
-        local keepElement = not (pile.gx == self.gx + 4 and pile.gy == self.gy + 4)
+        return not (pile.gx == self.gx + 4 and pile.gy == self.gy + 4)
             and not (pile.gx == self.gx - 1 and pile.gy == self.gy + 4)
             and not (pile.gx == self.gx + 4 and pile.gy == self.gy - 1)
             and not (pile.gx == self.gx - 1 and pile.gy == self.gy - 1)
-        return keepElement
     end)
-    _G.arrayRemove(_G.weaponpile.list, function(t, i, j)
+    _G.arrayRemove(_G.weaponpile.list, function(_, i)
         local armoury = _G.weaponpile.list[i]
         return armoury ~= self
     end)
-    for i = 1, 4 do
+    for i = 1, #self.weaponpile do
         local pile = self.weaponpile[i]
         if pile.type then
             _G.state.weapons[pile.type] = _G.state.weapons[pile.type] - pile.quantity
@@ -194,7 +205,7 @@ function Armoury:destroy()
                 _G.state.notFullArmoury[pile.type] = _G.state.notFullArmoury[pile.type] - 1
             end
             if pile.quantity > 0 then
-                table.remove(_G.weaponpile.weapons[pile.type], pile.key)
+                self:removePileFromGlobalList(pile, pile.type)
             end
         end
     end
@@ -206,103 +217,16 @@ function Armoury:onClick()
     ActionBar:switchMode("armoury")
 end
 
-function Armoury:store(weapon)
-    for index = 1, #self.weaponpile do
-        if self.weaponpile[index].type == weapon and self.weaponpile[index].quantity < maxQuantity[weapon] then
-            self.weaponpile[index].quantity = self.weaponpile[index].quantity + 1
-            _G.state.weapons[weapon] = _G.state.weapons[weapon] + 1
-            self:updateWeaponPile(index)
-            _G.playSfx(self, armouryFx["weapons"])
-            return true
-        end
-    end
-    local found = false
-    for index = 1, #self.weaponpile do
-        if self.weaponpile[index].empty then
-            self.weaponpile[index].empty = false
-            self.weaponpile[index].type = weapon
-            self.weaponpile[index].quantity = 1
-            _G.state.notFullArmoury[self.weaponpile[index].type] = _G.state.notFullArmoury[self.weaponpile[index].type] +
-                1
-            _G.state.weapons[weapon] = _G.state.weapons[weapon] + 1
-            self.weaponpile[index].key = #_G.weaponpile.weapons[weapon] + 1
-            _G.weaponpile.weapons[weapon][self.weaponpile[index].key] = self.weaponpile[index]
-            self:updateWeaponPile(index)
-            found = true
-            _G.playSfx(self, armouryFx["weapons"])
-            break
-        end
-    end
-    if not found then
-        return false
-    else
-        return true
-    end
-end
-
-function Armoury:take(weapon, from)
-    if from.type == weapon and from.quantity > 0 then
-        if from.quantity == maxQuantity[weapon] then
-            _G.state.notFullArmoury[weapon] = _G.state.notFullArmoury[weapon] + 1
-        end
-        from.quantity = from.quantity - 1
-        _G.state.weapons[weapon] = _G.state.weapons[weapon] - 1
-        self:updateWeaponPile(from)
-        return true
-    end
-    for index = 1, 9 do
-        if self.weaponpile[index].type == weapon and self.weaponpile[index].quantity > 0 then
-            self.weaponpile[index].quantity = self.weaponpile[index].quantity - 1
-            _G.state.weapons[weapon] = _G.state.weapons[weapon] - 1
-            self:updateWeaponPile(index)
-            return true
-        end
-    end
-    return false
-end
-
 function Armoury:hideWeaponPiles()
-    for _, pile in ipairs(self.weaponpile) do
-        pile.id.tile = tileQuads["empty"]
-        pile.id:render()
-    end
+    self:hideStoragePiles()
 end
 
 function Armoury:showWeaponPiles()
-    for idx, pile in ipairs(self.weaponpile) do
-        if pile.quantity > 0 then
-            self:updateWeaponPile(idx, true)
-        end
-    end
+    self:showStoragePiles()
 end
 
 function Armoury:updateWeaponPile(index, induced)
-    local pile
-    if type(index) ~= "number" then
-        pile = index
-    else
-        pile = self.weaponpile[index]
-    end
-    if pile.quantity == 0 then
-        table.remove(_G.weaponpile.weapons[pile.type], pile.key)
-        _G.state.notFullArmoury[pile.type] = _G.state.notFullArmoury[pile.type] - 1
-        pile.quantity = -1
-        pile.type = nil
-        pile.empty = true
-        pile.id.tile = tileQuads["empty"]
-        pile.id:render()
-        return
-    end
-    pile.id.tile = quadMap[pile.type][pile.quantity]
-    pile.id.additionalOffsetY = goodsOffsetY[pile.type]
-    pile.id.offsetY = pile.id.additionalOffsetY - pile.id.baseOffsetY
-    pile.id:render()
-    if pile.quantity == maxQuantity[pile.type] then
-        _G.state.notFullArmoury[pile.type] = _G.state.notFullArmoury[pile.type] - 1
-    end
-    if not induced then
-        self:enterHover(true)
-    end
+    self:updateStoragePile(index, induced)
 end
 
 function Armoury:load(data)
@@ -320,17 +244,7 @@ function Armoury:serialize()
             data[k] = v
         end
     end
-    data.stPileRaw = {}
-    for _, v in ipairs(self.weaponpile) do
-        data.stPileRaw[#data.stPileRaw + 1] = {}
-        for sk, sv in pairs(v) do
-            if sk ~= "id" then
-                data.stPileRaw[#data.stPileRaw][sk] = sv
-            else
-                data.stPileRaw[#data.stPileRaw][sk] = _G.state:serializeObject(sv)
-            end
-        end
-    end
+    data.stPileRaw = self:serializeStoragePiles()
     data.health = self.health
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
@@ -341,18 +255,7 @@ function Armoury.static:deserialize(data)
     local obj = self:allocate()
     Object.deserialize(obj, data)
     Structure.load(obj, data)
-    obj.weaponpile = {}
-    for idx, v in ipairs(data.stPileRaw) do
-        obj.weaponpile[idx] = {}
-        for sk, sv in pairs(v) do
-            if sk == "id" then
-                obj.weaponpile[idx][sk] = _G.state:dereferenceObject(sv)
-                obj.weaponpile[idx][sk].parent = obj
-            else
-                obj.weaponpile[idx][sk] = sv
-            end
-        end
-    end
+    obj:deserializeStoragePiles(data.stPileRaw)
     for idx, pile in ipairs(obj.weaponpile) do
         if pile.quantity > 0 then
             obj:updateWeaponPile(idx)

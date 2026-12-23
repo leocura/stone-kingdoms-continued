@@ -1,5 +1,7 @@
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local tileQuads = require("objects.object_quads")
+local RallySpotMixin = require("objects.Mixins.RallySpotMixin")
 local SID = require("objects.Controllers.LanguageController").lines
 
 local tiles, quadArray = _G.indexBuildingQuads("siege_building (2)", true)
@@ -48,12 +50,20 @@ function TunnelersGuildAlias.static:deserialize(data)
 end
 
 local TunnelersGuild = _G.class("TunnelersGuild", Structure)
+TunnelersGuild:include(RallySpotMixin)
 
 TunnelersGuild.static.WIDTH = 5
 TunnelersGuild.static.LENGTH = 5
 TunnelersGuild.static.HEIGHT = 17
 TunnelersGuild.static.DESTRUCTIBLE = true
 TunnelersGuild.static.HOVERTEXT = SID.objects.hoverText.tunnelersGuild
+TunnelersGuild.static.RALLY_SPOT_CONFIG = {
+    field = "freeSpots",
+    minX = 1,
+    maxX = 9,
+    minY = 5,
+    maxY = 9
+}
 
 function TunnelersGuild:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "TunnelersGuild")
@@ -69,11 +79,9 @@ function TunnelersGuild:initialize(gx, gy)
     end
     for tile = 1, tiles do
         local hsl = TunnelersGuildAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile
-            , 16)
+            -self.offsetY + 8 * tile, 16)
         hsl.tileKey = tiles + 1 + tile
     end
-    local tileQuads = require("objects.object_quads")
     for xx = 0, TunnelersGuild.static.WIDTH - 1 do
         for yy = 0, TunnelersGuild.static.LENGTH - 1 do
             if not _G.objectFromSubclassAtGlobal(self.gx + xx, self.gy + yy, Structure) then
@@ -86,46 +94,12 @@ function TunnelersGuild:initialize(gx, gy)
             _G.terrainSetTileAt(self.gx + xx, self.gy + yy, _G.terrainBiome.scarceGrass)
         end
     end
-    self.freeSpots = _G.newAutotable(2)
-    for xx = 1, 9 do
-        for yy = 5, 9 do
-            self.freeSpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-        end
-    end
+    self:initRallySpots()
     self:applyBuildingHeightMap()
 end
 
-function TunnelersGuild:freeAllSpots()
-    for xx = 1, 9 do
-        for yy = 5, 9 do
-            self.freeSpots[xx][yy] = _G.state.map:isWalkable(xx, yy)
-        end
-    end
-end
-
 function TunnelersGuild:anyFreeSpots()
-    for xx = 1, 9 do
-        for yy = 5, 9 do
-            if self.freeSpots[xx][yy] == true then
-                return true
-            end
-        end
-    end
-    return false
-end
-
-function TunnelersGuild:getNextFreeSpot(soldier)
-    for xx = 1, 9 do
-        for yy = 5, 9 do
-            if self.freeSpots[xx][yy] == true then
-                self.freeSpots[xx][yy] = soldier
-                _G.soldiers = _G.soldiers + 1
-                return self.gx + xx, self.gy + yy, "south"
-            end
-        end
-    end
-    self:freeAllSpots()
-    return self:getNextFreeSpot(soldier)
+    return self:hasFreeRallySpot()
 end
 
 function TunnelersGuild:onClick()
@@ -137,6 +111,7 @@ end
 function TunnelersGuild:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    self:loadRallySpots(data.freeSpots)
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end
@@ -152,17 +127,7 @@ function TunnelersGuild:serialize()
     data.health = self.health
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
-    local freeSpots = {}
-    for xx = 1, 9 do
-        freeSpots[xx] = {}
-        for yy = 5, 9 do
-            freeSpots[xx][yy] = self.freeSpots[xx][yy]
-            if type(freeSpots[xx][yy]) ~= "boolean" and freeSpots[xx][yy] then
-                freeSpots[xx][yy] = _G.state:serializeObject(freeSpots[xx][yy])
-            end
-        end
-    end
-    data.freeSpots = freeSpots
+    data.freeSpots = self:serializeRallySpots()
     return data
 end
 

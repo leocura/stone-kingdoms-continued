@@ -54,6 +54,7 @@ require("spec.dual_grid_phase3_spec")
 require("spec.dual_grid_phase4_spec")
 require("spec.dual_grid_phase5_spec")
 require("spec.dual_grid_phase6_spec")
+require("spec.entity_mixins_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()
