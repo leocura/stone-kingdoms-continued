@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local _, _, _, _ = ...
 local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("large_wooden_gate_east")
@@ -63,7 +64,8 @@ WoodenGateBig.static.WALKABLE_HEIGHT = 36
 WoodenGateBig.static.ENTRY_HEIGHT = 18
 function WoodenGateBig:initialize(gx, gy, orientation)
     Structure.initialize(self, gx, gy)
-    self.health = 100
+    self.health = StructureStats.getHealth("WoodenGateBig", 200)
+    self.maxHealth = self.health
     self.isOpen = true
     local arr, tiles
     if orientation == "east" then

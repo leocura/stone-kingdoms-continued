@@ -258,8 +258,17 @@ _G.acquireClonedSfxSource = acquireClonedSfxSource
 --- @param sfx table
 --- @param disallowMultipleSources? boolean Allow multiple effects to play simultaneously
 function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
-    if type(sfx) == "table" and #sfx > 0 then
+    if not sfx then
+        return
+    end
+    if type(sfx) == "table" then
+        if #sfx == 0 then
+            return
+        end
         sfx = sfx[math.random(#sfx)]
+    end
+    if not sfx or not sfx.getVolumeLimits then
+        return
     end
     local _, volumeLimit = sfx:getVolumeLimits()
     if not disallowMultipleSources then
@@ -281,8 +290,17 @@ end
 --- @param pitchNum? number
 --- @param disallowMultipleSources? boolean Forbid multiple effect so play simultaneously
 function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
-    if type(sfx) == "table" and #sfx > 0 then
+    if not sfx then
+        return
+    end
+    if type(sfx) == "table" then
+        if #sfx == 0 then
+            return
+        end
         sfx = sfx[math.random(#sfx)]
+    end
+    if not sfx or not sfx.getVolumeLimits then
+        return
     end
     local _, volumeLimit = sfx:getVolumeLimits()
     if not disallowMultipleSources then

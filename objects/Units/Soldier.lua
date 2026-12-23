@@ -1005,6 +1005,7 @@ function Soldier:serialize()
     data.stance = self.stance
     data.homeGX = self.homeGX
     data.homeGY = self.homeGY
+    StatusEffects.serialize(self, data)
     if self.animation then
         data.animation = self.animation:serialize()
     end
@@ -1019,6 +1020,7 @@ function Soldier:load(data)
     self.stance = (data.stance and VALID_STANCES[data.stance]) and data.stance or "defensive"
     self.homeGX = data.homeGX ~= nil and data.homeGX or self.gx
     self.homeGY = data.homeGY ~= nil and data.homeGY or self.gy
+    StatusEffects.deserialize(self, data)
     self.target = nil
     self.manualTarget = false
     self.attackTimer = 0

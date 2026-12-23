@@ -1,0 +1,2606 @@
+diff --git a/global.lua b/global.lua
+index 232ec4c..de4cb34 100644
+--- a/global.lua
++++ b/global.lua
+@@ -258,9 +258,18 @@ _G.acquireClonedSfxSource = acquireClonedSfxSource
+ --- @param sfx table
+ --- @param disallowMultipleSources? boolean Allow multiple effects to play simultaneously
+ function _G.playSfx(obj, sfx, disallowMultipleSources, pitchNum)
+-    if type(sfx) == "table" and #sfx > 0 then
++    if not sfx then
++        return
++    end
++    if type(sfx) == "table" then
++        if #sfx == 0 then
++            return
++        end
+         sfx = sfx[math.random(#sfx)]
+     end
++    if not sfx or not sfx.getVolumeLimits then
++        return
++    end
+     local _, volumeLimit = sfx:getVolumeLimits()
+     if not disallowMultipleSources then
+         sfx = acquireClonedSfxSource(sfx)
+@@ -281,9 +290,18 @@ end
+ --- @param pitchNum? number
+ --- @param disallowMultipleSources? boolean Forbid multiple effect so play simultaneously
+ function _G.playInterfaceSfx(sfx, pitchNum, disallowMultipleSources)
+-    if type(sfx) == "table" and #sfx > 0 then
++    if not sfx then
++        return
++    end
++    if type(sfx) == "table" then
++        if #sfx == 0 then
++            return
++        end
+         sfx = sfx[math.random(#sfx)]
+     end
++    if not sfx or not sfx.getVolumeLimits then
++        return
++    end
+     local _, volumeLimit = sfx:getVolumeLimits()
+     if not disallowMultipleSources then
+         sfx = acquireClonedSfxSource(sfx)
+diff --git a/main.lua b/main.lua
+index 09942a8..cd56a47 100644
+--- a/main.lua
++++ b/main.lua
+@@ -79,7 +79,6 @@ function love.load()
+     local cursorImg = love.image.newImageData("assets/ui/cursor.png")
+     local cursor = love.mouse.newCursor(cursorImg, 2, 2)
+     love.mouse.setCursor(cursor)
+-    require("sounds.fx_volume")
+     _G.speechFx = require("sounds.speech")
+     KeybindManager:loadKeybinds()
+ end
+diff --git a/objects/Combat/StatusEffects.lua b/objects/Combat/StatusEffects.lua
+index ebb94d0..de05cf6 100644
+--- a/objects/Combat/StatusEffects.lua
++++ b/objects/Combat/StatusEffects.lua
+@@ -61,4 +61,65 @@ function StatusEffects.tick(unit, dt)
+     return totalDealt
+ end
+ 
++---Persists active status-effect fields onto a serialized unit table.
++---@param unit table
++---@param data table
++function StatusEffects.serialize(unit, data)
++    if not unit or not data then
++        return
++    end
++    if unit.poisoned and (unit.poisonTimer or 0) > 0 then
++        data.poisoned = true
++        data.poisonTimer = unit.poisonTimer
++        data.poisonDps = unit.poisonDps or 4
++        data.poisonTickAccum = unit.poisonTickAccum or 0
++        if type(unit.poisonSource) == "table" and unit.poisonSource.id
++            and _G.state and _G.state.serializeObject then
++            local ok, ref = pcall(_G.state.serializeObject, _G.state, unit.poisonSource)
++            data.poisonSource = ok and ref or nil
++        elseif type(unit.poisonSource) == "string" or type(unit.poisonSource) == "number" then
++            data.poisonSource = unit.poisonSource
++        else
++            data.poisonSource = nil
++        end
++    else
++        data.poisoned = false
++        data.poisonTimer = 0
++        data.poisonDps = 0
++        data.poisonTickAccum = 0
++        data.poisonSource = nil
++    end
++end
++
++---Restores active status-effect fields from a serialized unit table.
++---@param unit table
++---@param data table
++function StatusEffects.deserialize(unit, data)
++    if not unit then
++        return
++    end
++    if data and data.poisoned and type(data.poisonTimer) == "number" and data.poisonTimer > 0 then
++        unit.poisoned = true
++        unit.poisonTimer = data.poisonTimer
++        unit.poisonDps = (type(data.poisonDps) == "number" and data.poisonDps >= 0) and data.poisonDps or 4
++        unit.poisonTickAccum = (type(data.poisonTickAccum) == "number" and data.poisonTickAccum >= 0)
++            and data.poisonTickAccum or 0
++        if type(data.poisonSource) == "table" and (data.poisonSource._ref or data.poisonSource.id)
++            and _G.state and _G.state.dereferenceObject then
++            local ok, src = pcall(_G.state.dereferenceObject, _G.state, data.poisonSource)
++            unit.poisonSource = ok and src or nil
++        elseif type(data.poisonSource) == "string" or type(data.poisonSource) == "number" then
++            unit.poisonSource = data.poisonSource
++        else
++            unit.poisonSource = nil
++        end
++    else
++        unit.poisoned = false
++        unit.poisonTimer = 0
++        unit.poisonDps = 0
++        unit.poisonTickAccum = 0
++        unit.poisonSource = nil
++    end
++end
++
+ return StatusEffects
+diff --git a/objects/Combat/StructureStats.lua b/objects/Combat/StructureStats.lua
+index 5de8723..4ab978a 100644
+--- a/objects/Combat/StructureStats.lua
++++ b/objects/Combat/StructureStats.lua
+@@ -14,24 +14,66 @@ local StructureStats = {
+         tier = "wood",
+         refundable = true,
+     },
++    WoodenGateBig = {
++        health = 200,
++        armor = 2,
++        tier = "wood",
++        refundable = true,
++    },
++    WoodenTower = {
++        health = 200,
++        armor = 2,
++        tier = "wood",
++        refundable = true,
++    },
++    WoodenPerimeterTower = {
++        health = 250,
++        armor = 2,
++        tier = "wood",
++        refundable = true,
++    },
++    WoodenDefenseTower = {
++        health = 300,
++        armor = 3,
++        tier = "wood",
++        refundable = true,
++    },
+     StoneWall = {
+         health = 400,
+         armor = 4,
+         tier = "stone",
+         refundable = true,
+     },
++    PerimeterTower = {
++        health = 500,
++        armor = 5,
++        tier = "stone",
++        refundable = true,
++    },
+     StoneGate = {
+         health = 600,
+         armor = 5,
+         tier = "stone",
+         refundable = true,
+     },
++    StoneGateBig = {
++        health = 700,
++        armor = 6,
++        tier = "stone",
++        refundable = true,
++    },
+     DefenseTower = {
+         health = 700,
+         armor = 6,
+         tier = "stone",
+         refundable = true,
+     },
++    SquareTower = {
++        health = 750,
++        armor = 6,
++        tier = "stone",
++        refundable = true,
++    },
+     RoundTower = {
+         health = 800,
+         armor = 7,
+diff --git a/objects/Structures/BoilingOilPot.lua b/objects/Structures/BoilingOilPot.lua
+index bffd412..8d9d056 100644
+--- a/objects/Structures/BoilingOilPot.lua
++++ b/objects/Structures/BoilingOilPot.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tileQuads = require("objects.object_quads")
+ local Structure = require("objects.Structure")
+ local Object = require("objects.Object")
+@@ -51,8 +52,8 @@ BoilingOilPot.static.DEFAULT_CHARGES = 10
+ 
+ function BoilingOilPot:initialize(gx, gy)
+     Structure.initialize(self, gx, gy, "BoilingOilPot")
+-    self.health = 80
+-    self.maxHealth = 80
++    self.health = StructureStats.getHealth("BoilingOilPot", 120)
++    self.maxHealth = self.health
+     self.tile = an[ANIM_POT][1] or OIL_TANK_QUAD
+     self.offsetX = -12
+     self.offsetY = -36
+diff --git a/objects/Structures/KillingPits.lua b/objects/Structures/KillingPits.lua
+index a3f17b1..759712d 100644
+--- a/objects/Structures/KillingPits.lua
++++ b/objects/Structures/KillingPits.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tileQuads = require("objects.object_quads")
+ local Structure = require("objects.Structure")
+ local Object = require("objects.Object")
+@@ -32,8 +33,8 @@ KillingPits.static.TRIGGER_RADIUS = 0.75
+ 
+ function KillingPits:initialize(gx, gy)
+     Structure.initialize(self, gx, gy, "KillingPits")
+-    self.health = 40
+-    self.maxHealth = 40
++    self.health = StructureStats.getHealth("KillingPits", 50)
++    self.maxHealth = self.health
+     self.tile = an[ANIM_TRAP][1] or tileQuads["empty"]
+     self.offsetX = 0
+     self.offsetY = -4
+diff --git a/objects/Structures/PerimeterTower.lua b/objects/Structures/PerimeterTower.lua
+index b5875e8..f5807f8 100644
+--- a/objects/Structures/PerimeterTower.lua
++++ b/objects/Structures/PerimeterTower.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tiles, quadArray = _G.indexBuildingQuads("small_tower (1)", false)
+ local Object = require("objects.Object")
+ 
+@@ -55,7 +56,8 @@ function PerimeterTower:initialize(gx, gy, type)
+     local mytype = "Perimeter Tower"
+     Structure.initialize(self, gx, gy, mytype)
+     _G.state.map:setWalkable(self.gx, self.gy, 1)
+-    self.health = 100
++    self.health = StructureStats.getHealth("PerimeterTower", 500)
++    self.maxHealth = self.health
+     self.tile = quadArray[tiles + 1]
+     self.offsetX = 0
+     local _, _, _, sh = self.tile:getViewport()
+diff --git a/objects/Structures/PitchDitch.lua b/objects/Structures/PitchDitch.lua
+index e61ef98..0a3f570 100644
+--- a/objects/Structures/PitchDitch.lua
++++ b/objects/Structures/PitchDitch.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tileQuads = require("objects.object_quads")
+ local Structure = require("objects.Structure")
+ local Object = require("objects.Object")
+@@ -34,8 +35,8 @@ PitchDitch.static.DEFAULT_DPS = DEFAULT_DPS
+ 
+ function PitchDitch:initialize(gx, gy)
+     Structure.initialize(self, gx, gy, "PitchDitch")
+-    self.health = 50
+-    self.maxHealth = 50
++    self.health = StructureStats.getHealth("PitchDitch", 50)
++    self.maxHealth = self.health
+     self.tile = tileQuads["empty"]
+     self.tileAsset = PITCH_TILE_ASSET
+     self.ignited = false
+diff --git a/objects/Structures/SquareTower.lua b/objects/Structures/SquareTower.lua
+index ad313b0..ce2b164 100644
+--- a/objects/Structures/SquareTower.lua
++++ b/objects/Structures/SquareTower.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tiles, quadArray = _G.indexBuildingQuads("large_tower (1)", false)
+ local Object = require("objects.Object")
+ 
+@@ -55,7 +56,8 @@ function SquareTower:initialize(gx, gy, type)
+     local mytype = "Square Tower"
+     Structure.initialize(self, gx, gy, mytype)
+     _G.state.map:setWalkable(self.gx, self.gy, 1)
+-    self.health = 100
++    self.health = StructureStats.getHealth("SquareTower", 750)
++    self.maxHealth = self.health
+     self.tile = quadArray[tiles + 1]
+     self.offsetX = 0
+     local _, _, _, sh = self.tile:getViewport()
+diff --git a/objects/Structures/StoneGateBig.lua b/objects/Structures/StoneGateBig.lua
+index aaf4a09..b02f09c 100644
+--- a/objects/Structures/StoneGateBig.lua
++++ b/objects/Structures/StoneGateBig.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local _, _, _, _ = ...
+ local tileQuads = require("objects.object_quads")
+ local tilesEast, quadArrayEast = _G.indexBuildingQuads("large_stone_gate (1)")
+@@ -71,7 +72,8 @@ StoneGateBig.static.WALKABLE_HEIGHT = 48
+ StoneGateBig.static.ENTRY_HEIGHT = 24
+ function StoneGateBig:initialize(gx, gy, orientation)
+     Structure.initialize(self, gx, gy)
+-    self.health = 100
++    self.health = StructureStats.getHealth("StoneGateBig", 700)
++    self.maxHealth = self.health
+     self.isOpen = true
+     local arr, tiles
+     if orientation == "east" then
+diff --git a/objects/Structures/WoodenDefenseTower.lua b/objects/Structures/WoodenDefenseTower.lua
+index 927fbc5..dffb00b 100644
+--- a/objects/Structures/WoodenDefenseTower.lua
++++ b/objects/Structures/WoodenDefenseTower.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tiles, quadArray = _G.indexBuildingQuads("large_wooden_tower", false)
+ local Object = require("objects.Object")
+ 
+@@ -55,7 +56,8 @@ function WoodenDefenseTower:initialize(gx, gy, type)
+     local mytype = "Wooden Defense Tower"
+     Structure.initialize(self, gx, gy, mytype)
+     _G.state.map:setWalkable(self.gx, self.gy, 1)
+-    self.health = 100
++    self.health = StructureStats.getHealth("WoodenDefenseTower", 300)
++    self.maxHealth = self.health
+     self.tile = quadArray[tiles + 1]
+     self.offsetX = 0
+     local _, _, _, sh = self.tile:getViewport()
+diff --git a/objects/Structures/WoodenGateBig.lua b/objects/Structures/WoodenGateBig.lua
+index 2bd2ad9..d2395ee 100644
+--- a/objects/Structures/WoodenGateBig.lua
++++ b/objects/Structures/WoodenGateBig.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local _, _, _, _ = ...
+ local tileQuads = require("objects.object_quads")
+ local tilesEast, quadArrayEast = _G.indexBuildingQuads("large_wooden_gate_east")
+@@ -63,7 +64,8 @@ WoodenGateBig.static.WALKABLE_HEIGHT = 36
+ WoodenGateBig.static.ENTRY_HEIGHT = 18
+ function WoodenGateBig:initialize(gx, gy, orientation)
+     Structure.initialize(self, gx, gy)
+-    self.health = 100
++    self.health = StructureStats.getHealth("WoodenGateBig", 200)
++    self.maxHealth = self.health
+     self.isOpen = true
+     local arr, tiles
+     if orientation == "east" then
+diff --git a/objects/Structures/WoodenPerimeterTower.lua b/objects/Structures/WoodenPerimeterTower.lua
+index 42d9920..d07f546 100644
+--- a/objects/Structures/WoodenPerimeterTower.lua
++++ b/objects/Structures/WoodenPerimeterTower.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tiles, quadArray = _G.indexBuildingQuads("medium_wooden_tower", false)
+ local Object = require("objects.Object")
+ 
+@@ -57,7 +58,8 @@ function WoodenPerimeterTower:initialize(gx, gy, type)
+     local mytype = "Wooden Perimeter Tower"
+     Structure.initialize(self, gx, gy, mytype)
+     _G.state.map:setWalkable(self.gx, self.gy, 1)
+-    self.health = 100
++    self.health = StructureStats.getHealth("WoodenPerimeterTower", 250)
++    self.maxHealth = self.health
+     self.tile = quadArray[tiles + 1]
+     self.offsetX = 0
+     local _, _, _, sh = self.tile:getViewport()
+diff --git a/objects/Structures/WoodenTower.lua b/objects/Structures/WoodenTower.lua
+index 7014523..dc53723 100644
+--- a/objects/Structures/WoodenTower.lua
++++ b/objects/Structures/WoodenTower.lua
+@@ -1,3 +1,4 @@
++local StructureStats = require("objects.Combat.StructureStats")
+ local tiles, quadArray = _G.indexBuildingQuads("wood_tower", false)
+ local Object = require("objects.Object")
+ local Structure = require("objects.Structure")
+@@ -54,7 +55,8 @@ function WoodenTower:initialize(gx, gy, type)
+     local mytype = "Wooden Tower"
+     Structure.initialize(self, gx, gy, mytype)
+     _G.state.map:setWalkable(self.gx, self.gy, 1)
+-    self.health = 100
++    self.health = StructureStats.getHealth("WoodenTower", 200)
++    self.maxHealth = self.health
+     self.tile = quadArray[tiles + 1]
+     self.offsetX = 0
+     local _, _, _, sh = self.tile:getViewport()
+diff --git a/objects/Units/Lord.lua b/objects/Units/Lord.lua
+index f84b0e0..c80dc6e 100644
+--- a/objects/Units/Lord.lua
++++ b/objects/Units/Lord.lua
+@@ -4,6 +4,7 @@ local anim = require("libraries.anim8")
+ local Events = require("objects.Enums.Events")
+ local Factions = require("objects.Enums.Factions")
+ local UnitStats = require("objects.Combat.UnitStats")
++local StatusEffects = require("objects.Combat.StatusEffects")
+ 
+ local an = require("objects.Animations.Lord")
+ 
+@@ -127,6 +128,7 @@ function Lord:load(data)
+     self.attackCooldown = stats.attackCooldown
+     self.attackTimer = 0
+     self.target = nil
++    StatusEffects.deserialize(self, data)
+     self.isDead = (self.health <= 0 or self.state == "Dying")
+     if self.isDead then
+         self:finishDeath()
+@@ -518,6 +520,10 @@ function Lord:update(dt)
+     if self.isDead or self.state == "Dying" or self.toBeDeleted then
+         return
+     end
++    StatusEffects.tick(self, dt)
++    if self.isDead or self.state == "Dying" or self.toBeDeleted then
++        return
++    end
+     if self.attackTimer and self.attackTimer > 0 then
+         self.attackTimer = math.max(0, self.attackTimer - dt)
+     end
+@@ -634,6 +640,7 @@ function Lord:serialize()
+     data.health = self.health
+     data.maxHealth = self.maxHealth
+     data.armor = self.armor
++    StatusEffects.serialize(self, data)
+     if self.animation then
+         data.animation = self.animation:serialize()
+     end
+diff --git a/objects/Units/SiegeEngine.lua b/objects/Units/SiegeEngine.lua
+index ceb68b3..ddccdf2 100644
+--- a/objects/Units/SiegeEngine.lua
++++ b/objects/Units/SiegeEngine.lua
+@@ -2,6 +2,7 @@ local Soldier = require("objects.Units.Soldier")
+ local Structure = require("objects.Structure")
+ local Factions = require("objects.Enums.Factions")
+ local UnitStats = require("objects.Combat.UnitStats")
++local StatusEffects = require("objects.Combat.StatusEffects")
+ local anim = require("libraries.anim8")
+ 
+ local SiegeEngine = _G.class("SiegeEngine", Soldier)
+@@ -506,6 +507,10 @@ function SiegeEngine:update(dt)
+         return
+     end
+     if not self:isCrewed() then
++        StatusEffects.tick(self, dt)
++        if self.isDead or self.state == "Dying" or self.toBeDeleted then
++            return
++        end
+         if self.attackTimer and self.attackTimer > 0 then
+             self.attackTimer = math.max(0, self.attackTimer - dt)
+         end
+diff --git a/objects/Units/Soldier.lua b/objects/Units/Soldier.lua
+index 6931ee7..b2e232b 100644
+--- a/objects/Units/Soldier.lua
++++ b/objects/Units/Soldier.lua
+@@ -1005,6 +1005,7 @@ function Soldier:serialize()
+     data.stance = self.stance
+     data.homeGX = self.homeGX
+     data.homeGY = self.homeGY
++    StatusEffects.serialize(self, data)
+     if self.animation then
+         data.animation = self.animation:serialize()
+     end
+@@ -1019,6 +1020,7 @@ function Soldier:load(data)
+     self.stance = (data.stance and VALID_STANCES[data.stance]) and data.stance or "defensive"
+     self.homeGX = data.homeGX ~= nil and data.homeGX or self.gx
+     self.homeGY = data.homeGY ~= nil and data.homeGY or self.gy
++    StatusEffects.deserialize(self, data)
+     self.target = nil
+     self.manualTarget = false
+     self.attackTimer = 0
+diff --git a/sounds/fx.lua b/sounds/fx.lua
+index bcc8902..93994bc 100644
+--- a/sounds/fx.lua
++++ b/sounds/fx.lua
+@@ -1,4 +1,5 @@
+ local folder = "sounds/speech/" .. string.lower(_G.currentLang or "eng") .. "/"
++local fxVolumeLimits = require("sounds.fx_volume")
+ local sourceCache = {}
+ 
+ local function resolveSpeechPath(fileName)
+@@ -804,10 +805,18 @@ function fx.resolveSource(key)
+         sourceCache[key] = false
+         return nil
+     end
++    local limits = fxVolumeLimits[key]
++    if limits and src.setVolumeLimits then
++        pcall(src.setVolumeLimits, src, limits[1], limits[2])
++    end
+     sourceCache[key] = src
+     return src
+ end
+ 
++function fx.getVolumeLimits(key)
++    return fxVolumeLimits[key]
++end
++
+ function fx.getLoadedCount()
+     local count = 0
+     for _, v in pairs(sourceCache) do
+diff --git a/sounds/fx_volume.lua b/sounds/fx_volume.lua
+index 71ceaef..6b94f40 100644
+--- a/sounds/fx_volume.lua
++++ b/sounds/fx_volume.lua
+@@ -1,767 +1,771 @@
+-_G.fx["streamlp_02"]:setVolumeLimits(0, 10 / 100)
+-_G.fx["birdsloop_01"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["birdsloop_02"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["waterfalllp_01"]:setVolumeLimits(0, 10 / 100)
+-_G.fx["wind_short1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["wind_short2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["wind_short3"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["gust1 22k"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["ocean_short1"]:setVolumeLimits(0, 35 / 100)
+-_G.fx["ocean_short2"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["ocean_short3"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["fireloop1"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["fireloop2"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["maypole_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["flagsmall_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["flagsmall_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["flaglarge_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["flaglarge_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["chapel"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["church_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["cathedral_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["babycoo_01"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babycry_01"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babycoo_02"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babycry_02"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babycoo_03"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babycry_03"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["babyhappy_01"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["deerrun"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["chop1 22k"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["chop2 22k"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["chop3 22k"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["chop4 22k"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["bigtreefall1"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["bigtreefall2"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["liltreefall"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["sawpull1 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["sawpush1 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["sawpull2 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["sawpush2 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["sawpull3 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["sawpush3 22k"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["droplog"]:setVolumeLimits(0, 15 / 100)
+-_G.fx["drawbridge_lowering"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["drawbridge_lowered"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["drawbridge_raising"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["drawbridge_raised"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["drawbridge_control"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["portdrop1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["portdrop1a"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["portlift1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["portlift1a"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["portdrop1b"]:setVolumeLimits(0, 83 / 100)
+-_G.fx["moatdig1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["moatdig2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["moatdig3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["moatdig4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub6"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub7"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mudbub8"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pit_waterlap1"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["pit_waterlap2"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["pit_waterlap3"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["pit_scoop1"]:setVolumeLimits(0, 50 / 100)
+-_G.fx["pit_scoop2"]:setVolumeLimits(0, 50 / 100)
+-_G.fx["pit_scoop3"]:setVolumeLimits(0, 50 / 100)
+-_G.fx["pit_pour5"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["pit_pour6"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["pit_pour7"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["pit_pour8"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["pole_turn1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pole_turn2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pole_turn3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pole_grind2"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["pole_grind3"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["pole_grind6"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["bs_anvil4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_anvil2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_anvil3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_anvil1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_anvil5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_bellow1"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["bs_bellow3"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["bs_bellow4"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["bs_cooling2"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["bs_cooling3"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["bs_pour3"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["bs_open4"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["bs_file10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_file12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_file13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bs_file9"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mason_chip1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mason_chip2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mason_chip3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mason_crumble1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["mason_crumble2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["puller_lower"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["puller_strain"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["puller_rock"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["puller_impact"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["puller_return"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pryer_lever1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pryer_lever2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pryer_lever3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stir6"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["broom_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["broom_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["broom_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["broom_4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["broom_5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tan_cut4"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_lilcut7"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_cut5"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_lilcut8"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_cut6"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_lilcut9"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["tan_upbrush1"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["tan_upbrush2"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["tan_upbrush3"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["tan_dnbrush1"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["tan_dnbrush2"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["tan_dnbrush3"]:setVolumeLimits(0, 23 / 100)
+-_G.fx["sharpen_sht_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sharpen_med_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sharpen_lng_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sharpen_sht_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sharpen_med_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sharpen_lng_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_dump1"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["iron_dump2"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["iron_lildump1"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["iron_lildump2"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["iron_boil1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_pour1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_pour2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_pull1"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull2"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull7"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull4"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull5"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull6"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_pull3"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["iron_straining1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_straining2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["iron_straining3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["fletch23"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["fletch24"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["fletch25"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["harvest_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["harvest_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["harvest_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["harvest_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["harvest_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["harvest_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hoe_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakebig1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakebig4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakebig5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakesmall2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakesmall3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakesmall4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bakesmall5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["armourhit_01"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["armourhit_02"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["armourhit_03"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["armourhit_04"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["armourhit_05"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["cow_slaughter"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["milking_1"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_2"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_3"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_4"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_5"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_6"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["milking_7"]:setVolumeLimits(0, 25 / 100)
+-_G.fx["cowmoo_1"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["cowmoo_2"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["cowmoo_3"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["cowmoo_4"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["milkpour"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["cowhitsdust"]:setVolumeLimits(0, 83 / 100)
+-_G.fx["deerfall_1"]:setVolumeLimits(0, 73 / 100)
+-_G.fx["huntercut_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["huntercut_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["huntercut_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrowstab_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["begauk"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["chicflap_01"]:setVolumeLimits(0, 14 / 100)
+-_G.fx["chicflap_02"]:setVolumeLimits(0, 14 / 100)
+-_G.fx["chicflap_03"]:setVolumeLimits(0, 14 / 100)
+-_G.fx["chicflap_04"]:setVolumeLimits(0, 14 / 100)
+-_G.fx["clucking1"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["clucking2"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["clucking3"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["clucking4"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["lonewolf_1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["multwolves_4"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["lonewolf_2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["crowmulti_01"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["crowmulti_02"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["crowsingular_01"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["crowsingular_02"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["crowsingular_03"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["gulls_01"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["gulls_02"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["bearattack_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bearattack_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["bearattack_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["beardies_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["beardies_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["beardies_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogdblbark_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogdblbark_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogdies_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogdies_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogpant"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogtalk_6"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["dogtalk_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogtalk_4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogsingbark_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogsingbark_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogsingbark_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["dogtalk_5"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["dogcage"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["wabbitdies_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wabbitdies_4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wabbitdies_5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfdies_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfdies_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfdies_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfattack_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfattack_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfattack_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfattack_4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["wolfattack_5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pantlick_1"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["pantlick_2"]:setVolumeLimits(0, 33 / 100)
+-_G.fx["trot_sing_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["trot_mult_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["trot_mult_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["trot_mult_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["trot_mult_04"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["trot_mult_05"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["snort_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["snort_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["snort_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["whinny_m_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["whinny_m_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["whinny_s_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["whinny_s_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["horsedie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["horsedie_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["horsedie_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["oxdeath"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["arrbounce1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["arrbounce4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["arrbounce5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["arrbounce7"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["bowtwang 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrowswish1 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrowswish2 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrowshoot1 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrowhit4 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["flamearrow_01"]:setVolumeLimits(0, 75 / 100)
+-_G.fx["flamearrow_02"]:setVolumeLimits(0, 75 / 100)
+-_G.fx["flamearrow_03"]:setVolumeLimits(0, 75 / 100)
+-_G.fx["flamearrow_04"]:setVolumeLimits(0, 75 / 100)
+-_G.fx["cbow_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cbow_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cbow_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cbow_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cbow_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cbowwind_01"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["cbowwind_02"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["cbowwind_03"]:setVolumeLimits(0, 48 / 100)
+-_G.fx["oneswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["oneswdsmanwalk_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["twoswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["multswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["sheathin_01"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["sheathin_02"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["sheathout_01"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["sheathout_02"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["swclang1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swclang2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swclang3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swcombi1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swcombi4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit8"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swhit9"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swclang4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swclang5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swcombi8"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swcombi9"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish7"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish8"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish9"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swish14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel5"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel6"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel7"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tunnel8"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["walldrop_01"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["walldrop_02"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["walldrop_03"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["walldrop_04"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["menusl_1"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["menusl_2"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["menusl_3"]:setVolumeLimits(0, 43 / 100)
+-_G.fx["metpush7"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metpush12"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metpush13"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metpush15"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metpush5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metpush1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover3a"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover13"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover15"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["metrollover12"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["woodpush2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["woodrollover2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["woodrollover3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["woodrollover7"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["woodrollover8"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["shieldrollover"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["pot_flareup_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["pot_flareup_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["opencldrn_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["opencldrn_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ironrefill"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["oildump_1"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["oildump_2"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["oildump_3"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["oildump_4"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["ignite_pitch"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["ignite_oil"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["firelp_1"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["burn1"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn2"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn3"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn4"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn5"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn6"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn7"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn8"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn9"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["burn10"]:setVolumeLimits(0, 53 / 100)
+-_G.fx["bighit_01"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["bighit_02"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["bighit_03"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["bighit_04"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["bighit_05"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["bighit_06"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["miss_l_01"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["miss_l_02"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["miss_l_03"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["miss_s_01"]:setVolumeLimits(0, 93 / 100)
+-_G.fx["towersmash_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["towersmash_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["towersmash_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["buildingwreck_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["shielddie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["rocksplash_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["rocksplash_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["rocksplash_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["medplop_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["medplop_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["medplop_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["medplop_04"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["lilplop_02"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["lilplop_03"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["lilplop_04"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["woodhit_01"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_02"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_03"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_04"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_05"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_06"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_07"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["woodhit_08"]:setVolumeLimits(0, 28 / 100)
+-_G.fx["metrock_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["metrock_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ladder_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladder_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladder_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladder_04"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladder_05"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladder_06"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_04"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_05"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["ladderbreak_06"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["hit_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_09"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_16"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_17"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_18"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_19"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_20"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_21"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_22"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_23"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_24"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_25"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_26"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_27"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_28"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_29"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_30"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_31"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["hit_32"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlyscream_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlyscream_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlyscream_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlyscream_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_09"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["clubdth_16"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_09"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["arrwdth_16"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_09"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["speardth_16"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_09"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_10"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_11"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_12"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_13"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_14"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_15"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swdth_16"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["girlydie_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["lorddie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["pigdie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["snakedie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["wolfdie_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["jesterdie_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_05"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_06"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_07"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["jesterdie_08"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["splatdeath_01"]:setVolumeLimits(0, 95 / 100)
+-_G.fx["splatdeath_02"]:setVolumeLimits(0, 95 / 100)
+-_G.fx["splatdeath_03"]:setVolumeLimits(0, 95 / 100)
+-_G.fx["splatdeath_04"]:setVolumeLimits(0, 95 / 100)
+-_G.fx["arrowbasic_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["arrowbasic_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["macebasic_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["macebasic_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["macebasic_03"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["pikebasic_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["pikebasic_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["spearbasic_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["spearbasic_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["swordbasic_01"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["swordbasic_02"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["button4 22k"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["drop_plank1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["plank1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["plank2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["plank3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckfood1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckale1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckhops1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckiron2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckpitch2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckstone1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckweap2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["stckwheat1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["siegeroll1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["siegeroll2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["siegeroll3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["siegeroll4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ca_load1"]:setVolumeLimits(0, 90 / 100)
+-_G.fx["ca_load2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ca_load3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ca_fire1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ca_fire2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ca_fire3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ma_load1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ma_load2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ma_load3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ma_fire1"]:setVolumeLimits(0, 84 / 100)
+-_G.fx["ma_fire2"]:setVolumeLimits(0, 84 / 100)
+-_G.fx["ma_fire3"]:setVolumeLimits(0, 84 / 100)
+-_G.fx["tr_load1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tr_load2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["tr_fire1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["tr_fire2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["tr_fire3"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["baliscrank_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["baliscrank_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["baliscrank_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ballistalaunch_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ballistalaunch_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ballistalaunch_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swing_01"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swing_02"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swing_03"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["swing_04"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["ramhit_01"]:setVolumeLimits(0, 83 / 100)
+-_G.fx["ramhit_02"]:setVolumeLimits(0, 83 / 100)
+-_G.fx["ramhit_03"]:setVolumeLimits(0, 83 / 100)
+-_G.fx["trebdie_1"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["trebdie_2"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["siegedie_1"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["siegedie_2"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["siegedie_3"]:setVolumeLimits(0, 99 / 100)
+-_G.fx["woodrattle_1"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["woodrattle_2"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["woodrattle_3"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["woodrattle_4"]:setVolumeLimits(0, 63 / 100)
+-_G.fx["cowsplat_01"]:setVolumeLimits(0, 95 / 100)
+-_G.fx["flies_01"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["flies_02"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["mill"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["inn_01"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["inn_02"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["stretch"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["gallows"]:setVolumeLimits(0, 70 / 100)
+-_G.fx["dungeon1"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["dungeon2"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["dungeon3"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["dungeon4"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["gulldive1"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["gulldive2"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["gullsurface1"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["gullsurface2"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["quickbreath1"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["quickbreath2"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["liftchair1"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["dunkchair1"]:setVolumeLimits(0, 45 / 100)
+-_G.fx["ghost3"]:setVolumeLimits(0, 40 / 100)
+-_G.fx["girlgrunt1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt3"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt4"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt5"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt6"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt7"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["girlgrunt8"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["cauldron_01"]:setVolumeLimits(0, 50 / 100)
+-_G.fx["fireout1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["fireout2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["fireout3"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["firepop1"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop2"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop3"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop4"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop5"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop6"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop7"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["firepop8"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["throwwater1"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["throwwater2"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["throwwater3"]:setVolumeLimits(0, 80 / 100)
+-_G.fx["armycharge1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["armycharge2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["burnwitch1"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["screamwitch2"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["screamwitch3"]:setVolumeLimits(0, 55 / 100)
+-_G.fx["stocks1"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["stocks2"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["stocks5"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["stocks7"]:setVolumeLimits(0, 60 / 100)
+-_G.fx["wood_chop_1"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["wood_chop_2"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["wood_chop_3"]:setVolumeLimits(0, 20 / 100)
+-_G.fx["footstep_grass_1"]:setVolumeLimits(0, 62 / 100)
+-_G.fx["footstep_grass_2"]:setVolumeLimits(0, 62 / 100)
+-_G.fx["footstep_grass_3"]:setVolumeLimits(0, 62 / 100)
+-_G.fx["footstep_grass_4"]:setVolumeLimits(0, 62 / 100)
+-_G.fx["footstep_grass_5"]:setVolumeLimits(0, 62 / 100)
+-_G.fx["building_place"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["building_place_v2"]:setVolumeLimits(0, 18 / 100)
+-_G.fx["windmill-interior-old-mill-big-1"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-2"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-3"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-4"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-5"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-6"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-7"]:setVolumeLimits(0, 85 / 100)
+-_G.fx["windmill-interior-old-mill-big-8"]:setVolumeLimits(0, 85 / 100)
++-- Declarative volume limits ({ min, max }) for SFX sources in sounds/fx.lua.
++-- Applied lazily when each source is first instantiated in sounds/fx.lua.
++return {
++    ["streamlp_02"] = { 0, 10 / 100 },
++    ["birdsloop_01"] = { 0, 70 / 100 },
++    ["birdsloop_02"] = { 0, 70 / 100 },
++    ["waterfalllp_01"] = { 0, 10 / 100 },
++    ["wind_short1"] = { 0, 80 / 100 },
++    ["wind_short2"] = { 0, 80 / 100 },
++    ["wind_short3"] = { 0, 80 / 100 },
++    ["gust1 22k"] = { 0, 80 / 100 },
++    ["ocean_short1"] = { 0, 35 / 100 },
++    ["ocean_short2"] = { 0, 45 / 100 },
++    ["ocean_short3"] = { 0, 45 / 100 },
++    ["fireloop1"] = { 0, 25 / 100 },
++    ["fireloop2"] = { 0, 25 / 100 },
++    ["maypole_01"] = { 0, 63 / 100 },
++    ["flagsmall_01"] = { 0, 100 / 100 },
++    ["flagsmall_02"] = { 0, 100 / 100 },
++    ["flaglarge_01"] = { 0, 100 / 100 },
++    ["flaglarge_02"] = { 0, 100 / 100 },
++    ["chapel"] = { 0, 100 / 100 },
++    ["church_01"] = { 0, 100 / 100 },
++    ["cathedral_01"] = { 0, 100 / 100 },
++    ["babycoo_01"] = { 0, 43 / 100 },
++    ["babycry_01"] = { 0, 43 / 100 },
++    ["babycoo_02"] = { 0, 43 / 100 },
++    ["babycry_02"] = { 0, 43 / 100 },
++    ["babycoo_03"] = { 0, 43 / 100 },
++    ["babycry_03"] = { 0, 43 / 100 },
++    ["babyhappy_01"] = { 0, 43 / 100 },
++    ["deerrun"] = { 0, 100 / 100 },
++    ["chop1 22k"] = { 0, 48 / 100 },
++    ["chop2 22k"] = { 0, 48 / 100 },
++    ["chop3 22k"] = { 0, 48 / 100 },
++    ["chop4 22k"] = { 0, 48 / 100 },
++    ["bigtreefall1"] = { 0, 73 / 100 },
++    ["bigtreefall2"] = { 0, 73 / 100 },
++    ["liltreefall"] = { 0, 53 / 100 },
++    ["sawpull1 22k"] = { 0, 20 / 100 },
++    ["sawpush1 22k"] = { 0, 20 / 100 },
++    ["sawpull2 22k"] = { 0, 20 / 100 },
++    ["sawpush2 22k"] = { 0, 20 / 100 },
++    ["sawpull3 22k"] = { 0, 20 / 100 },
++    ["sawpush3 22k"] = { 0, 20 / 100 },
++    ["droplog"] = { 0, 15 / 100 },
++    ["drawbridge_lowering"] = { 0, 100 / 100 },
++    ["drawbridge_lowered"] = { 0, 100 / 100 },
++    ["drawbridge_raising"] = { 0, 100 / 100 },
++    ["drawbridge_raised"] = { 0, 100 / 100 },
++    ["drawbridge_control"] = { 0, 100 / 100 },
++    ["portdrop1"] = { 0, 63 / 100 },
++    ["portdrop1a"] = { 0, 63 / 100 },
++    ["portlift1"] = { 0, 63 / 100 },
++    ["portlift1a"] = { 0, 63 / 100 },
++    ["portdrop1b"] = { 0, 83 / 100 },
++    ["moatdig1"] = { 0, 63 / 100 },
++    ["moatdig2"] = { 0, 63 / 100 },
++    ["moatdig3"] = { 0, 63 / 100 },
++    ["moatdig4"] = { 0, 63 / 100 },
++    ["mudbub1"] = { 0, 63 / 100 },
++    ["mudbub2"] = { 0, 63 / 100 },
++    ["mudbub3"] = { 0, 63 / 100 },
++    ["mudbub4"] = { 0, 63 / 100 },
++    ["mudbub5"] = { 0, 63 / 100 },
++    ["mudbub6"] = { 0, 63 / 100 },
++    ["mudbub7"] = { 0, 63 / 100 },
++    ["mudbub8"] = { 0, 63 / 100 },
++    ["pit_waterlap1"] = { 0, 90 / 100 },
++    ["pit_waterlap2"] = { 0, 90 / 100 },
++    ["pit_waterlap3"] = { 0, 90 / 100 },
++    ["pit_scoop1"] = { 0, 50 / 100 },
++    ["pit_scoop2"] = { 0, 50 / 100 },
++    ["pit_scoop3"] = { 0, 50 / 100 },
++    ["pit_pour5"] = { 0, 40 / 100 },
++    ["pit_pour6"] = { 0, 40 / 100 },
++    ["pit_pour7"] = { 0, 40 / 100 },
++    ["pit_pour8"] = { 0, 40 / 100 },
++    ["pole_turn1"] = { 0, 63 / 100 },
++    ["pole_turn2"] = { 0, 63 / 100 },
++    ["pole_turn3"] = { 0, 63 / 100 },
++    ["pole_grind2"] = { 0, 33 / 100 },
++    ["pole_grind3"] = { 0, 33 / 100 },
++    ["pole_grind6"] = { 0, 33 / 100 },
++    ["bs_anvil4"] = { 0, 63 / 100 },
++    ["bs_anvil2"] = { 0, 63 / 100 },
++    ["bs_anvil3"] = { 0, 63 / 100 },
++    ["bs_anvil1"] = { 0, 63 / 100 },
++    ["bs_anvil5"] = { 0, 63 / 100 },
++    ["bs_bellow1"] = { 0, 43 / 100 },
++    ["bs_bellow3"] = { 0, 43 / 100 },
++    ["bs_bellow4"] = { 0, 43 / 100 },
++    ["bs_cooling2"] = { 0, 73 / 100 },
++    ["bs_cooling3"] = { 0, 73 / 100 },
++    ["bs_pour3"] = { 0, 90 / 100 },
++    ["bs_open4"] = { 0, 90 / 100 },
++    ["bs_file10"] = { 0, 63 / 100 },
++    ["bs_file12"] = { 0, 63 / 100 },
++    ["bs_file13"] = { 0, 63 / 100 },
++    ["bs_file9"] = { 0, 63 / 100 },
++    ["mason_chip1"] = { 0, 63 / 100 },
++    ["mason_chip2"] = { 0, 63 / 100 },
++    ["mason_chip3"] = { 0, 63 / 100 },
++    ["mason_crumble1"] = { 0, 63 / 100 },
++    ["mason_crumble2"] = { 0, 63 / 100 },
++    ["puller_lower"] = { 0, 63 / 100 },
++    ["puller_strain"] = { 0, 48 / 100 },
++    ["puller_rock"] = { 0, 63 / 100 },
++    ["puller_impact"] = { 0, 99 / 100 },
++    ["puller_return"] = { 0, 63 / 100 },
++    ["pryer_lever1"] = { 0, 63 / 100 },
++    ["pryer_lever2"] = { 0, 63 / 100 },
++    ["pryer_lever3"] = { 0, 63 / 100 },
++    ["stir1"] = { 0, 63 / 100 },
++    ["stir2"] = { 0, 63 / 100 },
++    ["stir3"] = { 0, 63 / 100 },
++    ["stir4"] = { 0, 63 / 100 },
++    ["stir5"] = { 0, 63 / 100 },
++    ["stir6"] = { 0, 63 / 100 },
++    ["broom_1"] = { 0, 63 / 100 },
++    ["broom_2"] = { 0, 63 / 100 },
++    ["broom_3"] = { 0, 63 / 100 },
++    ["broom_4"] = { 0, 63 / 100 },
++    ["broom_5"] = { 0, 63 / 100 },
++    ["tan_cut4"] = { 0, 53 / 100 },
++    ["tan_lilcut7"] = { 0, 53 / 100 },
++    ["tan_cut5"] = { 0, 53 / 100 },
++    ["tan_lilcut8"] = { 0, 53 / 100 },
++    ["tan_cut6"] = { 0, 53 / 100 },
++    ["tan_lilcut9"] = { 0, 53 / 100 },
++    ["tan_upbrush1"] = { 0, 23 / 100 },
++    ["tan_upbrush2"] = { 0, 23 / 100 },
++    ["tan_upbrush3"] = { 0, 23 / 100 },
++    ["tan_dnbrush1"] = { 0, 23 / 100 },
++    ["tan_dnbrush2"] = { 0, 23 / 100 },
++    ["tan_dnbrush3"] = { 0, 23 / 100 },
++    ["sharpen_sht_1"] = { 0, 63 / 100 },
++    ["sharpen_med_1"] = { 0, 63 / 100 },
++    ["sharpen_lng_1"] = { 0, 63 / 100 },
++    ["sharpen_sht_2"] = { 0, 63 / 100 },
++    ["sharpen_med_2"] = { 0, 63 / 100 },
++    ["sharpen_lng_2"] = { 0, 63 / 100 },
++    ["iron_dump1"] = { 0, 73 / 100 },
++    ["iron_dump2"] = { 0, 73 / 100 },
++    ["iron_lildump1"] = { 0, 53 / 100 },
++    ["iron_lildump2"] = { 0, 53 / 100 },
++    ["iron_boil1"] = { 0, 63 / 100 },
++    ["iron_pour1"] = { 0, 63 / 100 },
++    ["iron_pour2"] = { 0, 63 / 100 },
++    ["iron_pull1"] = { 0, 99 / 100 },
++    ["iron_pull2"] = { 0, 99 / 100 },
++    ["iron_pull7"] = { 0, 99 / 100 },
++    ["iron_pull4"] = { 0, 99 / 100 },
++    ["iron_pull5"] = { 0, 99 / 100 },
++    ["iron_pull6"] = { 0, 99 / 100 },
++    ["iron_pull3"] = { 0, 99 / 100 },
++    ["iron_straining1"] = { 0, 63 / 100 },
++    ["iron_straining2"] = { 0, 63 / 100 },
++    ["iron_straining3"] = { 0, 63 / 100 },
++    ["fletch23"] = { 0, 33 / 100 },
++    ["fletch24"] = { 0, 33 / 100 },
++    ["fletch25"] = { 0, 33 / 100 },
++    ["harvest_01"] = { 0, 63 / 100 },
++    ["harvest_02"] = { 0, 63 / 100 },
++    ["harvest_03"] = { 0, 63 / 100 },
++    ["harvest_04"] = { 0, 63 / 100 },
++    ["harvest_05"] = { 0, 63 / 100 },
++    ["harvest_06"] = { 0, 63 / 100 },
++    ["hoe_01"] = { 0, 63 / 100 },
++    ["hoe_02"] = { 0, 63 / 100 },
++    ["hoe_03"] = { 0, 63 / 100 },
++    ["hoe_04"] = { 0, 63 / 100 },
++    ["hoe_05"] = { 0, 63 / 100 },
++    ["hoe_06"] = { 0, 63 / 100 },
++    ["hoe_07"] = { 0, 63 / 100 },
++    ["bakebig1"] = { 0, 63 / 100 },
++    ["bakebig4"] = { 0, 63 / 100 },
++    ["bakebig5"] = { 0, 63 / 100 },
++    ["bakesmall2"] = { 0, 63 / 100 },
++    ["bakesmall3"] = { 0, 63 / 100 },
++    ["bakesmall4"] = { 0, 63 / 100 },
++    ["bakesmall5"] = { 0, 63 / 100 },
++    ["armourhit_01"] = { 0, 53 / 100 },
++    ["armourhit_02"] = { 0, 53 / 100 },
++    ["armourhit_03"] = { 0, 53 / 100 },
++    ["armourhit_04"] = { 0, 53 / 100 },
++    ["armourhit_05"] = { 0, 53 / 100 },
++    ["cow_slaughter"] = { 0, 99 / 100 },
++    ["milking_1"] = { 0, 25 / 100 },
++    ["milking_2"] = { 0, 25 / 100 },
++    ["milking_3"] = { 0, 25 / 100 },
++    ["milking_4"] = { 0, 25 / 100 },
++    ["milking_5"] = { 0, 25 / 100 },
++    ["milking_6"] = { 0, 25 / 100 },
++    ["milking_7"] = { 0, 25 / 100 },
++    ["cowmoo_1"] = { 0, 53 / 100 },
++    ["cowmoo_2"] = { 0, 53 / 100 },
++    ["cowmoo_3"] = { 0, 53 / 100 },
++    ["cowmoo_4"] = { 0, 53 / 100 },
++    ["milkpour"] = { 0, 70 / 100 },
++    ["cowhitsdust"] = { 0, 83 / 100 },
++    ["deerfall_1"] = { 0, 73 / 100 },
++    ["huntercut_01"] = { 0, 63 / 100 },
++    ["huntercut_02"] = { 0, 63 / 100 },
++    ["huntercut_03"] = { 0, 63 / 100 },
++    ["arrowstab_01"] = { 0, 63 / 100 },
++    ["begauk"] = { 0, 20 / 100 },
++    ["chicflap_01"] = { 0, 14 / 100 },
++    ["chicflap_02"] = { 0, 14 / 100 },
++    ["chicflap_03"] = { 0, 14 / 100 },
++    ["chicflap_04"] = { 0, 14 / 100 },
++    ["clucking1"] = { 0, 20 / 100 },
++    ["clucking2"] = { 0, 20 / 100 },
++    ["clucking3"] = { 0, 20 / 100 },
++    ["clucking4"] = { 0, 20 / 100 },
++    ["lonewolf_1"] = { 0, 80 / 100 },
++    ["multwolves_4"] = { 0, 80 / 100 },
++    ["lonewolf_2"] = { 0, 80 / 100 },
++    ["crowmulti_01"] = { 0, 70 / 100 },
++    ["crowmulti_02"] = { 0, 70 / 100 },
++    ["crowsingular_01"] = { 0, 70 / 100 },
++    ["crowsingular_02"] = { 0, 70 / 100 },
++    ["crowsingular_03"] = { 0, 70 / 100 },
++    ["gulls_01"] = { 0, 70 / 100 },
++    ["gulls_02"] = { 0, 70 / 100 },
++    ["bearattack_1"] = { 0, 63 / 100 },
++    ["bearattack_2"] = { 0, 63 / 100 },
++    ["bearattack_3"] = { 0, 63 / 100 },
++    ["beardies_1"] = { 0, 63 / 100 },
++    ["beardies_2"] = { 0, 63 / 100 },
++    ["beardies_3"] = { 0, 63 / 100 },
++    ["dogdblbark_1"] = { 0, 63 / 100 },
++    ["dogdblbark_2"] = { 0, 63 / 100 },
++    ["dogdies_1"] = { 0, 63 / 100 },
++    ["dogdies_2"] = { 0, 63 / 100 },
++    ["dogpant"] = { 0, 63 / 100 },
++    ["dogtalk_6"] = { 0, 70 / 100 },
++    ["dogtalk_1"] = { 0, 63 / 100 },
++    ["dogtalk_4"] = { 0, 63 / 100 },
++    ["dogsingbark_1"] = { 0, 63 / 100 },
++    ["dogsingbark_2"] = { 0, 63 / 100 },
++    ["dogsingbark_3"] = { 0, 63 / 100 },
++    ["dogtalk_5"] = { 0, 70 / 100 },
++    ["dogcage"] = { 0, 100 / 100 },
++    ["wabbitdies_1"] = { 0, 63 / 100 },
++    ["wabbitdies_4"] = { 0, 63 / 100 },
++    ["wabbitdies_5"] = { 0, 63 / 100 },
++    ["wolfdies_1"] = { 0, 63 / 100 },
++    ["wolfdies_2"] = { 0, 63 / 100 },
++    ["wolfdies_3"] = { 0, 63 / 100 },
++    ["wolfattack_1"] = { 0, 63 / 100 },
++    ["wolfattack_2"] = { 0, 63 / 100 },
++    ["wolfattack_3"] = { 0, 63 / 100 },
++    ["wolfattack_4"] = { 0, 63 / 100 },
++    ["wolfattack_5"] = { 0, 63 / 100 },
++    ["pantlick_1"] = { 0, 33 / 100 },
++    ["pantlick_2"] = { 0, 33 / 100 },
++    ["trot_sing_01"] = { 0, 100 / 100 },
++    ["trot_mult_01"] = { 0, 100 / 100 },
++    ["trot_mult_02"] = { 0, 100 / 100 },
++    ["trot_mult_03"] = { 0, 100 / 100 },
++    ["trot_mult_04"] = { 0, 100 / 100 },
++    ["trot_mult_05"] = { 0, 100 / 100 },
++    ["snort_01"] = { 0, 100 / 100 },
++    ["snort_02"] = { 0, 100 / 100 },
++    ["snort_03"] = { 0, 100 / 100 },
++    ["whinny_m_01"] = { 0, 100 / 100 },
++    ["whinny_m_02"] = { 0, 100 / 100 },
++    ["whinny_s_02"] = { 0, 100 / 100 },
++    ["whinny_s_03"] = { 0, 100 / 100 },
++    ["horsedie_01"] = { 0, 100 / 100 },
++    ["horsedie_02"] = { 0, 100 / 100 },
++    ["horsedie_03"] = { 0, 100 / 100 },
++    ["oxdeath"] = { 0, 100 / 100 },
++    ["arrbounce1"] = { 0, 100 / 100 },
++    ["arrbounce4"] = { 0, 100 / 100 },
++    ["arrbounce5"] = { 0, 100 / 100 },
++    ["arrbounce7"] = { 0, 100 / 100 },
++    ["bowtwang 22k"] = { 0, 63 / 100 },
++    ["arrowswish1 22k"] = { 0, 63 / 100 },
++    ["arrowswish2 22k"] = { 0, 63 / 100 },
++    ["arrowshoot1 22k"] = { 0, 63 / 100 },
++    ["arrowhit4 22k"] = { 0, 63 / 100 },
++    ["flamearrow_01"] = { 0, 75 / 100 },
++    ["flamearrow_02"] = { 0, 75 / 100 },
++    ["flamearrow_03"] = { 0, 75 / 100 },
++    ["flamearrow_04"] = { 0, 75 / 100 },
++    ["cbow_01"] = { 0, 63 / 100 },
++    ["cbow_02"] = { 0, 63 / 100 },
++    ["cbow_03"] = { 0, 63 / 100 },
++    ["cbow_04"] = { 0, 63 / 100 },
++    ["cbow_05"] = { 0, 63 / 100 },
++    ["cbowwind_01"] = { 0, 48 / 100 },
++    ["cbowwind_02"] = { 0, 48 / 100 },
++    ["cbowwind_03"] = { 0, 48 / 100 },
++    ["oneswdsmanwalk_01"] = { 0, 63 / 100 },
++    ["oneswdsmanwalk_02"] = { 0, 63 / 100 },
++    ["twoswdsmanwalk_01"] = { 0, 63 / 100 },
++    ["multswdsmanwalk_01"] = { 0, 63 / 100 },
++    ["sheathin_01"] = { 0, 18 / 100 },
++    ["sheathin_02"] = { 0, 18 / 100 },
++    ["sheathout_01"] = { 0, 18 / 100 },
++    ["sheathout_02"] = { 0, 18 / 100 },
++    ["swclang1"] = { 0, 63 / 100 },
++    ["swclang2"] = { 0, 63 / 100 },
++    ["swclang3"] = { 0, 63 / 100 },
++    ["swcombi1"] = { 0, 63 / 100 },
++    ["swcombi4"] = { 0, 63 / 100 },
++    ["swhit1"] = { 0, 63 / 100 },
++    ["swhit11"] = { 0, 63 / 100 },
++    ["swhit15"] = { 0, 63 / 100 },
++    ["swhit3"] = { 0, 63 / 100 },
++    ["swhit8"] = { 0, 63 / 100 },
++    ["swhit9"] = { 0, 63 / 100 },
++    ["swclang4"] = { 0, 63 / 100 },
++    ["swclang5"] = { 0, 63 / 100 },
++    ["swcombi8"] = { 0, 63 / 100 },
++    ["swcombi9"] = { 0, 63 / 100 },
++    ["swish1"] = { 0, 63 / 100 },
++    ["swish4"] = { 0, 63 / 100 },
++    ["swish5"] = { 0, 63 / 100 },
++    ["swish7"] = { 0, 63 / 100 },
++    ["swish8"] = { 0, 63 / 100 },
++    ["swish9"] = { 0, 63 / 100 },
++    ["swish13"] = { 0, 63 / 100 },
++    ["swish14"] = { 0, 63 / 100 },
++    ["tunnel1"] = { 0, 63 / 100 },
++    ["tunnel2"] = { 0, 63 / 100 },
++    ["tunnel3"] = { 0, 63 / 100 },
++    ["tunnel4"] = { 0, 63 / 100 },
++    ["tunnel5"] = { 0, 63 / 100 },
++    ["tunnel6"] = { 0, 63 / 100 },
++    ["tunnel7"] = { 0, 63 / 100 },
++    ["tunnel8"] = { 0, 63 / 100 },
++    ["walldrop_01"] = { 0, 90 / 100 },
++    ["walldrop_02"] = { 0, 90 / 100 },
++    ["walldrop_03"] = { 0, 90 / 100 },
++    ["walldrop_04"] = { 0, 90 / 100 },
++    ["menusl_1"] = { 0, 43 / 100 },
++    ["menusl_2"] = { 0, 43 / 100 },
++    ["menusl_3"] = { 0, 43 / 100 },
++    ["metpush7"] = { 0, 100 / 100 },
++    ["metpush12"] = { 0, 100 / 100 },
++    ["metpush13"] = { 0, 100 / 100 },
++    ["metpush15"] = { 0, 100 / 100 },
++    ["metpush5"] = { 0, 100 / 100 },
++    ["metpush1"] = { 0, 100 / 100 },
++    ["metrollover3a"] = { 0, 100 / 100 },
++    ["metrollover13"] = { 0, 100 / 100 },
++    ["metrollover15"] = { 0, 100 / 100 },
++    ["metrollover2"] = { 0, 100 / 100 },
++    ["metrollover4"] = { 0, 100 / 100 },
++    ["metrollover12"] = { 0, 100 / 100 },
++    ["woodpush2"] = { 0, 100 / 100 },
++    ["woodrollover2"] = { 0, 100 / 100 },
++    ["woodrollover3"] = { 0, 100 / 100 },
++    ["woodrollover7"] = { 0, 100 / 100 },
++    ["woodrollover8"] = { 0, 100 / 100 },
++    ["shieldrollover"] = { 0, 40 / 100 },
++    ["pot_flareup_1"] = { 0, 63 / 100 },
++    ["pot_flareup_2"] = { 0, 63 / 100 },
++    ["opencldrn_01"] = { 0, 63 / 100 },
++    ["opencldrn_02"] = { 0, 63 / 100 },
++    ["ironrefill"] = { 0, 100 / 100 },
++    ["oildump_1"] = { 0, 90 / 100 },
++    ["oildump_2"] = { 0, 90 / 100 },
++    ["oildump_3"] = { 0, 90 / 100 },
++    ["oildump_4"] = { 0, 90 / 100 },
++    ["ignite_pitch"] = { 0, 90 / 100 },
++    ["ignite_oil"] = { 0, 90 / 100 },
++    ["firelp_1"] = { 0, 70 / 100 },
++    ["burn1"] = { 0, 53 / 100 },
++    ["burn2"] = { 0, 53 / 100 },
++    ["burn3"] = { 0, 53 / 100 },
++    ["burn4"] = { 0, 53 / 100 },
++    ["burn5"] = { 0, 53 / 100 },
++    ["burn6"] = { 0, 53 / 100 },
++    ["burn7"] = { 0, 53 / 100 },
++    ["burn8"] = { 0, 53 / 100 },
++    ["burn9"] = { 0, 53 / 100 },
++    ["burn10"] = { 0, 53 / 100 },
++    ["bighit_01"] = { 0, 93 / 100 },
++    ["bighit_02"] = { 0, 93 / 100 },
++    ["bighit_03"] = { 0, 93 / 100 },
++    ["bighit_04"] = { 0, 93 / 100 },
++    ["bighit_05"] = { 0, 93 / 100 },
++    ["bighit_06"] = { 0, 93 / 100 },
++    ["miss_l_01"] = { 0, 93 / 100 },
++    ["miss_l_02"] = { 0, 93 / 100 },
++    ["miss_l_03"] = { 0, 93 / 100 },
++    ["miss_s_01"] = { 0, 93 / 100 },
++    ["towersmash_01"] = { 0, 100 / 100 },
++    ["towersmash_02"] = { 0, 100 / 100 },
++    ["towersmash_03"] = { 0, 100 / 100 },
++    ["buildingwreck_01"] = { 0, 100 / 100 },
++    ["shielddie_01"] = { 0, 100 / 100 },
++    ["rocksplash_01"] = { 0, 100 / 100 },
++    ["rocksplash_02"] = { 0, 100 / 100 },
++    ["rocksplash_03"] = { 0, 100 / 100 },
++    ["medplop_01"] = { 0, 100 / 100 },
++    ["medplop_02"] = { 0, 100 / 100 },
++    ["medplop_03"] = { 0, 100 / 100 },
++    ["medplop_04"] = { 0, 100 / 100 },
++    ["lilplop_02"] = { 0, 99 / 100 },
++    ["lilplop_03"] = { 0, 99 / 100 },
++    ["lilplop_04"] = { 0, 99 / 100 },
++    ["woodhit_01"] = { 0, 28 / 100 },
++    ["woodhit_02"] = { 0, 28 / 100 },
++    ["woodhit_03"] = { 0, 28 / 100 },
++    ["woodhit_04"] = { 0, 28 / 100 },
++    ["woodhit_05"] = { 0, 28 / 100 },
++    ["woodhit_06"] = { 0, 28 / 100 },
++    ["woodhit_07"] = { 0, 28 / 100 },
++    ["woodhit_08"] = { 0, 28 / 100 },
++    ["metrock_01"] = { 0, 63 / 100 },
++    ["metrock_02"] = { 0, 63 / 100 },
++    ["metrock_03"] = { 0, 63 / 100 },
++    ["metrock_04"] = { 0, 63 / 100 },
++    ["metrock_05"] = { 0, 63 / 100 },
++    ["metrock_06"] = { 0, 63 / 100 },
++    ["metrock_07"] = { 0, 63 / 100 },
++    ["metrock_08"] = { 0, 63 / 100 },
++    ["ladder_01"] = { 0, 100 / 100 },
++    ["ladder_02"] = { 0, 100 / 100 },
++    ["ladder_03"] = { 0, 100 / 100 },
++    ["ladder_04"] = { 0, 100 / 100 },
++    ["ladder_05"] = { 0, 100 / 100 },
++    ["ladder_06"] = { 0, 100 / 100 },
++    ["ladderbreak_01"] = { 0, 100 / 100 },
++    ["ladderbreak_02"] = { 0, 100 / 100 },
++    ["ladderbreak_03"] = { 0, 100 / 100 },
++    ["ladderbreak_04"] = { 0, 100 / 100 },
++    ["ladderbreak_05"] = { 0, 100 / 100 },
++    ["ladderbreak_06"] = { 0, 100 / 100 },
++    ["hit_01"] = { 0, 63 / 100 },
++    ["hit_02"] = { 0, 63 / 100 },
++    ["hit_03"] = { 0, 63 / 100 },
++    ["hit_04"] = { 0, 63 / 100 },
++    ["hit_05"] = { 0, 63 / 100 },
++    ["hit_06"] = { 0, 63 / 100 },
++    ["hit_07"] = { 0, 63 / 100 },
++    ["hit_08"] = { 0, 63 / 100 },
++    ["hit_09"] = { 0, 63 / 100 },
++    ["hit_10"] = { 0, 63 / 100 },
++    ["hit_11"] = { 0, 63 / 100 },
++    ["hit_12"] = { 0, 63 / 100 },
++    ["hit_13"] = { 0, 63 / 100 },
++    ["hit_14"] = { 0, 63 / 100 },
++    ["hit_15"] = { 0, 63 / 100 },
++    ["hit_16"] = { 0, 63 / 100 },
++    ["hit_17"] = { 0, 63 / 100 },
++    ["hit_18"] = { 0, 63 / 100 },
++    ["hit_19"] = { 0, 63 / 100 },
++    ["hit_20"] = { 0, 63 / 100 },
++    ["hit_21"] = { 0, 63 / 100 },
++    ["hit_22"] = { 0, 63 / 100 },
++    ["hit_23"] = { 0, 63 / 100 },
++    ["hit_24"] = { 0, 63 / 100 },
++    ["hit_25"] = { 0, 63 / 100 },
++    ["hit_26"] = { 0, 63 / 100 },
++    ["hit_27"] = { 0, 63 / 100 },
++    ["hit_28"] = { 0, 63 / 100 },
++    ["hit_29"] = { 0, 63 / 100 },
++    ["hit_30"] = { 0, 63 / 100 },
++    ["hit_31"] = { 0, 63 / 100 },
++    ["hit_32"] = { 0, 63 / 100 },
++    ["girlyscream_01"] = { 0, 63 / 100 },
++    ["girlyscream_02"] = { 0, 63 / 100 },
++    ["girlyscream_03"] = { 0, 63 / 100 },
++    ["girlyscream_04"] = { 0, 63 / 100 },
++    ["clubdth_01"] = { 0, 63 / 100 },
++    ["clubdth_02"] = { 0, 63 / 100 },
++    ["clubdth_03"] = { 0, 63 / 100 },
++    ["clubdth_04"] = { 0, 63 / 100 },
++    ["clubdth_05"] = { 0, 63 / 100 },
++    ["clubdth_06"] = { 0, 63 / 100 },
++    ["clubdth_07"] = { 0, 63 / 100 },
++    ["clubdth_08"] = { 0, 63 / 100 },
++    ["clubdth_09"] = { 0, 63 / 100 },
++    ["clubdth_10"] = { 0, 63 / 100 },
++    ["clubdth_11"] = { 0, 63 / 100 },
++    ["clubdth_12"] = { 0, 63 / 100 },
++    ["clubdth_13"] = { 0, 63 / 100 },
++    ["clubdth_14"] = { 0, 63 / 100 },
++    ["clubdth_15"] = { 0, 63 / 100 },
++    ["clubdth_16"] = { 0, 63 / 100 },
++    ["arrwdth_01"] = { 0, 63 / 100 },
++    ["arrwdth_02"] = { 0, 63 / 100 },
++    ["arrwdth_03"] = { 0, 63 / 100 },
++    ["arrwdth_04"] = { 0, 63 / 100 },
++    ["arrwdth_05"] = { 0, 63 / 100 },
++    ["arrwdth_06"] = { 0, 63 / 100 },
++    ["arrwdth_07"] = { 0, 63 / 100 },
++    ["arrwdth_08"] = { 0, 63 / 100 },
++    ["arrwdth_09"] = { 0, 63 / 100 },
++    ["arrwdth_10"] = { 0, 63 / 100 },
++    ["arrwdth_11"] = { 0, 63 / 100 },
++    ["arrwdth_12"] = { 0, 63 / 100 },
++    ["arrwdth_13"] = { 0, 63 / 100 },
++    ["arrwdth_14"] = { 0, 63 / 100 },
++    ["arrwdth_15"] = { 0, 63 / 100 },
++    ["arrwdth_16"] = { 0, 63 / 100 },
++    ["speardth_01"] = { 0, 63 / 100 },
++    ["speardth_02"] = { 0, 63 / 100 },
++    ["speardth_03"] = { 0, 63 / 100 },
++    ["speardth_04"] = { 0, 63 / 100 },
++    ["speardth_05"] = { 0, 63 / 100 },
++    ["speardth_06"] = { 0, 63 / 100 },
++    ["speardth_07"] = { 0, 63 / 100 },
++    ["speardth_08"] = { 0, 63 / 100 },
++    ["speardth_09"] = { 0, 63 / 100 },
++    ["speardth_10"] = { 0, 63 / 100 },
++    ["speardth_11"] = { 0, 63 / 100 },
++    ["speardth_12"] = { 0, 63 / 100 },
++    ["speardth_13"] = { 0, 63 / 100 },
++    ["speardth_14"] = { 0, 63 / 100 },
++    ["speardth_15"] = { 0, 63 / 100 },
++    ["speardth_16"] = { 0, 63 / 100 },
++    ["swdth_01"] = { 0, 63 / 100 },
++    ["swdth_02"] = { 0, 63 / 100 },
++    ["swdth_03"] = { 0, 63 / 100 },
++    ["swdth_04"] = { 0, 63 / 100 },
++    ["swdth_05"] = { 0, 63 / 100 },
++    ["swdth_06"] = { 0, 63 / 100 },
++    ["swdth_07"] = { 0, 63 / 100 },
++    ["swdth_08"] = { 0, 63 / 100 },
++    ["swdth_09"] = { 0, 63 / 100 },
++    ["swdth_10"] = { 0, 63 / 100 },
++    ["swdth_11"] = { 0, 63 / 100 },
++    ["swdth_12"] = { 0, 63 / 100 },
++    ["swdth_13"] = { 0, 63 / 100 },
++    ["swdth_14"] = { 0, 63 / 100 },
++    ["swdth_15"] = { 0, 63 / 100 },
++    ["swdth_16"] = { 0, 63 / 100 },
++    ["girlydie_01"] = { 0, 63 / 100 },
++    ["girlydie_02"] = { 0, 63 / 100 },
++    ["girlydie_03"] = { 0, 63 / 100 },
++    ["girlydie_04"] = { 0, 63 / 100 },
++    ["girlydie_05"] = { 0, 63 / 100 },
++    ["girlydie_06"] = { 0, 63 / 100 },
++    ["girlydie_07"] = { 0, 63 / 100 },
++    ["girlydie_08"] = { 0, 63 / 100 },
++    ["lorddie_01"] = { 0, 100 / 100 },
++    ["pigdie_01"] = { 0, 100 / 100 },
++    ["snakedie_01"] = { 0, 100 / 100 },
++    ["wolfdie_01"] = { 0, 100 / 100 },
++    ["jesterdie_01"] = { 0, 63 / 100 },
++    ["jesterdie_02"] = { 0, 63 / 100 },
++    ["jesterdie_03"] = { 0, 63 / 100 },
++    ["jesterdie_04"] = { 0, 63 / 100 },
++    ["jesterdie_05"] = { 0, 63 / 100 },
++    ["jesterdie_06"] = { 0, 63 / 100 },
++    ["jesterdie_07"] = { 0, 63 / 100 },
++    ["jesterdie_08"] = { 0, 63 / 100 },
++    ["splatdeath_01"] = { 0, 95 / 100 },
++    ["splatdeath_02"] = { 0, 95 / 100 },
++    ["splatdeath_03"] = { 0, 95 / 100 },
++    ["splatdeath_04"] = { 0, 95 / 100 },
++    ["arrowbasic_01"] = { 0, 100 / 100 },
++    ["arrowbasic_02"] = { 0, 100 / 100 },
++    ["macebasic_01"] = { 0, 100 / 100 },
++    ["macebasic_02"] = { 0, 100 / 100 },
++    ["macebasic_03"] = { 0, 100 / 100 },
++    ["pikebasic_01"] = { 0, 100 / 100 },
++    ["pikebasic_02"] = { 0, 100 / 100 },
++    ["spearbasic_01"] = { 0, 100 / 100 },
++    ["spearbasic_02"] = { 0, 100 / 100 },
++    ["swordbasic_01"] = { 0, 100 / 100 },
++    ["swordbasic_02"] = { 0, 100 / 100 },
++    ["button4 22k"] = { 0, 63 / 100 },
++    ["drop_plank1"] = { 0, 63 / 100 },
++    ["plank1"] = { 0, 63 / 100 },
++    ["plank2"] = { 0, 63 / 100 },
++    ["plank3"] = { 0, 63 / 100 },
++    ["stckfood1"] = { 0, 63 / 100 },
++    ["stckale1"] = { 0, 63 / 100 },
++    ["stckhops1"] = { 0, 63 / 100 },
++    ["stckiron2"] = { 0, 63 / 100 },
++    ["stckpitch2"] = { 0, 63 / 100 },
++    ["stckstone1"] = { 0, 63 / 100 },
++    ["stckweap2"] = { 0, 63 / 100 },
++    ["stckwheat1"] = { 0, 63 / 100 },
++    ["siegeroll1"] = { 0, 63 / 100 },
++    ["siegeroll2"] = { 0, 63 / 100 },
++    ["siegeroll3"] = { 0, 63 / 100 },
++    ["siegeroll4"] = { 0, 63 / 100 },
++    ["ca_load1"] = { 0, 90 / 100 },
++    ["ca_load2"] = { 0, 63 / 100 },
++    ["ca_load3"] = { 0, 63 / 100 },
++    ["ca_fire1"] = { 0, 63 / 100 },
++    ["ca_fire2"] = { 0, 63 / 100 },
++    ["ca_fire3"] = { 0, 63 / 100 },
++    ["ma_load1"] = { 0, 63 / 100 },
++    ["ma_load2"] = { 0, 63 / 100 },
++    ["ma_load3"] = { 0, 63 / 100 },
++    ["ma_fire1"] = { 0, 84 / 100 },
++    ["ma_fire2"] = { 0, 84 / 100 },
++    ["ma_fire3"] = { 0, 84 / 100 },
++    ["tr_load1"] = { 0, 63 / 100 },
++    ["tr_load2"] = { 0, 63 / 100 },
++    ["tr_fire1"] = { 0, 80 / 100 },
++    ["tr_fire2"] = { 0, 80 / 100 },
++    ["tr_fire3"] = { 0, 80 / 100 },
++    ["baliscrank_01"] = { 0, 63 / 100 },
++    ["baliscrank_02"] = { 0, 63 / 100 },
++    ["baliscrank_03"] = { 0, 63 / 100 },
++    ["ballistalaunch_01"] = { 0, 63 / 100 },
++    ["ballistalaunch_02"] = { 0, 63 / 100 },
++    ["ballistalaunch_03"] = { 0, 63 / 100 },
++    ["swing_01"] = { 0, 63 / 100 },
++    ["swing_02"] = { 0, 63 / 100 },
++    ["swing_03"] = { 0, 63 / 100 },
++    ["swing_04"] = { 0, 63 / 100 },
++    ["ramhit_01"] = { 0, 83 / 100 },
++    ["ramhit_02"] = { 0, 83 / 100 },
++    ["ramhit_03"] = { 0, 83 / 100 },
++    ["trebdie_1"] = { 0, 99 / 100 },
++    ["trebdie_2"] = { 0, 99 / 100 },
++    ["siegedie_1"] = { 0, 99 / 100 },
++    ["siegedie_2"] = { 0, 99 / 100 },
++    ["siegedie_3"] = { 0, 99 / 100 },
++    ["woodrattle_1"] = { 0, 63 / 100 },
++    ["woodrattle_2"] = { 0, 63 / 100 },
++    ["woodrattle_3"] = { 0, 63 / 100 },
++    ["woodrattle_4"] = { 0, 63 / 100 },
++    ["cowsplat_01"] = { 0, 95 / 100 },
++    ["flies_01"] = { 0, 80 / 100 },
++    ["flies_02"] = { 0, 80 / 100 },
++    ["mill"] = { 0, 60 / 100 },
++    ["inn_01"] = { 0, 60 / 100 },
++    ["inn_02"] = { 0, 60 / 100 },
++    ["stretch"] = { 0, 70 / 100 },
++    ["gallows"] = { 0, 70 / 100 },
++    ["dungeon1"] = { 0, 20 / 100 },
++    ["dungeon2"] = { 0, 20 / 100 },
++    ["dungeon3"] = { 0, 20 / 100 },
++    ["dungeon4"] = { 0, 20 / 100 },
++    ["gulldive1"] = { 0, 40 / 100 },
++    ["gulldive2"] = { 0, 40 / 100 },
++    ["gullsurface1"] = { 0, 40 / 100 },
++    ["gullsurface2"] = { 0, 40 / 100 },
++    ["quickbreath1"] = { 0, 45 / 100 },
++    ["quickbreath2"] = { 0, 45 / 100 },
++    ["liftchair1"] = { 0, 45 / 100 },
++    ["dunkchair1"] = { 0, 45 / 100 },
++    ["ghost3"] = { 0, 40 / 100 },
++    ["girlgrunt1"] = { 0, 80 / 100 },
++    ["girlgrunt2"] = { 0, 80 / 100 },
++    ["girlgrunt3"] = { 0, 80 / 100 },
++    ["girlgrunt4"] = { 0, 80 / 100 },
++    ["girlgrunt5"] = { 0, 80 / 100 },
++    ["girlgrunt6"] = { 0, 80 / 100 },
++    ["girlgrunt7"] = { 0, 80 / 100 },
++    ["girlgrunt8"] = { 0, 80 / 100 },
++    ["cauldron_01"] = { 0, 50 / 100 },
++    ["fireout1"] = { 0, 80 / 100 },
++    ["fireout2"] = { 0, 80 / 100 },
++    ["fireout3"] = { 0, 80 / 100 },
++    ["firepop1"] = { 0, 55 / 100 },
++    ["firepop2"] = { 0, 55 / 100 },
++    ["firepop3"] = { 0, 55 / 100 },
++    ["firepop4"] = { 0, 55 / 100 },
++    ["firepop5"] = { 0, 55 / 100 },
++    ["firepop6"] = { 0, 55 / 100 },
++    ["firepop7"] = { 0, 55 / 100 },
++    ["firepop8"] = { 0, 55 / 100 },
++    ["throwwater1"] = { 0, 80 / 100 },
++    ["throwwater2"] = { 0, 80 / 100 },
++    ["throwwater3"] = { 0, 80 / 100 },
++    ["armycharge1"] = { 0, 100 / 100 },
++    ["armycharge2"] = { 0, 100 / 100 },
++    ["burnwitch1"] = { 0, 55 / 100 },
++    ["screamwitch2"] = { 0, 55 / 100 },
++    ["screamwitch3"] = { 0, 55 / 100 },
++    ["stocks1"] = { 0, 60 / 100 },
++    ["stocks2"] = { 0, 60 / 100 },
++    ["stocks5"] = { 0, 60 / 100 },
++    ["stocks7"] = { 0, 60 / 100 },
++    ["wood_chop_1"] = { 0, 20 / 100 },
++    ["wood_chop_2"] = { 0, 20 / 100 },
++    ["wood_chop_3"] = { 0, 20 / 100 },
++    ["footstep_grass_1"] = { 0, 62 / 100 },
++    ["footstep_grass_2"] = { 0, 62 / 100 },
++    ["footstep_grass_3"] = { 0, 62 / 100 },
++    ["footstep_grass_4"] = { 0, 62 / 100 },
++    ["footstep_grass_5"] = { 0, 62 / 100 },
++    ["building_place"] = { 0, 18 / 100 },
++    ["building_place_v2"] = { 0, 18 / 100 },
++    ["windmill-interior-old-mill-big-1"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-2"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-3"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-4"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-5"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-6"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-7"] = { 0, 85 / 100 },
++    ["windmill-interior-old-mill-big-8"] = { 0, 85 / 100 },
+ 
+--- @todo set correct volume limits
+-_G.fx["Archer_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    -- @todo set correct volume limits
++    ["Archer_Move_1"] = { 0, 100 / 100 },
++    ["Archer_Move_2"] = { 0, 100 / 100 },
++    ["Archer_Move_3"] = { 0, 100 / 100 },
++    ["Archer_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Archer_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Archer_Selected_6"]:setVolumeLimits(0, 100 / 100)
++    ["Archer_Selected_1"] = { 0, 100 / 100 },
++    ["Archer_Selected_2"] = { 0, 100 / 100 },
++    ["Archer_Selected_3"] = { 0, 100 / 100 },
++    ["Archer_Selected_4"] = { 0, 100 / 100 },
++    ["Archer_Selected_5"] = { 0, 100 / 100 },
++    ["Archer_Selected_6"] = { 0, 100 / 100 },
+ 
+-_G.fx["Crossbowman_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    ["Crossbowman_Move_1"] = { 0, 100 / 100 },
++    ["Crossbowman_Move_2"] = { 0, 100 / 100 },
++    ["Crossbowman_Move_3"] = { 0, 100 / 100 },
++    ["Crossbowman_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Crossbowman_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Crossbowman_Selected_6"]:setVolumeLimits(0, 100 / 100)
++    ["Crossbowman_Selected_1"] = { 0, 100 / 100 },
++    ["Crossbowman_Selected_2"] = { 0, 100 / 100 },
++    ["Crossbowman_Selected_3"] = { 0, 100 / 100 },
++    ["Crossbowman_Selected_4"] = { 0, 100 / 100 },
++    ["Crossbowman_Selected_5"] = { 0, 100 / 100 },
++    ["Crossbowman_Selected_6"] = { 0, 100 / 100 },
+ 
+-_G.fx["Maceman_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    ["Maceman_Move_1"] = { 0, 100 / 100 },
++    ["Maceman_Move_2"] = { 0, 100 / 100 },
++    ["Maceman_Move_3"] = { 0, 100 / 100 },
++    ["Maceman_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Maceman_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Maceman_Selected_6"]:setVolumeLimits(0, 100 / 100)
++    ["Maceman_Selected_1"] = { 0, 100 / 100 },
++    ["Maceman_Selected_2"] = { 0, 100 / 100 },
++    ["Maceman_Selected_3"] = { 0, 100 / 100 },
++    ["Maceman_Selected_4"] = { 0, 100 / 100 },
++    ["Maceman_Selected_5"] = { 0, 100 / 100 },
++    ["Maceman_Selected_6"] = { 0, 100 / 100 },
+ 
+-_G.fx["Pikeman_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    ["Pikeman_Move_1"] = { 0, 100 / 100 },
++    ["Pikeman_Move_2"] = { 0, 100 / 100 },
++    ["Pikeman_Move_3"] = { 0, 100 / 100 },
++    ["Pikeman_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Pikeman_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Pikeman_Selected_6"]:setVolumeLimits(0, 100 / 100)
++    ["Pikeman_Selected_1"] = { 0, 100 / 100 },
++    ["Pikeman_Selected_2"] = { 0, 100 / 100 },
++    ["Pikeman_Selected_3"] = { 0, 100 / 100 },
++    ["Pikeman_Selected_4"] = { 0, 100 / 100 },
++    ["Pikeman_Selected_5"] = { 0, 100 / 100 },
++    ["Pikeman_Selected_6"] = { 0, 100 / 100 },
+ 
+-_G.fx["Spearman_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    ["Spearman_Move_1"] = { 0, 100 / 100 },
++    ["Spearman_Move_2"] = { 0, 100 / 100 },
++    ["Spearman_Move_3"] = { 0, 100 / 100 },
++    ["Spearman_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Spearman_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Spearman_Selected_6"]:setVolumeLimits(0, 100 / 100)
++    ["Spearman_Selected_1"] = { 0, 100 / 100 },
++    ["Spearman_Selected_2"] = { 0, 100 / 100 },
++    ["Spearman_Selected_3"] = { 0, 100 / 100 },
++    ["Spearman_Selected_4"] = { 0, 100 / 100 },
++    ["Spearman_Selected_5"] = { 0, 100 / 100 },
++    ["Spearman_Selected_6"] = { 0, 100 / 100 },
+ 
+-_G.fx["Swordsman_Move_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Move_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Move_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
++    ["Swordsman_Move_1"] = { 0, 100 / 100 },
++    ["Swordsman_Move_2"] = { 0, 100 / 100 },
++    ["Swordsman_Move_3"] = { 0, 100 / 100 },
++    ["Swordsman_Move_Inaccessible"] = { 0, 100 / 100 },
+ 
+-_G.fx["Swordsman_Selected_1"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Selected_2"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Selected_3"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Selected_4"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Selected_5"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["Swordsman_Selected_6"]:setVolumeLimits(0, 100 / 100)
+-_G.fx["action_bar_rotate"]:setVolumeLimits(0, 50 / 100)
++    ["Swordsman_Selected_1"] = { 0, 100 / 100 },
++    ["Swordsman_Selected_2"] = { 0, 100 / 100 },
++    ["Swordsman_Selected_3"] = { 0, 100 / 100 },
++    ["Swordsman_Selected_4"] = { 0, 100 / 100 },
++    ["Swordsman_Selected_5"] = { 0, 100 / 100 },
++    ["Swordsman_Selected_6"] = { 0, 100 / 100 },
++    ["action_bar_rotate"] = { 0, 50 / 100 },
++}
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 7a7fd75..037ffcc 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -73,6 +73,7 @@ require("spec.cor05_cor10_prf04_sec05_spec")
+ require("spec.remaining_issues_spec")
+ require("spec.phase0_tactical_fixes_spec")
+ require("spec.ws6_combat_missions_audio_spec")
++require("spec.polish_pass_1_spec")
+ require("spec.ws1_single_source_economy_spec")
+ require("spec.ws2_terrain_atmosphere_spec")
+ require("spec.ws4_lifecycle_persistence_spec")
+diff --git a/spec/polish_pass_1_spec.lua b/spec/polish_pass_1_spec.lua
+new file mode 100644
+index 0000000..b84db38
+--- /dev/null
++++ b/spec/polish_pass_1_spec.lua
+@@ -0,0 +1,324 @@
++local b = require("busted")
++local assert = require("luassert")
++
++local describe, it = b.describe, b.it
++
++describe("Polish Pass 1: Lazy SFX, Poison Persistence, Escape Routing, StructureStats Parity", function()
++    describe("Issue 1: Lazy-loaded SFX volume limits and nil guards", function()
++        it("keeps sounds/fx_volume.lua declarative and loads 0 sources on require", function()
++            local fx = require("sounds.fx")
++            fx.clearCache()
++            assert.are.equal(0, fx.getLoadedCount())
++
++            local volumeLimits = require("sounds.fx_volume")
++            assert.are.equal("table", type(volumeLimits))
++            assert.are.equal(0, fx.getLoadedCount())
++
++            local count = 0
++            for _ in pairs(volumeLimits) do
++                count = count + 1
++            end
++            assert.are.equal(754, count)
++            assert.are.same({ 0, 10 / 100 }, volumeLimits["streamlp_02"])
++            assert.are.same({ 0, 70 / 100 }, volumeLimits["birdsloop_01"])
++
++            local mainSrc = assert(io.open("main.lua", "r")):read("*a")
++            assert.is_nil(mainSrc:find('require%("sounds%.fx_volume"%)'))
++        end)
++
++        it("applies volume limits lazily on first source access and survives missing/failed audio", function()
++            local fx = require("sounds.fx")
++            fx.clearCache()
++
++            local capturedLimits = nil
++            local savedNewSourceForLimits = love.audio.newSource
++            love.audio.newSource = function()
++                return {
++                    setVolumeLimits = function(_, lo, hi)
++                        capturedLimits = { lo, hi }
++                    end,
++                    getVolumeLimits = function()
++                        return capturedLimits[1], capturedLimits[2]
++                    end,
++                }
++            end
++            local okLoad, src = pcall(function()
++                return fx["streamlp_02"]
++            end)
++            love.audio.newSource = savedNewSourceForLimits
++            assert.is_true(okLoad)
++            assert.is_not_nil(src)
++            assert.are.equal(1, fx.getLoadedCount())
++            assert.is_not_nil(capturedLimits)
++            assert.are.near(0, capturedLimits[1], 1e-6)
++            assert.are.near(0.10, capturedLimits[2], 1e-6)
++
++            -- Simulate failed love.audio.newSource without crashing
++            local savedNewSource = love.audio.newSource
++            love.audio.newSource = function()
++                error("simulated corrupt ogg")
++            end
++            local ok, res = pcall(function()
++                return fx["birdsloop_01"]
++            end)
++            love.audio.newSource = savedNewSource
++            fx.clearCache()
++
++            assert.is_true(ok)
++            assert.is_nil(res)
++        end)
++
++        it("safely no-ops playSfx and playInterfaceSfx on nil or empty SFX inputs", function()
++            local dummyObj = { x = 0, y = 0, cx = 0, cy = 0 }
++            assert.has_no.errors(function()
++                _G.playSfx(dummyObj, nil)
++                _G.playSfx(dummyObj, {})
++                _G.playInterfaceSfx(nil)
++                _G.playInterfaceSfx({})
++            end)
++        end)
++    end)
++
++    describe("Issue 2: Poison status effects persistence and Lord / SiegeEngine ticks", function()
++        it("persists and restores all 5 poison fields through Soldier:serialize and Soldier:load", function()
++            local Soldier = require("objects.Units.Soldier")
++            local StatusEffects = require("objects.Combat.StatusEffects")
++
++            local attacker = { id = "attacker-42", name = "CowThrower" }
++            local savedState = _G.state
++            _G.state = {
++                serializeObject = function(_, obj)
++                    return { _ref = obj.id }
++                end,
++                dereferenceObject = function(_, ref)
++                    if ref and ref._ref == attacker.id then
++                        return attacker
++                    end
++                    return nil
++                end,
++            }
++
++            local ok, err = pcall(function()
++                local s = Soldier:allocate()
++                s.class = Soldier
++                s.poisoned = true
++                s.poisonTimer = 6.5
++                s.poisonDps = 5
++                s.poisonTickAccum = 0.4
++                s.poisonSource = attacker
++
++                local serialized = {}
++                StatusEffects.serialize(s, serialized)
++                assert.is_true(serialized.poisoned)
++                assert.are.near(6.5, serialized.poisonTimer, 1e-6)
++                assert.are.equal(5, serialized.poisonDps)
++                assert.are.near(0.4, serialized.poisonTickAccum, 1e-6)
++                assert.are.same({ _ref = "attacker-42" }, serialized.poisonSource)
++
++                local restored = Soldier:allocate()
++                restored.class = Soldier
++                StatusEffects.deserialize(restored, serialized)
++                assert.is_true(restored.poisoned)
++                assert.are.near(6.5, restored.poisonTimer, 1e-6)
++                assert.are.equal(5, restored.poisonDps)
++                assert.are.near(0.4, restored.poisonTickAccum, 1e-6)
++                assert.are.equal(attacker, restored.poisonSource)
++
++                -- Clean save resets poison fields
++                local clean = {}
++                StatusEffects.serialize({ poisoned = false }, clean)
++                StatusEffects.deserialize(restored, clean)
++                assert.is_false(restored.poisoned)
++                assert.are.equal(0, restored.poisonTimer)
++                assert.are.equal(0, restored.poisonDps)
++                assert.are.equal(0, restored.poisonTickAccum)
++                assert.is_nil(restored.poisonSource)
++            end)
++
++            _G.state = savedState
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("ticks poison DoT in Lord:update and kills the Lord when HP reaches 0", function()
++            local Lord = require("objects.Units.Lord")
++            local lord = Lord:allocate()
++            lord.class = Lord
++            lord.isDead = false
++            lord.state = "Idle"
++            lord.toBeDeleted = false
++            lord.gx = 10
++            lord.gy = 10
++            lord.health = 10
++            lord.maxHealth = 100
++            lord.poisoned = true
++            lord.poisonTimer = 3.0
++            lord.poisonDps = 4
++            lord.poisonTickAccum = 0
++            lord.attackTimer = 0
++            lord.findAdjacentHostile = function() return nil end
++            lord.reachedWaypoint = function() return false end
++            lord.takeDamage = function(self, dmg)
++                self.health = self.health - dmg
++                if self.health <= 0 then
++                    self.isDead = true
++                    self.state = "Dying"
++                end
++                return dmg
++            end
++
++            lord:update(1.0)
++            assert.are.equal(6, lord.health)
++            assert.is_false(lord.isDead)
++
++            lord:update(2.0)
++            assert.is_true(lord.health <= 0)
++            assert.is_true(lord.isDead)
++        end)
++
++        it("ticks poison on uncrewed SiegeEngine without double-ticking when crewed", function()
++            local SiegeEngine = require("objects.Units.SiegeEngine")
++
++            -- Uncrewed case
++            local uncrewed = SiegeEngine:allocate()
++            uncrewed.class = SiegeEngine
++            uncrewed.isDead = false
++            uncrewed.state = "Idle"
++            uncrewed.toBeDeleted = false
++            uncrewed.health = 100
++            uncrewed.maxHealth = 100
++            uncrewed.poisoned = true
++            uncrewed.poisonTimer = 5.0
++            uncrewed.poisonDps = 4
++            uncrewed.poisonTickAccum = 0
++            uncrewed.isCrewed = function() return false end
++            local uncrewedDamage = 0
++            uncrewed.takeDamage = function(self, dmg)
++                uncrewedDamage = uncrewedDamage + dmg
++                self.health = self.health - dmg
++                return dmg
++            end
++
++            uncrewed:update(1.0)
++            assert.are.equal(4, uncrewedDamage)
++            assert.are.near(4.0, uncrewed.poisonTimer, 1e-6)
++
++            -- Crewed case (must tick once via Soldier.update, not twice)
++            local crewed = SiegeEngine:allocate()
++            crewed.class = SiegeEngine
++            crewed.isDead = false
++            crewed.state = "Idle"
++            crewed.toBeDeleted = false
++            crewed.canAttack = true
++            crewed.health = 100
++            crewed.maxHealth = 100
++            crewed.poisoned = true
++            crewed.poisonTimer = 5.0
++            crewed.poisonDps = 4
++            crewed.poisonTickAccum = 0
++            crewed.fx = 0
++            crewed.fy = 0
++            crewed.waypointX = 0
++            crewed.waypointY = 0
++            crewed.moveDir = "none"
++            crewed.isCrewed = function() return true end
++            crewed.scanForTargets = function() return nil end
++            crewed.reachedWaypoint = function() return false end
++            local crewedDamage = 0
++            crewed.takeDamage = function(self, dmg)
++                crewedDamage = crewedDamage + dmg
++                self.health = self.health - dmg
++                return dmg
++            end
++
++            crewed:update(1.0)
++            assert.are.equal(4, crewedDamage)
++            assert.are.near(4.0, crewed.poisonTimer, 1e-6)
++        end)
++    end)
++
++    describe("Issue 3: Escape routing and removal of frame-polling bleed", function()
++        it("removes love.keyboard.isDown('escape') polling from all modal close buttons", function()
++            local files = {
++                "states/ui/settings/settings.lua",
++                "states/ui/main_menu/load_game.lua",
++                "states/ui/economic/window.lua",
++                "states/ui/freebuild/window.lua",
++            }
++            for _, path in ipairs(files) do
++                local src = assert(io.open(path, "r")):read("*a")
++                assert.is_nil(src:find('isDown%("escape"%)'), "Found escape polling in " .. path)
++            end
++        end)
++
++        it("routes Escape cleanly in states/game.lua for all modal and ActionBar states", function()
++            local gameSrc = assert(io.open("states/game.lua", "r")):read("*a")
++            assert.is_truthy(gameSrc:find("STATE_BARRACKS"))
++            assert.is_truthy(gameSrc:find("STATE_GUILDS"))
++            assert.is_truthy(gameSrc:find("STATE_HOUSE"))
++            assert.is_truthy(gameSrc:find("STATE_SETTINGS"))
++            assert.is_truthy(gameSrc:find("STATE_MAIN_MENU_LOAD_SAVE"))
++            assert.is_truthy(gameSrc:find("IncreaseGameSpeed and not _G%.paused"))
++
++            local startMenuSrc = assert(io.open("states/start_menu.lua", "r")):read("*a")
++            assert.is_truthy(startMenuSrc:find("STATE_SETTINGS"))
++            assert.is_truthy(startMenuSrc:find("STATE_MAIN_MENU_LOAD_SAVE"))
++            assert.is_truthy(startMenuSrc:find("STATE_FREE_BUILD_WINDOW"))
++            assert.is_truthy(startMenuSrc:find("STATE_ECONOMIC_MISSION_PICKER"))
++        end)
++    end)
++
++    describe("Issue 4: StructureStats full coverage and zero health drift", function()
++        it("defines all 16 fortification and defense structures in StructureStats", function()
++            local StructureStats = require("objects.Combat.StructureStats")
++            local expected = {
++                WoodenWall = 100,
++                WoodenGate = 150,
++                WoodenGateBig = 200,
++                WoodenTower = 200,
++                WoodenPerimeterTower = 250,
++                WoodenDefenseTower = 300,
++                StoneWall = 400,
++                PerimeterTower = 500,
++                StoneGate = 600,
++                StoneGateBig = 700,
++                DefenseTower = 700,
++                SquareTower = 750,
++                RoundTower = 800,
++                PitchDitch = 50,
++                KillingPits = 50,
++                BoilingOilPot = 120,
++            }
++
++            for name, hp in pairs(expected) do
++                local entry = StructureStats.get(name)
++                assert.is_not_nil(entry, "Missing StructureStats entry for " .. name)
++                assert.are.equal(hp, StructureStats.getHealth(name), "Health mismatch for " .. name)
++                assert.is_truthy(type(entry.armor) == "number", "Missing armor for " .. name)
++                assert.is_truthy(type(entry.tier) == "string", "Missing tier for " .. name)
++            end
++        end)
++
++        it("wires all 10 previously drifting/missing structure classes to StructureStats.getHealth", function()
++            local classes = {
++                "SquareTower",
++                "PerimeterTower",
++                "WoodenTower",
++                "WoodenPerimeterTower",
++                "WoodenDefenseTower",
++                "StoneGateBig",
++                "WoodenGateBig",
++                "BoilingOilPot",
++                "KillingPits",
++                "PitchDitch",
++            }
++            for _, name in ipairs(classes) do
++                local path = "objects/Structures/" .. name .. ".lua"
++                local src = assert(io.open(path, "r")):read("*a")
++                assert.is_truthy(
++                    src:find('StructureStats%.getHealth%("' .. name .. '"'),
++                    path .. " does not read health from StructureStats.getHealth"
++                )
++            end
++        end)
++    end)
++end)
+diff --git a/states/game.lua b/states/game.lua
+index 5d0f881..0739c27 100644
+--- a/states/game.lua
++++ b/states/game.lua
+@@ -416,23 +416,21 @@ function game:keypressed(key, scancode, isRepeat)
+         _G.LedgerOverlay.toggle()
+         return
+     end
+-    if not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
+-        if event == EVENT.Escape then
+-            _G.LedgerOverlay.setVisible(false)
+-            return
+-        elseif (event == EVENT.LedgerTabCycle or key == "tab") and _G.LedgerOverlay.cycleTab then
+-            _G.LedgerOverlay.cycleTab()
+-            return
+-        elseif key == "1" and _G.LedgerOverlay.setTab then
+-            _G.LedgerOverlay.setTab("ledger")
+-            return
+-        elseif key == "2" and _G.LedgerOverlay.setTab then
+-            _G.LedgerOverlay.setTab("trade")
+-            return
+-        elseif key == "3" and _G.LedgerOverlay.setTab then
+-            _G.LedgerOverlay.setTab("levies")
+-            return
++    if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
++        if not isRepeat then
++            if event == EVENT.Escape then
++                _G.LedgerOverlay.setVisible(false)
++            elseif (event == EVENT.LedgerTabCycle or key == "tab") and _G.LedgerOverlay.cycleTab then
++                _G.LedgerOverlay.cycleTab()
++            elseif key == "1" and _G.LedgerOverlay.setTab then
++                _G.LedgerOverlay.setTab("ledger")
++            elseif key == "2" and _G.LedgerOverlay.setTab then
++                _G.LedgerOverlay.setTab("trade")
++            elseif key == "3" and _G.LedgerOverlay.setTab then
++                _G.LedgerOverlay.setTab("levies")
++            end
+         end
++        return
+     end
+     ActionBar:keypressed(key, scancode)
+ 
+@@ -441,15 +439,15 @@ function game:keypressed(key, scancode, isRepeat)
+         local filename = string.format("%s_%d.png", _G.version, os.time())
+         love.graphics.captureScreenshot(filename)
+         print(string.format("Screenshot [%s] saved in [%s]", filename, love.filesystem.getSaveDirectory()))
+-    elseif event == EVENT.IncreaseGameSpeed then
++    elseif event == EVENT.IncreaseGameSpeed and not _G.paused then
+         if _G.speedModifier == 0.5 then
+             _G.speedModifier = _G.speedModifier + 0.5
+         elseif _G.speedModifier < 10 then
+             _G.speedModifier = _G.speedModifier + 1
+         end
+-    elseif event == EVENT.NormalizeGameSpeed then
++    elseif event == EVENT.NormalizeGameSpeed and not _G.paused then
+         _G.speedModifier = 1
+-    elseif event == EVENT.DecreaseGameSpeed then
++    elseif event == EVENT.DecreaseGameSpeed and not _G.paused then
+         if _G.speedModifier <= 1 then
+             _G.speedModifier = _G.speedModifier - 0.5
+         else
+@@ -459,8 +457,7 @@ function game:keypressed(key, scancode, isRepeat)
+             _G.speedModifier = 0.5
+         end
+     elseif event == EVENT.Escape then
+-        if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
+-            _G.LedgerOverlay.setVisible(false)
++        if isRepeat then
+             return
+         end
+         if _G.SleepController and _G.SleepController.active then
+@@ -471,15 +468,27 @@ function game:keypressed(key, scancode, isRepeat)
+             _G.BrushController:toggle()
+             return
+         end
++        local uiState = loveframes.GetState()
++        if uiState == states.STATE_SETTINGS then
++            local config = require("config_file")
++            config:save()
++            loveframes.SetState(states.STATE_PAUSE_MENU)
++            return
++        elseif (uiState == states.STATE_MAIN_MENU_LOAD_SAVE or
++                uiState == states.STATE_FREE_BUILD_WINDOW or
++                uiState == states.STATE_ECONOMIC_MISSION_PICKER) then
++            loveframes.SetState(states.STATE_PAUSE_MENU)
++            return
++        end
+         if _G.BuildController.start then
+-            if loveframes.GetState() ~= states.STATE_PAUSE_MENU then
++            if uiState ~= states.STATE_PAUSE_MENU then
+                 loveframes.SetState(states.STATE_PAUSE_MENU)
+                 loveframes.TogglePause()
+                 ActionBar:showGroup("start")
+                 return
+             end
+-        elseif (loveframes.GetState() == states.STATE_PAUSE_MENU or
+-                loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION) then
++        elseif (uiState == states.STATE_PAUSE_MENU or
++                uiState == states.STATE_INGAME_CONSTRUCTION) then
+             if _G.BuildController.active and not _G.BuildController.start then
+                 ActionBar:unselectAll()
+                 _G.BuildController:disable()
+@@ -497,16 +506,19 @@ function game:keypressed(key, scancode, isRepeat)
+                 end
+                 return
+             end
+-        elseif (loveframes.GetState() == states.STATE_MARKET or
+-                loveframes.GetState() == states.STATE_STOCKPILE or
+-                loveframes.GetState() == states.STATE_GRANARY or
+-                loveframes.GetState() == states.STATE_MARKET_MAIN or
+-                loveframes.GetState() == states.STATE_KEEP_TAX or
+-                loveframes.GetState() == states.STATE_ARMOURY or
+-                loveframes.GetState() == states.STATE_UNIT_DETAILS or
+-                loveframes.GetState() == states.STATE_UNITS or
+-                loveframes.GetState() == states.STATE_INN or
+-                loveframes.GetState() == states.STATE_RELIGION) then
++        elseif (uiState == states.STATE_MARKET or
++                uiState == states.STATE_STOCKPILE or
++                uiState == states.STATE_GRANARY or
++                uiState == states.STATE_MARKET_MAIN or
++                uiState == states.STATE_KEEP_TAX or
++                uiState == states.STATE_ARMOURY or
++                uiState == states.STATE_BARRACKS or
++                uiState == states.STATE_GUILDS or
++                uiState == states.STATE_HOUSE or
++                uiState == states.STATE_UNIT_DETAILS or
++                uiState == states.STATE_UNITS or
++                uiState == states.STATE_INN or
++                uiState == states.STATE_RELIGION) then
+             ActionBar:switchMode()
+             return
+         end
+diff --git a/states/start_menu.lua b/states/start_menu.lua
+index 4051139..7306da6 100644
+--- a/states/start_menu.lua
++++ b/states/start_menu.lua
+@@ -2,6 +2,8 @@ local startMenu = {}
+ require("states.ui.init")
+ local loveframes = require("libraries.loveframes")
+ local states = require("states.ui.states")
++local keybindManager = require("objects.Controllers.KeybindManager")
++local EVENT = require("objects.Enums.KeyEvents")
+ local renderLoadingScreen = require("states.ui.loading_screen")
+ local playlist = require("sounds.music_playlist")
+ local console = require "libraries.console"
+@@ -92,6 +94,22 @@ function startMenu:keypressed(key, scancode, isRepeat)
+         console.keypressed(key, scancode, isRepeat)
+         return
+     end
++    if isRepeat then
++        return
++    end
++    local event = keybindManager:getEventForKeypress(key)
++    if event == EVENT.Escape or key == "escape" then
++        local uiState = loveframes.GetState()
++        if uiState == states.STATE_SETTINGS then
++            local config = require("config_file")
++            config:save()
++            loveframes.SetState(states.STATE_MAIN_MENU)
++        elseif (uiState == states.STATE_MAIN_MENU_LOAD_SAVE or
++                uiState == states.STATE_FREE_BUILD_WINDOW or
++                uiState == states.STATE_ECONOMIC_MISSION_PICKER) then
++            loveframes.SetState(states.STATE_MAIN_MENU)
++        end
++    end
+ end
+ 
+ function startMenu:mousepressed(x, y, button)
+diff --git a/states/ui/economic/window.lua b/states/ui/economic/window.lua
+index 754acc0..c5c6792 100644
+--- a/states/ui/economic/window.lua
++++ b/states/ui/economic/window.lua
+@@ -202,11 +202,6 @@ end
+ closeWindowButton.OnMouseDown = function(self)
+     self:SetImage(closeWindowButtonImageDown)
+ end
+-closeWindowButton.Update = function(self)
+-    if love.keyboard.isDown("escape") then
+-        self:OnClick()
+-    end
+-end
+ closeWindowButton.OnClick = function(self)
+     local Gamestate = require("libraries.gamestate")
+     config:save()
+diff --git a/states/ui/freebuild/window.lua b/states/ui/freebuild/window.lua
+index 0f92961..1a4306c 100644
+--- a/states/ui/freebuild/window.lua
++++ b/states/ui/freebuild/window.lua
+@@ -145,11 +145,6 @@ end
+ closeWindowButton.OnMouseDown = function(self)
+     self:SetImage(closeWindowButtonImageDown)
+ end
+-closeWindowButton.Update = function(self)
+-    if love.keyboard.isDown("escape") then
+-        self:OnClick()
+-    end
+-end
+ closeWindowButton.OnClick = function(self)
+     local Gamestate = require("libraries.gamestate")
+     config:save()
+diff --git a/states/ui/main_menu/load_game.lua b/states/ui/main_menu/load_game.lua
+index 44e5197..f8af911 100644
+--- a/states/ui/main_menu/load_game.lua
++++ b/states/ui/main_menu/load_game.lua
+@@ -152,11 +152,6 @@ end
+ closeWindowButton.OnMouseDown = function(self)
+     self:SetImage(closeWindowButtonImageDown)
+ end
+-closeWindowButton.Update = function(self)
+-    if love.keyboard.isDown("escape") then
+-        self:OnClick()
+-    end
+-end
+ closeWindowButton.OnClick = function(self)
+     local Gamestate = require("libraries.gamestate")
+     if Gamestate.current() == require("states.start_menu") then
+diff --git a/states/ui/settings/settings.lua b/states/ui/settings/settings.lua
+index e5442db..7fd9c0a 100644
+--- a/states/ui/settings/settings.lua
++++ b/states/ui/settings/settings.lua
+@@ -150,11 +150,6 @@ end
+ closeWindowButton.OnMouseDown = function(self)
+     self:SetImage(closeWindowButtonImageDown)
+ end
+-closeWindowButton.Update = function(self)
+-    if love.keyboard.isDown("escape") then
+-        self:OnClick()
+-    end
+-end
+ closeWindowButton.OnClick = function(self)
+     local Gamestate = require("libraries.gamestate")
+     config:save()

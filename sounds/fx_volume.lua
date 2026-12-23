@@ -1,767 +1,771 @@
-_G.fx["streamlp_02"]:setVolumeLimits(0, 10 / 100)
-_G.fx["birdsloop_01"]:setVolumeLimits(0, 70 / 100)
-_G.fx["birdsloop_02"]:setVolumeLimits(0, 70 / 100)
-_G.fx["waterfalllp_01"]:setVolumeLimits(0, 10 / 100)
-_G.fx["wind_short1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["wind_short2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["wind_short3"]:setVolumeLimits(0, 80 / 100)
-_G.fx["gust1 22k"]:setVolumeLimits(0, 80 / 100)
-_G.fx["ocean_short1"]:setVolumeLimits(0, 35 / 100)
-_G.fx["ocean_short2"]:setVolumeLimits(0, 45 / 100)
-_G.fx["ocean_short3"]:setVolumeLimits(0, 45 / 100)
-_G.fx["fireloop1"]:setVolumeLimits(0, 25 / 100)
-_G.fx["fireloop2"]:setVolumeLimits(0, 25 / 100)
-_G.fx["maypole_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["flagsmall_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["flagsmall_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["flaglarge_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["flaglarge_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["chapel"]:setVolumeLimits(0, 100 / 100)
-_G.fx["church_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["cathedral_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["babycoo_01"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babycry_01"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babycoo_02"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babycry_02"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babycoo_03"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babycry_03"]:setVolumeLimits(0, 43 / 100)
-_G.fx["babyhappy_01"]:setVolumeLimits(0, 43 / 100)
-_G.fx["deerrun"]:setVolumeLimits(0, 100 / 100)
-_G.fx["chop1 22k"]:setVolumeLimits(0, 48 / 100)
-_G.fx["chop2 22k"]:setVolumeLimits(0, 48 / 100)
-_G.fx["chop3 22k"]:setVolumeLimits(0, 48 / 100)
-_G.fx["chop4 22k"]:setVolumeLimits(0, 48 / 100)
-_G.fx["bigtreefall1"]:setVolumeLimits(0, 73 / 100)
-_G.fx["bigtreefall2"]:setVolumeLimits(0, 73 / 100)
-_G.fx["liltreefall"]:setVolumeLimits(0, 53 / 100)
-_G.fx["sawpull1 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["sawpush1 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["sawpull2 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["sawpush2 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["sawpull3 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["sawpush3 22k"]:setVolumeLimits(0, 20 / 100)
-_G.fx["droplog"]:setVolumeLimits(0, 15 / 100)
-_G.fx["drawbridge_lowering"]:setVolumeLimits(0, 100 / 100)
-_G.fx["drawbridge_lowered"]:setVolumeLimits(0, 100 / 100)
-_G.fx["drawbridge_raising"]:setVolumeLimits(0, 100 / 100)
-_G.fx["drawbridge_raised"]:setVolumeLimits(0, 100 / 100)
-_G.fx["drawbridge_control"]:setVolumeLimits(0, 100 / 100)
-_G.fx["portdrop1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["portdrop1a"]:setVolumeLimits(0, 63 / 100)
-_G.fx["portlift1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["portlift1a"]:setVolumeLimits(0, 63 / 100)
-_G.fx["portdrop1b"]:setVolumeLimits(0, 83 / 100)
-_G.fx["moatdig1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["moatdig2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["moatdig3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["moatdig4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub6"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub7"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mudbub8"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pit_waterlap1"]:setVolumeLimits(0, 90 / 100)
-_G.fx["pit_waterlap2"]:setVolumeLimits(0, 90 / 100)
-_G.fx["pit_waterlap3"]:setVolumeLimits(0, 90 / 100)
-_G.fx["pit_scoop1"]:setVolumeLimits(0, 50 / 100)
-_G.fx["pit_scoop2"]:setVolumeLimits(0, 50 / 100)
-_G.fx["pit_scoop3"]:setVolumeLimits(0, 50 / 100)
-_G.fx["pit_pour5"]:setVolumeLimits(0, 40 / 100)
-_G.fx["pit_pour6"]:setVolumeLimits(0, 40 / 100)
-_G.fx["pit_pour7"]:setVolumeLimits(0, 40 / 100)
-_G.fx["pit_pour8"]:setVolumeLimits(0, 40 / 100)
-_G.fx["pole_turn1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pole_turn2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pole_turn3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pole_grind2"]:setVolumeLimits(0, 33 / 100)
-_G.fx["pole_grind3"]:setVolumeLimits(0, 33 / 100)
-_G.fx["pole_grind6"]:setVolumeLimits(0, 33 / 100)
-_G.fx["bs_anvil4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_anvil2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_anvil3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_anvil1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_anvil5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_bellow1"]:setVolumeLimits(0, 43 / 100)
-_G.fx["bs_bellow3"]:setVolumeLimits(0, 43 / 100)
-_G.fx["bs_bellow4"]:setVolumeLimits(0, 43 / 100)
-_G.fx["bs_cooling2"]:setVolumeLimits(0, 73 / 100)
-_G.fx["bs_cooling3"]:setVolumeLimits(0, 73 / 100)
-_G.fx["bs_pour3"]:setVolumeLimits(0, 90 / 100)
-_G.fx["bs_open4"]:setVolumeLimits(0, 90 / 100)
-_G.fx["bs_file10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_file12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_file13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bs_file9"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mason_chip1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mason_chip2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mason_chip3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mason_crumble1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["mason_crumble2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["puller_lower"]:setVolumeLimits(0, 63 / 100)
-_G.fx["puller_strain"]:setVolumeLimits(0, 48 / 100)
-_G.fx["puller_rock"]:setVolumeLimits(0, 63 / 100)
-_G.fx["puller_impact"]:setVolumeLimits(0, 99 / 100)
-_G.fx["puller_return"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pryer_lever1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pryer_lever2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pryer_lever3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stir6"]:setVolumeLimits(0, 63 / 100)
-_G.fx["broom_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["broom_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["broom_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["broom_4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["broom_5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tan_cut4"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_lilcut7"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_cut5"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_lilcut8"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_cut6"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_lilcut9"]:setVolumeLimits(0, 53 / 100)
-_G.fx["tan_upbrush1"]:setVolumeLimits(0, 23 / 100)
-_G.fx["tan_upbrush2"]:setVolumeLimits(0, 23 / 100)
-_G.fx["tan_upbrush3"]:setVolumeLimits(0, 23 / 100)
-_G.fx["tan_dnbrush1"]:setVolumeLimits(0, 23 / 100)
-_G.fx["tan_dnbrush2"]:setVolumeLimits(0, 23 / 100)
-_G.fx["tan_dnbrush3"]:setVolumeLimits(0, 23 / 100)
-_G.fx["sharpen_sht_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sharpen_med_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sharpen_lng_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sharpen_sht_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sharpen_med_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sharpen_lng_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_dump1"]:setVolumeLimits(0, 73 / 100)
-_G.fx["iron_dump2"]:setVolumeLimits(0, 73 / 100)
-_G.fx["iron_lildump1"]:setVolumeLimits(0, 53 / 100)
-_G.fx["iron_lildump2"]:setVolumeLimits(0, 53 / 100)
-_G.fx["iron_boil1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_pour1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_pour2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_pull1"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull2"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull7"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull4"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull5"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull6"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_pull3"]:setVolumeLimits(0, 99 / 100)
-_G.fx["iron_straining1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_straining2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["iron_straining3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["fletch23"]:setVolumeLimits(0, 33 / 100)
-_G.fx["fletch24"]:setVolumeLimits(0, 33 / 100)
-_G.fx["fletch25"]:setVolumeLimits(0, 33 / 100)
-_G.fx["harvest_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["harvest_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["harvest_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["harvest_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["harvest_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["harvest_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hoe_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakebig1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakebig4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakebig5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakesmall2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakesmall3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakesmall4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bakesmall5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["armourhit_01"]:setVolumeLimits(0, 53 / 100)
-_G.fx["armourhit_02"]:setVolumeLimits(0, 53 / 100)
-_G.fx["armourhit_03"]:setVolumeLimits(0, 53 / 100)
-_G.fx["armourhit_04"]:setVolumeLimits(0, 53 / 100)
-_G.fx["armourhit_05"]:setVolumeLimits(0, 53 / 100)
-_G.fx["cow_slaughter"]:setVolumeLimits(0, 99 / 100)
-_G.fx["milking_1"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_2"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_3"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_4"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_5"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_6"]:setVolumeLimits(0, 25 / 100)
-_G.fx["milking_7"]:setVolumeLimits(0, 25 / 100)
-_G.fx["cowmoo_1"]:setVolumeLimits(0, 53 / 100)
-_G.fx["cowmoo_2"]:setVolumeLimits(0, 53 / 100)
-_G.fx["cowmoo_3"]:setVolumeLimits(0, 53 / 100)
-_G.fx["cowmoo_4"]:setVolumeLimits(0, 53 / 100)
-_G.fx["milkpour"]:setVolumeLimits(0, 70 / 100)
-_G.fx["cowhitsdust"]:setVolumeLimits(0, 83 / 100)
-_G.fx["deerfall_1"]:setVolumeLimits(0, 73 / 100)
-_G.fx["huntercut_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["huntercut_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["huntercut_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrowstab_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["begauk"]:setVolumeLimits(0, 20 / 100)
-_G.fx["chicflap_01"]:setVolumeLimits(0, 14 / 100)
-_G.fx["chicflap_02"]:setVolumeLimits(0, 14 / 100)
-_G.fx["chicflap_03"]:setVolumeLimits(0, 14 / 100)
-_G.fx["chicflap_04"]:setVolumeLimits(0, 14 / 100)
-_G.fx["clucking1"]:setVolumeLimits(0, 20 / 100)
-_G.fx["clucking2"]:setVolumeLimits(0, 20 / 100)
-_G.fx["clucking3"]:setVolumeLimits(0, 20 / 100)
-_G.fx["clucking4"]:setVolumeLimits(0, 20 / 100)
-_G.fx["lonewolf_1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["multwolves_4"]:setVolumeLimits(0, 80 / 100)
-_G.fx["lonewolf_2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["crowmulti_01"]:setVolumeLimits(0, 70 / 100)
-_G.fx["crowmulti_02"]:setVolumeLimits(0, 70 / 100)
-_G.fx["crowsingular_01"]:setVolumeLimits(0, 70 / 100)
-_G.fx["crowsingular_02"]:setVolumeLimits(0, 70 / 100)
-_G.fx["crowsingular_03"]:setVolumeLimits(0, 70 / 100)
-_G.fx["gulls_01"]:setVolumeLimits(0, 70 / 100)
-_G.fx["gulls_02"]:setVolumeLimits(0, 70 / 100)
-_G.fx["bearattack_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bearattack_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["bearattack_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["beardies_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["beardies_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["beardies_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogdblbark_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogdblbark_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogdies_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogdies_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogpant"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogtalk_6"]:setVolumeLimits(0, 70 / 100)
-_G.fx["dogtalk_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogtalk_4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogsingbark_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogsingbark_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogsingbark_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["dogtalk_5"]:setVolumeLimits(0, 70 / 100)
-_G.fx["dogcage"]:setVolumeLimits(0, 100 / 100)
-_G.fx["wabbitdies_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wabbitdies_4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wabbitdies_5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfdies_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfdies_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfdies_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfattack_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfattack_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfattack_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfattack_4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["wolfattack_5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pantlick_1"]:setVolumeLimits(0, 33 / 100)
-_G.fx["pantlick_2"]:setVolumeLimits(0, 33 / 100)
-_G.fx["trot_sing_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["trot_mult_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["trot_mult_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["trot_mult_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["trot_mult_04"]:setVolumeLimits(0, 100 / 100)
-_G.fx["trot_mult_05"]:setVolumeLimits(0, 100 / 100)
-_G.fx["snort_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["snort_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["snort_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["whinny_m_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["whinny_m_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["whinny_s_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["whinny_s_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["horsedie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["horsedie_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["horsedie_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["oxdeath"]:setVolumeLimits(0, 100 / 100)
-_G.fx["arrbounce1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["arrbounce4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["arrbounce5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["arrbounce7"]:setVolumeLimits(0, 100 / 100)
-_G.fx["bowtwang 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrowswish1 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrowswish2 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrowshoot1 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrowhit4 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["flamearrow_01"]:setVolumeLimits(0, 75 / 100)
-_G.fx["flamearrow_02"]:setVolumeLimits(0, 75 / 100)
-_G.fx["flamearrow_03"]:setVolumeLimits(0, 75 / 100)
-_G.fx["flamearrow_04"]:setVolumeLimits(0, 75 / 100)
-_G.fx["cbow_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cbow_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cbow_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cbow_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cbow_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cbowwind_01"]:setVolumeLimits(0, 48 / 100)
-_G.fx["cbowwind_02"]:setVolumeLimits(0, 48 / 100)
-_G.fx["cbowwind_03"]:setVolumeLimits(0, 48 / 100)
-_G.fx["oneswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["oneswdsmanwalk_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["twoswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["multswdsmanwalk_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["sheathin_01"]:setVolumeLimits(0, 18 / 100)
-_G.fx["sheathin_02"]:setVolumeLimits(0, 18 / 100)
-_G.fx["sheathout_01"]:setVolumeLimits(0, 18 / 100)
-_G.fx["sheathout_02"]:setVolumeLimits(0, 18 / 100)
-_G.fx["swclang1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swclang2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swclang3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swcombi1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swcombi4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit8"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swhit9"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swclang4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swclang5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swcombi8"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swcombi9"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish7"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish8"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish9"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swish14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel5"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel6"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel7"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tunnel8"]:setVolumeLimits(0, 63 / 100)
-_G.fx["walldrop_01"]:setVolumeLimits(0, 90 / 100)
-_G.fx["walldrop_02"]:setVolumeLimits(0, 90 / 100)
-_G.fx["walldrop_03"]:setVolumeLimits(0, 90 / 100)
-_G.fx["walldrop_04"]:setVolumeLimits(0, 90 / 100)
-_G.fx["menusl_1"]:setVolumeLimits(0, 43 / 100)
-_G.fx["menusl_2"]:setVolumeLimits(0, 43 / 100)
-_G.fx["menusl_3"]:setVolumeLimits(0, 43 / 100)
-_G.fx["metpush7"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metpush12"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metpush13"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metpush15"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metpush5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metpush1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover3a"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover13"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover15"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["metrollover12"]:setVolumeLimits(0, 100 / 100)
-_G.fx["woodpush2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["woodrollover2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["woodrollover3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["woodrollover7"]:setVolumeLimits(0, 100 / 100)
-_G.fx["woodrollover8"]:setVolumeLimits(0, 100 / 100)
-_G.fx["shieldrollover"]:setVolumeLimits(0, 40 / 100)
-_G.fx["pot_flareup_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["pot_flareup_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["opencldrn_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["opencldrn_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ironrefill"]:setVolumeLimits(0, 100 / 100)
-_G.fx["oildump_1"]:setVolumeLimits(0, 90 / 100)
-_G.fx["oildump_2"]:setVolumeLimits(0, 90 / 100)
-_G.fx["oildump_3"]:setVolumeLimits(0, 90 / 100)
-_G.fx["oildump_4"]:setVolumeLimits(0, 90 / 100)
-_G.fx["ignite_pitch"]:setVolumeLimits(0, 90 / 100)
-_G.fx["ignite_oil"]:setVolumeLimits(0, 90 / 100)
-_G.fx["firelp_1"]:setVolumeLimits(0, 70 / 100)
-_G.fx["burn1"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn2"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn3"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn4"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn5"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn6"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn7"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn8"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn9"]:setVolumeLimits(0, 53 / 100)
-_G.fx["burn10"]:setVolumeLimits(0, 53 / 100)
-_G.fx["bighit_01"]:setVolumeLimits(0, 93 / 100)
-_G.fx["bighit_02"]:setVolumeLimits(0, 93 / 100)
-_G.fx["bighit_03"]:setVolumeLimits(0, 93 / 100)
-_G.fx["bighit_04"]:setVolumeLimits(0, 93 / 100)
-_G.fx["bighit_05"]:setVolumeLimits(0, 93 / 100)
-_G.fx["bighit_06"]:setVolumeLimits(0, 93 / 100)
-_G.fx["miss_l_01"]:setVolumeLimits(0, 93 / 100)
-_G.fx["miss_l_02"]:setVolumeLimits(0, 93 / 100)
-_G.fx["miss_l_03"]:setVolumeLimits(0, 93 / 100)
-_G.fx["miss_s_01"]:setVolumeLimits(0, 93 / 100)
-_G.fx["towersmash_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["towersmash_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["towersmash_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["buildingwreck_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["shielddie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["rocksplash_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["rocksplash_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["rocksplash_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["medplop_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["medplop_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["medplop_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["medplop_04"]:setVolumeLimits(0, 100 / 100)
-_G.fx["lilplop_02"]:setVolumeLimits(0, 99 / 100)
-_G.fx["lilplop_03"]:setVolumeLimits(0, 99 / 100)
-_G.fx["lilplop_04"]:setVolumeLimits(0, 99 / 100)
-_G.fx["woodhit_01"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_02"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_03"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_04"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_05"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_06"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_07"]:setVolumeLimits(0, 28 / 100)
-_G.fx["woodhit_08"]:setVolumeLimits(0, 28 / 100)
-_G.fx["metrock_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["metrock_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ladder_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladder_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladder_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladder_04"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladder_05"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladder_06"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_04"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_05"]:setVolumeLimits(0, 100 / 100)
-_G.fx["ladderbreak_06"]:setVolumeLimits(0, 100 / 100)
-_G.fx["hit_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_09"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_16"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_17"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_18"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_19"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_20"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_21"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_22"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_23"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_24"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_25"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_26"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_27"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_28"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_29"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_30"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_31"]:setVolumeLimits(0, 63 / 100)
-_G.fx["hit_32"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlyscream_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlyscream_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlyscream_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlyscream_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_09"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["clubdth_16"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_09"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["arrwdth_16"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_09"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["speardth_16"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_09"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_10"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_11"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_12"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_13"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_14"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_15"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swdth_16"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["girlydie_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["lorddie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["pigdie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["snakedie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["wolfdie_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["jesterdie_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_05"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_06"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_07"]:setVolumeLimits(0, 63 / 100)
-_G.fx["jesterdie_08"]:setVolumeLimits(0, 63 / 100)
-_G.fx["splatdeath_01"]:setVolumeLimits(0, 95 / 100)
-_G.fx["splatdeath_02"]:setVolumeLimits(0, 95 / 100)
-_G.fx["splatdeath_03"]:setVolumeLimits(0, 95 / 100)
-_G.fx["splatdeath_04"]:setVolumeLimits(0, 95 / 100)
-_G.fx["arrowbasic_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["arrowbasic_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["macebasic_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["macebasic_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["macebasic_03"]:setVolumeLimits(0, 100 / 100)
-_G.fx["pikebasic_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["pikebasic_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["spearbasic_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["spearbasic_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["swordbasic_01"]:setVolumeLimits(0, 100 / 100)
-_G.fx["swordbasic_02"]:setVolumeLimits(0, 100 / 100)
-_G.fx["button4 22k"]:setVolumeLimits(0, 63 / 100)
-_G.fx["drop_plank1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["plank1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["plank2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["plank3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckfood1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckale1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckhops1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckiron2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckpitch2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckstone1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckweap2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["stckwheat1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["siegeroll1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["siegeroll2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["siegeroll3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["siegeroll4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ca_load1"]:setVolumeLimits(0, 90 / 100)
-_G.fx["ca_load2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ca_load3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ca_fire1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ca_fire2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ca_fire3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ma_load1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ma_load2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ma_load3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ma_fire1"]:setVolumeLimits(0, 84 / 100)
-_G.fx["ma_fire2"]:setVolumeLimits(0, 84 / 100)
-_G.fx["ma_fire3"]:setVolumeLimits(0, 84 / 100)
-_G.fx["tr_load1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tr_load2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["tr_fire1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["tr_fire2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["tr_fire3"]:setVolumeLimits(0, 80 / 100)
-_G.fx["baliscrank_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["baliscrank_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["baliscrank_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ballistalaunch_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ballistalaunch_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ballistalaunch_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swing_01"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swing_02"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swing_03"]:setVolumeLimits(0, 63 / 100)
-_G.fx["swing_04"]:setVolumeLimits(0, 63 / 100)
-_G.fx["ramhit_01"]:setVolumeLimits(0, 83 / 100)
-_G.fx["ramhit_02"]:setVolumeLimits(0, 83 / 100)
-_G.fx["ramhit_03"]:setVolumeLimits(0, 83 / 100)
-_G.fx["trebdie_1"]:setVolumeLimits(0, 99 / 100)
-_G.fx["trebdie_2"]:setVolumeLimits(0, 99 / 100)
-_G.fx["siegedie_1"]:setVolumeLimits(0, 99 / 100)
-_G.fx["siegedie_2"]:setVolumeLimits(0, 99 / 100)
-_G.fx["siegedie_3"]:setVolumeLimits(0, 99 / 100)
-_G.fx["woodrattle_1"]:setVolumeLimits(0, 63 / 100)
-_G.fx["woodrattle_2"]:setVolumeLimits(0, 63 / 100)
-_G.fx["woodrattle_3"]:setVolumeLimits(0, 63 / 100)
-_G.fx["woodrattle_4"]:setVolumeLimits(0, 63 / 100)
-_G.fx["cowsplat_01"]:setVolumeLimits(0, 95 / 100)
-_G.fx["flies_01"]:setVolumeLimits(0, 80 / 100)
-_G.fx["flies_02"]:setVolumeLimits(0, 80 / 100)
-_G.fx["mill"]:setVolumeLimits(0, 60 / 100)
-_G.fx["inn_01"]:setVolumeLimits(0, 60 / 100)
-_G.fx["inn_02"]:setVolumeLimits(0, 60 / 100)
-_G.fx["stretch"]:setVolumeLimits(0, 70 / 100)
-_G.fx["gallows"]:setVolumeLimits(0, 70 / 100)
-_G.fx["dungeon1"]:setVolumeLimits(0, 20 / 100)
-_G.fx["dungeon2"]:setVolumeLimits(0, 20 / 100)
-_G.fx["dungeon3"]:setVolumeLimits(0, 20 / 100)
-_G.fx["dungeon4"]:setVolumeLimits(0, 20 / 100)
-_G.fx["gulldive1"]:setVolumeLimits(0, 40 / 100)
-_G.fx["gulldive2"]:setVolumeLimits(0, 40 / 100)
-_G.fx["gullsurface1"]:setVolumeLimits(0, 40 / 100)
-_G.fx["gullsurface2"]:setVolumeLimits(0, 40 / 100)
-_G.fx["quickbreath1"]:setVolumeLimits(0, 45 / 100)
-_G.fx["quickbreath2"]:setVolumeLimits(0, 45 / 100)
-_G.fx["liftchair1"]:setVolumeLimits(0, 45 / 100)
-_G.fx["dunkchair1"]:setVolumeLimits(0, 45 / 100)
-_G.fx["ghost3"]:setVolumeLimits(0, 40 / 100)
-_G.fx["girlgrunt1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt3"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt4"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt5"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt6"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt7"]:setVolumeLimits(0, 80 / 100)
-_G.fx["girlgrunt8"]:setVolumeLimits(0, 80 / 100)
-_G.fx["cauldron_01"]:setVolumeLimits(0, 50 / 100)
-_G.fx["fireout1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["fireout2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["fireout3"]:setVolumeLimits(0, 80 / 100)
-_G.fx["firepop1"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop2"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop3"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop4"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop5"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop6"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop7"]:setVolumeLimits(0, 55 / 100)
-_G.fx["firepop8"]:setVolumeLimits(0, 55 / 100)
-_G.fx["throwwater1"]:setVolumeLimits(0, 80 / 100)
-_G.fx["throwwater2"]:setVolumeLimits(0, 80 / 100)
-_G.fx["throwwater3"]:setVolumeLimits(0, 80 / 100)
-_G.fx["armycharge1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["armycharge2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["burnwitch1"]:setVolumeLimits(0, 55 / 100)
-_G.fx["screamwitch2"]:setVolumeLimits(0, 55 / 100)
-_G.fx["screamwitch3"]:setVolumeLimits(0, 55 / 100)
-_G.fx["stocks1"]:setVolumeLimits(0, 60 / 100)
-_G.fx["stocks2"]:setVolumeLimits(0, 60 / 100)
-_G.fx["stocks5"]:setVolumeLimits(0, 60 / 100)
-_G.fx["stocks7"]:setVolumeLimits(0, 60 / 100)
-_G.fx["wood_chop_1"]:setVolumeLimits(0, 20 / 100)
-_G.fx["wood_chop_2"]:setVolumeLimits(0, 20 / 100)
-_G.fx["wood_chop_3"]:setVolumeLimits(0, 20 / 100)
-_G.fx["footstep_grass_1"]:setVolumeLimits(0, 62 / 100)
-_G.fx["footstep_grass_2"]:setVolumeLimits(0, 62 / 100)
-_G.fx["footstep_grass_3"]:setVolumeLimits(0, 62 / 100)
-_G.fx["footstep_grass_4"]:setVolumeLimits(0, 62 / 100)
-_G.fx["footstep_grass_5"]:setVolumeLimits(0, 62 / 100)
-_G.fx["building_place"]:setVolumeLimits(0, 18 / 100)
-_G.fx["building_place_v2"]:setVolumeLimits(0, 18 / 100)
-_G.fx["windmill-interior-old-mill-big-1"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-2"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-3"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-4"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-5"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-6"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-7"]:setVolumeLimits(0, 85 / 100)
-_G.fx["windmill-interior-old-mill-big-8"]:setVolumeLimits(0, 85 / 100)
+-- Declarative volume limits ({ min, max }) for SFX sources in sounds/fx.lua.
+-- Applied lazily when each source is first instantiated in sounds/fx.lua.
+return {
+    ["streamlp_02"] = { 0, 10 / 100 },
+    ["birdsloop_01"] = { 0, 70 / 100 },
+    ["birdsloop_02"] = { 0, 70 / 100 },
+    ["waterfalllp_01"] = { 0, 10 / 100 },
+    ["wind_short1"] = { 0, 80 / 100 },
+    ["wind_short2"] = { 0, 80 / 100 },
+    ["wind_short3"] = { 0, 80 / 100 },
+    ["gust1 22k"] = { 0, 80 / 100 },
+    ["ocean_short1"] = { 0, 35 / 100 },
+    ["ocean_short2"] = { 0, 45 / 100 },
+    ["ocean_short3"] = { 0, 45 / 100 },
+    ["fireloop1"] = { 0, 25 / 100 },
+    ["fireloop2"] = { 0, 25 / 100 },
+    ["maypole_01"] = { 0, 63 / 100 },
+    ["flagsmall_01"] = { 0, 100 / 100 },
+    ["flagsmall_02"] = { 0, 100 / 100 },
+    ["flaglarge_01"] = { 0, 100 / 100 },
+    ["flaglarge_02"] = { 0, 100 / 100 },
+    ["chapel"] = { 0, 100 / 100 },
+    ["church_01"] = { 0, 100 / 100 },
+    ["cathedral_01"] = { 0, 100 / 100 },
+    ["babycoo_01"] = { 0, 43 / 100 },
+    ["babycry_01"] = { 0, 43 / 100 },
+    ["babycoo_02"] = { 0, 43 / 100 },
+    ["babycry_02"] = { 0, 43 / 100 },
+    ["babycoo_03"] = { 0, 43 / 100 },
+    ["babycry_03"] = { 0, 43 / 100 },
+    ["babyhappy_01"] = { 0, 43 / 100 },
+    ["deerrun"] = { 0, 100 / 100 },
+    ["chop1 22k"] = { 0, 48 / 100 },
+    ["chop2 22k"] = { 0, 48 / 100 },
+    ["chop3 22k"] = { 0, 48 / 100 },
+    ["chop4 22k"] = { 0, 48 / 100 },
+    ["bigtreefall1"] = { 0, 73 / 100 },
+    ["bigtreefall2"] = { 0, 73 / 100 },
+    ["liltreefall"] = { 0, 53 / 100 },
+    ["sawpull1 22k"] = { 0, 20 / 100 },
+    ["sawpush1 22k"] = { 0, 20 / 100 },
+    ["sawpull2 22k"] = { 0, 20 / 100 },
+    ["sawpush2 22k"] = { 0, 20 / 100 },
+    ["sawpull3 22k"] = { 0, 20 / 100 },
+    ["sawpush3 22k"] = { 0, 20 / 100 },
+    ["droplog"] = { 0, 15 / 100 },
+    ["drawbridge_lowering"] = { 0, 100 / 100 },
+    ["drawbridge_lowered"] = { 0, 100 / 100 },
+    ["drawbridge_raising"] = { 0, 100 / 100 },
+    ["drawbridge_raised"] = { 0, 100 / 100 },
+    ["drawbridge_control"] = { 0, 100 / 100 },
+    ["portdrop1"] = { 0, 63 / 100 },
+    ["portdrop1a"] = { 0, 63 / 100 },
+    ["portlift1"] = { 0, 63 / 100 },
+    ["portlift1a"] = { 0, 63 / 100 },
+    ["portdrop1b"] = { 0, 83 / 100 },
+    ["moatdig1"] = { 0, 63 / 100 },
+    ["moatdig2"] = { 0, 63 / 100 },
+    ["moatdig3"] = { 0, 63 / 100 },
+    ["moatdig4"] = { 0, 63 / 100 },
+    ["mudbub1"] = { 0, 63 / 100 },
+    ["mudbub2"] = { 0, 63 / 100 },
+    ["mudbub3"] = { 0, 63 / 100 },
+    ["mudbub4"] = { 0, 63 / 100 },
+    ["mudbub5"] = { 0, 63 / 100 },
+    ["mudbub6"] = { 0, 63 / 100 },
+    ["mudbub7"] = { 0, 63 / 100 },
+    ["mudbub8"] = { 0, 63 / 100 },
+    ["pit_waterlap1"] = { 0, 90 / 100 },
+    ["pit_waterlap2"] = { 0, 90 / 100 },
+    ["pit_waterlap3"] = { 0, 90 / 100 },
+    ["pit_scoop1"] = { 0, 50 / 100 },
+    ["pit_scoop2"] = { 0, 50 / 100 },
+    ["pit_scoop3"] = { 0, 50 / 100 },
+    ["pit_pour5"] = { 0, 40 / 100 },
+    ["pit_pour6"] = { 0, 40 / 100 },
+    ["pit_pour7"] = { 0, 40 / 100 },
+    ["pit_pour8"] = { 0, 40 / 100 },
+    ["pole_turn1"] = { 0, 63 / 100 },
+    ["pole_turn2"] = { 0, 63 / 100 },
+    ["pole_turn3"] = { 0, 63 / 100 },
+    ["pole_grind2"] = { 0, 33 / 100 },
+    ["pole_grind3"] = { 0, 33 / 100 },
+    ["pole_grind6"] = { 0, 33 / 100 },
+    ["bs_anvil4"] = { 0, 63 / 100 },
+    ["bs_anvil2"] = { 0, 63 / 100 },
+    ["bs_anvil3"] = { 0, 63 / 100 },
+    ["bs_anvil1"] = { 0, 63 / 100 },
+    ["bs_anvil5"] = { 0, 63 / 100 },
+    ["bs_bellow1"] = { 0, 43 / 100 },
+    ["bs_bellow3"] = { 0, 43 / 100 },
+    ["bs_bellow4"] = { 0, 43 / 100 },
+    ["bs_cooling2"] = { 0, 73 / 100 },
+    ["bs_cooling3"] = { 0, 73 / 100 },
+    ["bs_pour3"] = { 0, 90 / 100 },
+    ["bs_open4"] = { 0, 90 / 100 },
+    ["bs_file10"] = { 0, 63 / 100 },
+    ["bs_file12"] = { 0, 63 / 100 },
+    ["bs_file13"] = { 0, 63 / 100 },
+    ["bs_file9"] = { 0, 63 / 100 },
+    ["mason_chip1"] = { 0, 63 / 100 },
+    ["mason_chip2"] = { 0, 63 / 100 },
+    ["mason_chip3"] = { 0, 63 / 100 },
+    ["mason_crumble1"] = { 0, 63 / 100 },
+    ["mason_crumble2"] = { 0, 63 / 100 },
+    ["puller_lower"] = { 0, 63 / 100 },
+    ["puller_strain"] = { 0, 48 / 100 },
+    ["puller_rock"] = { 0, 63 / 100 },
+    ["puller_impact"] = { 0, 99 / 100 },
+    ["puller_return"] = { 0, 63 / 100 },
+    ["pryer_lever1"] = { 0, 63 / 100 },
+    ["pryer_lever2"] = { 0, 63 / 100 },
+    ["pryer_lever3"] = { 0, 63 / 100 },
+    ["stir1"] = { 0, 63 / 100 },
+    ["stir2"] = { 0, 63 / 100 },
+    ["stir3"] = { 0, 63 / 100 },
+    ["stir4"] = { 0, 63 / 100 },
+    ["stir5"] = { 0, 63 / 100 },
+    ["stir6"] = { 0, 63 / 100 },
+    ["broom_1"] = { 0, 63 / 100 },
+    ["broom_2"] = { 0, 63 / 100 },
+    ["broom_3"] = { 0, 63 / 100 },
+    ["broom_4"] = { 0, 63 / 100 },
+    ["broom_5"] = { 0, 63 / 100 },
+    ["tan_cut4"] = { 0, 53 / 100 },
+    ["tan_lilcut7"] = { 0, 53 / 100 },
+    ["tan_cut5"] = { 0, 53 / 100 },
+    ["tan_lilcut8"] = { 0, 53 / 100 },
+    ["tan_cut6"] = { 0, 53 / 100 },
+    ["tan_lilcut9"] = { 0, 53 / 100 },
+    ["tan_upbrush1"] = { 0, 23 / 100 },
+    ["tan_upbrush2"] = { 0, 23 / 100 },
+    ["tan_upbrush3"] = { 0, 23 / 100 },
+    ["tan_dnbrush1"] = { 0, 23 / 100 },
+    ["tan_dnbrush2"] = { 0, 23 / 100 },
+    ["tan_dnbrush3"] = { 0, 23 / 100 },
+    ["sharpen_sht_1"] = { 0, 63 / 100 },
+    ["sharpen_med_1"] = { 0, 63 / 100 },
+    ["sharpen_lng_1"] = { 0, 63 / 100 },
+    ["sharpen_sht_2"] = { 0, 63 / 100 },
+    ["sharpen_med_2"] = { 0, 63 / 100 },
+    ["sharpen_lng_2"] = { 0, 63 / 100 },
+    ["iron_dump1"] = { 0, 73 / 100 },
+    ["iron_dump2"] = { 0, 73 / 100 },
+    ["iron_lildump1"] = { 0, 53 / 100 },
+    ["iron_lildump2"] = { 0, 53 / 100 },
+    ["iron_boil1"] = { 0, 63 / 100 },
+    ["iron_pour1"] = { 0, 63 / 100 },
+    ["iron_pour2"] = { 0, 63 / 100 },
+    ["iron_pull1"] = { 0, 99 / 100 },
+    ["iron_pull2"] = { 0, 99 / 100 },
+    ["iron_pull7"] = { 0, 99 / 100 },
+    ["iron_pull4"] = { 0, 99 / 100 },
+    ["iron_pull5"] = { 0, 99 / 100 },
+    ["iron_pull6"] = { 0, 99 / 100 },
+    ["iron_pull3"] = { 0, 99 / 100 },
+    ["iron_straining1"] = { 0, 63 / 100 },
+    ["iron_straining2"] = { 0, 63 / 100 },
+    ["iron_straining3"] = { 0, 63 / 100 },
+    ["fletch23"] = { 0, 33 / 100 },
+    ["fletch24"] = { 0, 33 / 100 },
+    ["fletch25"] = { 0, 33 / 100 },
+    ["harvest_01"] = { 0, 63 / 100 },
+    ["harvest_02"] = { 0, 63 / 100 },
+    ["harvest_03"] = { 0, 63 / 100 },
+    ["harvest_04"] = { 0, 63 / 100 },
+    ["harvest_05"] = { 0, 63 / 100 },
+    ["harvest_06"] = { 0, 63 / 100 },
+    ["hoe_01"] = { 0, 63 / 100 },
+    ["hoe_02"] = { 0, 63 / 100 },
+    ["hoe_03"] = { 0, 63 / 100 },
+    ["hoe_04"] = { 0, 63 / 100 },
+    ["hoe_05"] = { 0, 63 / 100 },
+    ["hoe_06"] = { 0, 63 / 100 },
+    ["hoe_07"] = { 0, 63 / 100 },
+    ["bakebig1"] = { 0, 63 / 100 },
+    ["bakebig4"] = { 0, 63 / 100 },
+    ["bakebig5"] = { 0, 63 / 100 },
+    ["bakesmall2"] = { 0, 63 / 100 },
+    ["bakesmall3"] = { 0, 63 / 100 },
+    ["bakesmall4"] = { 0, 63 / 100 },
+    ["bakesmall5"] = { 0, 63 / 100 },
+    ["armourhit_01"] = { 0, 53 / 100 },
+    ["armourhit_02"] = { 0, 53 / 100 },
+    ["armourhit_03"] = { 0, 53 / 100 },
+    ["armourhit_04"] = { 0, 53 / 100 },
+    ["armourhit_05"] = { 0, 53 / 100 },
+    ["cow_slaughter"] = { 0, 99 / 100 },
+    ["milking_1"] = { 0, 25 / 100 },
+    ["milking_2"] = { 0, 25 / 100 },
+    ["milking_3"] = { 0, 25 / 100 },
+    ["milking_4"] = { 0, 25 / 100 },
+    ["milking_5"] = { 0, 25 / 100 },
+    ["milking_6"] = { 0, 25 / 100 },
+    ["milking_7"] = { 0, 25 / 100 },
+    ["cowmoo_1"] = { 0, 53 / 100 },
+    ["cowmoo_2"] = { 0, 53 / 100 },
+    ["cowmoo_3"] = { 0, 53 / 100 },
+    ["cowmoo_4"] = { 0, 53 / 100 },
+    ["milkpour"] = { 0, 70 / 100 },
+    ["cowhitsdust"] = { 0, 83 / 100 },
+    ["deerfall_1"] = { 0, 73 / 100 },
+    ["huntercut_01"] = { 0, 63 / 100 },
+    ["huntercut_02"] = { 0, 63 / 100 },
+    ["huntercut_03"] = { 0, 63 / 100 },
+    ["arrowstab_01"] = { 0, 63 / 100 },
+    ["begauk"] = { 0, 20 / 100 },
+    ["chicflap_01"] = { 0, 14 / 100 },
+    ["chicflap_02"] = { 0, 14 / 100 },
+    ["chicflap_03"] = { 0, 14 / 100 },
+    ["chicflap_04"] = { 0, 14 / 100 },
+    ["clucking1"] = { 0, 20 / 100 },
+    ["clucking2"] = { 0, 20 / 100 },
+    ["clucking3"] = { 0, 20 / 100 },
+    ["clucking4"] = { 0, 20 / 100 },
+    ["lonewolf_1"] = { 0, 80 / 100 },
+    ["multwolves_4"] = { 0, 80 / 100 },
+    ["lonewolf_2"] = { 0, 80 / 100 },
+    ["crowmulti_01"] = { 0, 70 / 100 },
+    ["crowmulti_02"] = { 0, 70 / 100 },
+    ["crowsingular_01"] = { 0, 70 / 100 },
+    ["crowsingular_02"] = { 0, 70 / 100 },
+    ["crowsingular_03"] = { 0, 70 / 100 },
+    ["gulls_01"] = { 0, 70 / 100 },
+    ["gulls_02"] = { 0, 70 / 100 },
+    ["bearattack_1"] = { 0, 63 / 100 },
+    ["bearattack_2"] = { 0, 63 / 100 },
+    ["bearattack_3"] = { 0, 63 / 100 },
+    ["beardies_1"] = { 0, 63 / 100 },
+    ["beardies_2"] = { 0, 63 / 100 },
+    ["beardies_3"] = { 0, 63 / 100 },
+    ["dogdblbark_1"] = { 0, 63 / 100 },
+    ["dogdblbark_2"] = { 0, 63 / 100 },
+    ["dogdies_1"] = { 0, 63 / 100 },
+    ["dogdies_2"] = { 0, 63 / 100 },
+    ["dogpant"] = { 0, 63 / 100 },
+    ["dogtalk_6"] = { 0, 70 / 100 },
+    ["dogtalk_1"] = { 0, 63 / 100 },
+    ["dogtalk_4"] = { 0, 63 / 100 },
+    ["dogsingbark_1"] = { 0, 63 / 100 },
+    ["dogsingbark_2"] = { 0, 63 / 100 },
+    ["dogsingbark_3"] = { 0, 63 / 100 },
+    ["dogtalk_5"] = { 0, 70 / 100 },
+    ["dogcage"] = { 0, 100 / 100 },
+    ["wabbitdies_1"] = { 0, 63 / 100 },
+    ["wabbitdies_4"] = { 0, 63 / 100 },
+    ["wabbitdies_5"] = { 0, 63 / 100 },
+    ["wolfdies_1"] = { 0, 63 / 100 },
+    ["wolfdies_2"] = { 0, 63 / 100 },
+    ["wolfdies_3"] = { 0, 63 / 100 },
+    ["wolfattack_1"] = { 0, 63 / 100 },
+    ["wolfattack_2"] = { 0, 63 / 100 },
+    ["wolfattack_3"] = { 0, 63 / 100 },
+    ["wolfattack_4"] = { 0, 63 / 100 },
+    ["wolfattack_5"] = { 0, 63 / 100 },
+    ["pantlick_1"] = { 0, 33 / 100 },
+    ["pantlick_2"] = { 0, 33 / 100 },
+    ["trot_sing_01"] = { 0, 100 / 100 },
+    ["trot_mult_01"] = { 0, 100 / 100 },
+    ["trot_mult_02"] = { 0, 100 / 100 },
+    ["trot_mult_03"] = { 0, 100 / 100 },
+    ["trot_mult_04"] = { 0, 100 / 100 },
+    ["trot_mult_05"] = { 0, 100 / 100 },
+    ["snort_01"] = { 0, 100 / 100 },
+    ["snort_02"] = { 0, 100 / 100 },
+    ["snort_03"] = { 0, 100 / 100 },
+    ["whinny_m_01"] = { 0, 100 / 100 },
+    ["whinny_m_02"] = { 0, 100 / 100 },
+    ["whinny_s_02"] = { 0, 100 / 100 },
+    ["whinny_s_03"] = { 0, 100 / 100 },
+    ["horsedie_01"] = { 0, 100 / 100 },
+    ["horsedie_02"] = { 0, 100 / 100 },
+    ["horsedie_03"] = { 0, 100 / 100 },
+    ["oxdeath"] = { 0, 100 / 100 },
+    ["arrbounce1"] = { 0, 100 / 100 },
+    ["arrbounce4"] = { 0, 100 / 100 },
+    ["arrbounce5"] = { 0, 100 / 100 },
+    ["arrbounce7"] = { 0, 100 / 100 },
+    ["bowtwang 22k"] = { 0, 63 / 100 },
+    ["arrowswish1 22k"] = { 0, 63 / 100 },
+    ["arrowswish2 22k"] = { 0, 63 / 100 },
+    ["arrowshoot1 22k"] = { 0, 63 / 100 },
+    ["arrowhit4 22k"] = { 0, 63 / 100 },
+    ["flamearrow_01"] = { 0, 75 / 100 },
+    ["flamearrow_02"] = { 0, 75 / 100 },
+    ["flamearrow_03"] = { 0, 75 / 100 },
+    ["flamearrow_04"] = { 0, 75 / 100 },
+    ["cbow_01"] = { 0, 63 / 100 },
+    ["cbow_02"] = { 0, 63 / 100 },
+    ["cbow_03"] = { 0, 63 / 100 },
+    ["cbow_04"] = { 0, 63 / 100 },
+    ["cbow_05"] = { 0, 63 / 100 },
+    ["cbowwind_01"] = { 0, 48 / 100 },
+    ["cbowwind_02"] = { 0, 48 / 100 },
+    ["cbowwind_03"] = { 0, 48 / 100 },
+    ["oneswdsmanwalk_01"] = { 0, 63 / 100 },
+    ["oneswdsmanwalk_02"] = { 0, 63 / 100 },
+    ["twoswdsmanwalk_01"] = { 0, 63 / 100 },
+    ["multswdsmanwalk_01"] = { 0, 63 / 100 },
+    ["sheathin_01"] = { 0, 18 / 100 },
+    ["sheathin_02"] = { 0, 18 / 100 },
+    ["sheathout_01"] = { 0, 18 / 100 },
+    ["sheathout_02"] = { 0, 18 / 100 },
+    ["swclang1"] = { 0, 63 / 100 },
+    ["swclang2"] = { 0, 63 / 100 },
+    ["swclang3"] = { 0, 63 / 100 },
+    ["swcombi1"] = { 0, 63 / 100 },
+    ["swcombi4"] = { 0, 63 / 100 },
+    ["swhit1"] = { 0, 63 / 100 },
+    ["swhit11"] = { 0, 63 / 100 },
+    ["swhit15"] = { 0, 63 / 100 },
+    ["swhit3"] = { 0, 63 / 100 },
+    ["swhit8"] = { 0, 63 / 100 },
+    ["swhit9"] = { 0, 63 / 100 },
+    ["swclang4"] = { 0, 63 / 100 },
+    ["swclang5"] = { 0, 63 / 100 },
+    ["swcombi8"] = { 0, 63 / 100 },
+    ["swcombi9"] = { 0, 63 / 100 },
+    ["swish1"] = { 0, 63 / 100 },
+    ["swish4"] = { 0, 63 / 100 },
+    ["swish5"] = { 0, 63 / 100 },
+    ["swish7"] = { 0, 63 / 100 },
+    ["swish8"] = { 0, 63 / 100 },
+    ["swish9"] = { 0, 63 / 100 },
+    ["swish13"] = { 0, 63 / 100 },
+    ["swish14"] = { 0, 63 / 100 },
+    ["tunnel1"] = { 0, 63 / 100 },
+    ["tunnel2"] = { 0, 63 / 100 },
+    ["tunnel3"] = { 0, 63 / 100 },
+    ["tunnel4"] = { 0, 63 / 100 },
+    ["tunnel5"] = { 0, 63 / 100 },
+    ["tunnel6"] = { 0, 63 / 100 },
+    ["tunnel7"] = { 0, 63 / 100 },
+    ["tunnel8"] = { 0, 63 / 100 },
+    ["walldrop_01"] = { 0, 90 / 100 },
+    ["walldrop_02"] = { 0, 90 / 100 },
+    ["walldrop_03"] = { 0, 90 / 100 },
+    ["walldrop_04"] = { 0, 90 / 100 },
+    ["menusl_1"] = { 0, 43 / 100 },
+    ["menusl_2"] = { 0, 43 / 100 },
+    ["menusl_3"] = { 0, 43 / 100 },
+    ["metpush7"] = { 0, 100 / 100 },
+    ["metpush12"] = { 0, 100 / 100 },
+    ["metpush13"] = { 0, 100 / 100 },
+    ["metpush15"] = { 0, 100 / 100 },
+    ["metpush5"] = { 0, 100 / 100 },
+    ["metpush1"] = { 0, 100 / 100 },
+    ["metrollover3a"] = { 0, 100 / 100 },
+    ["metrollover13"] = { 0, 100 / 100 },
+    ["metrollover15"] = { 0, 100 / 100 },
+    ["metrollover2"] = { 0, 100 / 100 },
+    ["metrollover4"] = { 0, 100 / 100 },
+    ["metrollover12"] = { 0, 100 / 100 },
+    ["woodpush2"] = { 0, 100 / 100 },
+    ["woodrollover2"] = { 0, 100 / 100 },
+    ["woodrollover3"] = { 0, 100 / 100 },
+    ["woodrollover7"] = { 0, 100 / 100 },
+    ["woodrollover8"] = { 0, 100 / 100 },
+    ["shieldrollover"] = { 0, 40 / 100 },
+    ["pot_flareup_1"] = { 0, 63 / 100 },
+    ["pot_flareup_2"] = { 0, 63 / 100 },
+    ["opencldrn_01"] = { 0, 63 / 100 },
+    ["opencldrn_02"] = { 0, 63 / 100 },
+    ["ironrefill"] = { 0, 100 / 100 },
+    ["oildump_1"] = { 0, 90 / 100 },
+    ["oildump_2"] = { 0, 90 / 100 },
+    ["oildump_3"] = { 0, 90 / 100 },
+    ["oildump_4"] = { 0, 90 / 100 },
+    ["ignite_pitch"] = { 0, 90 / 100 },
+    ["ignite_oil"] = { 0, 90 / 100 },
+    ["firelp_1"] = { 0, 70 / 100 },
+    ["burn1"] = { 0, 53 / 100 },
+    ["burn2"] = { 0, 53 / 100 },
+    ["burn3"] = { 0, 53 / 100 },
+    ["burn4"] = { 0, 53 / 100 },
+    ["burn5"] = { 0, 53 / 100 },
+    ["burn6"] = { 0, 53 / 100 },
+    ["burn7"] = { 0, 53 / 100 },
+    ["burn8"] = { 0, 53 / 100 },
+    ["burn9"] = { 0, 53 / 100 },
+    ["burn10"] = { 0, 53 / 100 },
+    ["bighit_01"] = { 0, 93 / 100 },
+    ["bighit_02"] = { 0, 93 / 100 },
+    ["bighit_03"] = { 0, 93 / 100 },
+    ["bighit_04"] = { 0, 93 / 100 },
+    ["bighit_05"] = { 0, 93 / 100 },
+    ["bighit_06"] = { 0, 93 / 100 },
+    ["miss_l_01"] = { 0, 93 / 100 },
+    ["miss_l_02"] = { 0, 93 / 100 },
+    ["miss_l_03"] = { 0, 93 / 100 },
+    ["miss_s_01"] = { 0, 93 / 100 },
+    ["towersmash_01"] = { 0, 100 / 100 },
+    ["towersmash_02"] = { 0, 100 / 100 },
+    ["towersmash_03"] = { 0, 100 / 100 },
+    ["buildingwreck_01"] = { 0, 100 / 100 },
+    ["shielddie_01"] = { 0, 100 / 100 },
+    ["rocksplash_01"] = { 0, 100 / 100 },
+    ["rocksplash_02"] = { 0, 100 / 100 },
+    ["rocksplash_03"] = { 0, 100 / 100 },
+    ["medplop_01"] = { 0, 100 / 100 },
+    ["medplop_02"] = { 0, 100 / 100 },
+    ["medplop_03"] = { 0, 100 / 100 },
+    ["medplop_04"] = { 0, 100 / 100 },
+    ["lilplop_02"] = { 0, 99 / 100 },
+    ["lilplop_03"] = { 0, 99 / 100 },
+    ["lilplop_04"] = { 0, 99 / 100 },
+    ["woodhit_01"] = { 0, 28 / 100 },
+    ["woodhit_02"] = { 0, 28 / 100 },
+    ["woodhit_03"] = { 0, 28 / 100 },
+    ["woodhit_04"] = { 0, 28 / 100 },
+    ["woodhit_05"] = { 0, 28 / 100 },
+    ["woodhit_06"] = { 0, 28 / 100 },
+    ["woodhit_07"] = { 0, 28 / 100 },
+    ["woodhit_08"] = { 0, 28 / 100 },
+    ["metrock_01"] = { 0, 63 / 100 },
+    ["metrock_02"] = { 0, 63 / 100 },
+    ["metrock_03"] = { 0, 63 / 100 },
+    ["metrock_04"] = { 0, 63 / 100 },
+    ["metrock_05"] = { 0, 63 / 100 },
+    ["metrock_06"] = { 0, 63 / 100 },
+    ["metrock_07"] = { 0, 63 / 100 },
+    ["metrock_08"] = { 0, 63 / 100 },
+    ["ladder_01"] = { 0, 100 / 100 },
+    ["ladder_02"] = { 0, 100 / 100 },
+    ["ladder_03"] = { 0, 100 / 100 },
+    ["ladder_04"] = { 0, 100 / 100 },
+    ["ladder_05"] = { 0, 100 / 100 },
+    ["ladder_06"] = { 0, 100 / 100 },
+    ["ladderbreak_01"] = { 0, 100 / 100 },
+    ["ladderbreak_02"] = { 0, 100 / 100 },
+    ["ladderbreak_03"] = { 0, 100 / 100 },
+    ["ladderbreak_04"] = { 0, 100 / 100 },
+    ["ladderbreak_05"] = { 0, 100 / 100 },
+    ["ladderbreak_06"] = { 0, 100 / 100 },
+    ["hit_01"] = { 0, 63 / 100 },
+    ["hit_02"] = { 0, 63 / 100 },
+    ["hit_03"] = { 0, 63 / 100 },
+    ["hit_04"] = { 0, 63 / 100 },
+    ["hit_05"] = { 0, 63 / 100 },
+    ["hit_06"] = { 0, 63 / 100 },
+    ["hit_07"] = { 0, 63 / 100 },
+    ["hit_08"] = { 0, 63 / 100 },
+    ["hit_09"] = { 0, 63 / 100 },
+    ["hit_10"] = { 0, 63 / 100 },
+    ["hit_11"] = { 0, 63 / 100 },
+    ["hit_12"] = { 0, 63 / 100 },
+    ["hit_13"] = { 0, 63 / 100 },
+    ["hit_14"] = { 0, 63 / 100 },
+    ["hit_15"] = { 0, 63 / 100 },
+    ["hit_16"] = { 0, 63 / 100 },
+    ["hit_17"] = { 0, 63 / 100 },
+    ["hit_18"] = { 0, 63 / 100 },
+    ["hit_19"] = { 0, 63 / 100 },
+    ["hit_20"] = { 0, 63 / 100 },
+    ["hit_21"] = { 0, 63 / 100 },
+    ["hit_22"] = { 0, 63 / 100 },
+    ["hit_23"] = { 0, 63 / 100 },
+    ["hit_24"] = { 0, 63 / 100 },
+    ["hit_25"] = { 0, 63 / 100 },
+    ["hit_26"] = { 0, 63 / 100 },
+    ["hit_27"] = { 0, 63 / 100 },
+    ["hit_28"] = { 0, 63 / 100 },
+    ["hit_29"] = { 0, 63 / 100 },
+    ["hit_30"] = { 0, 63 / 100 },
+    ["hit_31"] = { 0, 63 / 100 },
+    ["hit_32"] = { 0, 63 / 100 },
+    ["girlyscream_01"] = { 0, 63 / 100 },
+    ["girlyscream_02"] = { 0, 63 / 100 },
+    ["girlyscream_03"] = { 0, 63 / 100 },
+    ["girlyscream_04"] = { 0, 63 / 100 },
+    ["clubdth_01"] = { 0, 63 / 100 },
+    ["clubdth_02"] = { 0, 63 / 100 },
+    ["clubdth_03"] = { 0, 63 / 100 },
+    ["clubdth_04"] = { 0, 63 / 100 },
+    ["clubdth_05"] = { 0, 63 / 100 },
+    ["clubdth_06"] = { 0, 63 / 100 },
+    ["clubdth_07"] = { 0, 63 / 100 },
+    ["clubdth_08"] = { 0, 63 / 100 },
+    ["clubdth_09"] = { 0, 63 / 100 },
+    ["clubdth_10"] = { 0, 63 / 100 },
+    ["clubdth_11"] = { 0, 63 / 100 },
+    ["clubdth_12"] = { 0, 63 / 100 },
+    ["clubdth_13"] = { 0, 63 / 100 },
+    ["clubdth_14"] = { 0, 63 / 100 },
+    ["clubdth_15"] = { 0, 63 / 100 },
+    ["clubdth_16"] = { 0, 63 / 100 },
+    ["arrwdth_01"] = { 0, 63 / 100 },
+    ["arrwdth_02"] = { 0, 63 / 100 },
+    ["arrwdth_03"] = { 0, 63 / 100 },
+    ["arrwdth_04"] = { 0, 63 / 100 },
+    ["arrwdth_05"] = { 0, 63 / 100 },
+    ["arrwdth_06"] = { 0, 63 / 100 },
+    ["arrwdth_07"] = { 0, 63 / 100 },
+    ["arrwdth_08"] = { 0, 63 / 100 },
+    ["arrwdth_09"] = { 0, 63 / 100 },
+    ["arrwdth_10"] = { 0, 63 / 100 },
+    ["arrwdth_11"] = { 0, 63 / 100 },
+    ["arrwdth_12"] = { 0, 63 / 100 },
+    ["arrwdth_13"] = { 0, 63 / 100 },
+    ["arrwdth_14"] = { 0, 63 / 100 },
+    ["arrwdth_15"] = { 0, 63 / 100 },
+    ["arrwdth_16"] = { 0, 63 / 100 },
+    ["speardth_01"] = { 0, 63 / 100 },
+    ["speardth_02"] = { 0, 63 / 100 },
+    ["speardth_03"] = { 0, 63 / 100 },
+    ["speardth_04"] = { 0, 63 / 100 },
+    ["speardth_05"] = { 0, 63 / 100 },
+    ["speardth_06"] = { 0, 63 / 100 },
+    ["speardth_07"] = { 0, 63 / 100 },
+    ["speardth_08"] = { 0, 63 / 100 },
+    ["speardth_09"] = { 0, 63 / 100 },
+    ["speardth_10"] = { 0, 63 / 100 },
+    ["speardth_11"] = { 0, 63 / 100 },
+    ["speardth_12"] = { 0, 63 / 100 },
+    ["speardth_13"] = { 0, 63 / 100 },
+    ["speardth_14"] = { 0, 63 / 100 },
+    ["speardth_15"] = { 0, 63 / 100 },
+    ["speardth_16"] = { 0, 63 / 100 },
+    ["swdth_01"] = { 0, 63 / 100 },
+    ["swdth_02"] = { 0, 63 / 100 },
+    ["swdth_03"] = { 0, 63 / 100 },
+    ["swdth_04"] = { 0, 63 / 100 },
+    ["swdth_05"] = { 0, 63 / 100 },
+    ["swdth_06"] = { 0, 63 / 100 },
+    ["swdth_07"] = { 0, 63 / 100 },
+    ["swdth_08"] = { 0, 63 / 100 },
+    ["swdth_09"] = { 0, 63 / 100 },
+    ["swdth_10"] = { 0, 63 / 100 },
+    ["swdth_11"] = { 0, 63 / 100 },
+    ["swdth_12"] = { 0, 63 / 100 },
+    ["swdth_13"] = { 0, 63 / 100 },
+    ["swdth_14"] = { 0, 63 / 100 },
+    ["swdth_15"] = { 0, 63 / 100 },
+    ["swdth_16"] = { 0, 63 / 100 },
+    ["girlydie_01"] = { 0, 63 / 100 },
+    ["girlydie_02"] = { 0, 63 / 100 },
+    ["girlydie_03"] = { 0, 63 / 100 },
+    ["girlydie_04"] = { 0, 63 / 100 },
+    ["girlydie_05"] = { 0, 63 / 100 },
+    ["girlydie_06"] = { 0, 63 / 100 },
+    ["girlydie_07"] = { 0, 63 / 100 },
+    ["girlydie_08"] = { 0, 63 / 100 },
+    ["lorddie_01"] = { 0, 100 / 100 },
+    ["pigdie_01"] = { 0, 100 / 100 },
+    ["snakedie_01"] = { 0, 100 / 100 },
+    ["wolfdie_01"] = { 0, 100 / 100 },
+    ["jesterdie_01"] = { 0, 63 / 100 },
+    ["jesterdie_02"] = { 0, 63 / 100 },
+    ["jesterdie_03"] = { 0, 63 / 100 },
+    ["jesterdie_04"] = { 0, 63 / 100 },
+    ["jesterdie_05"] = { 0, 63 / 100 },
+    ["jesterdie_06"] = { 0, 63 / 100 },
+    ["jesterdie_07"] = { 0, 63 / 100 },
+    ["jesterdie_08"] = { 0, 63 / 100 },
+    ["splatdeath_01"] = { 0, 95 / 100 },
+    ["splatdeath_02"] = { 0, 95 / 100 },
+    ["splatdeath_03"] = { 0, 95 / 100 },
+    ["splatdeath_04"] = { 0, 95 / 100 },
+    ["arrowbasic_01"] = { 0, 100 / 100 },
+    ["arrowbasic_02"] = { 0, 100 / 100 },
+    ["macebasic_01"] = { 0, 100 / 100 },
+    ["macebasic_02"] = { 0, 100 / 100 },
+    ["macebasic_03"] = { 0, 100 / 100 },
+    ["pikebasic_01"] = { 0, 100 / 100 },
+    ["pikebasic_02"] = { 0, 100 / 100 },
+    ["spearbasic_01"] = { 0, 100 / 100 },
+    ["spearbasic_02"] = { 0, 100 / 100 },
+    ["swordbasic_01"] = { 0, 100 / 100 },
+    ["swordbasic_02"] = { 0, 100 / 100 },
+    ["button4 22k"] = { 0, 63 / 100 },
+    ["drop_plank1"] = { 0, 63 / 100 },
+    ["plank1"] = { 0, 63 / 100 },
+    ["plank2"] = { 0, 63 / 100 },
+    ["plank3"] = { 0, 63 / 100 },
+    ["stckfood1"] = { 0, 63 / 100 },
+    ["stckale1"] = { 0, 63 / 100 },
+    ["stckhops1"] = { 0, 63 / 100 },
+    ["stckiron2"] = { 0, 63 / 100 },
+    ["stckpitch2"] = { 0, 63 / 100 },
+    ["stckstone1"] = { 0, 63 / 100 },
+    ["stckweap2"] = { 0, 63 / 100 },
+    ["stckwheat1"] = { 0, 63 / 100 },
+    ["siegeroll1"] = { 0, 63 / 100 },
+    ["siegeroll2"] = { 0, 63 / 100 },
+    ["siegeroll3"] = { 0, 63 / 100 },
+    ["siegeroll4"] = { 0, 63 / 100 },
+    ["ca_load1"] = { 0, 90 / 100 },
+    ["ca_load2"] = { 0, 63 / 100 },
+    ["ca_load3"] = { 0, 63 / 100 },
+    ["ca_fire1"] = { 0, 63 / 100 },
+    ["ca_fire2"] = { 0, 63 / 100 },
+    ["ca_fire3"] = { 0, 63 / 100 },
+    ["ma_load1"] = { 0, 63 / 100 },
+    ["ma_load2"] = { 0, 63 / 100 },
+    ["ma_load3"] = { 0, 63 / 100 },
+    ["ma_fire1"] = { 0, 84 / 100 },
+    ["ma_fire2"] = { 0, 84 / 100 },
+    ["ma_fire3"] = { 0, 84 / 100 },
+    ["tr_load1"] = { 0, 63 / 100 },
+    ["tr_load2"] = { 0, 63 / 100 },
+    ["tr_fire1"] = { 0, 80 / 100 },
+    ["tr_fire2"] = { 0, 80 / 100 },
+    ["tr_fire3"] = { 0, 80 / 100 },
+    ["baliscrank_01"] = { 0, 63 / 100 },
+    ["baliscrank_02"] = { 0, 63 / 100 },
+    ["baliscrank_03"] = { 0, 63 / 100 },
+    ["ballistalaunch_01"] = { 0, 63 / 100 },
+    ["ballistalaunch_02"] = { 0, 63 / 100 },
+    ["ballistalaunch_03"] = { 0, 63 / 100 },
+    ["swing_01"] = { 0, 63 / 100 },
+    ["swing_02"] = { 0, 63 / 100 },
+    ["swing_03"] = { 0, 63 / 100 },
+    ["swing_04"] = { 0, 63 / 100 },
+    ["ramhit_01"] = { 0, 83 / 100 },
+    ["ramhit_02"] = { 0, 83 / 100 },
+    ["ramhit_03"] = { 0, 83 / 100 },
+    ["trebdie_1"] = { 0, 99 / 100 },
+    ["trebdie_2"] = { 0, 99 / 100 },
+    ["siegedie_1"] = { 0, 99 / 100 },
+    ["siegedie_2"] = { 0, 99 / 100 },
+    ["siegedie_3"] = { 0, 99 / 100 },
+    ["woodrattle_1"] = { 0, 63 / 100 },
+    ["woodrattle_2"] = { 0, 63 / 100 },
+    ["woodrattle_3"] = { 0, 63 / 100 },
+    ["woodrattle_4"] = { 0, 63 / 100 },
+    ["cowsplat_01"] = { 0, 95 / 100 },
+    ["flies_01"] = { 0, 80 / 100 },
+    ["flies_02"] = { 0, 80 / 100 },
+    ["mill"] = { 0, 60 / 100 },
+    ["inn_01"] = { 0, 60 / 100 },
+    ["inn_02"] = { 0, 60 / 100 },
+    ["stretch"] = { 0, 70 / 100 },
+    ["gallows"] = { 0, 70 / 100 },
+    ["dungeon1"] = { 0, 20 / 100 },
+    ["dungeon2"] = { 0, 20 / 100 },
+    ["dungeon3"] = { 0, 20 / 100 },
+    ["dungeon4"] = { 0, 20 / 100 },
+    ["gulldive1"] = { 0, 40 / 100 },
+    ["gulldive2"] = { 0, 40 / 100 },
+    ["gullsurface1"] = { 0, 40 / 100 },
+    ["gullsurface2"] = { 0, 40 / 100 },
+    ["quickbreath1"] = { 0, 45 / 100 },
+    ["quickbreath2"] = { 0, 45 / 100 },
+    ["liftchair1"] = { 0, 45 / 100 },
+    ["dunkchair1"] = { 0, 45 / 100 },
+    ["ghost3"] = { 0, 40 / 100 },
+    ["girlgrunt1"] = { 0, 80 / 100 },
+    ["girlgrunt2"] = { 0, 80 / 100 },
+    ["girlgrunt3"] = { 0, 80 / 100 },
+    ["girlgrunt4"] = { 0, 80 / 100 },
+    ["girlgrunt5"] = { 0, 80 / 100 },
+    ["girlgrunt6"] = { 0, 80 / 100 },
+    ["girlgrunt7"] = { 0, 80 / 100 },
+    ["girlgrunt8"] = { 0, 80 / 100 },
+    ["cauldron_01"] = { 0, 50 / 100 },
+    ["fireout1"] = { 0, 80 / 100 },
+    ["fireout2"] = { 0, 80 / 100 },
+    ["fireout3"] = { 0, 80 / 100 },
+    ["firepop1"] = { 0, 55 / 100 },
+    ["firepop2"] = { 0, 55 / 100 },
+    ["firepop3"] = { 0, 55 / 100 },
+    ["firepop4"] = { 0, 55 / 100 },
+    ["firepop5"] = { 0, 55 / 100 },
+    ["firepop6"] = { 0, 55 / 100 },
+    ["firepop7"] = { 0, 55 / 100 },
+    ["firepop8"] = { 0, 55 / 100 },
+    ["throwwater1"] = { 0, 80 / 100 },
+    ["throwwater2"] = { 0, 80 / 100 },
+    ["throwwater3"] = { 0, 80 / 100 },
+    ["armycharge1"] = { 0, 100 / 100 },
+    ["armycharge2"] = { 0, 100 / 100 },
+    ["burnwitch1"] = { 0, 55 / 100 },
+    ["screamwitch2"] = { 0, 55 / 100 },
+    ["screamwitch3"] = { 0, 55 / 100 },
+    ["stocks1"] = { 0, 60 / 100 },
+    ["stocks2"] = { 0, 60 / 100 },
+    ["stocks5"] = { 0, 60 / 100 },
+    ["stocks7"] = { 0, 60 / 100 },
+    ["wood_chop_1"] = { 0, 20 / 100 },
+    ["wood_chop_2"] = { 0, 20 / 100 },
+    ["wood_chop_3"] = { 0, 20 / 100 },
+    ["footstep_grass_1"] = { 0, 62 / 100 },
+    ["footstep_grass_2"] = { 0, 62 / 100 },
+    ["footstep_grass_3"] = { 0, 62 / 100 },
+    ["footstep_grass_4"] = { 0, 62 / 100 },
+    ["footstep_grass_5"] = { 0, 62 / 100 },
+    ["building_place"] = { 0, 18 / 100 },
+    ["building_place_v2"] = { 0, 18 / 100 },
+    ["windmill-interior-old-mill-big-1"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-2"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-3"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-4"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-5"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-6"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-7"] = { 0, 85 / 100 },
+    ["windmill-interior-old-mill-big-8"] = { 0, 85 / 100 },
 
--- @todo set correct volume limits
-_G.fx["Archer_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    -- @todo set correct volume limits
+    ["Archer_Move_1"] = { 0, 100 / 100 },
+    ["Archer_Move_2"] = { 0, 100 / 100 },
+    ["Archer_Move_3"] = { 0, 100 / 100 },
+    ["Archer_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Archer_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Archer_Selected_6"]:setVolumeLimits(0, 100 / 100)
+    ["Archer_Selected_1"] = { 0, 100 / 100 },
+    ["Archer_Selected_2"] = { 0, 100 / 100 },
+    ["Archer_Selected_3"] = { 0, 100 / 100 },
+    ["Archer_Selected_4"] = { 0, 100 / 100 },
+    ["Archer_Selected_5"] = { 0, 100 / 100 },
+    ["Archer_Selected_6"] = { 0, 100 / 100 },
 
-_G.fx["Crossbowman_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    ["Crossbowman_Move_1"] = { 0, 100 / 100 },
+    ["Crossbowman_Move_2"] = { 0, 100 / 100 },
+    ["Crossbowman_Move_3"] = { 0, 100 / 100 },
+    ["Crossbowman_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Crossbowman_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Crossbowman_Selected_6"]:setVolumeLimits(0, 100 / 100)
+    ["Crossbowman_Selected_1"] = { 0, 100 / 100 },
+    ["Crossbowman_Selected_2"] = { 0, 100 / 100 },
+    ["Crossbowman_Selected_3"] = { 0, 100 / 100 },
+    ["Crossbowman_Selected_4"] = { 0, 100 / 100 },
+    ["Crossbowman_Selected_5"] = { 0, 100 / 100 },
+    ["Crossbowman_Selected_6"] = { 0, 100 / 100 },
 
-_G.fx["Maceman_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    ["Maceman_Move_1"] = { 0, 100 / 100 },
+    ["Maceman_Move_2"] = { 0, 100 / 100 },
+    ["Maceman_Move_3"] = { 0, 100 / 100 },
+    ["Maceman_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Maceman_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Maceman_Selected_6"]:setVolumeLimits(0, 100 / 100)
+    ["Maceman_Selected_1"] = { 0, 100 / 100 },
+    ["Maceman_Selected_2"] = { 0, 100 / 100 },
+    ["Maceman_Selected_3"] = { 0, 100 / 100 },
+    ["Maceman_Selected_4"] = { 0, 100 / 100 },
+    ["Maceman_Selected_5"] = { 0, 100 / 100 },
+    ["Maceman_Selected_6"] = { 0, 100 / 100 },
 
-_G.fx["Pikeman_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    ["Pikeman_Move_1"] = { 0, 100 / 100 },
+    ["Pikeman_Move_2"] = { 0, 100 / 100 },
+    ["Pikeman_Move_3"] = { 0, 100 / 100 },
+    ["Pikeman_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Pikeman_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Pikeman_Selected_6"]:setVolumeLimits(0, 100 / 100)
+    ["Pikeman_Selected_1"] = { 0, 100 / 100 },
+    ["Pikeman_Selected_2"] = { 0, 100 / 100 },
+    ["Pikeman_Selected_3"] = { 0, 100 / 100 },
+    ["Pikeman_Selected_4"] = { 0, 100 / 100 },
+    ["Pikeman_Selected_5"] = { 0, 100 / 100 },
+    ["Pikeman_Selected_6"] = { 0, 100 / 100 },
 
-_G.fx["Spearman_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    ["Spearman_Move_1"] = { 0, 100 / 100 },
+    ["Spearman_Move_2"] = { 0, 100 / 100 },
+    ["Spearman_Move_3"] = { 0, 100 / 100 },
+    ["Spearman_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Spearman_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Spearman_Selected_6"]:setVolumeLimits(0, 100 / 100)
+    ["Spearman_Selected_1"] = { 0, 100 / 100 },
+    ["Spearman_Selected_2"] = { 0, 100 / 100 },
+    ["Spearman_Selected_3"] = { 0, 100 / 100 },
+    ["Spearman_Selected_4"] = { 0, 100 / 100 },
+    ["Spearman_Selected_5"] = { 0, 100 / 100 },
+    ["Spearman_Selected_6"] = { 0, 100 / 100 },
 
-_G.fx["Swordsman_Move_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Move_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Move_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Move_Inaccessible"]:setVolumeLimits(0, 100 / 100)
+    ["Swordsman_Move_1"] = { 0, 100 / 100 },
+    ["Swordsman_Move_2"] = { 0, 100 / 100 },
+    ["Swordsman_Move_3"] = { 0, 100 / 100 },
+    ["Swordsman_Move_Inaccessible"] = { 0, 100 / 100 },
 
-_G.fx["Swordsman_Selected_1"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Selected_2"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Selected_3"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Selected_4"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Selected_5"]:setVolumeLimits(0, 100 / 100)
-_G.fx["Swordsman_Selected_6"]:setVolumeLimits(0, 100 / 100)
-_G.fx["action_bar_rotate"]:setVolumeLimits(0, 50 / 100)
+    ["Swordsman_Selected_1"] = { 0, 100 / 100 },
+    ["Swordsman_Selected_2"] = { 0, 100 / 100 },
+    ["Swordsman_Selected_3"] = { 0, 100 / 100 },
+    ["Swordsman_Selected_4"] = { 0, 100 / 100 },
+    ["Swordsman_Selected_5"] = { 0, 100 / 100 },
+    ["Swordsman_Selected_6"] = { 0, 100 / 100 },
+    ["action_bar_rotate"] = { 0, 50 / 100 },
+}

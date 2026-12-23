@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
@@ -32,8 +33,8 @@ KillingPits.static.TRIGGER_RADIUS = 0.75
 
 function KillingPits:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "KillingPits")
-    self.health = 40
-    self.maxHealth = 40
+    self.health = StructureStats.getHealth("KillingPits", 50)
+    self.maxHealth = self.health
     self.tile = an[ANIM_TRAP][1] or tileQuads["empty"]
     self.offsetX = 0
     self.offsetY = -4

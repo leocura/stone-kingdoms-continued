@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
@@ -51,8 +52,8 @@ BoilingOilPot.static.DEFAULT_CHARGES = 10
 
 function BoilingOilPot:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "BoilingOilPot")
-    self.health = 80
-    self.maxHealth = 80
+    self.health = StructureStats.getHealth("BoilingOilPot", 120)
+    self.maxHealth = self.health
     self.tile = an[ANIM_POT][1] or OIL_TANK_QUAD
     self.offsetX = -12
     self.offsetY = -36

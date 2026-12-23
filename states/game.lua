@@ -416,23 +416,21 @@ function game:keypressed(key, scancode, isRepeat)
         _G.LedgerOverlay.toggle()
         return
     end
-    if not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
-        if event == EVENT.Escape then
-            _G.LedgerOverlay.setVisible(false)
-            return
-        elseif (event == EVENT.LedgerTabCycle or key == "tab") and _G.LedgerOverlay.cycleTab then
-            _G.LedgerOverlay.cycleTab()
-            return
-        elseif key == "1" and _G.LedgerOverlay.setTab then
-            _G.LedgerOverlay.setTab("ledger")
-            return
-        elseif key == "2" and _G.LedgerOverlay.setTab then
-            _G.LedgerOverlay.setTab("trade")
-            return
-        elseif key == "3" and _G.LedgerOverlay.setTab then
-            _G.LedgerOverlay.setTab("levies")
-            return
+    if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
+        if not isRepeat then
+            if event == EVENT.Escape then
+                _G.LedgerOverlay.setVisible(false)
+            elseif (event == EVENT.LedgerTabCycle or key == "tab") and _G.LedgerOverlay.cycleTab then
+                _G.LedgerOverlay.cycleTab()
+            elseif key == "1" and _G.LedgerOverlay.setTab then
+                _G.LedgerOverlay.setTab("ledger")
+            elseif key == "2" and _G.LedgerOverlay.setTab then
+                _G.LedgerOverlay.setTab("trade")
+            elseif key == "3" and _G.LedgerOverlay.setTab then
+                _G.LedgerOverlay.setTab("levies")
+            end
         end
+        return
     end
     ActionBar:keypressed(key, scancode)
 
@@ -441,15 +439,15 @@ function game:keypressed(key, scancode, isRepeat)
         local filename = string.format("%s_%d.png", _G.version, os.time())
         love.graphics.captureScreenshot(filename)
         print(string.format("Screenshot [%s] saved in [%s]", filename, love.filesystem.getSaveDirectory()))
-    elseif event == EVENT.IncreaseGameSpeed then
+    elseif event == EVENT.IncreaseGameSpeed and not _G.paused then
         if _G.speedModifier == 0.5 then
             _G.speedModifier = _G.speedModifier + 0.5
         elseif _G.speedModifier < 10 then
             _G.speedModifier = _G.speedModifier + 1
         end
-    elseif event == EVENT.NormalizeGameSpeed then
+    elseif event == EVENT.NormalizeGameSpeed and not _G.paused then
         _G.speedModifier = 1
-    elseif event == EVENT.DecreaseGameSpeed then
+    elseif event == EVENT.DecreaseGameSpeed and not _G.paused then
         if _G.speedModifier <= 1 then
             _G.speedModifier = _G.speedModifier - 0.5
         else
@@ -459,8 +457,7 @@ function game:keypressed(key, scancode, isRepeat)
             _G.speedModifier = 0.5
         end
     elseif event == EVENT.Escape then
-        if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
-            _G.LedgerOverlay.setVisible(false)
+        if isRepeat then
             return
         end
         if _G.SleepController and _G.SleepController.active then
@@ -471,15 +468,27 @@ function game:keypressed(key, scancode, isRepeat)
             _G.BrushController:toggle()
             return
         end
+        local uiState = loveframes.GetState()
+        if uiState == states.STATE_SETTINGS then
+            local config = require("config_file")
+            config:save()
+            loveframes.SetState(states.STATE_PAUSE_MENU)
+            return
+        elseif (uiState == states.STATE_MAIN_MENU_LOAD_SAVE or
+                uiState == states.STATE_FREE_BUILD_WINDOW or
+                uiState == states.STATE_ECONOMIC_MISSION_PICKER) then
+            loveframes.SetState(states.STATE_PAUSE_MENU)
+            return
+        end
         if _G.BuildController.start then
-            if loveframes.GetState() ~= states.STATE_PAUSE_MENU then
+            if uiState ~= states.STATE_PAUSE_MENU then
                 loveframes.SetState(states.STATE_PAUSE_MENU)
                 loveframes.TogglePause()
                 ActionBar:showGroup("start")
                 return
             end
-        elseif (loveframes.GetState() == states.STATE_PAUSE_MENU or
-                loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION) then
+        elseif (uiState == states.STATE_PAUSE_MENU or
+                uiState == states.STATE_INGAME_CONSTRUCTION) then
             if _G.BuildController.active and not _G.BuildController.start then
                 ActionBar:unselectAll()
                 _G.BuildController:disable()
@@ -497,16 +506,19 @@ function game:keypressed(key, scancode, isRepeat)
                 end
                 return
             end
-        elseif (loveframes.GetState() == states.STATE_MARKET or
-                loveframes.GetState() == states.STATE_STOCKPILE or
-                loveframes.GetState() == states.STATE_GRANARY or
-                loveframes.GetState() == states.STATE_MARKET_MAIN or
-                loveframes.GetState() == states.STATE_KEEP_TAX or
-                loveframes.GetState() == states.STATE_ARMOURY or
-                loveframes.GetState() == states.STATE_UNIT_DETAILS or
-                loveframes.GetState() == states.STATE_UNITS or
-                loveframes.GetState() == states.STATE_INN or
-                loveframes.GetState() == states.STATE_RELIGION) then
+        elseif (uiState == states.STATE_MARKET or
+                uiState == states.STATE_STOCKPILE or
+                uiState == states.STATE_GRANARY or
+                uiState == states.STATE_MARKET_MAIN or
+                uiState == states.STATE_KEEP_TAX or
+                uiState == states.STATE_ARMOURY or
+                uiState == states.STATE_BARRACKS or
+                uiState == states.STATE_GUILDS or
+                uiState == states.STATE_HOUSE or
+                uiState == states.STATE_UNIT_DETAILS or
+                uiState == states.STATE_UNITS or
+                uiState == states.STATE_INN or
+                uiState == states.STATE_RELIGION) then
             ActionBar:switchMode()
             return
         end

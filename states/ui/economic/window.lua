@@ -202,11 +202,6 @@ end
 closeWindowButton.OnMouseDown = function(self)
     self:SetImage(closeWindowButtonImageDown)
 end
-closeWindowButton.Update = function(self)
-    if love.keyboard.isDown("escape") then
-        self:OnClick()
-    end
-end
 closeWindowButton.OnClick = function(self)
     local Gamestate = require("libraries.gamestate")
     config:save()

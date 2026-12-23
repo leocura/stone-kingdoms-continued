@@ -2,6 +2,7 @@ local Soldier = require("objects.Units.Soldier")
 local Structure = require("objects.Structure")
 local Factions = require("objects.Enums.Factions")
 local UnitStats = require("objects.Combat.UnitStats")
+local StatusEffects = require("objects.Combat.StatusEffects")
 local anim = require("libraries.anim8")
 
 local SiegeEngine = _G.class("SiegeEngine", Soldier)
@@ -506,6 +507,10 @@ function SiegeEngine:update(dt)
         return
     end
     if not self:isCrewed() then
+        StatusEffects.tick(self, dt)
+        if self.isDead or self.state == "Dying" or self.toBeDeleted then
+            return
+        end
         if self.attackTimer and self.attackTimer > 0 then
             self.attackTimer = math.max(0, self.attackTimer - dt)
         end

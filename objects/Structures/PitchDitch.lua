@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
@@ -34,8 +35,8 @@ PitchDitch.static.DEFAULT_DPS = DEFAULT_DPS
 
 function PitchDitch:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "PitchDitch")
-    self.health = 50
-    self.maxHealth = 50
+    self.health = StructureStats.getHealth("PitchDitch", 50)
+    self.maxHealth = self.health
     self.tile = tileQuads["empty"]
     self.tileAsset = PITCH_TILE_ASSET
     self.ignited = false

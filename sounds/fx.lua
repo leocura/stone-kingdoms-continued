@@ -1,4 +1,5 @@
 local folder = "sounds/speech/" .. string.lower(_G.currentLang or "eng") .. "/"
+local fxVolumeLimits = require("sounds.fx_volume")
 local sourceCache = {}
 
 local function resolveSpeechPath(fileName)
@@ -804,8 +805,16 @@ function fx.resolveSource(key)
         sourceCache[key] = false
         return nil
     end
+    local limits = fxVolumeLimits[key]
+    if limits and src.setVolumeLimits then
+        pcall(src.setVolumeLimits, src, limits[1], limits[2])
+    end
     sourceCache[key] = src
     return src
+end
+
+function fx.getVolumeLimits(key)
+    return fxVolumeLimits[key]
 end
 
 function fx.getLoadedCount()

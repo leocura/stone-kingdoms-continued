@@ -79,7 +79,6 @@ function love.load()
     local cursorImg = love.image.newImageData("assets/ui/cursor.png")
     local cursor = love.mouse.newCursor(cursorImg, 2, 2)
     love.mouse.setCursor(cursor)
-    require("sounds.fx_volume")
     _G.speechFx = require("sounds.speech")
     KeybindManager:loadKeybinds()
 end

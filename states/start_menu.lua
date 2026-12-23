@@ -2,6 +2,8 @@ local startMenu = {}
 require("states.ui.init")
 local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
+local keybindManager = require("objects.Controllers.KeybindManager")
+local EVENT = require("objects.Enums.KeyEvents")
 local renderLoadingScreen = require("states.ui.loading_screen")
 local playlist = require("sounds.music_playlist")
 local console = require "libraries.console"
@@ -91,6 +93,22 @@ function startMenu:keypressed(key, scancode, isRepeat)
     if _G.debugMode and console.isEnabled() then
         console.keypressed(key, scancode, isRepeat)
         return
+    end
+    if isRepeat then
+        return
+    end
+    local event = keybindManager:getEventForKeypress(key)
+    if event == EVENT.Escape or key == "escape" then
+        local uiState = loveframes.GetState()
+        if uiState == states.STATE_SETTINGS then
+            local config = require("config_file")
+            config:save()
+            loveframes.SetState(states.STATE_MAIN_MENU)
+        elseif (uiState == states.STATE_MAIN_MENU_LOAD_SAVE or
+                uiState == states.STATE_FREE_BUILD_WINDOW or
+                uiState == states.STATE_ECONOMIC_MISSION_PICKER) then
+            loveframes.SetState(states.STATE_MAIN_MENU)
+        end
     end
 end
 

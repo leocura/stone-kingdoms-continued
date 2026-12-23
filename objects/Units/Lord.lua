@@ -4,6 +4,7 @@ local anim = require("libraries.anim8")
 local Events = require("objects.Enums.Events")
 local Factions = require("objects.Enums.Factions")
 local UnitStats = require("objects.Combat.UnitStats")
+local StatusEffects = require("objects.Combat.StatusEffects")
 
 local an = require("objects.Animations.Lord")
 
@@ -127,6 +128,7 @@ function Lord:load(data)
     self.attackCooldown = stats.attackCooldown
     self.attackTimer = 0
     self.target = nil
+    StatusEffects.deserialize(self, data)
     self.isDead = (self.health <= 0 or self.state == "Dying")
     if self.isDead then
         self:finishDeath()
@@ -518,6 +520,10 @@ function Lord:update(dt)
     if self.isDead or self.state == "Dying" or self.toBeDeleted then
         return
     end
+    StatusEffects.tick(self, dt)
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
     if self.attackTimer and self.attackTimer > 0 then
         self.attackTimer = math.max(0, self.attackTimer - dt)
     end
@@ -634,6 +640,7 @@ function Lord:serialize()
     data.health = self.health
     data.maxHealth = self.maxHealth
     data.armor = self.armor
+    StatusEffects.serialize(self, data)
     if self.animation then
         data.animation = self.animation:serialize()
     end

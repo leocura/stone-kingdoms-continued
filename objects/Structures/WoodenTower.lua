@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tiles, quadArray = _G.indexBuildingQuads("wood_tower", false)
 local Object = require("objects.Object")
 local Structure = require("objects.Structure")
@@ -54,7 +55,8 @@ function WoodenTower:initialize(gx, gy, type)
     local mytype = "Wooden Tower"
     Structure.initialize(self, gx, gy, mytype)
     _G.state.map:setWalkable(self.gx, self.gy, 1)
-    self.health = 100
+    self.health = StructureStats.getHealth("WoodenTower", 200)
+    self.maxHealth = self.health
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
     local _, _, _, sh = self.tile:getViewport()
