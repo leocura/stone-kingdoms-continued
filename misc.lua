@@ -103,9 +103,10 @@ local startScale = 1
 local targetScale = 1
 local easeTimer = 0
 
-local function update()
-    if startScale ~= targetScale then
-        easeTimer = easeTimer + love.timer.getDelta()
+local function update(dt)
+    local delta = dt or _G.dt or 0
+    if not _G.paused and startScale ~= targetScale then
+        easeTimer = easeTimer + delta
         if easeTimer > 0.2 then
             easeTimer = 0.2
             startScale = targetScale
@@ -141,7 +142,9 @@ local function update()
     _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
     _G.currentChunkX = _G.xchunk
     _G.currentChunkY = _G.ychunk
-    camera.handleCamera()
+    if not _G.paused then
+        camera.handleCamera()
+    end
 end
 
 function _G.manhattanDistance(x1, y1, x2, y2)
@@ -153,6 +156,9 @@ end
 local scrollOnceMore = false
 
 local function scale(y)
+    if _G.paused then
+        return
+    end
     if scrollOnceMore then
         scrollOnceMore = false
         return
@@ -196,9 +202,6 @@ local function scale(y)
 end
 
 local function draw()
-    if _G.MissionStart then
-        _G.MissionController:Display()
-    end
     if _G.speedModifier ~= 1 then
         love.graphics.print("Speed Modifier: " .. tostring(_G.speedModifier) .. "x", 10,
             10)

@@ -201,7 +201,7 @@ local function addResolutionLabel(row, w, h, text, xboffset, xscale, yscale)
         end
     }
 
-    button.label = loveframes.Create("text", button.back)
+    button.label = loveframes.Create("text")
     button.label:SetState(states.STATE_SETTINGS)
     button.label.disablehover = true
     button.label:SetFont(loveframes.font_vera_bold)
@@ -253,6 +253,7 @@ local function addResolutionsButtons()
 
     xboffset = xboffset + buttonWidth * 0.7
     local currentResolution = resolutions[currentResolutionIndex]
+        or { width = config.video.resolutionWidth or 1280, height = config.video.resolutionHeight or 720 }
     local text = tostring(currentResolution.width) .. "x" .. tostring(currentResolution.height)
     settingsWidgets.resolution.buttons.current = addResolutionLabel(resolutionsRow, buttonWidth, buttonHeight, text, xboffset, 0.7, 0.7)
 
@@ -275,7 +276,7 @@ local function addResolutionsButtons()
         local monitorsRow = widgets.addRow(settingsWidgets.elements, 3, true, SID.settings.categories.graphics.items.display)
         xboffset = 10 + buttonWidth * 0.3
         settingsWidgets.resolution.buttons.monitorNext = addResolutionButton(monitorsRow, buttonWidth, buttonHeight, ">", xboffset, 0.3, 0.7, function(self)
-            changeCurrentDisplay(currentDisplayIndex - 1)
+            changeCurrentDisplay(currentDisplayIndex + 1)
         end)
 
         xboffset = xboffset + buttonWidth * 0.7
@@ -283,7 +284,7 @@ local function addResolutionsButtons()
 
         xboffset = xboffset + buttonWidth * 0.3
         settingsWidgets.resolution.buttons.monitorPrev = addResolutionButton(monitorsRow, buttonWidth, buttonHeight, "<", xboffset, 0.3, 0.7, function(self)
-            changeCurrentDisplay(currentDisplayIndex + 1)
+            changeCurrentDisplay(currentDisplayIndex - 1)
         end)
 
         applyRowIndex = 4
@@ -292,6 +293,7 @@ local function addResolutionsButtons()
     local applyRow = widgets.addRow(settingsWidgets.elements, applyRowIndex, false)
     settingsWidgets.resolution.buttons.apply = widgets.addButton(settingsWidgets.elements, applyRow, SID.settings.categories.graphics.items.apply, widgets.alignment.RIGHT, function(self)
         local selectedResolution = resolutions[currentResolutionIndex]
+            or { width = config.video.resolutionWidth or 1280, height = config.video.resolutionHeight or 720 }
         config.video.resolutionWidth, config.video.resolutionHeight = selectedResolution.width, selectedResolution.height
         oldFullscreen = fullscreen
         oldResolutionIndex = currentResolutionIndex
@@ -303,6 +305,23 @@ local function addResolutionsButtons()
         oldDisplayIndex = currentDisplayIndex
         config.video.display = currentDisplayIndex
         config:save()
+        if love and love.window and love.window.updateMode then
+            local applied = love.window.updateMode(selectedResolution.width, selectedResolution.height, {
+                fullscreen = fullscreen,
+                fullscreentype = borderless and "desktop" or "exclusive",
+                vsync = vsync and 1 or 0,
+                display = currentDisplayIndex,
+                resizable = true,
+            })
+            if applied then
+                local base = require("states.ui.base")
+                if base and base.onResize then
+                    base.onResize(selectedResolution.width, selectedResolution.height)
+                end
+                toggleApplyButton()
+                return
+            end
+        end
         love.event.quit("restart")
     end)
 

@@ -12,6 +12,50 @@ LedgerOverlay.statusMessage = nil
 LedgerOverlay.hitboxes = {}
 LedgerOverlay.panelBounds = nil
 LedgerOverlay.alertBounds = nil
+LedgerOverlay.tradeQuantity = 5
+LedgerOverlay.scrollOffset = 0
+LedgerOverlay.maxScrollOffset = 0
+
+local TRADE_QUANTITIES = { 1, 5, 10 }
+
+function LedgerOverlay.setTradeQuantity(qty)
+    for _, valid in ipairs(TRADE_QUANTITIES) do
+        if valid == qty then
+            LedgerOverlay.tradeQuantity = qty
+            return true
+        end
+    end
+    return false
+end
+
+function LedgerOverlay.cycleTradeQuantity()
+    for i, valid in ipairs(TRADE_QUANTITIES) do
+        if valid == LedgerOverlay.tradeQuantity then
+            LedgerOverlay.tradeQuantity = TRADE_QUANTITIES[(i % #TRADE_QUANTITIES) + 1]
+            return LedgerOverlay.tradeQuantity
+        end
+    end
+    LedgerOverlay.tradeQuantity = 5
+    return 5
+end
+
+function LedgerOverlay.wheelmoved(_, dy)
+    if not LedgerOverlay.visible then
+        return false
+    end
+    if (LedgerOverlay.maxScrollOffset or 0) <= 0 then
+        LedgerOverlay.scrollOffset = 0
+        return true
+    end
+    local nextOffset = (LedgerOverlay.scrollOffset or 0) - (dy or 0) * 28
+    if nextOffset < 0 then
+        nextOffset = 0
+    elseif nextOffset > LedgerOverlay.maxScrollOffset then
+        nextOffset = LedgerOverlay.maxScrollOffset
+    end
+    LedgerOverlay.scrollOffset = nextOffset
+    return true
+end
 
 local TABS = { "ledger", "trade", "levies" }
 local TAB_LABELS = {
@@ -361,7 +405,13 @@ function LedgerOverlay.handleAction(action, state, ledger)
     if type(action) ~= "table" then
         return false, "invalid_action"
     end
-    if action.type == "select_tab" then
+    if action.type == "close" then
+        LedgerOverlay.setVisible(false)
+        return true
+    elseif action.type == "cycle_trade_qty" then
+        return true, LedgerOverlay.cycleTradeQuantity()
+    elseif action.type == "select_tab" then
+        LedgerOverlay.scrollOffset = 0
         local ok = LedgerOverlay.setTab(action.tab)
         return ok, ok and nil or "invalid_tab"
     elseif action.type == "open_levies" then
@@ -394,7 +444,7 @@ function LedgerOverlay.handleAction(action, state, ledger)
             return false, "market_required"
         end
         local fiefId = action.fiefId or LedgerOverlay.selectedFiefId
-        local qty = action.quantity or 5
+        local qty = action.quantity or LedgerOverlay.tradeQuantity or 5
         local ok, res = FiefTradeNetwork.executeOrder(fiefId, action.variantId, action.side, qty, state, ledger)
         if ok then
             refreshActionBarGoldSafe()
@@ -659,13 +709,16 @@ local function drawTradeBody(x, startY, panelW, snap)
             cy + 17
         )
         local fiefId = snap.selectedFief and snap.selectedFief.id or LedgerOverlay.selectedFiefId
+        local qty = LedgerOverlay.tradeQuantity or 5
+        local canBuyQty = snap.marketBuilt and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
+        local canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
         drawTradeButton(
-            x + panelW - 118, cy + 7, 50, 20, "Buy 5", row.canBuy5,
-            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "buy", quantity = 5 }
+            x + panelW - 118, cy + 7, 50, 20, "Buy " .. tostring(qty), canBuyQty,
+            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "buy", quantity = qty }
         )
         drawTradeButton(
-            x + panelW - 62, cy + 7, 50, 20, "Sell 5", row.canSell5,
-            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "sell", quantity = 5 }
+            x + panelW - 62, cy + 7, 50, 20, "Sell " .. tostring(qty), canSellQty,
+            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "sell", quantity = qty }
         )
         cy = cy + 36
     end
@@ -719,7 +772,14 @@ function LedgerOverlay.draw()
         bodyH = (#ledgerRows * 24) + 44
     end
 
-    local panelH = headerH + tabBarH + bodyH + 10
+    local screenH = (love.graphics.getHeight and love.graphics.getHeight()) or 720
+    local fullPanelH = headerH + tabBarH + bodyH + 10
+    local maxPanelH = math.max(160, screenH - y - 16)
+    local panelH = math.min(fullPanelH, maxPanelH)
+    LedgerOverlay.maxScrollOffset = math.max(0, fullPanelH - panelH)
+    if LedgerOverlay.scrollOffset > LedgerOverlay.maxScrollOffset then
+        LedgerOverlay.scrollOffset = LedgerOverlay.maxScrollOffset
+    end
     LedgerOverlay.panelBounds = { x = x, y = y, w = panelW, h = panelH }
 
     love.graphics.push("all")
@@ -731,6 +791,24 @@ function LedgerOverlay.draw()
 
     love.graphics.setColor(0.98, 0.93, 0.78, 1)
     love.graphics.print("Economic Ledger (L)", x + 12, y + 8)
+    local closeX, closeY, closeW, closeH = x + panelW - 28, y + 5, 20, 20
+    love.graphics.setColor(0.32, 0.16, 0.14, 0.92)
+    love.graphics.rectangle("fill", closeX, closeY, closeW, closeH, 3, 3)
+    love.graphics.setColor(0.96, 0.88, 0.72, 1)
+    love.graphics.print("X", closeX + 6, closeY + 3)
+    LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
+        x = closeX, y = closeY, w = closeW, h = closeH, action = { type = "close" },
+    }
+    if LedgerOverlay.activeTab == "trade" then
+        local qtyX, qtyY, qtyW, qtyH = closeX - 58, y + 5, 52, 20
+        love.graphics.setColor(0.24, 0.22, 0.16, 0.95)
+        love.graphics.rectangle("fill", qtyX, qtyY, qtyW, qtyH, 3, 3)
+        love.graphics.setColor(0.96, 0.90, 0.64, 1)
+        love.graphics.print("Qty:" .. tostring(LedgerOverlay.tradeQuantity or 5), qtyX + 6, qtyY + 3)
+        LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
+            x = qtyX, y = qtyY, w = qtyW, h = qtyH, action = { type = "cycle_trade_qty" },
+        }
+    end
 
     local tabW = math.floor((panelW - 24 - (#TABS - 1) * 6) / #TABS)
     local tabY = y + headerH

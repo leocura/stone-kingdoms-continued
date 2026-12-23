@@ -116,11 +116,34 @@ exit:SetPos(frMenu.x, frMenu.y + baseHeight * 4 + 4 * 10 * scale * 2)
 exit:SetSize(baseWidth, baseHeight)
 exit:SetText(buttonLabels.Exit)
 exit:SetSkin("StoneKingdoms")
-exit.OnClick = function(self)
+
+frMenu.exitConfirmPending = false
+
+function frMenu.cancelExitConfirm()
+    frMenu.exitConfirmPending = false
+    if exit and exit.SetText then
+        exit:SetText(buttonLabels.Exit)
+    end
+end
+
+function frMenu.requestExit()
+    if not frMenu.exitConfirmPending then
+        frMenu.exitConfirmPending = true
+        if exit and exit.SetText then
+            exit:SetText("Confirm Exit?")
+        end
+        return false
+    end
+    frMenu.cancelExitConfirm()
     loveframes.TogglePause()
     if _G.state then _G.state:destroy() end
     local menu = require("states.start_menu")
     Gamestate.switch(menu)
+    return true
+end
+
+exit.OnClick = function()
+    frMenu.requestExit()
 end
 
 return frMenu

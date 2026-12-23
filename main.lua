@@ -44,7 +44,7 @@ function love.load()
         supportedResolutions = getAvailableResolutions()
     end
 
-    if not isResolutonSupported(supportedResolutions) then
+    if config.video.fullscreen == true and not isResolutonSupported(supportedResolutions) then
         local maxResolution = supportedResolutions[1]
         if maxResolution then
             config.video.resolutionWidth, config.video.resolutionHeight = maxResolution.width, maxResolution.height
@@ -165,7 +165,7 @@ function love.run()
         prof.push("draw")
         if love.graphics and love.graphics.isActive() then
             local r, g, b, a = love.graphics.getBackgroundColor()
-            love.graphics.clear(r, g, b, a, false, 0) -- also resets the depth buffer
+            love.graphics.clear(r, g, b, a, false, 1.0) -- lequal depth contract
             love.graphics.origin()
             if love.draw then
                 love.draw()

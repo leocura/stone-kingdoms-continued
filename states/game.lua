@@ -139,12 +139,14 @@ function game:update(dt)
     else
         prof.push("core")
         ActionBar:animate()
-        core.update()
-        if scrollCountDown > 0 then
-            scrollCountDown = scrollCountDown - love.timer.getDelta()
-        elseif scrollCountDown < 0 then
-            scrollCountDown = 0
-            core.scale(scrolledAmountWithinShortPeriod)
+        core.update(dt)
+        if not _G.paused then
+            if scrollCountDown > 0 then
+                scrollCountDown = scrollCountDown - (dt or 0)
+            elseif scrollCountDown < 0 then
+                scrollCountDown = 0
+                core.scale(scrolledAmountWithinShortPeriod)
+            end
         end
         prof.pop("core")
         if not _G.paused then
@@ -190,6 +192,9 @@ function game:update(dt)
                 _G.SleepController:update()
                 _G.WaveController:update(dt)
                 _G.MissionStart = true
+                if _G.MissionController and _G.MissionController.Display then
+                    _G.MissionController:Display()
+                end
                 if (loveframes.GetState() == states.STATE_ARMOURY) then
                     ArmouryUI.DisplayCurrentStock()
                 end
@@ -405,12 +410,17 @@ function game:keypressed(key, scancode, isRepeat)
         _G.TerrainDebugOverlay:toggle()
         return
     end
-    if key == "l" and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
+    local event = keybindManager:getEventForKeypress(key)
+
+    if event == EVENT.ToggleLedger and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
         _G.LedgerOverlay.toggle()
         return
     end
     if not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
-        if key == "tab" and _G.LedgerOverlay.cycleTab then
+        if event == EVENT.Escape then
+            _G.LedgerOverlay.setVisible(false)
+            return
+        elseif (event == EVENT.LedgerTabCycle or key == "tab") and _G.LedgerOverlay.cycleTab then
             _G.LedgerOverlay.cycleTab()
             return
         elseif key == "1" and _G.LedgerOverlay.setTab then
@@ -425,8 +435,6 @@ function game:keypressed(key, scancode, isRepeat)
         end
     end
     ActionBar:keypressed(key, scancode)
-
-    local event = keybindManager:getEventForKeypress(key)
 
     if event == EVENT.Screenshot then
         -- Screenshot
@@ -451,16 +459,23 @@ function game:keypressed(key, scancode, isRepeat)
             _G.speedModifier = 0.5
         end
     elseif event == EVENT.Escape then
+        if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible() then
+            _G.LedgerOverlay.setVisible(false)
+            return
+        end
+        if _G.SleepController and _G.SleepController.active then
+            _G.SleepController:disable()
+            return
+        end
+        if _G.BrushController and _G.BrushController.activated and _G.BrushController:activated() then
+            _G.BrushController:toggle()
+            return
+        end
         if _G.BuildController.start then
             if loveframes.GetState() ~= states.STATE_PAUSE_MENU then
                 loveframes.SetState(states.STATE_PAUSE_MENU)
                 loveframes.TogglePause()
                 ActionBar:showGroup("start")
-                return
-            end
-            if loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION then
-                loveframes.SetState(states.STATE_INGAME_CONSTRUCTION)
-                loveframes.TogglePause()
                 return
             end
         elseif (loveframes.GetState() == states.STATE_PAUSE_MENU or
@@ -517,6 +532,13 @@ function game:mousereleased(x, y, button, istouch)
 end
 
 function game:wheelmoved(x, y)
+    if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible()
+        and _G.LedgerOverlay.wheelmoved and _G.LedgerOverlay.wheelmoved(x, y) then
+        return
+    end
+    if _G.paused then
+        return
+    end
     if scrollCountDown == 0 then
         scrollCountDown = 0.05
         scrolledAmountWithinShortPeriod = y
@@ -529,10 +551,10 @@ function game:keyreleased(key, scancode)
     if console.isEnabled() then
         return
     end
-    -- if not _G.BuildController.start then
-    if key == "b" then
+    local event = keybindManager:getEventForKeypress(key)
+    if event == EVENT.ToggleBrush then
         _G.BrushController:toggle()
-    elseif key == "delete" then
+    elseif event == EVENT.ToggleDestruction then
         _G.DestructionController:toggle()
     end
 
