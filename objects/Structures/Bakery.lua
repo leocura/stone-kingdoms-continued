@@ -282,6 +282,7 @@ Bakery.static.LENGTH = 4
 Bakery.static.HEIGHT = 17
 Bakery.static.ALIAS_NAME = "BakeryAlias"
 Bakery.static.DESTRUCTIBLE = true
+Bakery.static.VALID_PRESERVE_MODES = { bread = true, hardtack = true }
 
 function Bakery:initialize(gx, gy)
     _G.JobController:add("Baker", self)
@@ -295,6 +296,7 @@ function Bakery:initialize(gx, gy)
     self.offsetY = 64 - 131
     self.freeSpots = 1
     self.worker = nil
+    self.preserveMode = "bread"
     self.cookingObj = BakeryCooking:new(self.gx + 3, self.gy + 2, self)
     self.stack = BakeryBreadStack:new(self.gx + 3, self.gy + 3, self)
 
@@ -360,8 +362,30 @@ function Bakery:load(data)
     if data.smoke then
         self.smoke = _G.state:dereferenceObject(data.smoke)
     end
+    self.preserveMode = (data.preserveMode == "hardtack") and "hardtack" or "bread"
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
+end
+
+function Bakery:getPreserveMode()
+    return self.preserveMode or "bread"
+end
+
+function Bakery:setPreserveMode(mode)
+    if not Bakery.static.VALID_PRESERVE_MODES[mode] then
+        return false, "invalid_preserve_mode"
+    end
+    self.preserveMode = mode
+    return true
+end
+
+function Bakery:togglePreserveMode()
+    if self.preserveMode == "hardtack" then
+        self.preserveMode = "bread"
+    else
+        self.preserveMode = "hardtack"
+    end
+    return self.preserveMode
 end
 
 function Bakery:serialize()
@@ -378,6 +402,7 @@ function Bakery:serialize()
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
     data.freeSpots = self.freeSpots
+    data.preserveMode = self.preserveMode or "bread"
     if self.worker then
         data.worker = _G.state:serializeObject(self.worker)
     end

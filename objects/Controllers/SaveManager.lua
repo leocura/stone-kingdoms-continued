@@ -5,6 +5,18 @@ local Events = require("objects.Enums.Events")
 
 local SaveManager = _G.class("SaveManager")
 
+local function isSafeMapGridCtype(ctypeName)
+    if type(ctypeName) ~= "string" then
+        return false
+    end
+    local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
+    if baseType ~= "char" and baseType ~= "short" then
+        return false
+    end
+    local n1, n2 = tonumber(d1), tonumber(d2)
+    return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
+end
+
 SaveManager.static.AUTOSAVE_INTERVAL = config.general.autosaveInterval or -1
 SaveManager.static.ITEMS_PER_PAGE = 8
 
@@ -175,8 +187,23 @@ function SaveManager:delete(name)
     love.filesystem.remove(string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName))
     love.filesystem.remove(string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, safeName))
 
-    -- Remove metastate from table of saves
-    table.remove(self.savefiles, idxToRemove)
+    -- Remove metastate from table of saves and clear cached metadata
+    local removed = table.remove(self.savefiles, idxToRemove)
+    if self.savefileChunkSize then
+        self.savefileChunkSize[safeName] = nil
+        if type(name) == "string" then
+            self.savefileChunkSize[name] = nil
+        end
+        if removed and removed.name then
+            self.savefileChunkSize[removed.name] = nil
+        end
+    end
+    if self.maps then
+        self.maps[safeName] = nil
+        if removed and removed.name then
+            self.maps[removed.name] = nil
+        end
+    end
 
     self:updateInterface()
 end
@@ -212,30 +239,110 @@ function SaveManager:save(name)
         error("atomic save failed (metadata): " .. tostring(errMeta or "empty payload"))
     end
 
-    local function atomicCommit(tmpPath, finalPath)
+    local bakState = savename .. ".bak"
+    local bakMeta = savenameMeta .. ".bak"
+
+    local function commitFile(tmpPath, finalPath, backupPath)
+        local hadExisting = love.filesystem.getInfo(finalPath) ~= nil
+        love.filesystem.remove(backupPath)
+
         local saveDir = love.filesystem.getSaveDirectory and love.filesystem.getSaveDirectory()
         if saveDir and os and os.rename then
             local src = saveDir .. "/" .. tmpPath
             local dst = saveDir .. "/" .. finalPath
-            local okRename = os.rename(src, dst)
-            if okRename then
-                return true
+            local bak = saveDir .. "/" .. backupPath
+            local backedUp = false
+            if hadExisting then
+                backedUp = os.rename(dst, bak) == true
+            end
+            if not hadExisting or backedUp then
+                local okRename = os.rename(src, dst)
+                if okRename then
+                    return true, {
+                        mode = "rename",
+                        hadExisting = hadExisting,
+                        dst = dst,
+                        bak = bak,
+                        finalPath = finalPath,
+                        backupPath = backupPath,
+                    }
+                end
+                if backedUp then
+                    os.rename(bak, dst)
+                end
+            end
+        end
+
+        local prevBytes = nil
+        if hadExisting then
+            prevBytes = love.filesystem.read(finalPath)
+            if prevBytes then
+                love.filesystem.write(backupPath, prevBytes)
             end
         end
         local raw, readErr = love.filesystem.read(tmpPath)
         if not raw or #raw == 0 then
-            error("atomic commit read failed: " .. tostring(readErr))
+            love.filesystem.remove(backupPath)
+            return false, "atomic commit read failed: " .. tostring(readErr)
         end
         local okWrite, writeErr = love.filesystem.write(finalPath, raw)
         love.filesystem.remove(tmpPath)
         if not okWrite then
-            error("atomic commit write failed: " .. tostring(writeErr))
+            if hadExisting and prevBytes then
+                love.filesystem.write(finalPath, prevBytes)
+            end
+            love.filesystem.remove(backupPath)
+            return false, "atomic commit write failed: " .. tostring(writeErr)
         end
-        return true
+        return true, {
+            mode = "copy",
+            hadExisting = hadExisting,
+            prevBytes = prevBytes,
+            finalPath = finalPath,
+            backupPath = backupPath,
+        }
     end
 
-    atomicCommit(tmpState, savename)
-    atomicCommit(tmpMeta, savenameMeta)
+    local function rollbackCommit(rec)
+        if not rec then
+            return
+        end
+        if rec.hadExisting then
+            if rec.mode == "rename" and os and os.rename then
+                love.filesystem.remove(rec.finalPath)
+                os.rename(rec.bak, rec.dst)
+            elseif rec.prevBytes then
+                love.filesystem.write(rec.finalPath, rec.prevBytes)
+                love.filesystem.remove(rec.backupPath)
+            end
+        else
+            love.filesystem.remove(rec.finalPath)
+        end
+    end
+
+    local function finalizeCommit(rec)
+        if rec and rec.hadExisting then
+            love.filesystem.remove(rec.backupPath)
+        end
+    end
+
+    local okCommitState, stateRecOrErr = commitFile(tmpState, savename, bakState)
+    if not okCommitState then
+        love.filesystem.remove(tmpState)
+        love.filesystem.remove(tmpMeta)
+        error("atomic save failed (state commit): " .. tostring(stateRecOrErr))
+    end
+
+    local okCommitMeta, metaRecOrErr = commitFile(tmpMeta, savenameMeta, bakMeta)
+    if not okCommitMeta then
+        rollbackCommit(stateRecOrErr)
+        love.filesystem.remove(tmpState)
+        love.filesystem.remove(tmpMeta)
+        error("atomic save failed (metadata commit): " .. tostring(metaRecOrErr))
+    end
+
+    finalizeCommit(stateRecOrErr)
+    finalizeCommit(metaRecOrErr)
 
     -- Save metastate in table of saves
     local index = self:findIndex(metastate.name)
@@ -306,19 +413,56 @@ function SaveManager:copy(originalName, newName)
     end
 
     self.savefiles[newIndex] = newMetastate
+    if self.savefileChunkSize then
+        self.savefileChunkSize[newMetastate.name] = { w = newMetastate.w or 8, h = newMetastate.h or 8 }
+    end
 
     self:sortByDate()
     return true
 end
 
+function SaveManager:prevalidateSave(filename, compressed)
+    local target = filename
+    local info = love.filesystem.getInfo(target)
+    if not info then
+        local lower = string.lower(filename)
+        info = love.filesystem.getInfo(lower)
+        if info then
+            target = lower
+        end
+    end
+    if not info or (info.size ~= nil and info.size <= 0) then
+        return false, "save file not found or empty"
+    end
+    if bitser.setFFITypeValidator then
+        bitser.setFFITypeValidator(isSafeMapGridCtype)
+    end
+    local okLoad, data = pcall(bitser.loadLoveFile, target, compressed)
+    if bitser.setFFITypeValidator then
+        bitser.setFFITypeValidator(nil)
+    end
+    if not okLoad then
+        return false, tostring(data)
+    end
+    if type(data) ~= "table" then
+        return false, "corrupt or non-table save payload"
+    end
+    return true, data, target
+end
+
 function SaveManager:load(name)
     local safeName = self:sanitizeSaveName(name)
     if not safeName then
-        return
+        return false, "invalid save name"
     end
     local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
     for _, save in ipairs(self.savefiles) do
         if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
+            local valid, payloadOrErr = self:prevalidateSave(filename, save.compressed)
+            if not valid then
+                print(string.format("Aborting load of '%s': %s", tostring(safeName), tostring(payloadOrErr)))
+                return false, payloadOrErr
+            end
             if self.fromPauseMenu then
                 if _G.state and _G.state.destroy then
                     _G.state:destroy()
@@ -332,10 +476,11 @@ function SaveManager:load(name)
                 end
             end
             _G.state.newGame = save.isMap and true or false
-            _G.state:load(filename, save.compressed)
-            return
+            _G.state:load(filename, save.compressed, payloadOrErr)
+            return true
         end
     end
+    return false, "save entry not found"
 end
 
 function SaveManager:registerListItem(item, i)

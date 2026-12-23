@@ -609,31 +609,35 @@ function State:serialize()
     return data, metadata
 end
 
-function State:load(filename, decompress)
-    local target = filename
-    if not love.filesystem.getInfo(target) then
-        local lower = string.lower(filename)
-        if love.filesystem.getInfo(lower) then
-            target = lower
+function State:load(filename, decompress, preloadedData)
+    local load = preloadedData
+    if type(load) ~= "table" then
+        local target = filename
+        if not love.filesystem.getInfo(target) then
+            local lower = string.lower(filename)
+            if love.filesystem.getInfo(lower) then
+                target = lower
+            end
         end
-    end
-    local function isSafeMapGridCtype(ctypeName)
-        local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
-        if baseType ~= "char" and baseType ~= "short" then
-            return false
+        local function isSafeMapGridCtype(ctypeName)
+            local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
+            if baseType ~= "char" and baseType ~= "short" then
+                return false
+            end
+            local n1, n2 = tonumber(d1), tonumber(d2)
+            return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
         end
-        local n1, n2 = tonumber(d1), tonumber(d2)
-        return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
-    end
-    if bitser.setFFITypeValidator then
-        bitser.setFFITypeValidator(isSafeMapGridCtype)
-    end
-    local okLoad, load = pcall(bitser.loadLoveFile, target, decompress)
-    if bitser.setFFITypeValidator then
-        bitser.setFFITypeValidator(nil)
-    end
-    if not okLoad then
-        error(load)
+        if bitser.setFFITypeValidator then
+            bitser.setFFITypeValidator(isSafeMapGridCtype)
+        end
+        local okLoad, loaded = pcall(bitser.loadLoveFile, target, decompress)
+        if bitser.setFFITypeValidator then
+            bitser.setFFITypeValidator(nil)
+        end
+        if not okLoad then
+            error(loaded)
+        end
+        load = loaded
     end
     if not load then
         error("empty save file data")

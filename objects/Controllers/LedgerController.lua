@@ -108,6 +108,19 @@ function LedgerController:registerBalanceListener(fn)
     end
 end
 
+function LedgerController:unregisterBalanceListener(fn)
+    if type(self._balanceListeners) ~= "table" then
+        return false
+    end
+    for i = #self._balanceListeners, 1, -1 do
+        if self._balanceListeners[i] == fn then
+            table.remove(self._balanceListeners, i)
+            return true
+        end
+    end
+    return false
+end
+
 function LedgerController:notifyBalanceChange(category, variantId, delta, reason)
     if type(self._balanceListeners) ~= "table" then
         return
@@ -121,23 +134,17 @@ end
 function LedgerController:recalculateCapacities(stockpileList, granaryList)
     local spList = stockpileList or (_G.stockpile and _G.stockpile.list) or {}
     local grList = granaryList or (_G.foodpile and _G.foodpile.list) or {}
-    local spSlots = #spList * 4
-    local grSlots = #grList * 4
-    if spSlots > 0 then
-        local spCap = spSlots * 36
-        self:setCategoryCapacity("grain", spCap)
-        self:setCategoryCapacity("flour", spCap)
-        self:setCategoryCapacity("ale", spCap)
-        self:setCategoryCapacity("timber", spCap)
-        self:setCategoryCapacity("stone", spCap)
-    end
-    if grSlots > 0 then
-        local grCap = grSlots * 64
-        self:setCategoryCapacity("bread", grCap)
-        self:setCategoryCapacity("meat", grCap)
-        self:setCategoryCapacity("apples", grCap)
-        self:setCategoryCapacity("cheese", grCap)
-    end
+    local spCap = #spList * 4 * 36
+    local grCap = #grList * 4 * 64
+    self:setCategoryCapacity("grain", spCap)
+    self:setCategoryCapacity("flour", spCap)
+    self:setCategoryCapacity("ale", spCap)
+    self:setCategoryCapacity("timber", spCap)
+    self:setCategoryCapacity("stone", spCap)
+    self:setCategoryCapacity("bread", grCap)
+    self:setCategoryCapacity("meat", grCap)
+    self:setCategoryCapacity("apples", grCap)
+    self:setCategoryCapacity("cheese", grCap)
 end
 
 ---Shrinks physical granary/stockpile visuals to stay synced when ledger goods spoil.
@@ -152,24 +159,26 @@ function LedgerController:syncPhysicalSpoilage(spoiledMap)
             local key = def.physicalResource
             local acc = (self._spoilagePhysicalAccum[key] or 0) + spoiledAmt
             local whole = math.floor(acc + FLOAT_EPSILON)
-            self._spoilagePhysicalAccum[key] = acc - whole
+            local taken = 0
             if whole > 0 then
                 if def.category == "bread" or def.category == "meat" or def.category == "apples" or def.category == "cheese" then
                     if _G.foodpile and _G.foodpile.take and _G.state and _G.state.food then
-                        local avail = _G.state.food[key] or 0
+                        local avail = math.max(0, _G.state.food[key] or 0)
                         local toTake = math.min(whole, avail)
                         if toTake > 0 and _G.foodpile:take(key, toTake) then
-                            totalRemoved = totalRemoved + toTake
+                            taken = toTake
                         end
                     end
                 elseif _G.stockpile and _G.stockpile.take and _G.state and _G.state.resources then
-                    local avail = _G.state.resources[key] or 0
+                    local avail = math.max(0, _G.state.resources[key] or 0)
                     local toTake = math.min(whole, avail)
                     if toTake > 0 and _G.stockpile:take(key, toTake) then
-                        totalRemoved = totalRemoved + toTake
+                        taken = toTake
                     end
                 end
             end
+            self._spoilagePhysicalAccum[key] = math.max(0, acc - taken)
+            totalRemoved = totalRemoved + taken
         end
     end
     return totalRemoved
@@ -274,6 +283,7 @@ function LedgerController:deposit(variantId, amount)
 
     self.balances[variantId] = nextBalance
     self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
+    self:notifyBalanceChange(category, variantId, amount, "deposit")
     return true
 end
 
@@ -295,6 +305,7 @@ function LedgerController:withdraw(variantId, amount)
 
     self.balances[variantId] = cleanBalance(current - amount)
     self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
+    self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -amount, "withdraw")
     return true
 end
 
@@ -331,6 +342,7 @@ function LedgerController:depositBatch(entries)
         local amount = aggregated[variantId]
         self.balances[variantId] = (self.balances[variantId] or 0) + amount
         self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
+        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, amount, "deposit_batch")
     end
     return true
 end
@@ -338,7 +350,7 @@ end
 ---Atomically withdraws multiple variants. All balances are validated before mutation.
 ---@param entries table
 ---@return boolean, string?
-function LedgerController:withdrawBatch(entries)
+function LedgerController:withdrawBatch(entries, reason)
     local aggregated, err, order = normalizeEntries(entries)
     if not aggregated then
         return false, err
@@ -351,11 +363,13 @@ function LedgerController:withdrawBatch(entries)
         end
     end
 
+    local notifyReason = reason or "withdraw_batch"
     -- Commit
     for _, variantId in ipairs(order) do
         local amount = aggregated[variantId]
         self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - amount)
         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
+        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -amount, notifyReason)
     end
     return true
 end
@@ -410,11 +424,13 @@ function LedgerController:convert(inputs, outputs)
         local qty = inAgg[variantId]
         self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - qty)
         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
+        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -qty, "convert_in")
     end
     for _, variantId in ipairs(outOrder) do
         local qty = outAgg[variantId]
         self.balances[variantId] = (self.balances[variantId] or 0) + qty
         self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + qty
+        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, qty, "convert_out")
     end
     return true
 end
@@ -487,7 +503,7 @@ function LedgerController:consumeCategory(category, amount, strategy)
         end
     end
 
-    local ok, err = self:withdrawBatch(consumed)
+    local ok, err = self:withdrawBatch(consumed, "consume")
     if not ok then
         return false, err
     end
@@ -532,6 +548,7 @@ function LedgerController:applySpoilage(elapsedFraction, spoilageMultiplier)
         self.totalSpoiled[variantId] = (self.totalSpoiled[variantId] or 0) + lost
         losses[variantId] = lost
         totalLost = totalLost + lost
+        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -lost, "spoilage")
     end
     return losses, totalLost
 end

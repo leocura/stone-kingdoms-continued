@@ -145,9 +145,13 @@ describe("WS-4: Unified session lifecycle, serialization fixes & atomic SaveMana
     end)
 
     it("destroys existing state before loading a save from Pause Menu", function()
+        local bitser = require("libraries.bitser")
         local sm = SaveManager.class:new()
         sm.fromPauseMenu = true
         sm.savefiles = { { name = "test_save", isMap = false, compressed = false } }
+        local savePath = string.format("%s/test_save.bin", _G.SAVEGAME_DIR)
+        love.filesystem.createDirectory(_G.SAVEGAME_DIR)
+        bitser.dumpLoveFile(savePath, { savename = "test_save", gold = 100 }, true)
 
         local order = {}
         local prevState = _G.state
@@ -156,9 +160,11 @@ describe("WS-4: Unified session lifecycle, serialization fixes & atomic SaveMana
             load = function() order[#order + 1] = "load" end,
         }
 
-        sm:load("test_save")
+        local ok = sm:load("test_save")
         _G.state = prevState
+        love.filesystem.remove(savePath)
 
+        assert.is_true(ok)
         assert.are.same({ "destroy", "load" }, order)
         assert.is_false(sm.fromPauseMenu)
     end)

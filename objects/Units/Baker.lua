@@ -166,8 +166,7 @@ function Baker:update()
         if self.state == "Find a job" then
             _G.JobController:findJob(self, "Baker")
         elseif self.state == "Go to granary" then
-            if _G.foodpile then
-                self.state = "Going to granary"
+            if _G.foodpile and _G.foodpile.nodeList then
                 local closestNode
                 local distance = math.huge
                 for _, v in ipairs(_G.foodpile.nodeList) do
@@ -178,19 +177,18 @@ function Baker:update()
                     end
                 end
                 if not closestNode then
-                    print("Closest foodpile node not found")
+                    if self.waitTimer > 1 then
+                        self.waitTimer = 0
+                        print("Closest foodpile node not found")
+                    end
                 else
+                    self.state = "Going to granary"
                     self:requestPath(closestNode.gx, closestNode.gy)
                 end
                 self.moveDir = "none"
             end
         elseif self.state == "Go to stockpile for flour" then
-            if _G.stockpile then
-                if self.state == "Go to stockpile" then
-                    self.state = "Going to granary"
-                else
-                    self.state = "Going to stockpile for flour"
-                end
+            if _G.stockpile and _G.stockpile.nodeList then
                 local closestNode
                 local distance = math.huge
                 for _, v in ipairs(_G.stockpile.nodeList) do
@@ -201,8 +199,12 @@ function Baker:update()
                     end
                 end
                 if not closestNode then
-                    print("Closest node not found")
+                    if self.waitTimer > 1 then
+                        self.waitTimer = 0
+                        print("Closest node not found")
+                    end
                 else
+                    self.state = "Going to stockpile for flour"
                     self:requestPath(closestNode.gx, closestNode.gy)
                 end
                 self.moveDir = "none"
@@ -260,9 +262,9 @@ function Baker:update()
                         end
                     end
                     if storedLoaves > 0 and _G.LedgerController then
-                        local ok, _, outputBread = ProductionChains.bakeBread(nil, 1, false, nil, storedLoaves)
+                        local ok, _, outputBread, producedLoaves = ProductionChains.bakeBread(nil, 1, true, nil, storedLoaves)
                         if ok and self.workplace and self.workplace.preserveMode == "hardtack" then
-                            ProductionChains.Preservation.bakeHardtack(outputBread, storedLoaves)
+                            ProductionChains.Preservation.bakeHardtack(outputBread, producedLoaves or storedLoaves)
                         end
                     end
                     self.state = "Go to stockpile for flour"

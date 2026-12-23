@@ -246,7 +246,8 @@ describe("SaveManager critical-path coverage (TST-03)", function()
             -- Write an intentionally corrupt metadata file alongside the valid save
             love.filesystem.write(testSaveDir .. "/corrupt_metadata.bin", "not-valid-bitser-data!!!")
 
-            -- Also write a map metadata file to verify map registration
+            -- Also write a map save + metadata file to verify map registration
+            bitser.dumpLoveFile(testSaveDir .. "/map_test.bin", { savename = "map_test", isMap = true }, true)
             bitser.dumpLoveFile(testSaveDir .. "/map_test_metadata.bin", {
                 name = "map_test",
                 isMap = true,

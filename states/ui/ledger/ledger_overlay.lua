@@ -186,6 +186,7 @@ function LedgerOverlay.setTab(tab)
         return false
     end
     LedgerOverlay.activeTab = tab
+    LedgerOverlay.scrollOffset = 0
     LedgerOverlay.statusMessage = nil
     return true
 end
@@ -211,6 +212,7 @@ function LedgerOverlay.setSelectedFief(fiefId)
         return false
     end
     LedgerOverlay.selectedFiefId = fiefId
+    LedgerOverlay.scrollOffset = 0
     LedgerOverlay.statusMessage = nil
     return true
 end
@@ -327,7 +329,7 @@ end
 ---@param state? table
 ---@param ledger? table
 ---@return table
-function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
+function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger, quantity)
     local targetState = state or _G.state
     local targetLedger = ledger or _G.LedgerController
     local fiefs = FiefTradeNetwork.getAllFiefs()
@@ -335,6 +337,7 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
     local selectedFief = FiefTradeNetwork.getFief(resolvedId) or fiefs[1]
     local marketBuilt = LedgerOverlay.hasMarket()
     local gold = (targetState and targetState.gold) or 0
+    local qty = quantity or LedgerOverlay.tradeQuantity or 5
     local rows = {}
 
     if selectedFief then
@@ -369,10 +372,13 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
             local capOk = true
             if targetLedger and def and targetLedger.getCategoryCapacity then
                 local cap = targetLedger:getCategoryCapacity(def.category)
-                if cap ~= nil and (targetLedger:getCategoryTotal(def.category) + 5) > cap then
+                if cap ~= nil and (targetLedger:getCategoryTotal(def.category) + qty) > cap then
                     capOk = false
                 end
             end
+
+            local canBuy = marketBuilt and capOk and fiefStock >= qty and buyPrice ~= nil and gold >= (buyPrice * qty)
+            local canSell = marketBuilt and playerBalance >= qty and sellPrice ~= nil
 
             rows[#rows + 1] = {
                 variantId = variantId,
@@ -381,8 +387,11 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
                 playerBalance = playerBalance,
                 buyPrice = buyPrice,
                 sellPrice = sellPrice,
-                canBuy5 = marketBuilt and capOk and fiefStock >= 5 and buyPrice ~= nil and gold >= (buyPrice * 5),
-                canSell5 = marketBuilt and playerBalance >= 5 and sellPrice ~= nil,
+                capOk = capOk,
+                canBuy = canBuy,
+                canSell = canSell,
+                canBuy5 = canBuy,
+                canSell5 = canSell,
             }
         end
     end
@@ -392,6 +401,7 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
         selectedFief = selectedFief,
         marketBuilt = marketBuilt,
         gold = gold,
+        tradeQuantity = qty,
         rows = rows,
     }
 end
@@ -488,12 +498,26 @@ function LedgerOverlay.mousepressed(x, y, button)
     return false
 end
 
+local activeBodyOffsetY = 0
+local activeBodyClip = nil
+
 local function registerHitbox(x, y, w, h, action)
+    local hx, hy, hw, hh = x, y, w, h
+    if activeBodyClip then
+        local sy = hy + activeBodyOffsetY
+        local top = math.max(sy, activeBodyClip.y)
+        local bottom = math.min(sy + hh, activeBodyClip.y + activeBodyClip.h)
+        if bottom <= top then
+            return
+        end
+        hy = top
+        hh = bottom - top
+    end
     LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
-        x = x,
-        y = y,
-        w = w,
-        h = h,
+        x = hx,
+        y = hy,
+        w = hw,
+        h = hh,
         action = action,
     }
 end
@@ -709,9 +733,16 @@ local function drawTradeBody(x, startY, panelW, snap)
             cy + 17
         )
         local fiefId = snap.selectedFief and snap.selectedFief.id or LedgerOverlay.selectedFiefId
-        local qty = LedgerOverlay.tradeQuantity or 5
-        local canBuyQty = snap.marketBuilt and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
-        local canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
+        local qty = snap.tradeQuantity or LedgerOverlay.tradeQuantity or 5
+        local canBuyQty = row.canBuy
+        if canBuyQty == nil then
+            local capOk = row.capOk ~= false
+            canBuyQty = snap.marketBuilt and capOk and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
+        end
+        local canSellQty = row.canSell
+        if canSellQty == nil then
+            canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
+        end
         drawTradeButton(
             x + panelW - 118, cy + 7, 50, 20, "Buy " .. tostring(qty), canBuyQty,
             { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "buy", quantity = qty }
@@ -777,7 +808,9 @@ function LedgerOverlay.draw()
     local maxPanelH = math.max(160, screenH - y - 16)
     local panelH = math.min(fullPanelH, maxPanelH)
     LedgerOverlay.maxScrollOffset = math.max(0, fullPanelH - panelH)
-    if LedgerOverlay.scrollOffset > LedgerOverlay.maxScrollOffset then
+    if (LedgerOverlay.scrollOffset or 0) < 0 then
+        LedgerOverlay.scrollOffset = 0
+    elseif LedgerOverlay.scrollOffset > LedgerOverlay.maxScrollOffset then
         LedgerOverlay.scrollOffset = LedgerOverlay.maxScrollOffset
     end
     LedgerOverlay.panelBounds = { x = x, y = y, w = panelW, h = panelH }
@@ -829,12 +862,55 @@ function LedgerOverlay.draw()
     end
 
     local bodyY = tabY + tabBarH
+    local bodyClipH = math.max(0, (y + panelH - 4) - bodyY)
+    local scrollY = LedgerOverlay.scrollOffset or 0
+
+    local prevSx, prevSy, prevSw, prevSh
+    if love.graphics.getScissor then
+        prevSx, prevSy, prevSw, prevSh = love.graphics.getScissor()
+    end
+
+    love.graphics.push("all")
+    if love.graphics.setScissor then
+        love.graphics.setScissor(x, bodyY, panelW, bodyClipH)
+    end
+    if love.graphics.translate then
+        love.graphics.translate(0, -scrollY)
+    end
+    activeBodyOffsetY = -scrollY
+    activeBodyClip = { x = x, y = bodyY, w = panelW, h = bodyClipH }
+
     if LedgerOverlay.activeTab == "levies" then
         drawLeviesBody(x, bodyY, panelW, leviesSnap)
     elseif LedgerOverlay.activeTab == "trade" then
         drawTradeBody(x, bodyY, panelW, tradeSnap)
     else
         drawLedgerBody(x, bodyY, panelW, ledgerRows)
+    end
+
+    activeBodyOffsetY = 0
+    activeBodyClip = nil
+    if love.graphics.setScissor then
+        if prevSx ~= nil then
+            love.graphics.setScissor(prevSx, prevSy, prevSw, prevSh)
+        else
+            love.graphics.setScissor()
+        end
+    end
+    love.graphics.pop()
+
+    if LedgerOverlay.maxScrollOffset > 0 and bodyClipH > 16 then
+        local trackX = x + panelW - 6
+        local trackW = 3
+        love.graphics.setColor(0.28, 0.23, 0.16, 0.55)
+        love.graphics.rectangle("fill", trackX, bodyY + 2, trackW, bodyClipH - 4, 2, 2)
+        local visibleRatio = math.max(0.15, math.min(1, bodyClipH / math.max(1, bodyH)))
+        local thumbH = math.max(16, math.floor((bodyClipH - 4) * visibleRatio))
+        local travel = math.max(0, (bodyClipH - 4) - thumbH)
+        local scrollRatio = scrollY / math.max(1, LedgerOverlay.maxScrollOffset)
+        local thumbY = bodyY + 2 + math.floor(travel * scrollRatio)
+        love.graphics.setColor(0.76, 0.62, 0.36, 0.9)
+        love.graphics.rectangle("fill", trackX, thumbY, trackW, thumbH, 2, 2)
     end
     love.graphics.pop()
 end

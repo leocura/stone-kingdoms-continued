@@ -1,0 +1,1459 @@
+diff --git a/objects/Controllers/LedgerController.lua b/objects/Controllers/LedgerController.lua
+index a8c3144..ca7e7d3 100644
+--- a/objects/Controllers/LedgerController.lua
++++ b/objects/Controllers/LedgerController.lua
+@@ -108,6 +108,19 @@ function LedgerController:registerBalanceListener(fn)
+     end
+ end
+ 
++function LedgerController:unregisterBalanceListener(fn)
++    if type(self._balanceListeners) ~= "table" then
++        return false
++    end
++    for i = #self._balanceListeners, 1, -1 do
++        if self._balanceListeners[i] == fn then
++            table.remove(self._balanceListeners, i)
++            return true
++        end
++    end
++    return false
++end
++
+ function LedgerController:notifyBalanceChange(category, variantId, delta, reason)
+     if type(self._balanceListeners) ~= "table" then
+         return
+@@ -121,23 +134,17 @@ end
+ function LedgerController:recalculateCapacities(stockpileList, granaryList)
+     local spList = stockpileList or (_G.stockpile and _G.stockpile.list) or {}
+     local grList = granaryList or (_G.foodpile and _G.foodpile.list) or {}
+-    local spSlots = #spList * 4
+-    local grSlots = #grList * 4
+-    if spSlots > 0 then
+-        local spCap = spSlots * 36
+-        self:setCategoryCapacity("grain", spCap)
+-        self:setCategoryCapacity("flour", spCap)
+-        self:setCategoryCapacity("ale", spCap)
+-        self:setCategoryCapacity("timber", spCap)
+-        self:setCategoryCapacity("stone", spCap)
+-    end
+-    if grSlots > 0 then
+-        local grCap = grSlots * 64
+-        self:setCategoryCapacity("bread", grCap)
+-        self:setCategoryCapacity("meat", grCap)
+-        self:setCategoryCapacity("apples", grCap)
+-        self:setCategoryCapacity("cheese", grCap)
+-    end
++    local spCap = #spList * 4 * 36
++    local grCap = #grList * 4 * 64
++    self:setCategoryCapacity("grain", spCap)
++    self:setCategoryCapacity("flour", spCap)
++    self:setCategoryCapacity("ale", spCap)
++    self:setCategoryCapacity("timber", spCap)
++    self:setCategoryCapacity("stone", spCap)
++    self:setCategoryCapacity("bread", grCap)
++    self:setCategoryCapacity("meat", grCap)
++    self:setCategoryCapacity("apples", grCap)
++    self:setCategoryCapacity("cheese", grCap)
+ end
+ 
+ ---Shrinks physical granary/stockpile visuals to stay synced when ledger goods spoil.
+@@ -152,24 +159,26 @@ function LedgerController:syncPhysicalSpoilage(spoiledMap)
+             local key = def.physicalResource
+             local acc = (self._spoilagePhysicalAccum[key] or 0) + spoiledAmt
+             local whole = math.floor(acc + FLOAT_EPSILON)
+-            self._spoilagePhysicalAccum[key] = acc - whole
++            local taken = 0
+             if whole > 0 then
+                 if def.category == "bread" or def.category == "meat" or def.category == "apples" or def.category == "cheese" then
+                     if _G.foodpile and _G.foodpile.take and _G.state and _G.state.food then
+-                        local avail = _G.state.food[key] or 0
++                        local avail = math.max(0, _G.state.food[key] or 0)
+                         local toTake = math.min(whole, avail)
+                         if toTake > 0 and _G.foodpile:take(key, toTake) then
+-                            totalRemoved = totalRemoved + toTake
++                            taken = toTake
+                         end
+                     end
+                 elseif _G.stockpile and _G.stockpile.take and _G.state and _G.state.resources then
+-                    local avail = _G.state.resources[key] or 0
++                    local avail = math.max(0, _G.state.resources[key] or 0)
+                     local toTake = math.min(whole, avail)
+                     if toTake > 0 and _G.stockpile:take(key, toTake) then
+-                        totalRemoved = totalRemoved + toTake
++                        taken = toTake
+                     end
+                 end
+             end
++            self._spoilagePhysicalAccum[key] = math.max(0, acc - taken)
++            totalRemoved = totalRemoved + taken
+         end
+     end
+     return totalRemoved
+@@ -274,6 +283,7 @@ function LedgerController:deposit(variantId, amount)
+ 
+     self.balances[variantId] = nextBalance
+     self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
++    self:notifyBalanceChange(category, variantId, amount, "deposit")
+     return true
+ end
+ 
+@@ -295,6 +305,7 @@ function LedgerController:withdraw(variantId, amount)
+ 
+     self.balances[variantId] = cleanBalance(current - amount)
+     self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
++    self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -amount, "withdraw")
+     return true
+ end
+ 
+@@ -331,6 +342,7 @@ function LedgerController:depositBatch(entries)
+         local amount = aggregated[variantId]
+         self.balances[variantId] = (self.balances[variantId] or 0) + amount
+         self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + amount
++        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, amount, "deposit_batch")
+     end
+     return true
+ end
+@@ -338,7 +350,7 @@ end
+ ---Atomically withdraws multiple variants. All balances are validated before mutation.
+ ---@param entries table
+ ---@return boolean, string?
+-function LedgerController:withdrawBatch(entries)
++function LedgerController:withdrawBatch(entries, reason)
+     local aggregated, err, order = normalizeEntries(entries)
+     if not aggregated then
+         return false, err
+@@ -351,11 +363,13 @@ function LedgerController:withdrawBatch(entries)
+         end
+     end
+ 
++    local notifyReason = reason or "withdraw_batch"
+     -- Commit
+     for _, variantId in ipairs(order) do
+         local amount = aggregated[variantId]
+         self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - amount)
+         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + amount
++        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -amount, notifyReason)
+     end
+     return true
+ end
+@@ -410,11 +424,13 @@ function LedgerController:convert(inputs, outputs)
+         local qty = inAgg[variantId]
+         self.balances[variantId] = cleanBalance((self.balances[variantId] or 0) - qty)
+         self.totalWithdrawn[variantId] = (self.totalWithdrawn[variantId] or 0) + qty
++        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -qty, "convert_in")
+     end
+     for _, variantId in ipairs(outOrder) do
+         local qty = outAgg[variantId]
+         self.balances[variantId] = (self.balances[variantId] or 0) + qty
+         self.totalDeposited[variantId] = (self.totalDeposited[variantId] or 0) + qty
++        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, qty, "convert_out")
+     end
+     return true
+ end
+@@ -487,7 +503,7 @@ function LedgerController:consumeCategory(category, amount, strategy)
+         end
+     end
+ 
+-    local ok, err = self:withdrawBatch(consumed)
++    local ok, err = self:withdrawBatch(consumed, "consume")
+     if not ok then
+         return false, err
+     end
+@@ -532,6 +548,7 @@ function LedgerController:applySpoilage(elapsedFraction, spoilageMultiplier)
+         self.totalSpoiled[variantId] = (self.totalSpoiled[variantId] or 0) + lost
+         losses[variantId] = lost
+         totalLost = totalLost + lost
++        self:notifyBalanceChange(VariantRegistry.getCategory(variantId), variantId, -lost, "spoilage")
+     end
+     return losses, totalLost
+ end
+diff --git a/objects/Controllers/SaveManager.lua b/objects/Controllers/SaveManager.lua
+index 92abb0c..671eeab 100644
+--- a/objects/Controllers/SaveManager.lua
++++ b/objects/Controllers/SaveManager.lua
+@@ -5,6 +5,18 @@ local Events = require("objects.Enums.Events")
+ 
+ local SaveManager = _G.class("SaveManager")
+ 
++local function isSafeMapGridCtype(ctypeName)
++    if type(ctypeName) ~= "string" then
++        return false
++    end
++    local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
++    if baseType ~= "char" and baseType ~= "short" then
++        return false
++    end
++    local n1, n2 = tonumber(d1), tonumber(d2)
++    return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
++end
++
+ SaveManager.static.AUTOSAVE_INTERVAL = config.general.autosaveInterval or -1
+ SaveManager.static.ITEMS_PER_PAGE = 8
+ 
+@@ -175,8 +187,23 @@ function SaveManager:delete(name)
+     love.filesystem.remove(string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName))
+     love.filesystem.remove(string.format("%s/%s_metadata.bin", _G.SAVEGAME_DIR, safeName))
+ 
+-    -- Remove metastate from table of saves
+-    table.remove(self.savefiles, idxToRemove)
++    -- Remove metastate from table of saves and clear cached metadata
++    local removed = table.remove(self.savefiles, idxToRemove)
++    if self.savefileChunkSize then
++        self.savefileChunkSize[safeName] = nil
++        if type(name) == "string" then
++            self.savefileChunkSize[name] = nil
++        end
++        if removed and removed.name then
++            self.savefileChunkSize[removed.name] = nil
++        end
++    end
++    if self.maps then
++        self.maps[safeName] = nil
++        if removed and removed.name then
++            self.maps[removed.name] = nil
++        end
++    end
+ 
+     self:updateInterface()
+ end
+@@ -212,30 +239,110 @@ function SaveManager:save(name)
+         error("atomic save failed (metadata): " .. tostring(errMeta or "empty payload"))
+     end
+ 
+-    local function atomicCommit(tmpPath, finalPath)
++    local bakState = savename .. ".bak"
++    local bakMeta = savenameMeta .. ".bak"
++
++    local function commitFile(tmpPath, finalPath, backupPath)
++        local hadExisting = love.filesystem.getInfo(finalPath) ~= nil
++        love.filesystem.remove(backupPath)
++
+         local saveDir = love.filesystem.getSaveDirectory and love.filesystem.getSaveDirectory()
+         if saveDir and os and os.rename then
+             local src = saveDir .. "/" .. tmpPath
+             local dst = saveDir .. "/" .. finalPath
+-            local okRename = os.rename(src, dst)
+-            if okRename then
+-                return true
++            local bak = saveDir .. "/" .. backupPath
++            local backedUp = false
++            if hadExisting then
++                backedUp = os.rename(dst, bak) == true
++            end
++            if not hadExisting or backedUp then
++                local okRename = os.rename(src, dst)
++                if okRename then
++                    return true, {
++                        mode = "rename",
++                        hadExisting = hadExisting,
++                        dst = dst,
++                        bak = bak,
++                        finalPath = finalPath,
++                        backupPath = backupPath,
++                    }
++                end
++                if backedUp then
++                    os.rename(bak, dst)
++                end
++            end
++        end
++
++        local prevBytes = nil
++        if hadExisting then
++            prevBytes = love.filesystem.read(finalPath)
++            if prevBytes then
++                love.filesystem.write(backupPath, prevBytes)
+             end
+         end
+         local raw, readErr = love.filesystem.read(tmpPath)
+         if not raw or #raw == 0 then
+-            error("atomic commit read failed: " .. tostring(readErr))
++            love.filesystem.remove(backupPath)
++            return false, "atomic commit read failed: " .. tostring(readErr)
+         end
+         local okWrite, writeErr = love.filesystem.write(finalPath, raw)
+         love.filesystem.remove(tmpPath)
+         if not okWrite then
+-            error("atomic commit write failed: " .. tostring(writeErr))
++            if hadExisting and prevBytes then
++                love.filesystem.write(finalPath, prevBytes)
++            end
++            love.filesystem.remove(backupPath)
++            return false, "atomic commit write failed: " .. tostring(writeErr)
++        end
++        return true, {
++            mode = "copy",
++            hadExisting = hadExisting,
++            prevBytes = prevBytes,
++            finalPath = finalPath,
++            backupPath = backupPath,
++        }
++    end
++
++    local function rollbackCommit(rec)
++        if not rec then
++            return
++        end
++        if rec.hadExisting then
++            if rec.mode == "rename" and os and os.rename then
++                love.filesystem.remove(rec.finalPath)
++                os.rename(rec.bak, rec.dst)
++            elseif rec.prevBytes then
++                love.filesystem.write(rec.finalPath, rec.prevBytes)
++                love.filesystem.remove(rec.backupPath)
++            end
++        else
++            love.filesystem.remove(rec.finalPath)
+         end
+-        return true
+     end
+ 
+-    atomicCommit(tmpState, savename)
+-    atomicCommit(tmpMeta, savenameMeta)
++    local function finalizeCommit(rec)
++        if rec and rec.hadExisting then
++            love.filesystem.remove(rec.backupPath)
++        end
++    end
++
++    local okCommitState, stateRecOrErr = commitFile(tmpState, savename, bakState)
++    if not okCommitState then
++        love.filesystem.remove(tmpState)
++        love.filesystem.remove(tmpMeta)
++        error("atomic save failed (state commit): " .. tostring(stateRecOrErr))
++    end
++
++    local okCommitMeta, metaRecOrErr = commitFile(tmpMeta, savenameMeta, bakMeta)
++    if not okCommitMeta then
++        rollbackCommit(stateRecOrErr)
++        love.filesystem.remove(tmpState)
++        love.filesystem.remove(tmpMeta)
++        error("atomic save failed (metadata commit): " .. tostring(metaRecOrErr))
++    end
++
++    finalizeCommit(stateRecOrErr)
++    finalizeCommit(metaRecOrErr)
+ 
+     -- Save metastate in table of saves
+     local index = self:findIndex(metastate.name)
+@@ -306,19 +413,56 @@ function SaveManager:copy(originalName, newName)
+     end
+ 
+     self.savefiles[newIndex] = newMetastate
++    if self.savefileChunkSize then
++        self.savefileChunkSize[newMetastate.name] = { w = newMetastate.w or 8, h = newMetastate.h or 8 }
++    end
+ 
+     self:sortByDate()
+     return true
+ end
+ 
++function SaveManager:prevalidateSave(filename, compressed)
++    local target = filename
++    local info = love.filesystem.getInfo(target)
++    if not info then
++        local lower = string.lower(filename)
++        info = love.filesystem.getInfo(lower)
++        if info then
++            target = lower
++        end
++    end
++    if not info or (info.size ~= nil and info.size <= 0) then
++        return false, "save file not found or empty"
++    end
++    if bitser.setFFITypeValidator then
++        bitser.setFFITypeValidator(isSafeMapGridCtype)
++    end
++    local okLoad, data = pcall(bitser.loadLoveFile, target, compressed)
++    if bitser.setFFITypeValidator then
++        bitser.setFFITypeValidator(nil)
++    end
++    if not okLoad then
++        return false, tostring(data)
++    end
++    if type(data) ~= "table" then
++        return false, "corrupt or non-table save payload"
++    end
++    return true, data, target
++end
++
+ function SaveManager:load(name)
+     local safeName = self:sanitizeSaveName(name)
+     if not safeName then
+-        return
++        return false, "invalid save name"
+     end
+     local filename = string.format("%s/%s.bin", _G.SAVEGAME_DIR, safeName)
+     for _, save in ipairs(self.savefiles) do
+         if save.name == name or (type(save.name) == "string" and string.lower(save.name) == safeName) then
++            local valid, payloadOrErr = self:prevalidateSave(filename, save.compressed)
++            if not valid then
++                print(string.format("Aborting load of '%s': %s", tostring(safeName), tostring(payloadOrErr)))
++                return false, payloadOrErr
++            end
+             if self.fromPauseMenu then
+                 if _G.state and _G.state.destroy then
+                     _G.state:destroy()
+@@ -332,10 +476,11 @@ function SaveManager:load(name)
+                 end
+             end
+             _G.state.newGame = save.isMap and true or false
+-            _G.state:load(filename, save.compressed)
+-            return
++            _G.state:load(filename, save.compressed, payloadOrErr)
++            return true
+         end
+     end
++    return false, "save entry not found"
+ end
+ 
+ function SaveManager:registerListItem(item, i)
+diff --git a/objects/State.lua b/objects/State.lua
+index ff5eda5..da32868 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -609,31 +609,35 @@ function State:serialize()
+     return data, metadata
+ end
+ 
+-function State:load(filename, decompress)
+-    local target = filename
+-    if not love.filesystem.getInfo(target) then
+-        local lower = string.lower(filename)
+-        if love.filesystem.getInfo(lower) then
+-            target = lower
++function State:load(filename, decompress, preloadedData)
++    local load = preloadedData
++    if type(load) ~= "table" then
++        local target = filename
++        if not love.filesystem.getInfo(target) then
++            local lower = string.lower(filename)
++            if love.filesystem.getInfo(lower) then
++                target = lower
++            end
+         end
+-    end
+-    local function isSafeMapGridCtype(ctypeName)
+-        local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
+-        if baseType ~= "char" and baseType ~= "short" then
+-            return false
++        local function isSafeMapGridCtype(ctypeName)
++            local baseType, d1, d2 = ctypeName:match("^unsigned%s+(%a+)%s*%[(%d+)%]%[(%d+)%]$")
++            if baseType ~= "char" and baseType ~= "short" then
++                return false
++            end
++            local n1, n2 = tonumber(d1), tonumber(d2)
++            return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
+         end
+-        local n1, n2 = tonumber(d1), tonumber(d2)
+-        return n1 ~= nil and n2 ~= nil and n1 >= 1 and n1 <= 4096 and n2 >= 1 and n2 <= 4096
+-    end
+-    if bitser.setFFITypeValidator then
+-        bitser.setFFITypeValidator(isSafeMapGridCtype)
+-    end
+-    local okLoad, load = pcall(bitser.loadLoveFile, target, decompress)
+-    if bitser.setFFITypeValidator then
+-        bitser.setFFITypeValidator(nil)
+-    end
+-    if not okLoad then
+-        error(load)
++        if bitser.setFFITypeValidator then
++            bitser.setFFITypeValidator(isSafeMapGridCtype)
++        end
++        local okLoad, loaded = pcall(bitser.loadLoveFile, target, decompress)
++        if bitser.setFFITypeValidator then
++            bitser.setFFITypeValidator(nil)
++        end
++        if not okLoad then
++            error(loaded)
++        end
++        load = loaded
+     end
+     if not load then
+         error("empty save file data")
+diff --git a/objects/Structures/Bakery.lua b/objects/Structures/Bakery.lua
+index f326514..2c6fd64 100644
+--- a/objects/Structures/Bakery.lua
++++ b/objects/Structures/Bakery.lua
+@@ -282,6 +282,7 @@ Bakery.static.LENGTH = 4
+ Bakery.static.HEIGHT = 17
+ Bakery.static.ALIAS_NAME = "BakeryAlias"
+ Bakery.static.DESTRUCTIBLE = true
++Bakery.static.VALID_PRESERVE_MODES = { bread = true, hardtack = true }
+ 
+ function Bakery:initialize(gx, gy)
+     _G.JobController:add("Baker", self)
+@@ -295,6 +296,7 @@ function Bakery:initialize(gx, gy)
+     self.offsetY = 64 - 131
+     self.freeSpots = 1
+     self.worker = nil
++    self.preserveMode = "bread"
+     self.cookingObj = BakeryCooking:new(self.gx + 3, self.gy + 2, self)
+     self.stack = BakeryBreadStack:new(self.gx + 3, self.gy + 3, self)
+ 
+@@ -360,10 +362,32 @@ function Bakery:load(data)
+     if data.smoke then
+         self.smoke = _G.state:dereferenceObject(data.smoke)
+     end
++    self.preserveMode = (data.preserveMode == "hardtack") and "hardtack" or "bread"
+     self.tile = quadArray[tiles + 1]
+     Structure.render(self)
+ end
+ 
++function Bakery:getPreserveMode()
++    return self.preserveMode or "bread"
++end
++
++function Bakery:setPreserveMode(mode)
++    if not Bakery.static.VALID_PRESERVE_MODES[mode] then
++        return false, "invalid_preserve_mode"
++    end
++    self.preserveMode = mode
++    return true
++end
++
++function Bakery:togglePreserveMode()
++    if self.preserveMode == "hardtack" then
++        self.preserveMode = "bread"
++    else
++        self.preserveMode = "hardtack"
++    end
++    return self.preserveMode
++end
++
+ function Bakery:serialize()
+     local data = {}
+     local structData = Structure.serialize(self)
+@@ -378,6 +402,7 @@ function Bakery:serialize()
+     data.offsetX = self.offsetX
+     data.offsetY = self.offsetY
+     data.freeSpots = self.freeSpots
++    data.preserveMode = self.preserveMode or "bread"
+     if self.worker then
+         data.worker = _G.state:serializeObject(self.worker)
+     end
+diff --git a/objects/Units/Baker.lua b/objects/Units/Baker.lua
+index 104bfe8..504ed25 100644
+--- a/objects/Units/Baker.lua
++++ b/objects/Units/Baker.lua
+@@ -166,8 +166,7 @@ function Baker:update()
+         if self.state == "Find a job" then
+             _G.JobController:findJob(self, "Baker")
+         elseif self.state == "Go to granary" then
+-            if _G.foodpile then
+-                self.state = "Going to granary"
++            if _G.foodpile and _G.foodpile.nodeList then
+                 local closestNode
+                 local distance = math.huge
+                 for _, v in ipairs(_G.foodpile.nodeList) do
+@@ -178,19 +177,18 @@ function Baker:update()
+                     end
+                 end
+                 if not closestNode then
+-                    print("Closest foodpile node not found")
++                    if self.waitTimer > 1 then
++                        self.waitTimer = 0
++                        print("Closest foodpile node not found")
++                    end
+                 else
++                    self.state = "Going to granary"
+                     self:requestPath(closestNode.gx, closestNode.gy)
+                 end
+                 self.moveDir = "none"
+             end
+         elseif self.state == "Go to stockpile for flour" then
+-            if _G.stockpile then
+-                if self.state == "Go to stockpile" then
+-                    self.state = "Going to granary"
+-                else
+-                    self.state = "Going to stockpile for flour"
+-                end
++            if _G.stockpile and _G.stockpile.nodeList then
+                 local closestNode
+                 local distance = math.huge
+                 for _, v in ipairs(_G.stockpile.nodeList) do
+@@ -201,8 +199,12 @@ function Baker:update()
+                     end
+                 end
+                 if not closestNode then
+-                    print("Closest node not found")
++                    if self.waitTimer > 1 then
++                        self.waitTimer = 0
++                        print("Closest node not found")
++                    end
+                 else
++                    self.state = "Going to stockpile for flour"
+                     self:requestPath(closestNode.gx, closestNode.gy)
+                 end
+                 self.moveDir = "none"
+@@ -260,9 +262,9 @@ function Baker:update()
+                         end
+                     end
+                     if storedLoaves > 0 and _G.LedgerController then
+-                        local ok, _, outputBread = ProductionChains.bakeBread(nil, 1, false, nil, storedLoaves)
++                        local ok, _, outputBread, producedLoaves = ProductionChains.bakeBread(nil, 1, true, nil, storedLoaves)
+                         if ok and self.workplace and self.workplace.preserveMode == "hardtack" then
+-                            ProductionChains.Preservation.bakeHardtack(outputBread, storedLoaves)
++                            ProductionChains.Preservation.bakeHardtack(outputBread, producedLoaves or storedLoaves)
+                         end
+                     end
+                     self.state = "Go to stockpile for flour"
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 037ffcc..cf9c44e 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -74,6 +74,7 @@ require("spec.remaining_issues_spec")
+ require("spec.phase0_tactical_fixes_spec")
+ require("spec.ws6_combat_missions_audio_spec")
+ require("spec.polish_pass_1_spec")
++require("spec.polish_pass_2_spec")
+ require("spec.ws1_single_source_economy_spec")
+ require("spec.ws2_terrain_atmosphere_spec")
+ require("spec.ws4_lifecycle_persistence_spec")
+diff --git a/spec/polish_pass_2_spec.lua b/spec/polish_pass_2_spec.lua
+new file mode 100644
+index 0000000..f7bd25a
+--- /dev/null
++++ b/spec/polish_pass_2_spec.lua
+@@ -0,0 +1,602 @@
++local b = require("busted")
++local describe, it, assert, before_each, after_each =
++    b.describe, b.it, b.assert, b.before_each, b.after_each
++
++local bitser = require("libraries.bitser")
++local SaveManager = require("objects.Controllers.SaveManager")
++local LedgerController = require("objects.Controllers.LedgerController")
++local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
++local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
++local ProductionChains = require("objects.Economy.ProductionChains")
++local Baker = require("objects.Units.Baker")
++local Bakery = require("objects.Structures.Bakery")
++
++describe("Polish Pass 2 regression suite", function()
++    describe("1. SaveManager pre-validation, Windows atomicity & delete cleanup", function()
++        local origSaveDir, origState, origSavefiles, origMaps, origDefaultMap, origChunkSize
++        local testDir
++
++        before_each(function()
++            origSaveDir = _G.SAVEGAME_DIR
++            origState = _G.state
++            origSavefiles = SaveManager.savefiles
++            origMaps = SaveManager.maps
++            origDefaultMap = SaveManager.defaultMap
++            origChunkSize = SaveManager.savefileChunkSize
++
++            testDir = "test_polish_pass_2_saves_" .. tostring(math.random(100000, 999999))
++            _G.SAVEGAME_DIR = testDir
++            love.filesystem.createDirectory(testDir)
++            SaveManager.savefiles = {}
++            SaveManager.maps = {}
++            SaveManager.defaultMap = {}
++            SaveManager.savefileChunkSize = {}
++            SaveManager.fromPauseMenu = false
++        end)
++
++        after_each(function()
++            if testDir and love.filesystem.getInfo(testDir) then
++                for _, item in ipairs(love.filesystem.getDirectoryItems(testDir)) do
++                    love.filesystem.remove(testDir .. "/" .. item)
++                end
++                love.filesystem.remove(testDir)
++            end
++            _G.SAVEGAME_DIR = origSaveDir
++            _G.state = origState
++            SaveManager.savefiles = origSavefiles
++            SaveManager.maps = origMaps
++            SaveManager.defaultMap = origDefaultMap
++            SaveManager.savefileChunkSize = origChunkSize
++            SaveManager.fromPauseMenu = false
++        end)
++
++        it("aborts SaveManager:load before destroying _G.state when save file is missing or corrupt", function()
++            local destroyed = false
++            local loaded = false
++            _G.state = {
++                newGame = true,
++                destroy = function() destroyed = true end,
++                load = function() loaded = true end,
++            }
++
++            -- Missing .bin file
++            SaveManager.fromPauseMenu = true
++            SaveManager.savefiles = { { name = "missing_bin", isMap = false, compressed = false } }
++            local okMissing, errMissing = SaveManager:load("missing_bin")
++            assert.is_false(okMissing)
++            assert.is_string(errMissing)
++            assert.is_false(destroyed)
++            assert.is_false(loaded)
++            assert.is_true(SaveManager.fromPauseMenu)
++            assert.is_true(_G.state.newGame)
++
++            -- Corrupt .bin file
++            love.filesystem.write(testDir .. "/corrupt_save.bin", "not-valid-bitser-payload")
++            SaveManager.savefiles = { { name = "corrupt_save", isMap = false, compressed = false } }
++            local okCorrupt, errCorrupt = SaveManager:load("corrupt_save")
++            assert.is_false(okCorrupt)
++            assert.is_string(errCorrupt)
++            assert.is_false(destroyed)
++            assert.is_false(loaded)
++            assert.is_true(SaveManager.fromPauseMenu)
++        end)
++
++        it("passes preloadedData to _G.state:load after pre-validation succeeds", function()
++            local order = {}
++            local receivedPreloaded = nil
++            bitser.dumpLoveFile(testDir .. "/valid_save.bin", { savename = "valid_save", gold = 420 }, true)
++            SaveManager.fromPauseMenu = true
++            SaveManager.savefiles = { { name = "valid_save", isMap = false, compressed = false } }
++            _G.state = {
++                destroy = function() order[#order + 1] = "destroy" end,
++                load = function(_, _, _, preloaded)
++                    order[#order + 1] = "load"
++                    receivedPreloaded = preloaded
++                end,
++            }
++
++            local ok = SaveManager:load("valid_save")
++            assert.is_true(ok)
++            assert.are.same({ "destroy", "load" }, order)
++            assert.is_table(receivedPreloaded)
++            assert.are.equal(420, receivedPreloaded.gold)
++            assert.is_false(SaveManager.fromPauseMenu)
++        end)
++
++        it("handles Windows-style os.rename (fails when destination exists) via backup swap", function()
++            local version = 1
++            _G.state = {
++                save = function()
++                    return { version = version }, {
++                        name = "win_save",
++                        dateModified = "2026-12-23 10:00:0" .. tostring(version),
++                        w = 4,
++                        h = 4,
++                    }
++                end,
++            }
++
++            SaveManager:save("win_save")
++
++            -- Simulate Windows os.rename refusing to overwrite an existing destination
++            local origRename = os.rename
++            local renameCalls = 0
++            os.rename = function(src, dst) -- luacheck: ignore 122
++                renameCalls = renameCalls + 1
++                local f = io.open(dst, "rb")
++                if f then
++                    f:close()
++                    return nil, "File exists"
++                end
++                return origRename(src, dst)
++            end
++
++            version = 2
++            local okSave, errSave = pcall(function()
++                SaveManager:save("win_save")
++            end)
++            os.rename = origRename -- luacheck: ignore 122
++
++            assert.is_true(okSave, tostring(errSave))
++            assert.is_true(renameCalls >= 4)
++            local loaded = bitser.loadLoveFile(testDir .. "/win_save.bin", true)
++            assert.are.equal(2, loaded.version)
++            assert.is_nil(love.filesystem.getInfo(testDir .. "/win_save.bin.bak"))
++            assert.is_nil(love.filesystem.getInfo(testDir .. "/win_save_metadata.bin.bak"))
++            assert.is_nil(love.filesystem.getInfo(testDir .. "/win_save.bin.tmp"))
++            assert.is_nil(love.filesystem.getInfo(testDir .. "/win_save_metadata.bin.tmp"))
++        end)
++
++        it("rolls back committed state file when metadata commit fails", function()
++            local version = 1
++            _G.state = {
++                save = function()
++                    return { version = version }, {
++                        name = "rollback_save",
++                        dateModified = "2026-12-23 11:00:0" .. tostring(version),
++                        w = 5,
++                        h = 5,
++                    }
++                end,
++            }
++            SaveManager:save("rollback_save")
++
++            -- Force metadata commit to fail in both rename and fallback write
++            local origRename = os.rename
++            local origWrite = love.filesystem.write
++            os.rename = function(src, dst) -- luacheck: ignore 122
++                if tostring(src):find("_metadata%.bin%.tmp") then
++                    return nil, "simulated meta rename failure"
++                end
++                return origRename(src, dst)
++            end
++            love.filesystem.write = function(path, data)
++                if tostring(path):find("_metadata%.bin$") then
++                    return false, "simulated meta write failure"
++                end
++                return origWrite(path, data)
++            end
++
++            version = 2
++            local okSave = pcall(function()
++                SaveManager:save("rollback_save")
++            end)
++
++            os.rename = origRename -- luacheck: ignore 122
++            love.filesystem.write = origWrite
++
++            assert.is_false(okSave)
++            -- Previous version 1 state & metadata must still be intact!
++            local restored = bitser.loadLoveFile(testDir .. "/rollback_save.bin", true)
++            local restoredMeta = bitser.loadLoveFile(testDir .. "/rollback_save_metadata.bin", false)
++            assert.are.equal(1, restored.version)
++            assert.are.equal("2026-12-23 11:00:01", restoredMeta.dateModified)
++        end)
++
++        it("clears savefileChunkSize and maps entry on SaveManager:delete", function()
++            _G.state = {
++                save = function()
++                    return { gold = 50 }, {
++                        name = "chunk_test",
++                        isMap = true,
++                        dateModified = "2026-12-23 12:00:00",
++                        w = 12,
++                        h = 14,
++                    }
++                end,
++            }
++            SaveManager:save("chunk_test")
++            SaveManager:registerMapMetadata(SaveManager.savefiles[1])
++            local w1, h1 = SaveManager:getMapSizeInChunks("chunk_test")
++            assert.are.equal(12, w1)
++            assert.are.equal(14, h1)
++            assert.is_not_nil(SaveManager:getMapMetadata("chunk_test"))
++
++            SaveManager:delete("chunk_test")
++            assert.is_nil(SaveManager.savefileChunkSize["chunk_test"])
++            assert.is_nil(SaveManager:getMapMetadata("chunk_test"))
++            local w2, h2 = SaveManager:getMapSizeInChunks("chunk_test")
++            assert.are.equal(8, w2)
++            assert.are.equal(8, h2)
++        end)
++    end)
++
++    describe("2. LedgerOverlay scroll scissor/translate & tradeQuantity wiring", function()
++        local origLedger, origBM, origState, origTestMode
++
++        before_each(function()
++            origLedger = _G.LedgerController
++            origBM = _G.BuildingManager
++            origState = _G.state
++            origTestMode = _G.testMode
++
++            _G.LedgerController = LedgerController.class:new()
++            _G.BuildingManager = {
++                buildings = { Market = { {} } },
++                count = function(_, name) return name == "Market" and 1 or 0 end,
++            }
++            _G.state = { gold = 1000 }
++            FiefTradeNetwork.reset()
++            LedgerOverlay.setVisible(false)
++            LedgerOverlay.setTab("ledger")
++            LedgerOverlay.setTradeQuantity(5)
++            LedgerOverlay.scrollOffset = 0
++            LedgerOverlay.maxScrollOffset = 0
++            LedgerOverlay.hitboxes = {}
++        end)
++
++        after_each(function()
++            _G.LedgerController = origLedger
++            _G.BuildingManager = origBM
++            _G.state = origState
++            _G.testMode = origTestMode
++            LedgerOverlay.setVisible(false)
++            LedgerOverlay.setTab("ledger")
++            LedgerOverlay.setTradeQuantity(5)
++            LedgerOverlay.scrollOffset = 0
++        end)
++
++        it("wires LedgerOverlay.tradeQuantity (1x/5x/10x) and capOk into buildTradeSnapshot", function()
++            -- Cap grain at 10 and deposit 7 -> remaining capacity is 3
++            _G.LedgerController:setCategoryCapacity("grain", 10)
++            _G.LedgerController:deposit("fine_wheat", 7)
++
++            LedgerOverlay.setTradeQuantity(1)
++            local snap1 = LedgerOverlay.buildTradeSnapshot("vale_do_trigo", _G.state, _G.LedgerController)
++            assert.are.equal(1, snap1.tradeQuantity)
++            local wheat1
++            for _, r in ipairs(snap1.rows) do
++                if r.variantId == "fine_wheat" then wheat1 = r break end
++            end
++            assert.is_not_nil(wheat1)
++            assert.is_true(wheat1.capOk)
++            assert.is_true(wheat1.canBuy)
++            assert.is_true(wheat1.canSell)
++
++            -- At 5x, remaining capacity (3) < 5 so capOk and canBuy must be false, while canSell (bal 7 >= 5) is true
++            LedgerOverlay.setTradeQuantity(5)
++            local snap5 = LedgerOverlay.buildTradeSnapshot("vale_do_trigo", _G.state, _G.LedgerController)
++            assert.are.equal(5, snap5.tradeQuantity)
++            local wheat5
++            for _, r in ipairs(snap5.rows) do
++                if r.variantId == "fine_wheat" then wheat5 = r break end
++            end
++            assert.is_false(wheat5.capOk)
++            assert.is_false(wheat5.canBuy)
++            assert.is_false(wheat5.canBuy5)
++            assert.is_true(wheat5.canSell)
++
++            -- At 10x, balance (7) < 10 so canSell must also be false
++            LedgerOverlay.setTradeQuantity(10)
++            local snap10 = LedgerOverlay.buildTradeSnapshot("vale_do_trigo", _G.state, _G.LedgerController)
++            local wheat10
++            for _, r in ipairs(snap10.rows) do
++                if r.variantId == "fine_wheat" then wheat10 = r break end
++            end
++            assert.is_false(wheat10.capOk)
++            assert.is_false(wheat10.canBuy)
++            assert.is_false(wheat10.canSell)
++        end)
++
++        it("applies setScissor, translate(0, -scrollOffset), and hitbox clipping in draw()", function()
++            local origGfx = love.graphics
++            local scissorCalls = {}
++            local translateCalls = {}
++            love.graphics = {
++                getHeight = function() return 260 end,
++                getScissor = function() return nil end,
++                setScissor = function(sx, sy, sw, sh)
++                    scissorCalls[#scissorCalls + 1] = { sx = sx, sy = sy, sw = sw, sh = sh }
++                end,
++                translate = function(tx, ty)
++                    translateCalls[#translateCalls + 1] = { tx = tx, ty = ty }
++                end,
++                push = function() end,
++                pop = function() end,
++                setColor = function() end,
++                setLineWidth = function() end,
++                rectangle = function() end,
++                print = function() end,
++                printf = function() end,
++                draw = function() end,
++            }
++
++            _G.testMode = false
++            LedgerOverlay.setVisible(true)
++            LedgerOverlay.setTab("trade")
++            LedgerOverlay.setSelectedFief("vale_do_trigo")
++
++            -- First draw computes maxScrollOffset on compact 260px height
++            LedgerOverlay.draw()
++            assert.is_true(LedgerOverlay.maxScrollOffset > 0)
++
++            -- Scroll down by 40px and redraw
++            scissorCalls = {}
++            translateCalls = {}
++            LedgerOverlay.scrollOffset = 40
++            LedgerOverlay.draw()
++
++            love.graphics = origGfx
++
++            -- Verify scissor was set for body and reset afterward
++            assert.is_true(#scissorCalls >= 2)
++            assert.is_number(scissorCalls[1].sx)
++            assert.is_number(scissorCalls[1].sy)
++            assert.is_true(scissorCalls[1].sh > 0)
++            assert.is_nil(scissorCalls[#scissorCalls].sx)
++
++            -- Verify translate applied -40
++            assert.are.equal(1, #translateCalls)
++            assert.are.equal(0, translateCalls[1].tx)
++            assert.are.equal(-40, translateCalls[1].ty)
++
++            -- Verify every registered hitbox inside the body stays within panel bounds
++            local bounds = LedgerOverlay.panelBounds
++            for _, hb in ipairs(LedgerOverlay.hitboxes) do
++                assert.is_true(hb.y >= bounds.y)
++                assert.is_true((hb.y + hb.h) <= (bounds.y + bounds.h))
++            end
++
++            -- Switching tabs resets scrollOffset
++            LedgerOverlay.setTab("ledger")
++            assert.are.equal(0, LedgerOverlay.scrollOffset)
++        end)
++    end)
++
++    describe("3. LedgerController capacity reset, balance listeners & spoilage clamping", function()
++        it("resets stockpile and granary capacities to 0 when all storage buildings are destroyed", function()
++            local ledger = LedgerController.class:new()
++            ledger:recalculateCapacities({ true, true }, { true })
++            assert.are.equal(2 * 4 * 36, ledger:getCategoryCapacity("grain"))
++            assert.are.equal(1 * 4 * 64, ledger:getCategoryCapacity("bread"))
++
++            ledger:recalculateCapacities({}, {})
++            assert.are.equal(0, ledger:getCategoryCapacity("grain"))
++            assert.are.equal(0, ledger:getCategoryCapacity("flour"))
++            assert.are.equal(0, ledger:getCategoryCapacity("ale"))
++            assert.are.equal(0, ledger:getCategoryCapacity("timber"))
++            assert.are.equal(0, ledger:getCategoryCapacity("stone"))
++            assert.are.equal(0, ledger:getCategoryCapacity("bread"))
++            assert.are.equal(0, ledger:getCategoryCapacity("meat"))
++            assert.are.equal(0, ledger:getCategoryCapacity("apples"))
++            assert.are.equal(0, ledger:getCategoryCapacity("cheese"))
++        end)
++
++        it("notifies registered balance listeners on all mutations and supports unregister", function()
++            local ledger = LedgerController.class:new()
++            local events = {}
++            local function listener(cat, varId, delta, reason)
++                events[#events + 1] = { cat = cat, varId = varId, delta = delta, reason = reason }
++            end
++            ledger:registerBalanceListener(listener)
++
++            assert.is_true(ledger:deposit("fine_wheat", 10))
++            assert.is_true(ledger:withdraw("fine_wheat", 2))
++            assert.is_true(ledger:depositBatch({ rye = 4 }))
++            assert.is_true(ledger:withdrawBatch({ rye = 1 }))
++            assert.is_true(ledger:convert({ fine_wheat = 2 }, { fine_flour = 2 }))
++            assert.is_true(ledger:consumeCategory("grain", 1))
++            ledger:applySpoilage(1.0, 1.0)
++
++            local reasons = {}
++            for _, ev in ipairs(events) do
++                reasons[ev.reason] = (reasons[ev.reason] or 0) + 1
++            end
++            assert.are.equal(1, reasons.deposit)
++            assert.are.equal(1, reasons.withdraw)
++            assert.are.equal(1, reasons.deposit_batch)
++            assert.are.equal(1, reasons.withdraw_batch)
++            assert.are.equal(1, reasons.convert_in)
++            assert.are.equal(1, reasons.convert_out)
++            assert.are.equal(1, reasons.consume)
++            assert.is_true((reasons.spoilage or 0) >= 1)
++
++            local beforeUnreg = #events
++            assert.is_true(ledger:unregisterBalanceListener(listener))
++            assert.is_true(ledger:deposit("fine_wheat", 5))
++            assert.are.equal(beforeUnreg, #events)
++        end)
++
++        it("clamps syncPhysicalSpoilage accumulator without losing untaken units or going negative", function()
++            local origFoodpile, origState = _G.foodpile, _G.state
++            local ledger = LedgerController.class:new()
++            local shouldSucceed = true
++            _G.state = { food = { bread = 1 } }
++            _G.foodpile = {
++                take = function(_, key, qty)
++                    if not shouldSucceed then
++                        return false
++                    end
++                    _G.state.food[key] = _G.state.food[key] - qty
++                    return true
++                end,
++            }
++
++            -- 2.4 spoiled when only 1 physical bread exists -> takes 1, retains 1.4 in accumulator
++            local removed1 = ledger:syncPhysicalSpoilage({ white_bread = 2.4 })
++            assert.are.equal(1, removed1)
++            assert.are.equal(0, _G.state.food.bread)
++            assert.is_true(math.abs(ledger._spoilagePhysicalAccum.bread - 1.4) < 1e-6)
++
++            -- If take() fails, accumulator must not be decremented
++            _G.state.food.bread = 2
++            shouldSucceed = false
++            local removed2 = ledger:syncPhysicalSpoilage({ white_bread = 0.6 })
++            assert.are.equal(0, removed2)
++            assert.is_true(math.abs(ledger._spoilagePhysicalAccum.bread - 2.0) < 1e-6)
++
++            -- Float epsilon boundary must clamp accumulator >= 0
++            ledger._spoilagePhysicalAccum.bread = 0
++            shouldSucceed = true
++            _G.state.food.bread = 5
++            local removed3 = ledger:syncPhysicalSpoilage({ white_bread = 1.0 - 5e-10 })
++            assert.are.equal(1, removed3)
++            assert.is_true(ledger._spoilagePhysicalAccum.bread >= 0)
++
++            _G.foodpile = origFoodpile
++            _G.state = origState
++        end)
++    end)
++
++    describe("4. Baker / Bakery economy wiring & empty nodeList stall", function()
++        local origFoodpile, origStockpile, origLedger, origDt
++
++        before_each(function()
++            origFoodpile = _G.foodpile
++            origStockpile = _G.stockpile
++            origLedger = _G.LedgerController
++            origDt = _G.dt
++            _G.dt = 0.016
++        end)
++
++        after_each(function()
++            _G.foodpile = origFoodpile
++            _G.stockpile = origStockpile
++            _G.LedgerController = origLedger
++            _G.dt = origDt
++        end)
++
++        it("initializes, toggles, validates, and serializes Bakery.preserveMode", function()
++            local fakeBakery = {
++                class = Bakery,
++                preserveMode = "bread",
++                health = 400,
++                working = false,
++                unloading = false,
++                offsetX = 0,
++                offsetY = 0,
++                freeSpots = 1,
++            }
++            assert.are.equal("bread", Bakery.getPreserveMode(fakeBakery))
++            assert.are.equal("hardtack", Bakery.togglePreserveMode(fakeBakery))
++            assert.are.equal("hardtack", Bakery.getPreserveMode(fakeBakery))
++            local okBad, errBad = Bakery.setPreserveMode(fakeBakery, "invalid_mode")
++            assert.is_false(okBad)
++            assert.are.equal("invalid_preserve_mode", errBad)
++            assert.are.equal("hardtack", Bakery.getPreserveMode(fakeBakery))
++
++            local Structure = require("objects.Structure")
++            local origSer = Structure.serialize
++            Structure.serialize = function() return {} end
++            local data = Bakery.serialize(fakeBakery)
++            Structure.serialize = origSer
++            assert.are.equal("hardtack", data.preserveMode)
++
++            local restored = { class = Bakery }
++            local Object = require("objects.Object")
++            local origObjDeser = Object.deserialize
++            local origStrLoad = Structure.load
++            local origStrRender = Structure.render
++            Object.deserialize = function() end
++            Structure.load = function() end
++            Structure.render = function() end
++            Bakery.load(restored, data)
++            Object.deserialize = origObjDeser
++            Structure.load = origStrLoad
++            Structure.render = origStrRender
++            assert.are.equal("hardtack", restored.preserveMode)
++        end)
++
++        it("keeps Baker in retry state on empty foodpile/stockpile nodeList and resumes once a node exists", function()
++            local pathCalls = {}
++            local baker = {
++                gx = 10,
++                gy = 10,
++                state = "Go to granary",
++                pathState = "Idle",
++                waitTimer = 0,
++                moveDir = "none",
++                count = 1,
++                requestPath = function(_, tx, ty)
++                    pathCalls[#pathCalls + 1] = { tx = tx, ty = ty }
++                end,
++                reachedWaypoint = function() return false end,
++                move = function() end,
++                updateDirection = function() end,
++                dirSubUpdate = function() end,
++            }
++
++            -- Empty granary nodeList: must NOT stall in "Going to granary"
++            _G.foodpile = { nodeList = {} }
++            Baker.update(baker)
++            assert.are.equal("Go to granary", baker.state)
++            assert.are.equal(0, #pathCalls)
++
++            -- Once a granary node exists, Baker transitions and requests path
++            _G.foodpile = { nodeList = { { gx = 15, gy = 15 } } }
++            Baker.update(baker)
++            assert.are.equal("Going to granary", baker.state)
++            assert.are.equal(1, #pathCalls)
++            assert.are.equal(15, pathCalls[1].tx)
++
++            -- Empty stockpile nodeList: must NOT stall in "Going to stockpile for flour"
++            baker.state = "Go to stockpile for flour"
++            _G.stockpile = { nodeList = {} }
++            Baker.update(baker)
++            assert.are.equal("Go to stockpile for flour", baker.state)
++            assert.are.equal(1, #pathCalls)
++
++            -- Once a stockpile node exists, Baker transitions and requests path
++            _G.stockpile = { nodeList = { { gx = 20, gy = 22 } } }
++            Baker.update(baker)
++            assert.are.equal("Going to stockpile for flour", baker.state)
++            assert.are.equal(2, #pathCalls)
++            assert.are.equal(20, pathCalls[2].tx)
++        end)
++
++        it("uses legacy fallback in Baker bread delivery and converts to hardtack when workplace.preserveMode is hardtack", function()
++            local ledger = LedgerController.class:new()
++            _G.LedgerController = ledger
++            local storedCount = 0
++            _G.foodpile = {
++                store = function()
++                    storedCount = storedCount + 1
++                    return true
++                end,
++            }
++
++            local baker = {
++                gx = 10,
++                gy = 10,
++                state = "Going to granary",
++                pathState = "Idle",
++                waitTimer = 0,
++                moveDir = "north",
++                count = 1,
++                workplace = { preserveMode = "hardtack" },
++                move = function() end,
++                reachedWaypoint = function() return true end,
++                reachedPathEnd = function() return true end,
++                clearPath = function() end,
++            }
++
++            -- No flour in ledger (physical-only legacy flour), yet granary accepts bread
++            Baker.update(baker)
++            assert.are.equal(ProductionChains.BREAD_LOAVES_PER_FLOUR, storedCount)
++            -- Legacy fallback deposited rye_bread and preserveMode=="hardtack" converted it to hardtack
++            assert.are.equal(0, ledger:getBalance("rye_bread"))
++            assert.are.equal(ProductionChains.BREAD_LOAVES_PER_FLOUR, ledger:getBalance("hardtack"))
++            assert.are.equal("Go to stockpile for flour", baker.state)
++        end)
++    end)
++end)
+diff --git a/spec/save_manager_spec.lua b/spec/save_manager_spec.lua
+index d640576..802d372 100644
+--- a/spec/save_manager_spec.lua
++++ b/spec/save_manager_spec.lua
+@@ -246,7 +246,8 @@ describe("SaveManager critical-path coverage (TST-03)", function()
+             -- Write an intentionally corrupt metadata file alongside the valid save
+             love.filesystem.write(testSaveDir .. "/corrupt_metadata.bin", "not-valid-bitser-data!!!")
+ 
+-            -- Also write a map metadata file to verify map registration
++            -- Also write a map save + metadata file to verify map registration
++            bitser.dumpLoveFile(testSaveDir .. "/map_test.bin", { savename = "map_test", isMap = true }, true)
+             bitser.dumpLoveFile(testSaveDir .. "/map_test_metadata.bin", {
+                 name = "map_test",
+                 isMap = true,
+diff --git a/spec/ws4_lifecycle_persistence_spec.lua b/spec/ws4_lifecycle_persistence_spec.lua
+index e22effc..f6e2942 100644
+--- a/spec/ws4_lifecycle_persistence_spec.lua
++++ b/spec/ws4_lifecycle_persistence_spec.lua
+@@ -145,9 +145,13 @@ describe("WS-4: Unified session lifecycle, serialization fixes & atomic SaveMana
+     end)
+ 
+     it("destroys existing state before loading a save from Pause Menu", function()
++        local bitser = require("libraries.bitser")
+         local sm = SaveManager.class:new()
+         sm.fromPauseMenu = true
+         sm.savefiles = { { name = "test_save", isMap = false, compressed = false } }
++        local savePath = string.format("%s/test_save.bin", _G.SAVEGAME_DIR)
++        love.filesystem.createDirectory(_G.SAVEGAME_DIR)
++        bitser.dumpLoveFile(savePath, { savename = "test_save", gold = 100 }, true)
+ 
+         local order = {}
+         local prevState = _G.state
+@@ -156,9 +160,11 @@ describe("WS-4: Unified session lifecycle, serialization fixes & atomic SaveMana
+             load = function() order[#order + 1] = "load" end,
+         }
+ 
+-        sm:load("test_save")
++        local ok = sm:load("test_save")
+         _G.state = prevState
++        love.filesystem.remove(savePath)
+ 
++        assert.is_true(ok)
+         assert.are.same({ "destroy", "load" }, order)
+         assert.is_false(sm.fromPauseMenu)
+     end)
+diff --git a/states/ui/ledger/ledger_overlay.lua b/states/ui/ledger/ledger_overlay.lua
+index b2adf2f..388cf9f 100644
+--- a/states/ui/ledger/ledger_overlay.lua
++++ b/states/ui/ledger/ledger_overlay.lua
+@@ -186,6 +186,7 @@ function LedgerOverlay.setTab(tab)
+         return false
+     end
+     LedgerOverlay.activeTab = tab
++    LedgerOverlay.scrollOffset = 0
+     LedgerOverlay.statusMessage = nil
+     return true
+ end
+@@ -211,6 +212,7 @@ function LedgerOverlay.setSelectedFief(fiefId)
+         return false
+     end
+     LedgerOverlay.selectedFiefId = fiefId
++    LedgerOverlay.scrollOffset = 0
+     LedgerOverlay.statusMessage = nil
+     return true
+ end
+@@ -327,7 +329,7 @@ end
+ ---@param state? table
+ ---@param ledger? table
+ ---@return table
+-function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
++function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger, quantity)
+     local targetState = state or _G.state
+     local targetLedger = ledger or _G.LedgerController
+     local fiefs = FiefTradeNetwork.getAllFiefs()
+@@ -335,6 +337,7 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
+     local selectedFief = FiefTradeNetwork.getFief(resolvedId) or fiefs[1]
+     local marketBuilt = LedgerOverlay.hasMarket()
+     local gold = (targetState and targetState.gold) or 0
++    local qty = quantity or LedgerOverlay.tradeQuantity or 5
+     local rows = {}
+ 
+     if selectedFief then
+@@ -369,11 +372,14 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
+             local capOk = true
+             if targetLedger and def and targetLedger.getCategoryCapacity then
+                 local cap = targetLedger:getCategoryCapacity(def.category)
+-                if cap ~= nil and (targetLedger:getCategoryTotal(def.category) + 5) > cap then
++                if cap ~= nil and (targetLedger:getCategoryTotal(def.category) + qty) > cap then
+                     capOk = false
+                 end
+             end
+ 
++            local canBuy = marketBuilt and capOk and fiefStock >= qty and buyPrice ~= nil and gold >= (buyPrice * qty)
++            local canSell = marketBuilt and playerBalance >= qty and sellPrice ~= nil
++
+             rows[#rows + 1] = {
+                 variantId = variantId,
+                 name = def and def.name or variantId,
+@@ -381,8 +387,11 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
+                 playerBalance = playerBalance,
+                 buyPrice = buyPrice,
+                 sellPrice = sellPrice,
+-                canBuy5 = marketBuilt and capOk and fiefStock >= 5 and buyPrice ~= nil and gold >= (buyPrice * 5),
+-                canSell5 = marketBuilt and playerBalance >= 5 and sellPrice ~= nil,
++                capOk = capOk,
++                canBuy = canBuy,
++                canSell = canSell,
++                canBuy5 = canBuy,
++                canSell5 = canSell,
+             }
+         end
+     end
+@@ -392,6 +401,7 @@ function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger)
+         selectedFief = selectedFief,
+         marketBuilt = marketBuilt,
+         gold = gold,
++        tradeQuantity = qty,
+         rows = rows,
+     }
+ end
+@@ -488,12 +498,26 @@ function LedgerOverlay.mousepressed(x, y, button)
+     return false
+ end
+ 
++local activeBodyOffsetY = 0
++local activeBodyClip = nil
++
+ local function registerHitbox(x, y, w, h, action)
++    local hx, hy, hw, hh = x, y, w, h
++    if activeBodyClip then
++        local sy = hy + activeBodyOffsetY
++        local top = math.max(sy, activeBodyClip.y)
++        local bottom = math.min(sy + hh, activeBodyClip.y + activeBodyClip.h)
++        if bottom <= top then
++            return
++        end
++        hy = top
++        hh = bottom - top
++    end
+     LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
+-        x = x,
+-        y = y,
+-        w = w,
+-        h = h,
++        x = hx,
++        y = hy,
++        w = hw,
++        h = hh,
+         action = action,
+     }
+ end
+@@ -709,9 +733,16 @@ local function drawTradeBody(x, startY, panelW, snap)
+             cy + 17
+         )
+         local fiefId = snap.selectedFief and snap.selectedFief.id or LedgerOverlay.selectedFiefId
+-        local qty = LedgerOverlay.tradeQuantity or 5
+-        local canBuyQty = snap.marketBuilt and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
+-        local canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
++        local qty = snap.tradeQuantity or LedgerOverlay.tradeQuantity or 5
++        local canBuyQty = row.canBuy
++        if canBuyQty == nil then
++            local capOk = row.capOk ~= false
++            canBuyQty = snap.marketBuilt and capOk and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
++        end
++        local canSellQty = row.canSell
++        if canSellQty == nil then
++            canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
++        end
+         drawTradeButton(
+             x + panelW - 118, cy + 7, 50, 20, "Buy " .. tostring(qty), canBuyQty,
+             { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "buy", quantity = qty }
+@@ -777,7 +808,9 @@ function LedgerOverlay.draw()
+     local maxPanelH = math.max(160, screenH - y - 16)
+     local panelH = math.min(fullPanelH, maxPanelH)
+     LedgerOverlay.maxScrollOffset = math.max(0, fullPanelH - panelH)
+-    if LedgerOverlay.scrollOffset > LedgerOverlay.maxScrollOffset then
++    if (LedgerOverlay.scrollOffset or 0) < 0 then
++        LedgerOverlay.scrollOffset = 0
++    elseif LedgerOverlay.scrollOffset > LedgerOverlay.maxScrollOffset then
+         LedgerOverlay.scrollOffset = LedgerOverlay.maxScrollOffset
+     end
+     LedgerOverlay.panelBounds = { x = x, y = y, w = panelW, h = panelH }
+@@ -829,6 +862,24 @@ function LedgerOverlay.draw()
+     end
+ 
+     local bodyY = tabY + tabBarH
++    local bodyClipH = math.max(0, (y + panelH - 4) - bodyY)
++    local scrollY = LedgerOverlay.scrollOffset or 0
++
++    local prevSx, prevSy, prevSw, prevSh
++    if love.graphics.getScissor then
++        prevSx, prevSy, prevSw, prevSh = love.graphics.getScissor()
++    end
++
++    love.graphics.push("all")
++    if love.graphics.setScissor then
++        love.graphics.setScissor(x, bodyY, panelW, bodyClipH)
++    end
++    if love.graphics.translate then
++        love.graphics.translate(0, -scrollY)
++    end
++    activeBodyOffsetY = -scrollY
++    activeBodyClip = { x = x, y = bodyY, w = panelW, h = bodyClipH }
++
+     if LedgerOverlay.activeTab == "levies" then
+         drawLeviesBody(x, bodyY, panelW, leviesSnap)
+     elseif LedgerOverlay.activeTab == "trade" then
+@@ -836,6 +887,31 @@ function LedgerOverlay.draw()
+     else
+         drawLedgerBody(x, bodyY, panelW, ledgerRows)
+     end
++
++    activeBodyOffsetY = 0
++    activeBodyClip = nil
++    if love.graphics.setScissor then
++        if prevSx ~= nil then
++            love.graphics.setScissor(prevSx, prevSy, prevSw, prevSh)
++        else
++            love.graphics.setScissor()
++        end
++    end
++    love.graphics.pop()
++
++    if LedgerOverlay.maxScrollOffset > 0 and bodyClipH > 16 then
++        local trackX = x + panelW - 6
++        local trackW = 3
++        love.graphics.setColor(0.28, 0.23, 0.16, 0.55)
++        love.graphics.rectangle("fill", trackX, bodyY + 2, trackW, bodyClipH - 4, 2, 2)
++        local visibleRatio = math.max(0.15, math.min(1, bodyClipH / math.max(1, bodyH)))
++        local thumbH = math.max(16, math.floor((bodyClipH - 4) * visibleRatio))
++        local travel = math.max(0, (bodyClipH - 4) - thumbH)
++        local scrollRatio = scrollY / math.max(1, LedgerOverlay.maxScrollOffset)
++        local thumbY = bodyY + 2 + math.floor(travel * scrollRatio)
++        love.graphics.setColor(0.76, 0.62, 0.36, 0.9)
++        love.graphics.rectangle("fill", trackX, thumbY, trackW, thumbH, 2, 2)
++    end
+     love.graphics.pop()
+ end
+ 
