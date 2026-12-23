@@ -337,6 +337,12 @@ function ArrowController:clearImpactHooks()
     self.poisonImpactHooks = {}
 end
 
+function ArrowController:clear()
+    self.fireImpactHooks = {}
+    self.poisonImpactHooks = {}
+    self.landingEffects = {}
+end
+
 function ArrowController:spawnLandingEffect(landingKey, gx, gy, pivotX, pivotY, scale)
     if not landingKey then
         return

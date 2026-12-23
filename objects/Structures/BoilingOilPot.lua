@@ -50,8 +50,9 @@ BoilingOilPot.static.DEFAULT_POUR_RANGE = 3.5
 BoilingOilPot.static.DEFAULT_AOE_RADIUS = 2.0
 BoilingOilPot.static.DEFAULT_CHARGES = 10
 
-function BoilingOilPot:initialize(gx, gy)
+function BoilingOilPot:initialize(gx, gy, faction)
     Structure.initialize(self, gx, gy, "BoilingOilPot")
+    self.faction = faction ~= nil and faction or (self.faction ~= nil and self.faction or Factions.PLAYER)
     self.health = StructureStats.getHealth("BoilingOilPot", 120)
     self.maxHealth = self.health
     self.tile = an[ANIM_POT][1] or OIL_TANK_QUAD
@@ -82,6 +83,9 @@ end
 
 function BoilingOilPot:pruneEngineer()
     if self.assignedEngineer and not isAliveEngineer(self.assignedEngineer) then
+        if self.assignedEngineer.assignedOilPot == self then
+            self.assignedEngineer.assignedOilPot = nil
+        end
         self.assignedEngineer = nil
     end
 end
@@ -268,6 +272,7 @@ function BoilingOilPot:serialize()
             data[k] = v
         end
     end
+    data.faction = self.faction ~= nil and self.faction or Factions.PLAYER
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
     data.cooldown = self.cooldown or BoilingOilPot.static.DEFAULT_COOLDOWN
@@ -290,15 +295,21 @@ end
 function BoilingOilPot:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    self.faction = data.faction ~= nil and data.faction or (self.faction ~= nil and self.faction or Factions.PLAYER)
+    self.maxHealth = data.maxHealth or StructureStats.getHealth("BoilingOilPot", 120)
     self.tile = an[ANIM_POT][1] or OIL_TANK_QUAD
     self.tankQuad = OIL_TANK_QUAD
     self.offsetX = data.offsetX or -12
     self.offsetY = data.offsetY or -36
     self.animated = true
+    self.assignedEngineer = nil
     if data.assignedEngineer and _G.state and _G.state.dereferenceObject and _G.state.rawObjectIds then
-        self.assignedEngineer = _G.state:dereferenceObject(data.assignedEngineer)
-    else
-        self.assignedEngineer = nil
+        local ok, eng = pcall(_G.state.dereferenceObject, _G.state, data.assignedEngineer)
+        if ok and isAliveEngineer(eng)
+            and (not eng.faction or not self.faction or eng.faction == self.faction) then
+            self.assignedEngineer = eng
+            eng.assignedOilPot = self
+        end
     end
     self.cooldown = data.cooldown or BoilingOilPot.static.DEFAULT_COOLDOWN
     self.cooldownTimer = data.cooldownTimer or 0

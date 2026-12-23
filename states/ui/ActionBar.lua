@@ -363,14 +363,16 @@ function ActionBar:updateGoldCount()
     end
     -- Poor man's right align
     local roundGold = math.floor(_G.state.gold)
-    if _G.state.gold >= 1000 then
+    if roundGold >= 1000 then
         self.goldText:SetText(roundGold)
-    elseif _G.state.gold >= 100 then
+    elseif roundGold >= 100 then
         self.goldText:SetText(" " .. roundGold)
-    elseif _G.state.gold >= 10 then
+    elseif roundGold >= 10 then
         self.goldText:SetText("  " .. roundGold)
-    elseif _G.state.gold >= 0 then
+    elseif roundGold >= 0 then
         self.goldText:SetText("   " .. roundGold)
+    else
+        self.goldText:SetText(tostring(roundGold))
     end
 end
 
@@ -380,7 +382,8 @@ function ActionBar:unlockTier(level)
 end
 
 function ActionBar:updatePopulationCount()
-    if _G.debugMode then
+    if _G.debugMode and not self._debugPopulationListenerRegistered then
+        self._debugPopulationListenerRegistered = true
         _G.bus.on(Events.OnPopulationChange, print)
     end
     if _G.state.population == _G.state.maxPopulation then

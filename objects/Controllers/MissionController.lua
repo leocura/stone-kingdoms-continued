@@ -13,9 +13,62 @@ local missionsCompletedLoaded = { false, false, false, false, false }
 local goldFromTax = 0
 local goldFromTrade = 0
 local saved = false
+local function copyGoals(goals)
+    local out = {}
+    if type(goals) ~= "table" then
+        return out
+    end
+    for k, v in pairs(goals) do
+        if type(v) == "table" then
+            local entry = {}
+            for ek, ev in pairs(v) do
+                if type(ev) ~= "function" and type(ev) ~= "userdata" then
+                    entry[ek] = ev
+                end
+            end
+            out[k] = entry
+        elseif type(v) ~= "function" and type(v) ~= "userdata" then
+            out[k] = v
+        end
+    end
+    return out
+end
+
+local function copyWeaponTable(tbl)
+    local out = {}
+    if type(tbl) ~= "table" then
+        return out
+    end
+    for k, v in pairs(tbl) do
+        if type(v) == "number" and v == v then
+            out[k] = v
+        end
+    end
+    return out
+end
+
+local function hasPositiveWeapons(tbl)
+    if type(tbl) ~= "table" then
+        return false
+    end
+    for _, v in pairs(tbl) do
+        if type(v) == "number" and v > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 function MissionController:initialize()
     self.locked = false
     self.name = ""            --name or id of the mission
+    self.missionName = nil
+    self.missionNumber = nil
+    missionNumber = nil
+    mission = nil
+    self.saved = false
+    self._startWeaponsApplied = false
+    self._pendingStartWeapons = nil
     self.description = ""     -- description of the mission
     self.goals = {}           -- goals of the mission
     self.lockedBuildings = {} --turns off designated buildings
@@ -118,13 +171,14 @@ function MissionController:setMissionState(name)
     self.missionName = name
     mission = require("saves.Missions." .. name)
     missionNumber = tonumber(name:gsub("%D", ""))
+    self.missionNumber = missionNumber
     if missionNumber then
         print("Mission number: " .. missionNumber)
     else
         print("Mission: " .. name)
     end
     _G.state.gold = mission.startGold
-    self.goals = mission.goals or {}
+    self.goals = copyGoals(mission.goals or {})
     self.startDate = mission.startDate.year
     TimeController:setCurrentDate(mission.startDate.month, mission.startDate.year)
     if mission.timeLimit and mission.timeLimit > 0 then
@@ -136,7 +190,7 @@ function MissionController:setMissionState(name)
     end
     self.startResources = mission.startResources or {}
     self.startFood = mission.startFood or {}
-    self.startWeapon = mission.startWeapon or {}
+    self.startWeapon = copyWeaponTable(mission.startWeapon or {})
     self.startPopularity = mission.startPopularity ~= nil and mission.startPopularity or 50
     self.startPopulation = mission.startPopulation ~= nil and mission.startPopulation or 0
     self.startAnimals = mission.startAnimals or {}
@@ -146,11 +200,12 @@ function MissionController:setMissionState(name)
     self.lockedTradeWeapons = mission.lockedTradeWeapons or {}
     self.lockedProductionWeapons = mission.lockedProductionWeapons or mission.lockedWeapons or {}
     self.lockedBuildings = mission.lockedBuildings or {}
-    self._startWeaponsApplied = false
+    self._pendingStartWeapons = copyWeaponTable(self.startWeapon)
+    self._startWeaponsApplied = not hasPositiveWeapons(self._pendingStartWeapons)
     if _G.state then
         _G.state.popularity = self.startPopularity
     end
-    if _G.weaponpile and _G.weaponpile.list and #_G.weaponpile.list > 0 then
+    if not self._startWeaponsApplied and _G.weaponpile and _G.weaponpile.list and #_G.weaponpile.list > 0 then
         self:setWeapons()
     end
     goldFromTax = 0
@@ -165,6 +220,7 @@ function MissionController:setMissionState(name)
     if _G.WaveController and _G.WaveController.setWaves then
         _G.WaveController:setWaves(mission.waves or {})
     end
+    self.saved = false
     saved = false
 end
 
@@ -210,20 +266,41 @@ function MissionController:setFood()
 end
 
 function MissionController:setWeapons()
-    if type(self.startWeapon) ~= "table" or not _G.weaponpile then
+    if self._startWeaponsApplied then
+        return false
+    end
+    if self._pendingStartWeapons == nil then
+        self._pendingStartWeapons = copyWeaponTable(self.startWeapon)
+    end
+    if not hasPositiveWeapons(self._pendingStartWeapons) then
+        self._startWeaponsApplied = true
+        return false
+    end
+    if not _G.weaponpile or not _G.weaponpile.store then
+        return false
+    end
+    if _G.weaponpile.list ~= nil and #_G.weaponpile.list == 0 then
         return false
     end
     local storedAny = false
-    for key, value in pairs(self.startWeapon) do
+    local remainingTotal = 0
+    for key, value in pairs(self._pendingStartWeapons) do
         if type(value) == "number" and value > 0 then
-            for _ = 1, value do
+            local storedForKey = 0
+            for _ = 1, math.floor(value) do
                 if _G.weaponpile:store(key) then
+                    storedForKey = storedForKey + 1
                     storedAny = true
+                else
+                    break
                 end
             end
+            local leftover = math.max(0, math.floor(value) - storedForKey)
+            self._pendingStartWeapons[key] = leftover
+            remainingTotal = remainingTotal + leftover
         end
     end
-    if storedAny then
+    if remainingTotal == 0 then
         self._startWeaponsApplied = true
     end
     return storedAny
@@ -258,6 +335,9 @@ _G.bus.on(Events.OnTaxCollected, function(_, _, taxAmount)
 end)
 
 function MissionController:Display()
+    if not self._startWeaponsApplied and _G.weaponpile and _G.weaponpile.list and #_G.weaponpile.list > 0 then
+        self:setWeapons()
+    end
     if not _G.state.missionNr and not self.missionName and not self.youLose and not self.winOnAllWavesCleared then return end
     if self.youLose then
         if self.failReason == "lord_died" then
@@ -396,10 +476,11 @@ function MissionController:Display()
         self.goalsList = "VICTORY!" .. "\n" ..
             "keep playing or get back" .. "\n" .. "to the menu to play" .. "\n" .. "the next mission"
 
-        if saved == false then
+        if not (self.saved or saved) then
             missionsCompletedLoaded = self:loadCampaignData(path)
-            if missionNumber then
-                missionsCompletedLoaded[missionNumber + 1] = true
+            local completedNum = self.missionNumber or missionNumber
+            if completedNum then
+                missionsCompletedLoaded[completedNum + 1] = true
             end
             local campaignData = {
                 currentMission = self.missionName,
@@ -411,6 +492,7 @@ function MissionController:Display()
             else
                 print("Warning: failed to save campaign data: " .. tostring(saveErr))
             end
+            self.saved = true
             saved = true
             _G.bus.emit(Events.OnMissionCompleted, self.missionName)
         end
@@ -448,7 +530,13 @@ end
 function MissionController:serialize()
     return {
         name = self.name,
+        missionName = self.missionName,
+        missionNumber = self.missionNumber or missionNumber,
         startDate = self.startDate,
+        timeLimit = self.timeLimit,
+        NoTimeLimit = self.NoTimeLimit == true,
+        goals = copyGoals(self.goals),
+        saved = (self.saved or saved) == true,
         goldFromTax = self.goldFromTax or 0,
         goldFromTrade = self.goldFromTrade or 0,
         youWin = self.youWin == true,
@@ -460,6 +548,8 @@ function MissionController:serialize()
         lockedTradeWeapons = self.lockedTradeWeapons or {},
         lockedProductionWeapons = self.lockedProductionWeapons or {},
         lockedBuildings = self.lockedBuildings or {},
+        startWeapon = copyWeaponTable(self.startWeapon),
+        _pendingStartWeapons = self._pendingStartWeapons and copyWeaponTable(self._pendingStartWeapons) or nil,
         _startWeaponsApplied = self._startWeaponsApplied == true,
     }
 end
@@ -469,7 +559,31 @@ function MissionController:deserialize(data)
         return
     end
     self.name = data.name or self.name
+    if type(data.missionName) == "string" and data.missionName ~= "" then
+        self.missionName = data.missionName
+    elseif data.missionName == nil then
+        self.missionName = nil
+    end
+    local restoredNumber = tonumber(data.missionNumber)
+    if not restoredNumber and type(self.missionName) == "string" then
+        restoredNumber = tonumber(self.missionName:gsub("%D", ""))
+    end
+    self.missionNumber = restoredNumber
+    missionNumber = restoredNumber
     self.startDate = data.startDate or self.startDate
+    if data.timeLimit ~= nil then
+        self.timeLimit = tonumber(data.timeLimit) or 0
+    end
+    if data.NoTimeLimit ~= nil then
+        self.NoTimeLimit = data.NoTimeLimit == true
+    end
+    if type(data.goals) == "table" then
+        self.goals = copyGoals(data.goals)
+    end
+    if data.saved ~= nil then
+        self.saved = data.saved == true
+        saved = self.saved
+    end
     self.goldFromTax = tonumber(data.goldFromTax) or 0
     self.goldFromTrade = tonumber(data.goldFromTrade) or 0
     goldFromTax = self.goldFromTax
@@ -492,6 +606,14 @@ function MissionController:deserialize(data)
     end
     if type(data.lockedBuildings) == "table" then
         self.lockedBuildings = data.lockedBuildings
+    end
+    if type(data.startWeapon) == "table" then
+        self.startWeapon = copyWeaponTable(data.startWeapon)
+    end
+    if type(data._pendingStartWeapons) == "table" then
+        self._pendingStartWeapons = copyWeaponTable(data._pendingStartWeapons)
+    else
+        self._pendingStartWeapons = nil
     end
     self._startWeaponsApplied = data._startWeaponsApplied == true
 end

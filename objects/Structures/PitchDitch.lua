@@ -85,6 +85,7 @@ function PitchDitch:extinguish(markSpent)
     self.spreadPending = false
     self.spreadTimer = 0
     self.burnTickAccum = 0
+    self.ignitedBy = nil
     if markSpent then
         self.spent = true
     end
@@ -194,6 +195,15 @@ function PitchDitch:serialize()
     data.burnTickAccum = self.burnTickAccum or 0
     data.spreadPending = self.spreadPending == true
     data.spreadTimer = self.spreadTimer or 0
+    if self.ignited and self.ignitedBy ~= nil then
+        if type(self.ignitedBy) == "table" and self.ignitedBy.id
+            and _G.state and _G.state.serializeObject then
+            local ok, ref = pcall(_G.state.serializeObject, _G.state, self.ignitedBy)
+            data.ignitedBy = ok and ref or nil
+        elseif type(self.ignitedBy) == "string" or type(self.ignitedBy) == "number" then
+            data.ignitedBy = self.ignitedBy
+        end
+    end
     return data
 end
 
@@ -210,6 +220,19 @@ function PitchDitch:load(data)
     self.burnTickAccum = data.burnTickAccum or 0
     self.spreadPending = data.spreadPending == true
     self.spreadTimer = data.spreadTimer or 0
+    self.ignitedBy = nil
+    if self.ignited and data.ignitedBy ~= nil then
+        if type(data.ignitedBy) == "table" and (data.ignitedBy._ref or data.ignitedBy.id)
+            and _G.state and _G.state.dereferenceObject then
+            local ok, srcObj = pcall(_G.state.dereferenceObject, _G.state, data.ignitedBy)
+            self.ignitedBy = ok and srcObj or nil
+        elseif type(data.ignitedBy) == "string" or type(data.ignitedBy) == "number" then
+            self.ignitedBy = data.ignitedBy
+        end
+    end
+    if _G.state and _G.state.map and _G.state.map.setWalkable then
+        _G.state.map:setWalkable(self.gx, self.gy, 0)
+    end
     local dc = getDefenseController()
     if dc and dc.registerPitchDitch then
         dc:registerPitchDitch(self)

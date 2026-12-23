@@ -4,7 +4,7 @@ local states = require("states.ui.states")
 local config = require("config_file")
 local LanguageController = require("objects.Controllers.LanguageController")
 
-function indexOf(array, value)
+local function indexOf(array, value)
     for i, v in ipairs(array) do
         if v == value then
             return i
@@ -14,8 +14,8 @@ function indexOf(array, value)
 end
 
 local translations = LanguageController.translations
-local currentTranslation = _G.currentLang
-local currentTranslationIndex = indexOf(translations, _G.currentLang)
+local currentTranslationIndex = indexOf(translations, _G.currentLang) or 1
+local currentTranslation = translations[currentTranslationIndex] or _G.currentLang or "ENG"
 
 local settingsWidgets = {
     translation = {
@@ -34,7 +34,10 @@ local settingsWidgets = {
     end
 }
 
-function changeCurrentTranslation(index)
+local function changeCurrentTranslation(index)
+    if #translations == 0 then
+        return
+    end
     if index > #translations then
         index = 1
     elseif index < 1 then
@@ -43,7 +46,8 @@ function changeCurrentTranslation(index)
 
     currentTranslationIndex = index
     currentTranslation = translations[currentTranslationIndex]
-    settingsWidgets.translation.label:SetText(LanguageController.translationNames[currentTranslation])
+    local displayName = LanguageController.translationNames[currentTranslation] or tostring(currentTranslation)
+    settingsWidgets.translation.label:SetText(displayName)
 
     if _G.currentLang ~= currentTranslation then
         settingsWidgets.translation.buttons.apply:Enable()
@@ -95,7 +99,7 @@ local function addTranslationButton(row, w, h, text, xboffset, xscale, yscale, c
     end
     settingsWidgets:registerElement(button.back)
 
-    button.label = loveframes.Create("text", button.back)
+    button.label = loveframes.Create("text")
     button.label:SetState(states.STATE_SETTINGS)
     button.label.disablehover = true
     button.label:SetFont(loveframes.font_vera_bold)
@@ -143,21 +147,22 @@ local buttonHeight = widgets.images.button:getHeight()
 local translationsRow = widgets.addRow(settingsWidgets.elements, 1, true)
 widgets.addLabel(settingsWidgets.elements, translationsRow, LanguageController.lines.settings.categories.interface.items.language)
 
-xboffset = 10 + buttonWidth * 0.3
-settingsWidgets.translation.buttons.next = addTranslationButton(translationsRow, buttonWidth, buttonHeight, ">", xboffset, 0.3, 0.7, function(self)
+local xboffset = 10 + buttonWidth * 0.3
+settingsWidgets.translation.buttons.next = addTranslationButton(translationsRow, buttonWidth, buttonHeight, ">", xboffset, 0.3, 0.7, function()
     changeCurrentTranslation(currentTranslationIndex + 1)
 end)
 
 xboffset = xboffset + buttonWidth * 0.7
-settingsWidgets.translation.label = addLabel(translationsRow, buttonWidth, buttonHeight, LanguageController.translationNames[translations[currentTranslationIndex]], xboffset, 0.7, 0.7)
+local initialTranslationName = LanguageController.translationNames[translations[currentTranslationIndex]] or tostring(currentTranslation)
+settingsWidgets.translation.label = addLabel(translationsRow, buttonWidth, buttonHeight, initialTranslationName, xboffset, 0.7, 0.7)
 
 xboffset = xboffset + buttonWidth * 0.3
-settingsWidgets.translation.buttons.prev = addTranslationButton(translationsRow, buttonWidth, buttonHeight, "<", xboffset, 0.3, 0.7, function(self)
+settingsWidgets.translation.buttons.prev = addTranslationButton(translationsRow, buttonWidth, buttonHeight, "<", xboffset, 0.3, 0.7, function()
     changeCurrentTranslation(currentTranslationIndex - 1)
 end)
 
 local applyRow = widgets.addRow(settingsWidgets.elements, 2, false)
-settingsWidgets.translation.buttons.apply = widgets.addButton(settingsWidgets.elements, applyRow, LanguageController.lines.settings.apply, widgets.alignment.RIGHT, function(self)
+settingsWidgets.translation.buttons.apply = widgets.addButton(settingsWidgets.elements, applyRow, LanguageController.lines.settings.apply, widgets.alignment.RIGHT, function()
     config.general.language = currentTranslation
     _G.currentLang = currentTranslation
     config:save()

@@ -232,6 +232,26 @@ function State:destroy()
     if _G.WaveController then
         _G.WaveController:initialize()
     end
+    local arrowCtrl = _G.ArrowController
+    if not arrowCtrl then
+        local okAc, modAc = pcall(require, "objects.Controllers.ArrowController")
+        arrowCtrl = okAc and modAc or nil
+    end
+    if arrowCtrl and arrowCtrl.clear then
+        arrowCtrl:clear()
+    end
+    local okWc, WallController = pcall(require, "objects.Controllers.WallController")
+    if okWc and WallController and WallController.clear then
+        WallController:clear()
+    end
+    local highlightView = _G.HighlightView
+    if not highlightView then
+        local okHv, modHv = pcall(require, "objects.Controllers.HighlightView")
+        highlightView = okHv and modHv or nil
+    end
+    if highlightView and highlightView.clear then
+        highlightView:clear()
+    end
     if _G.DefenseController and _G.DefenseController.clear then
         _G.DefenseController:clear()
     end

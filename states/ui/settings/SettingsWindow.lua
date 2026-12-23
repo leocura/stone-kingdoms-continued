@@ -1,6 +1,5 @@
 local SID = require("objects.Controllers.LanguageController").lines
 local descriptionColor = { 0.325, 0.274, 0.231 }
-local warningColor = { 0.8, 0.274, 0.231 }
 
 local SettingsWindow = _G.class("SettingsWindow")
 function SettingsWindow:addTitleElements(frames, titleText, descriptionText)
@@ -29,18 +28,14 @@ function SettingsWindow:initialize()
             title = SID.settings.categories.hotkeys.title,
             description = { {
                 color = descriptionColor
-            }, SID.settings.categories.hotkeys.description, {
-                color = warningColor
-            }, "Not yet implemented" },
+            }, SID.settings.categories.hotkeys.description },
             elements = require("states.ui.settings.window_hotkeys") or {}
         },
         interface = {
             title = SID.settings.categories.interface.title,
             description = { {
                 color = descriptionColor
-            }, SID.settings.categories.interface.description, {
-                color = warningColor
-            }, "Not yet implemented" },
+            }, SID.settings.categories.interface.description },
             elements = require("states.ui.settings.window_interface") or {}
         }
     }

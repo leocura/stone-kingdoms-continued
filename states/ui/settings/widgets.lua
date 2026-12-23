@@ -117,7 +117,9 @@ local function addSlider(elements, row, defaultValue, cb)
     }
 
     local min, max = frScaleHand.x, frScaleHand.x + frScaleHand.width - scaleHandValue:GetImageHeight() / 2
-    local initialX = clamp(frScaleBar.x + (frScaleBar.width * defaultValue / 100), min, max)
+    local span = math.max(1, max - min)
+    local initialPct = math.floor(clamp(defaultValue or 0, 0, 100) + 0.5)
+    local initialX = clamp(min + (span * initialPct / 100), min, max)
     scaleHandValue:SetPos(initialX, frScaleHand.y)
     scaleHandValue:SetX(initialX, false)
     register(elements, scaleHandValue)
@@ -128,8 +130,17 @@ local function addSlider(elements, row, defaultValue, cb)
     slider.label:SetState(states.STATE_SETTINGS)
     slider.label:SetFont(loveframes.font_vera_bold)
     slider.label:SetPos(initialX - (slider.label.width / 2), sliderValueLabelY)
-    slider:SetText(defaultValue .. "%")
+    slider:SetText(string.format("%d%%", initialPct))
     register(elements, slider.label)
+
+    local function applyRawValue(self, rawInput)
+        local rawValue = clamp(rawInput, min, max)
+        self:SetX(rawValue, false)
+        local pct = math.floor(clamp((rawValue - min) / span, 0, 1) * 100 + 0.5)
+        self.value = pct / 100
+        slider:SetText(string.format("%d%%", pct))
+        cb(self.value)
+    end
 
     scaleHandValue.OnMouseEnter = function(self)
         if not self.isHolding then
@@ -148,19 +159,10 @@ local function addSlider(elements, row, defaultValue, cb)
             self:SetImage(images.scaleHand)
             self.isHolding = false
         elseif overrideRawValue then
-            local rawValue = overrideRawValue
-            rawValue = clamp(rawValue, min, max)
-            self:SetX(rawValue, false)
-            self.value = math.floor(((rawValue - sliderScaleBar.x) / (max - sliderScaleBar.x)) * 100) / 100
-            slider:SetText((self.value * 100) .. "%")
-            cb(self.value)
+            applyRawValue(self, overrideRawValue)
         elseif self.isHolding then
             local mx, _ = love.mouse.getPosition()
-            local rawValue = clamp(mx, min, max)
-            self:SetX(rawValue, false)
-            self.value = math.floor(((rawValue - sliderScaleBar.x) / (max - sliderScaleBar.x)) * 100) / 100
-            slider:SetText((self.value * 100) .. "%")
-            cb(self.value)
+            applyRawValue(self, mx)
         end
     end
     sliderScaleBar.OnSliderTrigger = function(self, rawValue)
@@ -184,11 +186,7 @@ local function addButton(elements, row, buttonLabel, alignment, cb)
     local xscale = 0.7
     local yscale = 0.7
 
-    local xoffset = 0
-
-    local rowBackground = loveframes.Create("image")
-    rowBackground:SetState(states.STATE_SETTINGS)
-    rowBackground:SetImage(images.rowBackground)
+    local xoffset
 
     local button = {
         enabled = true,
@@ -258,10 +256,8 @@ local function addCheckbox(elements, row, xoffset, text, initialValue, onClick)
         value = initialValue
     }
 
-    local buttonWidth = images.checkbox:getWidth()
     local buttonHeight = images.checkbox:getHeight()
 
-    local bw = buttonWidth * xscale
     local bh = buttonHeight * yscale
 
     button.back = loveframes.Create("image")

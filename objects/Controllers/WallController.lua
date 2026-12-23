@@ -74,11 +74,17 @@ local WallController = _G.class("WallController")
 function WallController:initialize()
     self.clicked = false
     self.wallType = "WoodenWall"
+    self.initialGX = nil
+    self.initialGY = nil
     self.lastFinalGX = nil
     self.lastFinalGY = nil
     self.buildingCount = 0
     self.offsetY = WALL_TYPES.WoodenWall.offsetY
     self.quad = WALL_TYPES.WoodenWall.quad
+end
+
+function WallController:clear()
+    self:initialize()
 end
 
 function WallController:isWallType(name)

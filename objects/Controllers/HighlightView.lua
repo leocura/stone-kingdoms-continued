@@ -2,7 +2,17 @@ local SID = require("objects.Controllers.LanguageController").lines
 
 local HighlightView = _G.class("HighlightView")
 function HighlightView:initialize()
+    if self.lastStructure and self.lastStructure.hover and self.lastStructure.exitHover then
+        pcall(self.lastStructure.exitHover, self.lastStructure)
+    end
+    self.lastStructure = nil
+    self.lastScale = nil
+    self.leftCornerX = nil
     self.points = {}
+end
+
+function HighlightView:clear()
+    self:initialize()
 end
 
 function HighlightView:handleViewScroll()
