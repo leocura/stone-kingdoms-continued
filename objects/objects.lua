@@ -600,22 +600,51 @@ local function drawObject()
     local cloudTex = _G.TerrainRenderer and _G.TerrainRenderer.cloudTex or nil
     local elapsedTime = trUniforms and trUniforms.u_time or 0.0
 
-    -- Phase 6: GPU-instanced directional sprite shadows + contact AO aligned to TerrainBake.SUN_DIR
-    local gShader = _G.USE_NEW_TERRAIN_RENDERER and ensureSpriteGroundingShader() or nil
+    local TerrainConfig = require("terrain.TerrainConfig")
+    local DualGridRenderer = require("terrain.DualGridRenderer")
+    local map = _G.state and _G.state.map
+    local useDualGrid = _G.USE_DUAL_GRID_TERRAIN and map and map.terrainGrid and map.terrainGridSynced
+    local lmTex = useDualGrid and DualGridRenderer:getShadowLightmapTexture() or nil
+    local mapW = map and (map.mapWidthInTiles or (map.terrainGrid and map.terrainGrid.mapW)) or 64
+    local mapH = map and (map.mapHeightInTiles or (map.terrainGrid and map.terrainGrid.mapH)) or 64
+    local isoOrigin = { _G.IsoX or 0, _G.IsoY or 0 }
+    local tileSize = { TerrainConfig.TILE_WIDTH, TerrainConfig.TILE_HEIGHT }
+    local shadowDepthMode = useDualGrid and TerrainConfig.DEPTH_MODE or "greater"
+    local spriteDepthMode = useDualGrid and TerrainConfig.DEPTH_MODE or "greater"
+
+    -- Phase 6: GPU-instanced directional sprite shadows + contact AO + foot shadow lightmap
+    local gShader = (_G.USE_NEW_TERRAIN_RENDERER or useDualGrid) and ensureSpriteGroundingShader() or nil
     if gShader then
-        love.graphics.setDepthMode("greater", false)
+        love.graphics.setDepthMode(shadowDepthMode, false)
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.setShader(gShader)
-        pcall(gShader.send, gShader, "u_shadowTint", shadowTint)
-        pcall(gShader.send, gShader, "u_shadowAlpha", 0.24)
+        local function sendGround(name, val)
+            if val ~= nil and ((not gShader.hasUniform) or gShader:hasUniform(name)) then
+                pcall(gShader.send, gShader, name, val)
+            end
+        end
+        sendGround("u_shadowTint", shadowTint)
+        sendGround("u_shadowAlpha", 0.24)
         local tb = _G.TerrainRenderer and _G.TerrainRenderer.bake
         local skew = (tb and tb.class and tb.class.SPRITE_SHADOW_SKEW) or { 0.48, 0.14 }
-        pcall(gShader.send, gShader, "u_sunSkew", skew)
+        sendGround("u_sunSkew", skew)
+        sendGround("u_useShadowLightmap", lmTex and 1 or 0)
+        if lmTex then
+            sendGround("u_shadowLightmap", lmTex)
+        end
+        sendGround("u_mapSize", { mapW, mapH })
+        sendGround("u_isoOrigin", isoOrigin)
+        sendGround("u_tileSize", tileSize)
+        sendGround("u_shadowDepthBias", TerrainConfig.SHADOW_DEPTH_BIAS)
         for row = firstRow, lastRow do
             local shift = bit.band(bit.bxor(row, firstColumn), 1)
             for column = firstColumn + shift, lastColumn, 2 do
                 local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
                 if _G.state.objectBatch[xx][yy] ~= nil then
+                    sendGround("u_chunkOrigin", {
+                        (xx - yy) * chunkWidth * tileWidth * 0.5,
+                        (xx + yy) * chunkHeight * tileHeight * 0.5,
+                    })
                     local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
                         (xx * _G.state.scaleX - yy * _G.state.scaleX) * chunkWidth *
                         tileWidth * 0.5 + 0.5)
@@ -629,7 +658,7 @@ local function drawObject()
         end
     end
 
-    love.graphics.setDepthMode("greater", true)
+    love.graphics.setDepthMode(spriteDepthMode, true)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setShader(shader)
     if shader and shader.send then
@@ -649,6 +678,14 @@ local function drawObject()
         if cloudTex then
             sendMain("u_cloudTex", cloudTex)
         end
+        sendMain("u_useShadowLightmap", lmTex and 1 or 0)
+        if lmTex then
+            sendMain("u_shadowLightmap", lmTex)
+        end
+        sendMain("u_mapSize", { mapW, mapH })
+        sendMain("u_isoOrigin", isoOrigin)
+        sendMain("u_tileSize", tileSize)
+        sendMain("u_billboardDepthBias", useDualGrid and TerrainConfig.BILLBOARD_DEPTH_BIAS or 0.0)
     end
     for row = firstRow, lastRow do
         local shift = bit.band(bit.bxor(row, firstColumn), 1)

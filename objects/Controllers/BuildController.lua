@@ -211,49 +211,74 @@ function BuildController:update()
                 spec:overrideRequirements(self)
             else
                 local totalTerrainDifference = 0
+                local gridSynced = _G.state.map.terrainGrid and _G.state.map.terrainGridSynced
+                local TerrainConfig = gridSynced and require("terrain.TerrainConfig") or nil
                 for xx = 0, self.width - 1 do
                     for yy = 0, self.height - 1 do
-                        local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
+                        local tx, ty = xx + self.gx, yy + self.gy
+                        local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(tx, ty)
                         if spec.skipObstacleCheck then
-                            if _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Unit") then
+                            if _G.objectFromSubclassAtGlobal(tx, ty, "Unit") then
                                 warningTooltip:ShowTooltip(SID.tips.warning.unitsInTheWay)
                                 self.canBuild = false
                                 break
-                            elseif _G.objectFromSubclassAtGlobal(xx + self.gx, yy + self.gy, "Structure") then
+                            elseif _G.objectFromSubclassAtGlobal(tx, ty, "Structure") then
                                 warningTooltip:ShowTooltip(SID.tips.warning.structuresInTheWay)
                                 self.canBuild = false
                                 break
                             end
                         elseif _G.importantObjectAt(ccx, ccy, xxx, yyy) and
-                            not isAllowedObstacleAt(xx + self.gx, yy + self.gy, spec.allowedObstacleClasses) then
+                            not isAllowedObstacleAt(tx, ty, spec.allowedObstacleClasses) then
                             warningTooltip:ShowTooltip(SID.tips.warning.obstacle)
                             self.canBuild = false
                             break
                         end
-                        if _G.isWithinKeepUpgradeRadius(xx + self.gx, yy + self.gy) then
+                        if _G.isWithinKeepUpgradeRadius(tx, ty) then
                             warningTooltip:ShowTooltip(SID.tips.warning.tooCloseToKeep)
                             self.canBuild = false
                             break
                         end
-                        local terrainDiff = math.abs(firstTerrainHeight -
-                            (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
-                        if terrainDiff >= 28 then
-                            -- height difference is too drastic
-                            warningTooltip:ShowTooltip(SID.tips.warning.cliffs)
-                            self.canBuild = false
-                            break
-                        elseif firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
-                            totalTerrainDifference = totalTerrainDifference + terrainDiff
-                        end
-                        if _G.state.map:isWaterAt(self.gx + xx, self.gy + yy) then
-                            warningTooltip:ShowTooltip(SID.tips.warning.water)
-                            self.canBuild = false
-                            break
-                        end
-                        if _G.state.Terrain:getTerrainBiomeAt(self.gx + xx, self.gy + yy) == _G.terrainBiome.seaWalkable then
-                            self.canBuild = false
-                            warningTooltip:ShowTooltip(SID.tips.warning.water)
-                            break
+                        if gridSynced then
+                            local fp = _G.state.map.terrainGrid:getFootprint(tx, ty)
+                            local bit = _G.bit or require("bit")
+                            if bit.band(fp, TerrainConfig.BIT_WATER) ~= 0 then
+                                warningTooltip:ShowTooltip(SID.tips.warning.water)
+                                self.canBuild = false
+                                break
+                            elseif bit.band(fp, TerrainConfig.BIT_CLIFF_WALL) ~= 0 then
+                                warningTooltip:ShowTooltip(SID.tips.warning.cliffs)
+                                self.canBuild = false
+                                break
+                            elseif bit.band(fp, TerrainConfig.BIT_WALKABLE_SLOPE) ~= 0 then
+                                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
+                                self.canBuild = false
+                                break
+                            elseif bit.band(fp, TerrainConfig.BIT_FLAT_GROUND) == 0 then
+                                warningTooltip:ShowTooltip(SID.tips.warning.unevenTerrain)
+                                self.canBuild = false
+                                break
+                            end
+                        else
+                            local terrainDiff = math.abs(firstTerrainHeight -
+                                (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2)
+                            if terrainDiff >= 28 then
+                                -- height difference is too drastic
+                                warningTooltip:ShowTooltip(SID.tips.warning.cliffs)
+                                self.canBuild = false
+                                break
+                            elseif firstTerrainHeight ~= (_G.state.map.heightmap[ccx][ccy][xxx][yyy] or 0) * 2 then
+                                totalTerrainDifference = totalTerrainDifference + terrainDiff
+                            end
+                            if _G.state.map:isWaterAt(tx, ty) then
+                                warningTooltip:ShowTooltip(SID.tips.warning.water)
+                                self.canBuild = false
+                                break
+                            end
+                            if _G.state.Terrain:getTerrainBiomeAt(tx, ty) == _G.terrainBiome.seaWalkable then
+                                self.canBuild = false
+                                warningTooltip:ShowTooltip(SID.tips.warning.water)
+                                break
+                            end
                         end
                     end
                 end

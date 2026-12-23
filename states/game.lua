@@ -173,6 +173,9 @@ function game:update(dt)
             if _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.update then
                 _G.TerrainRenderer:update(dt)
             end
+            if _G.USE_DUAL_GRID_TERRAIN and _G.DualGridRenderer and _G.DualGridRenderer.update then
+                _G.DualGridRenderer:update(dt)
+            end
             prof.push("bcontr")
             HighlightView:update()
             _G.BuildController:update()
@@ -275,7 +278,10 @@ function game:draw()
             end
             love.graphics.push()
             love.graphics.translate(math.floor(love.graphics.getWidth() * 0.5), math.floor(love.graphics.getHeight() * 0.5))
-            if _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.draw then
+            if _G.USE_DUAL_GRID_TERRAIN and _G.state and _G.state.map and _G.state.map.terrainGrid then
+                _G.DualGridRenderer = _G.DualGridRenderer or require("terrain.DualGridRenderer")
+                _G.DualGridRenderer:draw(_G.state.map.terrainGrid)
+            elseif _G.USE_NEW_TERRAIN_RENDERER and _G.TerrainRenderer and _G.TerrainRenderer.draw then
                 _G.TerrainRenderer:draw()
             end
             if _G.DefenseController then
@@ -304,6 +310,9 @@ function game:draw()
                 HighlightView:draw()
                 _G.BuildController:draw()
                 _G.DebugView:draw()
+                if _G.TerrainDebugOverlay and _G.TerrainDebugOverlay.draw and _G.state and _G.state.map then
+                    _G.TerrainDebugOverlay:draw(_G.state.map.terrainGrid, _G.state)
+                end
                 _G.BrushController:draw()
                 _G.ArrowController:draw()
             end
@@ -415,6 +424,11 @@ function game:keypressed(key, scancode, isRepeat)
     end
     if key == "f7" and not isRepeat and _G.TerrainRenderer and _G.TerrainRenderer.cycleDebugMode then
         _G.TerrainRenderer:cycleDebugMode()
+        return
+    end
+    if key == "f8" and not isRepeat then
+        _G.TerrainDebugOverlay = _G.TerrainDebugOverlay or require("terrain.TerrainDebugOverlay")
+        _G.TerrainDebugOverlay:toggle()
         return
     end
     if key == "l" and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
@@ -617,6 +631,12 @@ console.addCommand("setTerrainDebugMode", function(mode)
         print("TerrainRenderer u_debugMode = " .. tostring(m))
     end
 end, "Set Pass C9 terrain shader debug mode (0=final, 1=normals, 2=shadow, 3=AO, 4=SDF, 5=weights).")
+
+console.addCommand("toggleFootprintOverlay", function()
+    _G.TerrainDebugOverlay = _G.TerrainDebugOverlay or require("terrain.TerrainDebugOverlay")
+    local active = _G.TerrainDebugOverlay:toggle()
+    print("TerrainDebugOverlay active = " .. tostring(active))
+end, "Toggle Dual-Grid footprint_grid bitflag debug overlay (F8).")
 
 console.addCommand("gotoTerrainBookmark", function(idx)
     local bms = _G.TerrainRenderer and _G.TerrainRenderer.VERIFICATION_BOOKMARKS

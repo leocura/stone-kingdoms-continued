@@ -1,4 +1,5 @@
 local Object = require("objects.Object")
+local TerrainGrounding = require("terrain.TerrainGrounding")
 local ReligionController = require("objects.Controllers.ReligionController")
 local Events = require("objects.Enums.Events")
 local Factions = require("objects.Enums.Factions")
@@ -233,10 +234,7 @@ function Structure:animate(dt, forceUpdate)
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
             self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
         if not quad then return end
-        local elevationOffsetY = 0
-        if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-            elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
-        end
+        local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         y = y - elevationOffsetY
         local qx, qy, qw, qh = quad:getViewport()
         self.vertId = _G.getFreeVertexFromTile(self.cx, self.cy, self)
@@ -254,10 +252,7 @@ function Structure:animate(dt, forceUpdate)
         end
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
             self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
-        local elevationOffsetY = 0
-        if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-            elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
-        end
+        local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         y = y - elevationOffsetY
         if quad then
             local qx, qy, qw, qh = quad:getViewport()

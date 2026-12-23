@@ -1,0 +1,322 @@
+-- Runtime orchestrator for the Dual-Grid + SDF terrain pipeline.
+-- Phase 2: RG16 SDF mask atlas, RGBA16 ControlMap, DualGridMesh (-0.5, -0.5).
+-- Phase 3: mipmapped 256x256 ArrayImage + domain-warped height-based multi-biome blending.
+-- Phases 4-6 extend this shader & uniform set.
+
+local Config = require("terrain.TerrainConfig")
+local ControlMap = require("terrain.ControlMap")
+local DualGridMesh = require("terrain.DualGridMesh")
+local ShadowLightmap = require("terrain.ShadowLightmap")
+local sdfManifest = require("assets.tiles.sdf_atlas_manifest")
+local arrayManifest = require("assets.tiles.terrain_array_manifest")
+
+local DualGridRenderer = _G.class("DualGridRenderer")
+
+function DualGridRenderer:initialize()
+    self.controlMap = nil
+    self.chunkMesh = nil
+    self.shadowLightmap = nil
+    self.sdfAtlas = nil
+    self.terrainArray = nil
+    self.shader = nil
+    self.debugView = 0
+    self.warpAmpOrganic = 0.14
+    self.warpAmpArch = 0.02
+    self.blendSoftness = 0.08
+    self.heightContrast = 0.45
+    self.uvScale = 0.25
+    self.enableHexTiling = true
+    self.hexScale = 1.15
+    self.macroStrength = 0.06
+    self.macroPeriodTiles = 18.0
+    self.allowRotationLUT = Config.getAllowRotationLUT()
+    self.enableTerracing = true
+    self.enableWater = true
+    self.waterHeight = Config.WATER_HEIGHT
+    self.enableDepthWrite = true
+    self.enableShadowLightmap = true
+    self.elapsedTime = 0.0
+    self.mapW = 0
+    self.mapH = 0
+end
+
+function DualGridRenderer:loadSdfAtlas()
+    if self.sdfAtlas then
+        return self.sdfAtlas
+    end
+    if not love or not love.image or not love.graphics or _G.testMode then
+        return nil
+    end
+    local rawData = love.filesystem.newFileData(sdfManifest.rawPath)
+    if not rawData then
+        return nil
+    end
+    local okId, imgData = pcall(
+        love.image.newImageData,
+        sdfManifest.atlasSize,
+        sdfManifest.atlasSize,
+        sdfManifest.format,
+        rawData
+    )
+    if not okId or not imgData then
+        return nil
+    end
+    local okImg, img = pcall(love.graphics.newImage, imgData)
+    if imgData.release then
+        pcall(imgData.release, imgData)
+    end
+    if not okImg or not img then
+        return nil
+    end
+    if img.setFilter then
+        img:setFilter("linear", "linear")
+    end
+    if img.setWrap then
+        img:setWrap("clamp", "clamp")
+    end
+    self.sdfAtlas = img
+    return img
+end
+
+function DualGridRenderer:loadTerrainArray()
+    if self.terrainArray then
+        return self.terrainArray
+    end
+    if not love or not love.graphics or not love.graphics.newArrayImage or _G.testMode then
+        return nil
+    end
+    local slices = {}
+    for _, layer in ipairs(arrayManifest.layers) do
+        slices[#slices + 1] = layer.path
+    end
+    if #slices == 0 then
+        return nil
+    end
+    local okArr, arr = pcall(love.graphics.newArrayImage, slices, { mipmaps = arrayManifest.mipmaps ~= false })
+    if not okArr or not arr then
+        return nil
+    end
+    if arr.setFilter then
+        arr:setFilter("linear", "linear")
+    end
+    if arr.setWrap then
+        arr:setWrap("repeat", "repeat")
+    end
+    self.terrainArray = arr
+    return arr
+end
+
+function DualGridRenderer:ensureResources(terrainGrid)
+    if not terrainGrid then
+        return false
+    end
+    if self.mapW ~= terrainGrid.mapW or self.mapH ~= terrainGrid.mapH then
+        self:clear()
+        self.mapW = terrainGrid.mapW
+        self.mapH = terrainGrid.mapH
+        self.controlMap = ControlMap:new(self.mapW, self.mapH)
+        self.chunkMesh = DualGridMesh:new(self.mapW, self.mapH)
+        self.shadowLightmap = ShadowLightmap:new(self.mapW, self.mapH)
+        self.controlMap:uploadFull(terrainGrid, false)
+        self.chunkMesh:rebuildDirtyFromGrid(terrainGrid, _G.IsoX or 0, _G.IsoY or 0)
+        terrainGrid:clearAllDirty()
+    end
+    if not _G.testMode and love and love.graphics then
+        self:loadSdfAtlas()
+        self:loadTerrainArray()
+        if not self.shader then
+            local okSh, sh = pcall(love.graphics.newShader, "shaders/dual_grid_terrain.glsl")
+            if okSh and sh then
+                self.shader = sh
+            end
+        end
+    end
+    return true
+end
+
+function DualGridRenderer:setDebugView(mode)
+    self.debugView = math.floor(tonumber(mode) or 0) % 9
+    return self.debugView
+end
+
+function DualGridRenderer:setTerracingEnabled(enabled)
+    self.enableTerracing = enabled ~= false
+    return self.enableTerracing
+end
+
+function DualGridRenderer:setHexTilingEnabled(enabled)
+    self.enableHexTiling = enabled ~= false
+    return self.enableHexTiling
+end
+
+function DualGridRenderer:setWaterEnabled(enabled)
+    self.enableWater = enabled ~= false
+    return self.enableWater
+end
+
+function DualGridRenderer:setDepthWriteEnabled(enabled)
+    self.enableDepthWrite = enabled ~= false
+    return self.enableDepthWrite
+end
+
+function DualGridRenderer:setShadowLightmapEnabled(enabled)
+    self.enableShadowLightmap = enabled ~= false
+    return self.enableShadowLightmap
+end
+
+function DualGridRenderer:getShadowLightmap()
+    return self.shadowLightmap
+end
+
+function DualGridRenderer:getShadowLightmapTexture()
+    return self.shadowLightmap and self.shadowLightmap:getTexture() or nil
+end
+
+function DualGridRenderer:update(dt)
+    self.elapsedTime = self.elapsedTime + (dt or 0.0)
+end
+
+function DualGridRenderer:getAllowRotationLUT()
+    return self.allowRotationLUT
+end
+
+function DualGridRenderer:syncDirty(terrainGrid)
+    if not self:ensureResources(terrainGrid) then
+        return 0, 0
+    end
+    local rebuilt = self.chunkMesh:rebuildDirtyFromGrid(terrainGrid, _G.IsoX or 0, _G.IsoY or 0)
+    local uploaded, ms = self.controlMap:uploadDirtyChunks(terrainGrid, true)
+    return math.max(rebuilt, uploaded), ms
+end
+
+local function trySend(sh, name, value)
+    if sh.hasUniform and sh:hasUniform(name) then
+        sh:send(name, value)
+    elseif not sh.hasUniform then
+        pcall(sh.send, sh, name, value)
+    end
+end
+
+function DualGridRenderer:draw(terrainGrid, viewBounds)
+    if _G.testMode or not love or not love.graphics then
+        return 0
+    end
+    if not self:ensureResources(terrainGrid) then
+        return 0
+    end
+    self:syncDirty(terrainGrid)
+    local sh = self.shader
+    local cmTex = self.controlMap and self.controlMap:getTexture()
+    if not sh or not self.sdfAtlas or not cmTex then
+        return 0
+    end
+    trySend(sh, "u_controlMap", cmTex)
+    trySend(sh, "u_sdfAtlas", self.sdfAtlas)
+    trySend(sh, "u_mapSize", { self.mapW, self.mapH })
+    trySend(sh, "u_debugView", self.debugView)
+    if self.terrainArray then
+        trySend(sh, "u_terrainArray", self.terrainArray)
+        trySend(sh, "u_useArrayTex", 1)
+    else
+        trySend(sh, "u_useArrayTex", 0)
+    end
+    trySend(sh, "u_warpAmpOrganic", self.warpAmpOrganic)
+    trySend(sh, "u_warpAmpArch", self.warpAmpArch)
+    trySend(sh, "u_blendSoftness", self.blendSoftness)
+    trySend(sh, "u_heightContrast", self.heightContrast)
+    trySend(sh, "u_uvScale", self.uvScale)
+    trySend(sh, "u_enableHexTiling", self.enableHexTiling and 1 or 0)
+    trySend(sh, "u_hexScale", self.hexScale)
+    trySend(sh, "u_macroStrength", self.macroStrength)
+    trySend(sh, "u_macroPeriodTiles", self.macroPeriodTiles)
+    -- Phase 5 synchronized elevation, band-width, and cliff shading uniforms
+    local minElev, maxElev = 0.0, 0.0
+    if terrainGrid.getElevationRange then
+        minElev, maxElev = terrainGrid:getElevationRange()
+    end
+    trySend(sh, "u_enableTerracing", self.enableTerracing and 1 or 0)
+    trySend(sh, "u_minElevation", minElev)
+    trySend(sh, "u_maxElevation", maxElev)
+    trySend(sh, "u_elevNormMin", Config.ELEVATION_NORM_MIN)
+    trySend(sh, "u_elevNormMax", Config.ELEVATION_NORM_MAX)
+    trySend(sh, "u_wCliff", Config.W_CLIFF)
+    trySend(sh, "u_wRamp", Config.W_RAMP)
+    trySend(sh, "u_tauFlat", Config.TAU_FLAT)
+    trySend(sh, "u_tauWalk", Config.TAU_WALK)
+    trySend(sh, "u_cliffLipHeight", Config.CLIFF_LIP_HEIGHT)
+    trySend(sh, "u_cliffAoHeight", Config.CLIFF_AO_HEIGHT)
+    trySend(sh, "u_sunDir", Config.SUN_DIR)
+    -- Phase 6: SDF depth-based water, unified lequal z_iso depth & shadow raymarch lightmap
+    trySend(sh, "u_enableWater", self.enableWater and 1 or 0)
+    trySend(sh, "u_waterHeight", self.waterHeight)
+    trySend(sh, "u_time", self.elapsedTime)
+    trySend(sh, "u_waterShallowColor", Config.WATER_SHALLOW_COLOR)
+    trySend(sh, "u_waterDeepColor", Config.WATER_DEEP_COLOR)
+    trySend(sh, "u_waterFoamColor", Config.WATER_FOAM_COLOR)
+    trySend(sh, "u_waterFoamWidth", Config.WATER_FOAM_WIDTH)
+    trySend(sh, "u_waterAbsorption", Config.WATER_ABSORPTION)
+    trySend(sh, "u_enableDepthWrite", self.enableDepthWrite and 1 or 0)
+    trySend(sh, "u_isoDepthElevWeight", Config.ISO_DEPTH_ELEV_WEIGHT)
+    local lmTex = nil
+    if self.enableShadowLightmap and self.shadowLightmap then
+        self.shadowLightmap:update(terrainGrid, cmTex, false)
+        lmTex = self.shadowLightmap:getTexture()
+    end
+    if lmTex then
+        trySend(sh, "u_shadowLightmap", lmTex)
+        trySend(sh, "u_useShadowLightmap", 1)
+    else
+        trySend(sh, "u_useShadowLightmap", 0)
+    end
+    local lut = self.allowRotationLUT
+    if lut and #lut == 8 then
+        if sh.hasUniform and sh:hasUniform("u_allowRotation") then
+            local unpackFn = _G.unpack or table.unpack
+            pcall(sh.send, sh, "u_allowRotation", unpackFn(lut))
+        elseif not sh.hasUniform then
+            local unpackFn = _G.unpack or table.unpack
+            pcall(sh.send, sh, "u_allowRotation", unpackFn(lut))
+        end
+    end
+    local prevDepthMode, prevDepthWrite = nil, nil
+    if self.enableDepthWrite and love.graphics.getDepthMode and love.graphics.setDepthMode then
+        prevDepthMode, prevDepthWrite = love.graphics.getDepthMode()
+        love.graphics.setDepthMode(Config.DEPTH_MODE, true)
+    end
+    local drawn = self.chunkMesh:draw(sh, viewBounds, _G.IsoX or 0, _G.IsoY or 0)
+    if prevDepthMode ~= nil and love.graphics.setDepthMode then
+        love.graphics.setDepthMode(prevDepthMode, prevDepthWrite)
+    end
+    return drawn
+end
+
+function DualGridRenderer:clear()
+    if self.controlMap then
+        self.controlMap:clear()
+        self.controlMap = nil
+    end
+    if self.chunkMesh then
+        self.chunkMesh:clear()
+        self.chunkMesh = nil
+    end
+    if self.shadowLightmap then
+        self.shadowLightmap:clear()
+        self.shadowLightmap = nil
+    end
+    if self.sdfAtlas and self.sdfAtlas.release then
+        pcall(self.sdfAtlas.release, self.sdfAtlas)
+    end
+    if self.terrainArray and self.terrainArray.release then
+        pcall(self.terrainArray.release, self.terrainArray)
+    end
+    self.sdfAtlas = nil
+    self.terrainArray = nil
+    self.shader = nil
+    self.mapW = 0
+    self.mapH = 0
+end
+
+DualGridRenderer.CONFIG = Config
+DualGridRenderer.ARRAY_MANIFEST = arrayManifest
+
+return DualGridRenderer:new()

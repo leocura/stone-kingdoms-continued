@@ -1,4 +1,5 @@
 local Object = require('objects.Object')
+local TerrainGrounding = require("terrain.TerrainGrounding")
 
 local footstepFx = { _G.fx["footstep_grass_1"], _G.fx["footstep_grass_2"], _G.fx["footstep_grass_3"],
     _G.fx["footstep_grass_4"], _G.fx["footstep_grass_5"] }
@@ -165,7 +166,7 @@ function Unit:animate()
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
             elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o]
         end
-        y = y - elevationOffsetY * 2
+        y = y - TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         if (not quad) then
             return
         end
@@ -196,7 +197,7 @@ function Unit:animate()
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
             elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o]
         end
-        y = y - elevationOffsetY * 2
+        y = y - TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local qx, qy, qw, qh = quad:getViewport()
         if self.vertId then
             _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
@@ -486,10 +487,14 @@ function Unit:updateDirection()
 end
 
 function Unit:inferZ()
+    local map = _G.state and _G.state.map
+    if TerrainGrounding.isDualGridActive(map) then
+        return TerrainGrounding.computeInstanceZ(map, self.gx, self.gy, nil, true)
+    end
     -- memoize later if possible
     local elevationOffsetY = 0
-    if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-        elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
+    if map and map.heightmap[self.cx][self.cy][self.i][self.o] then
+        elevationOffsetY = map.heightmap[self.cx][self.cy][self.i][self.o] * 2
     end
     -- (i + o + (elevation / 90)) / 138
     return (math.round(self.gx) * 0.5 + math.round(self.gy) + (((elevationOffsetY + 1) / 90))) / 3081

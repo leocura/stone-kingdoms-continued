@@ -2,6 +2,9 @@
 ---@field new fun():Map
 ---@overload fun():Map
 local Map = _G.class("Map")
+local TerrainConfig = require("terrain.TerrainConfig")
+local TerrainGrid = require("terrain.TerrainGrid")
+
 function Map:initialize()
     self.name = "Fernhaven"
     self.heightmap = newAutotable(4)
@@ -19,6 +22,8 @@ function Map:initialize()
     self.walkingHeightmap = _G.ffi.new(
         "unsigned short[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
     )
+    self.terrainGrid = TerrainGrid:new(self.mapWidthInTiles, self.mapHeightInTiles)
+    self.terrainGridSynced = false
 end
 
 function Map:resize(widthInTiles, heightInTiles)
@@ -41,7 +46,29 @@ function Map:resize(widthInTiles, heightInTiles)
     self.mapHeightInTiles = newH
     self.collisionMap = newCollision
     self.walkingHeightmap = newWalkingHeight
+    if self.terrainGrid then
+        self.terrainGrid:allocate(newW, newH)
+        self.terrainGridSynced = false
+    end
     return true
+end
+
+--- Syncs decoupled SoA TerrainGrid from legacy map tables and optionally enforces flat-ground guarantee.
+function Map:syncTerrainGrid(options)
+    if not self.terrainGrid then
+        self.terrainGrid = TerrainGrid:new(self.mapWidthInTiles, self.mapHeightInTiles)
+    end
+    local ok = self.terrainGrid:syncFromLegacyMap(self, options)
+    self.terrainGridSynced = ok == true
+    return ok
+end
+
+--- Queries footprint_grid exclusively for buildable flat ground.
+function Map:canBuildFootprint(gx, gy, w, h, allowOccupied)
+    if not self.terrainGrid or not self.terrainGridSynced then
+        return true, nil
+    end
+    return self.terrainGrid:canPlaceFootprint(gx, gy, w, h, allowOccupied)
 end
 
 function Map:getMapWidthInTiles()
@@ -65,6 +92,13 @@ function Map:setWalkable(gx, gy, walkable)
         _G.channel.mapUpdate:push({ gx, gy, walkable })
         _G.channel2.mapUpdate:push({ gx, gy, walkable })
         self.collisionMap[gx][gy] = walkable
+        if self.terrainGrid then
+            if walkable == 1 then
+                self.terrainGrid:setFootprintBit(gx, gy, TerrainConfig.BIT_OCCUPIED)
+            else
+                self.terrainGrid:clearFootprintBit(gx, gy, TerrainConfig.BIT_OCCUPIED)
+            end
+        end
         if _G.finder and _G.finder.invalidateCache then
             _G.finder:invalidateCache()
         end
@@ -86,6 +120,9 @@ end
 
 function Map:isWalkable(gx, gy)
     if gx >= 0 and gx < self:getMapWidthInTiles() and gy >= 0 and gy < self:getMapHeightInTiles() then
+        if self.terrainGrid and self.terrainGridSynced then
+            return self.terrainGrid:isWalkableCell(gx, gy)
+        end
         return self.collisionMap[gx][gy] == 0
     end
     return false
@@ -155,6 +192,9 @@ local CLIFF_HEIGHT_CUTOFF = 8
 function Map:isCliffAt(gx, gy)
     if gx < 0 or gx >= self:getMapWidthInTiles() or gy < 0 or gy >= self:getMapHeightInTiles() then
         return true
+    end
+    if self.terrainGrid and self.terrainGridSynced then
+        return self.terrainGrid:hasFootprintBit(gx, gy, TerrainConfig.BIT_CLIFF_WALL)
     end
     local myHeight = self:getTerrainHeightAt(gx, gy)
     local neighbors = {
@@ -469,6 +509,7 @@ function Map:deserialize(data)
     if data.shadowmap then
         self:deserializeShadowmap(data.shadowmap)
     end
+    self:syncTerrainGrid({ enforceFlatGround = true, clearDirty = true })
     return data
 end
 

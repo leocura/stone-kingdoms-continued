@@ -131,7 +131,12 @@ function WallController:build()
             if _G.importantObjectAtGlobal(gx, gy) then
                 return false
             end
-            if _G.state.map:isWaterAt(gx, gy) then
+            if _G.state.map.terrainGrid and _G.state.map.terrainGridSynced then
+                local ok = _G.state.map:canBuildFootprint(gx, gy, 1, 1, true)
+                if not ok then
+                    return false
+                end
+            elseif _G.state.map:isWaterAt(gx, gy) then
                 return false
             end
             if _G.BuildController:isBuildingAffordable(self.wallType) then
@@ -192,7 +197,12 @@ function WallController:draw()
             if _G.importantObjectAtGlobal(gx, gy) then
                 return false
             end
-            if _G.state.map:isWaterAt(gx, gy) then
+            if _G.state.map.terrainGrid and _G.state.map.terrainGridSynced then
+                local ok = _G.state.map:canBuildFootprint(gx, gy, 1, 1, true)
+                if not ok then
+                    return false
+                end
+            elseif _G.state.map:isWaterAt(gx, gy) then
                 return false
             end
             self.buildingCount = self.buildingCount + 1

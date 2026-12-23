@@ -12,6 +12,7 @@
 ---@field offsetX number X offset of the sprite
 ---@field deserialize fun(object:table, data:table)
 local Object = _G.class("Object")
+local TerrainGrounding = require("terrain.TerrainGrounding")
 local chunkWidth, tileWidth = _G.chunkWidth, _G.tileWidth
 local chunkHeight, tileHeight = _G.chunkHeight, _G.tileHeight
 
@@ -57,10 +58,7 @@ function Object:render()
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
         end
-        local elevationOffsetY = 0
-        if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-            elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
-        end
+        local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
 
@@ -96,9 +94,13 @@ function Object:onVertChange(oldVert, newVert)
 end
 
 function Object:inferZ()
+    local map = _G.state and _G.state.map
+    if TerrainGrounding.isDualGridActive(map) then
+        return TerrainGrounding.computeInstanceZ(map, self.gx, self.gy, nil, true)
+    end
     local elevationOffsetY = 0
-    if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-        elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o]
+    if map and map.heightmap[self.cx][self.cy][self.i][self.o] then
+        elevationOffsetY = map.heightmap[self.cx][self.cy][self.i][self.o]
     end
     return (math.round(self.gx) * 0.5 + math.round(self.gy) + (((elevationOffsetY + 1) / 90))) / 3081
 end
@@ -112,10 +114,7 @@ function Object:renderAlias()
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
         end
-        local elevationOffsetY = 0
-        if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-            elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
-        end
+        local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
         local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(self.gx - 1, self.gy - 1)
@@ -172,10 +171,7 @@ function Object:updateVertex()
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
         end
-        local elevationOffsetY = 0
-        if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
-            elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
-        end
+        local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
         self.instancemesh = _G.state.objectMesh[self.cx][self.cy]
