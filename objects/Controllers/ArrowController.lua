@@ -621,6 +621,7 @@ function Projectile:applySplashDamage(impactGX, impactGY)
                             unit.poisoned = true
                             unit.poisonTimer = math.max(unit.poisonTimer or 0, self.poisonDuration)
                             unit.poisonDps = math.max(unit.poisonDps or 0, self.poisonDps)
+                            unit.poisonSource = self.attacker
                         end
                         if self.knockback > 0 then
                             if type(self.onKnockback) == "function" then

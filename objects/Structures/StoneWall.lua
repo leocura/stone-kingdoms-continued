@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
@@ -27,7 +28,8 @@ function StoneWall:initialize(gx, gy, type)
     Structure.initialize(self, gx, gy, mytype)
     _G.state.map:setWalkable(self.gx, self.gy, 0)
     _G.state.map:setWalkingHeight(self.gx, self.gy, StoneWall.static.WALKABLE_HEIGHT)
-    self.health = 400
+    self.health = StructureStats.getHealth("StoneWall", 400)
+    self.maxHealth = self.health
     self.crenelated = false
     self.tileVariant = love.math.random(1, #fullTiles)
     self.offsetX = 0

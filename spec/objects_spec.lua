@@ -72,6 +72,7 @@ require("spec.arc03_prf05_sec03_sec07_spec")
 require("spec.cor05_cor10_prf04_sec05_spec")
 require("spec.remaining_issues_spec")
 require("spec.phase0_tactical_fixes_spec")
+require("spec.ws6_combat_missions_audio_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

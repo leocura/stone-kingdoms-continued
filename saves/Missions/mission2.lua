@@ -79,7 +79,7 @@ function Mission:initialize()
         ["resourceType"] = "weapons"
     }
     self.goals["Quest4"] = {
-        ["taskText"] = "Produce Armor: ",
+        ["taskText"] = "Produce Shields: ",
         ["taskValue"] = 40,
         ["taskResource"] = WEAPON.shield,
         ["taskDone"] = false,

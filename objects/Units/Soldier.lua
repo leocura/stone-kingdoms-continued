@@ -4,6 +4,7 @@ local anim = require("libraries.anim8")
 local Events = require("objects.Enums.Events")
 local Factions = require("objects.Enums.Factions")
 local UnitStats = require("objects.Combat.UnitStats")
+local StatusEffects = require("objects.Combat.StatusEffects")
 
 local Soldier = _G.class("Soldier", Unit)
 
@@ -857,6 +858,10 @@ end
 
 function Soldier:update(dt)
     dt = dt or _G.dt or 0
+    if self.isDead or self.state == "Dying" or self.toBeDeleted then
+        return
+    end
+    StatusEffects.tick(self, dt)
     if self.isDead or self.state == "Dying" or self.toBeDeleted then
         return
     end

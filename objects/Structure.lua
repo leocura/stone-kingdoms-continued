@@ -280,6 +280,7 @@ function Structure:serialize()
         data.faction = self.faction
         data.health = self.health
         data.maxHealth = self.maxHealth
+        data.isFreePlacement = self.isFreePlacement
         data.damageState = self.damageState
         data.isBurning = self.isBurning
     end
@@ -480,6 +481,9 @@ function Structure:load(data)
         self.health = data.health
     end
     self.maxHealth = data.maxHealth or self.health or 100
+    if data.isFreePlacement ~= nil then
+        self.isFreePlacement = data.isFreePlacement == true
+    end
     if data.damageState ~= nil then
         self.damageState = data.damageState
     else

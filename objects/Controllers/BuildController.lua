@@ -510,19 +510,21 @@ function BuildController:isBuildingAffordable(buildingKey, amountOfBuildings)
 end
 
 function BuildController:purchaseBuilding(buildingKey)
-    if self.freeBuildings then return true end
+    if self.freeBuildings then return true, true end
+    local isFreeStarter = (buildingKey == "WoodcutterHut" and _G.BuildingManager:count("WoodcutterHut") == 0)
     for resource, amount in pairs(building[buildingKey].cost) do
         if resource == "gold" then
             _G.state.gold = _G.state.gold - amount
             ActionBar:updateGoldCount()
         else
-            if _G.BuildingManager:count("WoodcutterHut") == 0 and buildingKey == "WoodcutterHut" then
+            if isFreeStarter then
                 _G.stockpile:take(resource, 0)
             else
                 _G.stockpile:take(resource, amount)
             end
         end
     end
+    return true, isFreeStarter
 end
 
 function BuildController:build(gx, gy, b)
@@ -537,7 +539,8 @@ function BuildController:build(gx, gy, b)
             if not self.start then
                 self.canAfford = self:isBuildingAffordable(self.building)
                 if self.canAfford then
-                    self:purchaseBuilding(self.building)
+                    local _, isFreePlacement = self:purchaseBuilding(self.building)
+                    self._lastPlacementWasFree = isFreePlacement == true
                     for xx = 0, building[self.building].w - 1 do
                         for yy = 0, building[self.building].h - 1 do
                             _G.removeObjectFromClassAtGlobal(gx + xx, gy + yy, "Shrub")
@@ -553,7 +556,15 @@ function BuildController:build(gx, gy, b)
                         building[self.building]:build(gx, gy)
                     end
                     local builtBuilding = _G.objectFromClassAtGlobal(gx, gy, self.building)
+                    if builtBuilding and self._lastPlacementWasFree then
+                        builtBuilding.isFreePlacement = true
+                    end
+                    self._lastPlacementWasFree = false
                     _G.BuildingManager:add(builtBuilding)
+                    if self.building == "Armoury" and _G.MissionController and _G.MissionController.setWeapons
+                        and not _G.MissionController._startWeaponsApplied then
+                        _G.MissionController:setWeapons()
+                    end
                     if self.onBuildCallback then
                         self.onBuildCallback()
                         self.onBuildCallback = nil

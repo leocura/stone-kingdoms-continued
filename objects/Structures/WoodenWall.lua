@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
@@ -14,7 +15,8 @@ function WoodenWall:initialize(gx, gy, type)
     local mytype = "Wall"
     Structure.initialize(self, gx, gy, mytype)
     _G.state.map:setWalkable(self.gx, self.gy, 1)
-    self.health = 100
+    self.health = StructureStats.getHealth("WoodenWall", 100)
+    self.maxHealth = self.health
     self.tile = tiles[love.math.random(1, 4)]
     self.offsetX = 0
     local _, _, _, sh = self.tile:getViewport()

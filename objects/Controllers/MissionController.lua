@@ -134,12 +134,25 @@ function MissionController:setMissionState(name)
         self.timeLimit = 0
         self.NoTimeLimit = true
     end
-    self.startResources = mission.startResources
-    self.startFood = mission.startFood
-    self.lockedTradeResources = mission.lockedTradeResources
-    self.lockedTradeFood = mission.lockedTradeFood
-    self.lockedTradeWeapons = mission.lockedTradeWeapons
-    self.lockedBuildings = mission.lockedBuildings
+    self.startResources = mission.startResources or {}
+    self.startFood = mission.startFood or {}
+    self.startWeapon = mission.startWeapon or {}
+    self.startPopularity = mission.startPopularity ~= nil and mission.startPopularity or 50
+    self.startPopulation = mission.startPopulation ~= nil and mission.startPopulation or 0
+    self.startAnimals = mission.startAnimals or {}
+    self.startBuildings = mission.startBuildings or {}
+    self.lockedTradeResources = mission.lockedTradeResources or {}
+    self.lockedTradeFood = mission.lockedTradeFood or {}
+    self.lockedTradeWeapons = mission.lockedTradeWeapons or {}
+    self.lockedProductionWeapons = mission.lockedProductionWeapons or mission.lockedWeapons or {}
+    self.lockedBuildings = mission.lockedBuildings or {}
+    self._startWeaponsApplied = false
+    if _G.state then
+        _G.state.popularity = self.startPopularity
+    end
+    if _G.weaponpile and _G.weaponpile.list and #_G.weaponpile.list > 0 then
+        self:setWeapons()
+    end
     goldFromTax = 0
     goldFromTrade = 0
     self.goldFromTax = 0
@@ -194,6 +207,30 @@ function MissionController:setFood()
             _G.foodpile:store(key)
         end
     end
+end
+
+function MissionController:setWeapons()
+    if type(self.startWeapon) ~= "table" or not _G.weaponpile then
+        return false
+    end
+    local storedAny = false
+    for key, value in pairs(self.startWeapon) do
+        if type(value) == "number" and value > 0 then
+            for _ = 1, value do
+                if _G.weaponpile:store(key) then
+                    storedAny = true
+                end
+            end
+        end
+    end
+    if storedAny then
+        self._startWeaponsApplied = true
+    end
+    return storedAny
+end
+
+function MissionController:getLockedProductionWeapons()
+    return self.lockedProductionWeapons
 end
 
 function MissionController:getLockedTradeResources()

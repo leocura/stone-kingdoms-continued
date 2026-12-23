@@ -90,8 +90,9 @@ local defenseBuildings = {
         button = pitchDitchButton,
         id = "PitchDitch",
         name = (SID.buildings.pitchDitch and SID.buildings.pitchDitch.name) or "Pitch Ditch",
-        description = (SID.buildings.pitchDitch and SID.buildings.pitchDitch.description)
-            or "Flammable pitch trap ignited by flaming arrows or boiling oil.",
+        description = ((SID.buildings.pitchDitch and SID.buildings.pitchDitch.description)
+            or "Flammable pitch trap ignited by flaming arrows or boiling oil.")
+            .. " Warning: Fire harms ALL units, including friendlies!",
         tier = 3,
     },
     {

@@ -387,7 +387,10 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                 _G.state.map:setWalkingHeight(structure.gx, structure.gy, 0)
             else
                 local buildings = require("objects.buildings")
-                if not noRefund then
+                local StructureStats = require("objects.Combat.StructureStats")
+                local canRefund = (not noRefund) and (not structure.isFreePlacement)
+                    and StructureStats.isRefundable(structure.class and structure.class.name)
+                if canRefund then
                     local buildingDef = structure.class and buildings[structure.class.name]
                     local cost = buildingDef and buildingDef.cost
                     if cost then

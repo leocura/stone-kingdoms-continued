@@ -1,3 +1,4 @@
+local StructureStats = require("objects.Combat.StructureStats")
 local _, _, _, _ = ...
 local tileQuads = require("objects.object_quads")
 local tilesEast, quadArrayEast = _G.indexBuildingQuads("small_stone_gate (1)")
@@ -65,7 +66,8 @@ StoneGate.static.WALKABLE_HEIGHT = 48
 StoneGate.static.ENTRY_HEIGHT = 24
 function StoneGate:initialize(gx, gy, orientation)
     Structure.initialize(self, gx, gy)
-    self.health = 100
+    self.health = StructureStats.getHealth("StoneGate", 100)
+    self.maxHealth = self.health
     self.isOpen = true
     local arr, tiles
     if orientation == "east" then

@@ -26,8 +26,7 @@ function Mission:initialize()
         ["tar"] = 0,
         ["flour"] = 0,
         ["ale"] = 0,
-        ["wheat"] = 0,
-        ["gold"] = self.startGold
+        ["wheat"] = 0
     }
     self.startFood = {
         [FOOD.meat] = 50,
