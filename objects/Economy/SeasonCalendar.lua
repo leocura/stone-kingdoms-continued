@@ -105,6 +105,12 @@ function SeasonCalendar.getSeasonForMonth(month)
 end
 
 ---@param seasonId string
+---@return boolean
+function SeasonCalendar.isGrowingSeason(seasonId)
+    return seasonId ~= "Winter"
+end
+
+---@param seasonId string
 ---@return table?
 function SeasonCalendar.getSeasonConfig(seasonId)
     local cfg = SEASON_CONFIG[seasonId]

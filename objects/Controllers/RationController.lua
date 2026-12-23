@@ -233,11 +233,17 @@ function RationController:getAllTiers()
 end
 
 function RationController:getGarrisonMoraleMultiplier()
+    if self:getTierRationLevel("commoners") == "NoRations" then
+        return 1.0
+    end
     local level = self:getTierRationLevel("garrison")
     return self.class.TIER_MORALE_MULTIPLIERS[level] or 1.0
 end
 
 function RationController:getElitePoliticalBonus()
+    if self:getTierRationLevel("commoners") == "NoRations" then
+        return 0
+    end
     local level = self:getTierRationLevel("elite")
     return self.class.TIER_POLITICS_DELTAS[level] or 0
 end
@@ -273,15 +279,23 @@ function RationController:getEffectiveConsumptionMultiplier()
     return effective
 end
 
+local FOOD_TO_LEDGER_CATEGORY = {
+    [FOOD.bread] = "bread",
+    [FOOD.meat] = "meat",
+    [FOOD.apples] = "apples",
+    [FOOD.cheese] = "cheese",
+}
+
 function RationController:recordConsumedFoodVariant(foodType, amount)
     local qty = amount or 1
-    if foodType ~= FOOD.bread or not _G.LedgerController then
+    local category = FOOD_TO_LEDGER_CATEGORY[foodType]
+    if not category or not _G.LedgerController then
         return nil
     end
-    if _G.LedgerController:getCategoryTotal("bread") < qty then
+    if _G.LedgerController:getCategoryTotal(category) < qty then
         return nil
     end
-    local ok, consumed, mods = _G.LedgerController:consumeCategory("bread", qty, "highest_spoilage")
+    local ok, consumed, mods = _G.LedgerController:consumeCategory(category, qty, "highest_spoilage")
     if not ok or not mods then
         return nil
     end
@@ -380,7 +394,7 @@ end
 
 -- Returns how much food will be taken at next ration handout
 function RationController:getNextRationSize()
-    return math.round(_G.state.population * self.rationLevel, 0)
+    return math.round(_G.state.population * self:getEffectiveConsumptionMultiplier(), 0)
 end
 
 -- Returns progress to next ration handout
@@ -489,7 +503,7 @@ function RationController:update()
             self.recentVariantProductivity = 0
         end
 
-        self.timer = 0
+        self.timer = self.timer % counter
     end
 
     for granary, timeLeft in pairs(self.granaries) do

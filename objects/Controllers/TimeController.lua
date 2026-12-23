@@ -182,7 +182,10 @@ function TimeController:update()
         end
 
         if _G.LedgerController and _G.LedgerController.applySpoilage then
-            _G.LedgerController:applySpoilage(1.0, self:getSeasonSpoilageMultiplier())
+            local spoiled = _G.LedgerController:applySpoilage(1.0, self:getSeasonSpoilageMultiplier())
+            if _G.LedgerController.syncPhysicalSpoilage then
+                _G.LedgerController:syncPhysicalSpoilage(spoiled)
+            end
         end
         FiefTradeNetwork.tickMonth()
         FeudalLevyController.tickMonth()

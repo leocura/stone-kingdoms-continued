@@ -144,7 +144,7 @@ function HopsFarmPlant:update(dt)
     end
     dt = (dt or _G.dt) * mult
     if self.state > 0 and self.state < 7 and ((self.parent.tilesSowed >= self.parent.availablePlantTiles) or self.parent.state == 2) and
-        (_G.state.hopsGrowingSeason or self.startedGrowing) then
+        (require('objects.Economy.SeasonCalendar').isGrowingSeason(_G.TimeController and _G.TimeController:getSeason() or 'Spring') or self.startedGrowing) then
         self.startedGrowing = true
         self.hopsMatureCounter = self.hopsMatureCounter + dt
         if self.hopsMatureCounter > 9 then

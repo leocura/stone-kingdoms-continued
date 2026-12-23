@@ -1,6 +1,10 @@
 local VariantRegistry = require("objects.Economy.VariantRegistry")
+local PreservationChains = require("objects.Economy.PreservationChains")
+local ExtendedChains = require("objects.Economy.ExtendedChains")
 
 local ProductionChains = {}
+ProductionChains.Preservation = PreservationChains
+ProductionChains.Extended = ExtendedChains
 
 ProductionChains.BREAD_LOAVES_PER_FLOUR = 4
 
@@ -102,7 +106,7 @@ end
 ---@param allowLegacyFallback boolean|nil
 ---@param ledger? table optional LedgerController override
 ---@return boolean, string?, string?, number? ok, sourceFlourOrErr, outputBread, loavesProduced
-function ProductionChains.bakeBread(preferredFlour, batches, allowLegacyFallback, ledger)
+function ProductionChains.bakeBread(preferredFlour, batches, allowLegacyFallback, ledger, maxLoaves)
     local target = getLedger(ledger)
     if not target then
         return false, "no_ledger"
@@ -136,6 +140,12 @@ function ProductionChains.bakeBread(preferredFlour, batches, allowLegacyFallback
     if not chosenFlour then
         if allowLegacyFallback then
             local fallbackQty = ProductionChains.BREAD_LOAVES_PER_FLOUR * count
+            if type(maxLoaves) == "number" and maxLoaves >= 0 then
+                fallbackQty = math.min(fallbackQty, maxLoaves)
+            end
+            if fallbackQty <= 0 then
+                return false, "capacity_exceeded"
+            end
             local ok, err = target:deposit("rye_bread", fallbackQty)
             if not ok then
                 return false, err
@@ -147,6 +157,12 @@ function ProductionChains.bakeBread(preferredFlour, batches, allowLegacyFallback
 
     local recipe = BAKING_RECIPES[chosenFlour]
     local loaves = recipe.outputQty * count
+    if type(maxLoaves) == "number" and maxLoaves >= 0 then
+        loaves = math.min(loaves, maxLoaves)
+    end
+    if loaves <= 0 then
+        return false, "capacity_exceeded"
+    end
     local ok, err = target:convert(
         { [chosenFlour] = recipe.inputQty * count },
         { [recipe.output] = loaves }

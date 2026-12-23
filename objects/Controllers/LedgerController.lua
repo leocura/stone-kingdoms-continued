@@ -98,6 +98,81 @@ function LedgerController:initialize()
     self.totalDeposited = {}
     self.totalWithdrawn = {}
     self.totalSpoiled = {}
+    self._balanceListeners = {}
+    self._spoilagePhysicalAccum = {}
+end
+
+function LedgerController:registerBalanceListener(fn)
+    if type(fn) == "function" then
+        self._balanceListeners[#self._balanceListeners + 1] = fn
+    end
+end
+
+function LedgerController:notifyBalanceChange(category, variantId, delta, reason)
+    if type(self._balanceListeners) ~= "table" then
+        return
+    end
+    for _, fn in ipairs(self._balanceListeners) do
+        pcall(fn, category, variantId, delta, reason)
+    end
+end
+
+---Recalculates ledger category capacities from physical Stockpile and Granary counts.
+function LedgerController:recalculateCapacities(stockpileList, granaryList)
+    local spList = stockpileList or (_G.stockpile and _G.stockpile.list) or {}
+    local grList = granaryList or (_G.foodpile and _G.foodpile.list) or {}
+    local spSlots = #spList * 4
+    local grSlots = #grList * 4
+    if spSlots > 0 then
+        local spCap = spSlots * 36
+        self:setCategoryCapacity("grain", spCap)
+        self:setCategoryCapacity("flour", spCap)
+        self:setCategoryCapacity("ale", spCap)
+        self:setCategoryCapacity("timber", spCap)
+        self:setCategoryCapacity("stone", spCap)
+    end
+    if grSlots > 0 then
+        local grCap = grSlots * 64
+        self:setCategoryCapacity("bread", grCap)
+        self:setCategoryCapacity("meat", grCap)
+        self:setCategoryCapacity("apples", grCap)
+        self:setCategoryCapacity("cheese", grCap)
+    end
+end
+
+---Shrinks physical granary/stockpile visuals to stay synced when ledger goods spoil.
+function LedgerController:syncPhysicalSpoilage(spoiledMap)
+    if type(spoiledMap) ~= "table" then
+        return 0
+    end
+    local totalRemoved = 0
+    for variantId, spoiledAmt in pairs(spoiledMap) do
+        local def = VariantRegistry.getVariant(variantId)
+        if def and def.physicalResource and type(spoiledAmt) == "number" and spoiledAmt > 0 then
+            local key = def.physicalResource
+            local acc = (self._spoilagePhysicalAccum[key] or 0) + spoiledAmt
+            local whole = math.floor(acc + FLOAT_EPSILON)
+            self._spoilagePhysicalAccum[key] = acc - whole
+            if whole > 0 then
+                if def.category == "bread" or def.category == "meat" or def.category == "apples" or def.category == "cheese" then
+                    if _G.foodpile and _G.foodpile.take and _G.state and _G.state.food then
+                        local avail = _G.state.food[key] or 0
+                        local toTake = math.min(whole, avail)
+                        if toTake > 0 and _G.foodpile:take(key, toTake) then
+                            totalRemoved = totalRemoved + toTake
+                        end
+                    end
+                elseif _G.stockpile and _G.stockpile.take and _G.state and _G.state.resources then
+                    local avail = _G.state.resources[key] or 0
+                    local toTake = math.min(whole, avail)
+                    if toTake > 0 and _G.stockpile:take(key, toTake) then
+                        totalRemoved = totalRemoved + toTake
+                    end
+                end
+            end
+        end
+    end
+    return totalRemoved
 end
 
 function LedgerController:clear()

@@ -147,7 +147,7 @@ function WheatFarmPlant:update(dt)
     end
     dt = (dt or _G.dt) * mult
     if self.state > 0 and self.state < 4 and self.parent.tilesSowed == self.parent.availablePlantTiles and
-        (_G.state.wheatGrowingSeason or self.startedGrowing) then
+        (require('objects.Economy.SeasonCalendar').isGrowingSeason(_G.TimeController and _G.TimeController:getSeason() or 'Spring') or self.startedGrowing) then
         self.startedGrowing = true
         self.wheatMatureCounter = self.wheatMatureCounter + dt
         if self.wheatMatureCounter > 3 then
@@ -425,8 +425,25 @@ function WheatFarm:cycleCropVariant()
     return self.cropVariant
 end
 
+function WheatFarm:getStatusSummary()
+    local AgronomySystem = require("objects.Economy.AgronomySystem")
+    local plotState = AgronomySystem.getPlotState(self:getPlotId())
+    local fertPct = math.floor(((plotState and plotState.fertility) or 1.0) * 100 + 0.5)
+    if self.isFallow then
+        return string.format("Wheat Farm: Fallow (resting, fertility %d%%)", fertPct)
+    end
+    local v = VariantRegistry.getVariant(self:getCropVariant())
+    local label = (v and v.name) or self:getCropVariant()
+    return string.format("Wheat Farm: %s (fertility %d%%)", label, fertPct)
+end
+
 function WheatFarm:onClick()
-    return self:cycleCropVariant()
+    local result = self:cycleCropVariant()
+    local okOverlay, LedgerOverlay = pcall(require, "states.ui.ledger.ledger_overlay")
+    if okOverlay and type(LedgerOverlay) == "table" then
+        LedgerOverlay.statusMessage = self:getStatusSummary()
+    end
+    return result
 end
 
 function WheatFarm:serialize()

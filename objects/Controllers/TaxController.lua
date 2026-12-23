@@ -32,6 +32,18 @@ TaxController.static.TAX_LEVELS = {
     [TAXES.ExtortionateTaxes] = 1.4,
     [TAXES.DownrightCruelTaxes] = 1.6
 }
+TaxController.static.TAX_MOOD_LEVELS = {
+    [TAXES.GenerousBribe] = 7,
+    [TAXES.LargeBribe] = 5,
+    [TAXES.SmallBribe] = 3,
+    [TAXES.NoTaxes] = 0,
+    [TAXES.LowTaxes] = -2,
+    [TAXES.AverageTaxes] = -4,
+    [TAXES.HighTaxes] = -6,
+    [TAXES.MeanTaxes] = -8,
+    [TAXES.ExtortionateTaxes] = -12,
+    [TAXES.DownrightCruelTaxes] = -16,
+}
 TaxController.static.TAX_INTERVAL = 30
 function TaxController:initialize()
     self.taxLevel = self.class.TAX_LEVELS.NoTaxes
@@ -80,8 +92,10 @@ function TaxController:deserialize(data)
 end
 
 function TaxController:setTaxLevel(level)
-    self.taxLevel = self.class.TAX_LEVELS[level]
-    self.taxText = taxMapping[level]
+    self.taxLevel = self.class.TAX_LEVELS[level] or 0
+    self.taxText = taxMapping[level] or SID.taxes.no
+    self.goldFactor = self.taxLevel
+    self.moodFactor = self.class.TAX_MOOD_LEVELS[level] or 0
 end
 
 function TaxController:getTaxLevel()
@@ -90,7 +104,7 @@ end
 
 -- Returns how much gold will be taken/given at next month
 function TaxController:getNextTaxSize()
-    return math.round(_G.state.population * self.taxLevel, 0)
+    return math.round(self:getWorkers() * self.goldFactor, 0)
 end
 
 -- Returns progress to next tax handout
@@ -103,7 +117,9 @@ function TaxController:getMoodFactor()
 end
 
 function TaxController:getWorkers()
-    return _G.state.population - _G.campfire.peasants
+    local pop = (_G.state and _G.state.population) or 0
+    local peasants = (_G.campfire and _G.campfire.peasants) or 0
+    return math.max(0, pop - peasants)
 end
 
 function TaxController:update()

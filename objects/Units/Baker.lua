@@ -260,10 +260,9 @@ function Baker:update()
                         end
                     end
                     if storedLoaves > 0 and _G.LedgerController then
-                        local ok = ProductionChains.bakeBread(nil, 1, true)
-                        local excess = ProductionChains.BREAD_LOAVES_PER_FLOUR - storedLoaves
-                        if ok and excess > 0 then
-                            _G.LedgerController:consumeCategory("bread", excess, "lowest_value")
+                        local ok, _, outputBread = ProductionChains.bakeBread(nil, 1, false, nil, storedLoaves)
+                        if ok and self.workplace and self.workplace.preserveMode == "hardtack" then
+                            ProductionChains.Preservation.bakeHardtack(outputBread, storedLoaves)
                         end
                     end
                     self.state = "Go to stockpile for flour"
