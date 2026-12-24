@@ -25,8 +25,8 @@ function WaypointFloat:initialize(gx, gy)
 end
 
 function WaypointFloat:draw()
-    if not self.active then return false end
-    self.animation:update(love.timer.getDelta())
+    if not self.active or not self.animation then return false end
+    self.animation:update(_G.dt or 0)
     local gx, gy = self.gx, self.gy
     local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(gx, gy)
     local elevationOffsetY = (_G.state.map.heightmap[cx][cy][x][y] or 0) * 2 - _G.state.map.walkingHeightmap[self.gx][self.gy]
@@ -44,7 +44,6 @@ end
 function WaypointFloat:remove()
     self.animation = nil
     self.active = false
-    self = nil
 end
 
 ---@class Commander
@@ -379,23 +378,34 @@ function Commander:mousereleased(x, y, button)
             return true
         end
         local positions = self:floodfill(pressGX, pressGY, #self.selectedUnits)
-        local totalUnits = 0
         local newSelectedUnitsOrder = {}
+        local pendingMoves = {}
         for idx, unit in ipairs(self.selectedUnits) do
-            if not positions[idx] then goto ranOutOfSpace end
-            self.waypointFloats[#self.waypointFloats + 1] = WaypointFloat:new(positions[idx][1], positions[idx][2])
-            unit:gotoUserWaypoint(positions[idx][1], positions[idx][2], self.waypointFloats[#self.waypointFloats], function()
-                totalUnits = totalUnits - 1
-                if totalUnits == 0 then
-                    for _, v in ipairs(newSelectedUnitsOrder) do
+            if not positions[idx] then break end
+            local wpFloat = WaypointFloat:new(positions[idx][1], positions[idx][2])
+            self.waypointFloats[#self.waypointFloats + 1] = wpFloat
+            newSelectedUnitsOrder[#newSelectedUnitsOrder + 1] = unit
+            pendingMoves[#pendingMoves + 1] = {
+                unit = unit,
+                gx = positions[idx][1],
+                gy = positions[idx][2],
+                waypointFloat = wpFloat,
+            }
+        end
+        local totalUnits = #pendingMoves
+        local function onWaypointReady()
+            totalUnits = totalUnits - 1
+            if totalUnits == 0 then
+                for _, v in ipairs(newSelectedUnitsOrder) do
+                    if Factions.isAlive(v) then
                         v.state = "Going to waypoint"
                     end
                 end
-            end)
-            totalUnits = totalUnits + 1
-            newSelectedUnitsOrder[#newSelectedUnitsOrder + 1] = unit
+            end
         end
-        ::ranOutOfSpace::
+        for _, move in ipairs(pendingMoves) do
+            move.unit:gotoUserWaypoint(move.gx, move.gy, move.waypointFloat, onWaypointReady)
+        end
         self.selectedUnits = newSelectedUnitsOrder
     end
     return false

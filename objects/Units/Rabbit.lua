@@ -75,7 +75,7 @@ local JUMP_FRAMETIME = 0.06
 local Rabbit = _G.class('Rabbit', Unit)
 
 function Rabbit:initialize(gx, gy, herdIndex)
-    Unit.initialize(self, gx, gy, type)
+    Unit.initialize(self, gx, gy, "Rabbit")
     self.state = "Follow the herd"
     self.offsetY = -10
     self.offsetX = -5

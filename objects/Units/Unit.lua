@@ -54,11 +54,16 @@ function Unit:initialize(gx, gy, type)
 end
 
 function Unit:die()
-    _G.state.population = _G.state.population - 1
+    if self.toBeDeleted then return end
     self.toBeDeleted = true
+    if _G.state and type(_G.state.population) == "number" then
+        _G.state.population = math.max(0, _G.state.population - 1)
+    end
     _G.freeVertexFromTile(self.cx, self.cy, self.previousVertId)
     self.animation = nil
     _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
+    self.vertId = nil
+    self.previousVertId = nil
     _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
 end
 
@@ -200,6 +205,9 @@ function Unit:animate()
             elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o]
         end
         y = y - TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
+        if not quad then
+            return
+        end
         local qx, qy, qw, qh = quad:getViewport()
         if self.vertId then
             _G.freeVertexFromTile(self.cx, self.cy, self.vertId)
@@ -349,22 +357,25 @@ function Unit:pathfind()
         self.setNoPathOnNextUpdate = false
         self.pathState = "No path"
         if self.noPathCallback then
-            self.noPathCallback()
+            local cb = self.noPathCallback
             self.noPathCallback = nil
+            cb()
         end
-    end
-    if self.endx >= _G.chunksWide * _G.chunkWidth or self.endy >= _G.chunksHigh * _G.chunkHeight or self.endx < 0 or
-        self.endy < 0 then
-        if self.noPathCallback then
-            self.noPathCallback()
-            self.noPathCallback = nil
-        end
-        self.pathState = "No path"
         return
     end
     if not self.startx or not self.starty or not self.endx or not self.endy then
         print(self.startx, self.starty, self.endx, self.endy)
         error("Trying to pathfind with wrong coordinates")
+    end
+    if self.endx >= _G.chunksWide * _G.chunkWidth or self.endy >= _G.chunksHigh * _G.chunkHeight or self.endx < 0 or
+        self.endy < 0 then
+        self.pathState = "No path"
+        if self.noPathCallback then
+            local cb = self.noPathCallback
+            self.noPathCallback = nil
+            cb()
+        end
+        return
     end
     self.path = _G.finder:getPath(self.startx, self.starty, self.endx, self.endy)
     if self.path then
