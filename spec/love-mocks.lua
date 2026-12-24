@@ -58,9 +58,15 @@ love.graphics = {
     end,
     newImage = function(filename)
         if filename and filename.clone then return font end
-        if type(filename) ~= "string" then error("love.graphics.newImage expects a string, but got a " .. filename) end
-        local fileExists = love.filesystem.getInfo(filename)
-        if not fileExists then error("trying to load file: " .. tostring(filename) .. " but it doesn't exist") end
+        if type(filename) ~= "string" then
+            error("love.graphics.newImage expects a string, but got a " .. type(filename))
+        end
+        if os.getenv("SK_STRICT_ASSETS") == "1" then
+            local fileExists = love.filesystem.getInfo(filename)
+            if not fileExists then
+                error("trying to load file: " .. tostring(filename) .. " but it doesn't exist")
+            end
+        end
         return font
     end,
     newVolumeImage = function()

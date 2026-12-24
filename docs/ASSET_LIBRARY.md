@@ -6,21 +6,21 @@
 
 | Asset Domain | Total | Wired / Active | Partial | Unused / Unwired | Notes |
 |---|---:|---:|---:|---:|---|
-| **Atlas Quads (Unique)** | 38,181 | 26,809 | — | 11,372 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 70.2% wired |
-| **Sprite Families (Grouped)** | 1,036 | 651 | 5 | 380 | 63.3% wired/partial, 36.7% unused |
+| **Atlas Quads (Unique)** | 38,181 | 25,977 | — | 12,204 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 68.0% wired |
+| **Sprite Families (Grouped)** | 1,036 | 646 | 3 | 387 | 62.6% wired/partial, 37.4% unused |
 | **Unit Animation Tables** | 20 | 20 valid | 0 w/ broken refs | 0 | `objects/Animations/*.lua` |
-| **UI Images (`assets/ui/`)** | 481 | 462 | — | 19 | 96.0% wired |
-| **All Standalone Images** | 652 | 627 | — | 25 | UI (481) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
+| **UI Images (`assets/ui/`)** | 481 | 463 | — | 18 | 96.3% wired |
+| **All Standalone Images** | 1179 | 646 | — | 533 | UI (481) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
 | **Fonts (`assets/fonts/*.ttf`)** | 25 | 5 | — | 20 | TrueType fonts |
-| **SFX (`sounds/fx.lua`)** | 761 keys (701 disk) | 375 | — | 386 reg + 0 disk | 49.3% wired in gameplay (`fx_volume.lua` excluded); includes 60 unit voice keys |
-| **Speech (`sounds/speech.lua`)** | 84 keys (137 clips × 7 langs) | 71 | — | 13 reg + 0 disk | 959 total `.ogg` files across `deu, eng, fra, ita, pol, por, rus` |
-| **Music (`sounds/music.lua`)** | 31 tracks (35 disk) | 31 | — | 5 disk | Played via `sounds/music_playlist.lua` |
+| **SFX (`sounds/fx.lua`)** | 0 keys (701 disk) | 0 | — | 0 reg + 701 disk | 0.0% wired in gameplay (`fx_volume.lua` excluded); includes 60 unit voice keys |
+| **Speech (`sounds/speech.lua`)** | 0 keys (137 clips × 7 langs) | 0 | — | 0 reg + 137 disk | 959 total `.ogg` files across `deu, eng, fra, ita, pol, por, rus` |
+| **Music (`sounds/music.lua`)** | 0 tracks (35 disk) | 0 | — | 35 disk | Played via `sounds/music_playlist.lua` |
 
 ### Atlas Sprite Families by Category
 
 | Category | Families | Total Quads | Wired | Partial | Unused |
 |---|---:|---:|---:|---:|---:|
-| **Units & Characters** | 284 | 22,507 | 163 | 5 | 116 |
+| **Units & Characters** | 284 | 22,507 | 158 | 3 | 123 |
 | **Buildings & Economy** | 173 | 2,772 | 129 | 0 | 44 |
 | **Fortifications** | 98 | 682 | 37 | 0 | 61 |
 | **Siege & Military Props** | 50 | 2,800 | 42 | 0 | 8 |
@@ -67,7 +67,7 @@
 | `body_brewer` | 6 | 448 | Partial | 4/6 | `body_brewer_die_arrow`, `body_brewer_die_sword` |
 | `body_crossbowman` | 10 | 680 | Partial | 5/10 | `body_crossbowman_die_spear`, `body_crossbowman_die_sword`, `body_crossbowman_idle_2` (+2) |
 | `body_drunkard` | 3 | 272 | Wired | 3/3 | — |
-| `body_farmer` | 15 | 1,440 | Partial | 12/15 | `body_farmer_die_arrow`, `body_farmer_die_sword`, `body_farmer_pick_apple` |
+| `body_farmer` | 15 | 1,440 | Partial | 5/15 | `body_farmer_die_arrow`, `body_farmer_die_sword`, `body_farmer_earth` (+7) |
 | `body_fighting_monk` | 8 | 488 | Partial | 6/8 | `body_fighting_monk_die_arrow`, `body_fighting_monk_die_spear` |
 | `body_fletcher` | 7 | 576 | Partial | 5/7 | `body_fletcher_die_arrow`, `body_fletcher_die_sword` |
 | `body_girl` | 4 | 656 | Partial | 1/4 | `body_girl_run`, `body_girl_throw_rocks`, `body_girl_walk` |
@@ -577,12 +577,64 @@ Total: **20 families** (1 wired/partial, 19 unused).
 | Directory (`assets/...`) | Files | Wired | Unused | Notable Unused Files |
 |---|---:|---:|---:|---|
 | `.` | 2 | 2 | 0 | — |
+| `colortables/Archer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Armourer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Baker` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/BatteringRam` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/BirchTree` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Blacksmith` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Boy` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Brewer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Catapult` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/ChestnutTree` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Chicken` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Crossbowman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Engineer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Farmer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Fletcher` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Girl` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Healer` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Hunter` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Innkeeper` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Ladderman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Lady` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Lord` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Maceman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Mangonel` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Miller` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Miner` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Monk` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Mother` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/OakTree` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/OrchardTree` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Peasant` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Pikeman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/PineTree` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Pitcher` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Poleturner` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Priest` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Rabbit` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Shield` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Shrub` | 20 | 0 | 20 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable11.png`, `ColorTable12.png` (+16) |
+| `colortables/SiegeTower` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Spearman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Stonemason` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Swordsman` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Tanner` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Tent` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Trader` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Trebuchet` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Tunnelor` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
+| `colortables/Woodcutter` | 10 | 0 | 10 | `ColorTable1.png`, `ColorTable10.png`, `ColorTable2.png`, `ColorTable3.png` (+6) |
 | `fonts` | 33 | 13 | 20 | `Geologica-Black.ttf`, `Geologica-ExtraBold.ttf`, `Geologica-ExtraLight.ttf`, `Geologica-Light.ttf` (+16) |
 | `other` | 9 | 4 | 5 | `generated_missing_sprites_sheet.png`, `icon.png`, `screenshot_1.jpg`, `screenshot_2.png` (+1) |
 | `projectiles/arrows` | 144 | 144 | 0 | — |
-| `tiles` | 4 | 2 | 2 | `LICENSE`, `image_strip.png` |
+| `saves/.` | 2 | 0 | 2 | `fernhaven_preview.png`, `grasslands_preview.png` |
+| `tiles` | 18 | 12 | 6 | `LICENSE`, `image_strip.png`, `sdf_atlas_manifest.lua`, `sdf_atlas_rg16.bin` (+2) |
 | `tiles/generated` | 5 | 5 | 0 | — |
-| `ui` | 143 | 134 | 9 | `action_bar_background.png`, `action_bar_house.pdn`, `action_bar_stockpile.png`, `action_topbar_end.png` (+5) |
+| `tiles/terrain_array` | 8 | 8 | 0 | — |
+| `tiles/terrain_v2_sources` | 7 | 0 | 7 | `basin_ice_floor.jpg`, `ore_iron_cluster.png`, `slate_cliff_rock.jpg`, `snow_wind_ripples.jpg` (+3) |
+| `ui` | 143 | 135 | 8 | `action_bar_background.png`, `action_bar_house.pdn`, `action_topbar_end.png`, `armoury_ab.png` (+4) |
 | `ui/armoury` | 16 | 16 | 0 | — |
 | `ui/banners` | 2 | 2 | 0 | — |
 | `ui/barracks` | 34 | 34 | 0 | — |
@@ -609,17 +661,8 @@ Total: **20 families** (1 wired/partial, 19 unused).
 
 | Audio Category | Registered Keys / Tracks | Wired in Gameplay | Registered but Unused |
 |---|---:|---:|---:|
-| **Ambience & Environment** | 62 | 16 | 46 |
-| **Combat** | 238 | 95 | 143 |
-| **Construction & Destruction** | 34 | 26 | 8 |
-| **Gates & Fortifications** | 16 | 11 | 5 |
-| **Music** | 31 | 31 | 0 |
-| **Other / Economy** | 334 | 150 | 184 |
-| **Scribe & Advisor Speech** | 84 | 71 | 13 |
-| **UI** | 17 | 17 | 0 |
-| **Unit Voice Lines** | 60 | 60 | 0 |
 
-- **Unregistered files on disk**: `0` in `sounds/fx/`, `0` unique speech clips in `sounds/speech/<lang>/`, `5` in `sounds/music/`.
+- **Unregistered files on disk**: `701` in `sounds/fx/`, `137` unique speech clips in `sounds/speech/<lang>/`, `35` in `sounds/music/`.
 
 ## 6. High-Value Unused Assets ("Free Wins" — Ready to Wire)
 
@@ -633,12 +676,523 @@ These assets **already exist in the atlas or on disk** (often with full 8-direct
 6. **Fear Factor & Good/Bad Buildings**: `anim_dungeon`, `anim_rack`, `anim_stake`, `anim_stocks`, `anim_ducking_stool`, `chopping_block_anim`, `dungeon_closed`/`dungeon_open`, `graveyard`, `head_on_stick`, `stretching_rack`, `statue_nordic`, `statues`, `shrines`, `well`.
 7. **Tanner Production Chain**: `body_tanner_*` (5 unused families, 264 quads), `tanner_workshop` (18), `anim_tanner_1/2/3` (76 frames)—ready for leather armor production.
 8. **Wildlife & Ambient Civilians**: `body_wolf_*` (7 unused families, 800 quads), `body_dog_*` (4 unused families, 408 quads), `body_seagull_*` (32 unused families, 144 quads), `crow_fly_*` (16 unused families, 192 quads), plus ambient townsfolk (`body_boy`, `body_girl`, `body_lady`, `body_man`, `body_mother`, `body_trader`).
-9. **Massive Unused Audio Library**: 386 registered SFX keys (out of 761) and 13 registered scribe/advisor speech clips (out of 84, localized in all 7 languages) are ready to trigger with zero new recording.
+9. **Massive Unused Audio Library**: 0 registered SFX keys (out of 0) and 0 registered scribe/advisor speech clips (out of 0, localized in all 7 languages) are ready to trigger with zero new recording.
 
 ## 7. Broken References & Placeholder Workarounds Detected
 
 - **Animation tables with missing atlas quads**: `0` of `20` tables (`objects/Animations/*.lua`):
 - **Placeholder / Fallback Workarounds (0)**:
+- **Broken Audio References (510)**:
+  - `objects/buildings.lua`: `adjacent_stockpile` (speech)
+  - `objects/buildings.lua`: `adjacent_granary` (speech)
+  - `objects/buildings.lua`: `iron_mine_needs_iron_ore` (speech)
+  - `objects/buildings.lua`: `adjacent_armory` (speech)
+  - `objects/Controllers/ArrowController.lua`: `cowhitsdust` (fx)
+  - `objects/Controllers/ArrowController.lua`: `cowhitsdust` (fx)
+  - `objects/Controllers/ArrowController.lua`: `cowsplat_01` (fx)
+  - `objects/Controllers/ArrowController.lua`: `cowsplat_01` (fx)
+  - `objects/Controllers/ArrowController.lua`: `bowtwang 22k` (fx)
+  - `objects/Controllers/ArrowController.lua`: `arrowswish1 22k` (fx)
+  - `objects/Controllers/ArrowController.lua`: `arrowswish2 22k` (fx)
+  - `objects/Controllers/ArrowController.lua`: `flamearrow_01` (fx)
+  - `objects/Controllers/ArrowController.lua`: `flamearrow_02` (fx)
+  - `objects/Controllers/ArrowController.lua`: `flamearrow_03` (fx)
+  - `objects/Controllers/ArrowController.lua`: `flamearrow_04` (fx)
+  - `objects/Controllers/ArrowController.lua`: `tr_fire1` (fx)
+  - `objects/Controllers/ArrowController.lua`: `tr_fire2` (fx)
+  - `objects/Controllers/ArrowController.lua`: `tr_fire3` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ca_fire1` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ca_fire2` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ca_fire3` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ma_fire1` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ma_fire2` (fx)
+  - `objects/Controllers/ArrowController.lua`: `ma_fire3` (fx)
+  - `objects/Controllers/ArrowController.lua`: `cbow_04` (fx)
+  - `objects/Controllers/ArrowController.lua`: `cbow_05` (fx)
+  - `objects/Controllers/BuildController.lua`: `building_place` (fx)
+  - `objects/Controllers/BuildController.lua`: `building_place_v2` (fx)
+  - `objects/Controllers/BuildController.lua`: `cannot_place_1` (speech)
+  - `objects/Controllers/BuildController.lua`: `cannot_place_2` (speech)
+  - `objects/Controllers/BuildController.lua`: `place_granary` (speech)
+  - `objects/Controllers/DestructionController.lua`: `towersmash_01` (fx)
+  - `objects/Controllers/DestructionController.lua`: `towersmash_02` (fx)
+  - `objects/Controllers/DestructionController.lua`: `towersmash_03` (fx)
+  - `objects/Controllers/DestructionController.lua`: `walldrop_01` (fx)
+  - `objects/Controllers/DestructionController.lua`: `walldrop_02` (fx)
+  - `objects/Controllers/DestructionController.lua`: `walldrop_03` (fx)
+  - `objects/Controllers/DestructionController.lua`: `walldrop_04` (fx)
+  - `objects/Controllers/DestructionController.lua`: `buildingwreck_01` (fx)
+  - `objects/Controllers/DestructionController.lua`: `buildingwreck_01` (fx)
+  - `objects/Controllers/StockpileController.lua`: `plank1` (fx)
+  - `objects/Controllers/StockpileController.lua`: `plank2` (fx)
+  - `objects/Controllers/StockpileController.lua`: `plank3` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckhops1` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckstone1` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckiron2` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckpitch2` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckfood1` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckale1` (fx)
+  - `objects/Controllers/StockpileController.lua`: `stckwheat1` (fx)
+  - `objects/Controllers/WaveController.lua`: `battlehorn` (fx)
+  - `objects/Controllers/WaveController.lua`: `battlehorn` (fx)
+  - `objects/Environment/Tree.lua`: `liltreefall` (fx)
+  - `objects/Environment/Tree.lua`: `bigtreefall1` (fx)
+  - `objects/Environment/Tree.lua`: `bigtreefall2` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_01` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_02` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_03` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_04` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_05` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `harvest_06` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_01` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_02` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_03` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_04` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_05` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_06` (fx)
+  - `objects/Mixins/CropFarmerMixin.lua`: `hoe_07` (fx)
+  - `objects/Structures/Armorer.lua`: `armourhit_01` (fx)
+  - `objects/Structures/Armorer.lua`: `armourhit_02` (fx)
+  - `objects/Structures/Armorer.lua`: `armourhit_03` (fx)
+  - `objects/Structures/Armorer.lua`: `armourhit_04` (fx)
+  - `objects/Structures/Armorer.lua`: `armourhit_05` (fx)
+  - `objects/Structures/Armoury.lua`: `stckweap2` (fx)
+  - `objects/Structures/Bakery.lua`: `bakebig1` (fx)
+  - `objects/Structures/Bakery.lua`: `bakebig4` (fx)
+  - `objects/Structures/Bakery.lua`: `bakebig5` (fx)
+  - `objects/Structures/Bakery.lua`: `bakesmall2` (fx)
+  - `objects/Structures/Bakery.lua`: `bakesmall3` (fx)
+  - `objects/Structures/Bakery.lua`: `bakesmall4` (fx)
+  - `objects/Structures/Bakery.lua`: `bakesmall5` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_anvil1` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_anvil2` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_anvil3` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_anvil4` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_anvil5` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_cooling2` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_cooling3` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_file9` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_file10` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_file12` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_file13` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_open4` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_pour3` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_bellow1` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_bellow3` (fx)
+  - `objects/Structures/Blacksmith.lua`: `bs_bellow4` (fx)
+  - `objects/Structures/BoilingOilPot.lua`: `ignite_oil` (fx)
+  - `objects/Structures/BoilingOilPot.lua`: `ignite_oil` (fx)
+  - `objects/Structures/Brewery.lua`: `stir1` (fx)
+  - `objects/Structures/Brewery.lua`: `stir2` (fx)
+  - `objects/Structures/Brewery.lua`: `stir3` (fx)
+  - `objects/Structures/Brewery.lua`: `stir4` (fx)
+  - `objects/Structures/Brewery.lua`: `stir5` (fx)
+  - `objects/Structures/Brewery.lua`: `stir6` (fx)
+  - `objects/Structures/Campfire.lua`: `fireloop1` (fx)
+  - `objects/Structures/Campfire.lua`: `fireloop2` (fx)
+  - `objects/Structures/Cathedral.lua`: `cathedral_01` (fx)
+  - `objects/Structures/Chapel.lua`: `chapel` (fx)
+  - `objects/Structures/Church.lua`: `church_01` (fx)
+  - `objects/Structures/Drawbridge.lua`: `drawbridge_lowered` (fx)
+  - `objects/Structures/Drawbridge.lua`: `drawbridge_raised` (fx)
+  - `objects/Structures/Fletcher.lua`: `fletch23` (fx)
+  - `objects/Structures/Fletcher.lua`: `fletch24` (fx)
+  - `objects/Structures/Fletcher.lua`: `fletch25` (fx)
+  - `objects/Structures/Granary.lua`: `stckfood1` (fx)
+  - `objects/Structures/HunterHut.lua`: `huntercut_01` (fx)
+  - `objects/Structures/HunterHut.lua`: `huntercut_02` (fx)
+  - `objects/Structures/HunterHut.lua`: `huntercut_03` (fx)
+  - `objects/Structures/Inn.lua`: `inn_01` (fx)
+  - `objects/Structures/Inn.lua`: `inn_02` (fx)
+  - `objects/Structures/KillingPits.lua`: `pit_scoop1` (fx)
+  - `objects/Structures/KillingPits.lua`: `pit_scoop1` (fx)
+  - `objects/Structures/Mine.lua`: `iron_pull5` (fx)
+  - `objects/Structures/Mine.lua`: `iron_pull6` (fx)
+  - `objects/Structures/Mine.lua`: `iron_pull7` (fx)
+  - `objects/Structures/Mine.lua`: `iron_straining1` (fx)
+  - `objects/Structures/Mine.lua`: `iron_straining2` (fx)
+  - `objects/Structures/Mine.lua`: `iron_straining3` (fx)
+  - `objects/Structures/Mine.lua`: `iron_dump1` (fx)
+  - `objects/Structures/Mine.lua`: `iron_dump2` (fx)
+  - `objects/Structures/Mine.lua`: `iron_boil1` (fx)
+  - `objects/Structures/Mine.lua`: `iron_pour1` (fx)
+  - `objects/Structures/Mine.lua`: `iron_pour2` (fx)
+  - `objects/Structures/Moat.lua`: `moatdig2` (fx)
+  - `objects/Structures/Moat.lua`: `moatdig2` (fx)
+  - `objects/Structures/PitchDitch.lua`: `ignite_pitch` (fx)
+  - `objects/Structures/PitchDitch.lua`: `ignite_pitch` (fx)
+  - `objects/Structures/PitchDitch.lua`: `fireout1` (fx)
+  - `objects/Structures/PitchDitch.lua`: `fireout1` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_turn1` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_turn2` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_turn3` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_grind2` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_grind3` (fx)
+  - `objects/Structures/Poleturner.lua`: `pole_grind6` (fx)
+  - `objects/Structures/Quarry.lua`: `pryer_lever1` (fx)
+  - `objects/Structures/Quarry.lua`: `pryer_lever2` (fx)
+  - `objects/Structures/Quarry.lua`: `pryer_lever3` (fx)
+  - `objects/Structures/Quarry.lua`: `puller_strain` (fx)
+  - `objects/Structures/Quarry.lua`: `puller_return` (fx)
+  - `objects/Structures/Quarry.lua`: `puller_impact` (fx)
+  - `objects/Structures/Quarry.lua`: `mason_chip1` (fx)
+  - `objects/Structures/Quarry.lua`: `mason_chip2` (fx)
+  - `objects/Structures/Quarry.lua`: `mason_chip3` (fx)
+  - `objects/Structures/Quarry.lua`: `mason_crumble1` (fx)
+  - `objects/Structures/Quarry.lua`: `mason_crumble2` (fx)
+  - `objects/Structures/StoneGate.lua`: `portlift1` (fx)
+  - `objects/Structures/StoneGate.lua`: `portdrop1` (fx)
+  - `objects/Structures/StoneGateBig.lua`: `portlift1` (fx)
+  - `objects/Structures/StoneGateBig.lua`: `portdrop1` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_cut4` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_cut5` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_cut6` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_lilcut7` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_lilcut8` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_lilcut9` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_dnbrush1` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_dnbrush2` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_dnbrush3` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_upbrush1` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_upbrush2` (fx)
+  - `objects/Structures/TannerWorkshop.lua`: `tan_upbrush3` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-1` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-2` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-3` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-4` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-5` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-6` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-7` (fx)
+  - `objects/Structures/Windmill.lua`: `windmill-interior-old-mill-big-8` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpull1 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpull2 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpull3 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpush1 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpush2 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `sawpush3 22k` (fx)
+  - `objects/Structures/WoodcutterHut.lua`: `droplog` (fx)
+  - `objects/Structures/WoodenGate.lua`: `portlift1` (fx)
+  - `objects/Structures/WoodenGate.lua`: `portdrop1` (fx)
+  - `objects/Structures/WoodenGateBig.lua`: `portlift1` (fx)
+  - `objects/Structures/WoodenGateBig.lua`: `portdrop1` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_1` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_2` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_3` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_4` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_5` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Selected_6` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Move_1` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Move_2` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Move_3` (fx)
+  - `objects/Units/Archer.lua`: `Archer_Move_Inaccessible` (fx)
+  - `objects/Units/Archer.lua`: `arrowshoot1 22k` (fx)
+  - `objects/Units/Archer.lua`: `arrowbasic_01` (fx)
+  - `objects/Units/Archer.lua`: `arrowbasic_02` (fx)
+  - `objects/Units/Archer.lua`: `arrwdth_01` (fx)
+  - `objects/Units/Archer.lua`: `arrwdth_02` (fx)
+  - `objects/Units/Archer.lua`: `arrwdth_03` (fx)
+  - `objects/Units/Archer.lua`: `arrwdth_04` (fx)
+  - `objects/Units/Ballista.lua`: `ballistalaunch_01` (fx)
+  - `objects/Units/Ballista.lua`: `ballistalaunch_02` (fx)
+  - `objects/Units/Ballista.lua`: `ballistalaunch_03` (fx)
+  - `objects/Units/Ballista.lua`: `baliscrank_01` (fx)
+  - `objects/Units/Ballista.lua`: `baliscrank_02` (fx)
+  - `objects/Units/Ballista.lua`: `baliscrank_03` (fx)
+  - `objects/Units/BatteringRam.lua`: `ramhit_01` (fx)
+  - `objects/Units/BatteringRam.lua`: `ramhit_02` (fx)
+  - `objects/Units/BatteringRam.lua`: `ramhit_03` (fx)
+  - `objects/Units/Catapult.lua`: `ca_fire1` (fx)
+  - `objects/Units/Catapult.lua`: `ca_fire2` (fx)
+  - `objects/Units/Catapult.lua`: `ca_fire3` (fx)
+  - `objects/Units/Catapult.lua`: `ca_load1` (fx)
+  - `objects/Units/Catapult.lua`: `ca_load2` (fx)
+  - `objects/Units/Catapult.lua`: `ca_load3` (fx)
+  - `objects/Units/Chicken.lua`: `chicflap_01` (fx)
+  - `objects/Units/Chicken.lua`: `chicflap_02` (fx)
+  - `objects/Units/Chicken.lua`: `chicflap_03` (fx)
+  - `objects/Units/Chicken.lua`: `chicflap_04` (fx)
+  - `objects/Units/Cow.lua`: `cow_slaughter` (fx)
+  - `objects/Units/Cow.lua`: `cow_slaughter` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_1` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_2` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_3` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_4` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_5` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Selected_6` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Move_1` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Move_2` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Move_3` (fx)
+  - `objects/Units/Crossbowman.lua`: `Crossbowman_Move_Inaccessible` (fx)
+  - `objects/Units/Crossbowman.lua`: `cbow_01` (fx)
+  - `objects/Units/Crossbowman.lua`: `cbow_02` (fx)
+  - `objects/Units/Crossbowman.lua`: `cbow_03` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrowhit4 22k` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrowstab_01` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrwdth_01` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrwdth_02` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrwdth_03` (fx)
+  - `objects/Units/Crossbowman.lua`: `arrwdth_04` (fx)
+  - `objects/Units/Deer.lua`: `arrowbasic_01` (fx)
+  - `objects/Units/Deer.lua`: `arrowbasic_02` (fx)
+  - `objects/Units/Deer.lua`: `deerfall_1` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Selected_1` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Selected_2` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Selected_3` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Move_1` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Move_2` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Move_3` (fx)
+  - `objects/Units/Digger.lua`: `Maceman_Move_Inaccessible` (fx)
+  - `objects/Units/Digger.lua`: `tunnel1` (fx)
+  - `objects/Units/Digger.lua`: `tunnel2` (fx)
+  - `objects/Units/Digger.lua`: `tunnel3` (fx)
+  - `objects/Units/Digger.lua`: `tunnel4` (fx)
+  - `objects/Units/Digger.lua`: `hit_01` (fx)
+  - `objects/Units/Digger.lua`: `swdth_08` (fx)
+  - `objects/Units/Digger.lua`: `swdth_09` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Selected_1` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Selected_2` (fx)
+  - `objects/Units/Engineer.lua`: `Archer_Selected_1` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Move_1` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Move_2` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Move_3` (fx)
+  - `objects/Units/Engineer.lua`: `Crossbowman_Move_Inaccessible` (fx)
+  - `objects/Units/Engineer.lua`: `hit_01` (fx)
+  - `objects/Units/Engineer.lua`: `swdth_04` (fx)
+  - `objects/Units/Engineer.lua`: `swdth_05` (fx)
+  - `objects/Units/Hunter.lua`: `arrowshoot1 22k` (fx)
+  - `objects/Units/Hunter.lua`: `arrowbasic_01` (fx)
+  - `objects/Units/Hunter.lua`: `arrowbasic_02` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_1` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_2` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_3` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_4` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_5` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Selected_6` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Move_1` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Move_2` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Move_3` (fx)
+  - `objects/Units/Knight.lua`: `Swordsman_Move_Inaccessible` (fx)
+  - `objects/Units/Knight.lua`: `swordbasic_01` (fx)
+  - `objects/Units/Knight.lua`: `swordbasic_02` (fx)
+  - `objects/Units/Knight.lua`: `swclang1` (fx)
+  - `objects/Units/Knight.lua`: `swclang2` (fx)
+  - `objects/Units/Knight.lua`: `swclang3` (fx)
+  - `objects/Units/Knight.lua`: `swhit1` (fx)
+  - `objects/Units/Knight.lua`: `swhit3` (fx)
+  - `objects/Units/Knight.lua`: `armycharge1` (fx)
+  - `objects/Units/Knight.lua`: `armycharge2` (fx)
+  - `objects/Units/Knight.lua`: `whinny_m_01` (fx)
+  - `objects/Units/Knight.lua`: `whinny_s_02` (fx)
+  - `objects/Units/Knight.lua`: `trot_mult_01` (fx)
+  - `objects/Units/Knight.lua`: `trot_mult_02` (fx)
+  - `objects/Units/Knight.lua`: `trot_sing_01` (fx)
+  - `objects/Units/Knight.lua`: `horsedie_01` (fx)
+  - `objects/Units/Knight.lua`: `horsedie_02` (fx)
+  - `objects/Units/Knight.lua`: `horsedie_03` (fx)
+  - `objects/Units/Knight.lua`: `swdth_01` (fx)
+  - `objects/Units/Knight.lua`: `swdth_02` (fx)
+  - `objects/Units/Knight.lua`: `swdth_03` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Selected_1` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Selected_2` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Selected_3` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Move_1` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Move_2` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Move_3` (fx)
+  - `objects/Units/Ladderman.lua`: `Spearman_Move_Inaccessible` (fx)
+  - `objects/Units/Ladderman.lua`: `ladder_01` (fx)
+  - `objects/Units/Ladderman.lua`: `ladder_02` (fx)
+  - `objects/Units/Ladderman.lua`: `ladder_03` (fx)
+  - `objects/Units/Ladderman.lua`: `hit_01` (fx)
+  - `objects/Units/Ladderman.lua`: `swdth_06` (fx)
+  - `objects/Units/Ladderman.lua`: `swdth_07` (fx)
+  - `objects/Units/Ladderman.lua`: `ladderbreak_01` (fx)
+  - `objects/Units/Ladderman.lua`: `ladderbreak_02` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Selected_1` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Selected_2` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Selected_3` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Move_1` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Move_2` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Move_3` (fx)
+  - `objects/Units/Lord.lua`: `Swordsman_Move_Inaccessible` (fx)
+  - `objects/Units/Lord.lua`: `swclang4` (fx)
+  - `objects/Units/Lord.lua`: `swclang5` (fx)
+  - `objects/Units/Lord.lua`: `swhit8` (fx)
+  - `objects/Units/Lord.lua`: `swhit9` (fx)
+  - `objects/Units/Lord.lua`: `swhit11` (fx)
+  - `objects/Units/Lord.lua`: `swhit15` (fx)
+  - `objects/Units/Lord.lua`: `lorddie_01` (fx)
+  - `objects/Units/Lord.lua`: `lorddie_01` (fx)
+  - `objects/Units/Lord.lua`: `lorddie_01` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_1` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_2` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_3` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_4` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_5` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Selected_6` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Move_1` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Move_2` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Move_3` (fx)
+  - `objects/Units/Maceman.lua`: `Maceman_Move_Inaccessible` (fx)
+  - `objects/Units/Maceman.lua`: `macebasic_01` (fx)
+  - `objects/Units/Maceman.lua`: `macebasic_02` (fx)
+  - `objects/Units/Maceman.lua`: `macebasic_03` (fx)
+  - `objects/Units/Maceman.lua`: `clubdth_01` (fx)
+  - `objects/Units/Maceman.lua`: `clubdth_02` (fx)
+  - `objects/Units/Maceman.lua`: `clubdth_03` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_fire1` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_fire2` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_fire3` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_load1` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_load2` (fx)
+  - `objects/Units/Mangonel.lua`: `ma_load3` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Selected_1` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Selected_2` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Selected_3` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Move_1` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Move_2` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Move_3` (fx)
+  - `objects/Units/Monk.lua`: `Pikeman_Move_Inaccessible` (fx)
+  - `objects/Units/Monk.lua`: `hit_01` (fx)
+  - `objects/Units/Monk.lua`: `hit_02` (fx)
+  - `objects/Units/Monk.lua`: `clubdth_04` (fx)
+  - `objects/Units/Monk.lua`: `clubdth_05` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_1` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_2` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_3` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_4` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_5` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Selected_6` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Move_1` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Move_2` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Move_3` (fx)
+  - `objects/Units/Pikeman.lua`: `Pikeman_Move_Inaccessible` (fx)
+  - `objects/Units/Pikeman.lua`: `pikebasic_01` (fx)
+  - `objects/Units/Pikeman.lua`: `pikebasic_02` (fx)
+  - `objects/Units/Pikeman.lua`: `speardth_04` (fx)
+  - `objects/Units/Pikeman.lua`: `speardth_05` (fx)
+  - `objects/Units/Pikeman.lua`: `speardth_06` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegeroll1` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegeroll2` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegeroll3` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegeroll4` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegedie_1` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegedie_2` (fx)
+  - `objects/Units/SiegeEngine.lua`: `siegedie_3` (fx)
+  - `objects/Units/SiegeTower.lua`: `woodhit_01` (fx)
+  - `objects/Units/SiegeTower.lua`: `ramhit_01` (fx)
+  - `objects/Units/SiegeTower.lua`: `ladder_04` (fx)
+  - `objects/Units/SiegeTower.lua`: `ladder_04` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_1` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_2` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_3` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_4` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_5` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Selected_6` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Move_1` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Move_2` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Move_3` (fx)
+  - `objects/Units/Spearman.lua`: `Spearman_Move_Inaccessible` (fx)
+  - `objects/Units/Spearman.lua`: `spearbasic_01` (fx)
+  - `objects/Units/Spearman.lua`: `spearbasic_02` (fx)
+  - `objects/Units/Spearman.lua`: `speardth_01` (fx)
+  - `objects/Units/Spearman.lua`: `speardth_02` (fx)
+  - `objects/Units/Spearman.lua`: `speardth_03` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_1` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_2` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_3` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_4` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_5` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Selected_6` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Move_1` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Move_2` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Move_3` (fx)
+  - `objects/Units/Swordsman.lua`: `Swordsman_Move_Inaccessible` (fx)
+  - `objects/Units/Swordsman.lua`: `swordbasic_01` (fx)
+  - `objects/Units/Swordsman.lua`: `swordbasic_02` (fx)
+  - `objects/Units/Swordsman.lua`: `swdth_01` (fx)
+  - `objects/Units/Swordsman.lua`: `swdth_02` (fx)
+  - `objects/Units/Swordsman.lua`: `swdth_03` (fx)
+  - `objects/Units/Trebuchet.lua`: `tr_fire1` (fx)
+  - `objects/Units/Trebuchet.lua`: `tr_fire2` (fx)
+  - `objects/Units/Trebuchet.lua`: `tr_fire3` (fx)
+  - `objects/Units/Trebuchet.lua`: `tr_load1` (fx)
+  - `objects/Units/Trebuchet.lua`: `tr_load2` (fx)
+  - `objects/Units/Unit.lua`: `footstep_grass_1` (fx)
+  - `objects/Units/Unit.lua`: `footstep_grass_2` (fx)
+  - `objects/Units/Unit.lua`: `footstep_grass_3` (fx)
+  - `objects/Units/Unit.lua`: `footstep_grass_4` (fx)
+  - `objects/Units/Unit.lua`: `footstep_grass_5` (fx)
+  - `objects/Units/Woodcutter.lua`: `chop1 22k` (fx)
+  - `objects/Units/Woodcutter.lua`: `chop2 22k` (fx)
+  - `objects/Units/Woodcutter.lua`: `chop3 22k` (fx)
+  - `objects/Units/Woodcutter.lua`: `chop4 22k` (fx)
+  - `objects/Units/Woodcutter.lua`: `wood_chop_1` (fx)
+  - `objects/Units/Woodcutter.lua`: `wood_chop_2` (fx)
+  - `objects/Units/Woodcutter.lua`: `wood_chop_3` (fx)
+  - `states/game.lua`: `place_a_keep` (speech)
+  - `states/start_menu.lua`: `General_Startgame` (speech)
+  - `states/ui/ActionBar.lua`: `woodpush2` (fx)
+  - `states/ui/ActionBar.lua`: `action_bar_rotate` (fx)
+  - `states/ui/ActionBarButton.lua`: `woodrollover2` (fx)
+  - `states/ui/ActionBarButton.lua`: `woodrollover3` (fx)
+  - `states/ui/ActionBarButton.lua`: `woodrollover7` (fx)
+  - `states/ui/ActionBarButton.lua`: `woodrollover8` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover3a` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover13` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover2` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover15` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover12` (fx)
+  - `states/ui/ActionBarButton.lua`: `metrollover4` (fx)
+  - `states/ui/ActionBarButton.lua`: `menusl_1` (fx)
+  - `states/ui/ActionBarButton.lua`: `menusl_2` (fx)
+  - `states/ui/ActionBarButton.lua`: `menusl_3` (fx)
+  - `states/ui/ActionBarButton.lua`: `clickglove` (fx)
+  - `states/ui/ActionBarButton.lua`: `shieldclick` (fx)
+  - `states/ui/ActionBarButton.lua`: `button4 22k` (fx)
+  - `states/ui/LoadListItem.lua`: `General_Loading` (speech)
+  - `states/ui/barracks/units_recruitment.lua`: `weapons_needed` (speech)
+  - `states/ui/barracks/units_recruitment.lua`: `recruits_needed` (speech)
+  - `states/ui/barracks/units_recruitment.lua`: `weapons_needed` (speech)
+  - `states/ui/construction/level_2_castle.lua`: `metpush7` (fx)
+  - `states/ui/construction/level_2_farms.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_2_house.lua`: `metpush13` (fx)
+  - `states/ui/construction/level_2_resource.lua`: `metpush12` (fx)
+  - `states/ui/construction/level_2_shield.lua`: `metpush1` (fx)
+  - `states/ui/construction/level_2_sickle.lua`: `metpush5` (fx)
+  - `states/ui/construction/level_3_castleStone.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_castleStone.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_castleStone.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_castleWood.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_defenses.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_defenses.lua`: `metpush15` (fx)
+  - `states/ui/construction/level_3_fear_buildings.lua`: `metpush13` (fx)
+  - `states/ui/construction/level_3_fear_buildings.lua`: `metpush13` (fx)
+  - `states/ui/construction/level_3_good_buildings.lua`: `metpush13` (fx)
+  - `states/ui/construction/level_3_good_buildings.lua`: `metpush13` (fx)
+  - `states/ui/construction/level_3_house.lua`: `metpush15` (fx)
+  - `states/ui/economic/window.lua`: `General_Loading` (speech)
+  - `states/ui/freebuild/window.lua`: `General_Loading` (speech)
+  - `states/ui/guilds/guild_ui.lua`: `shieldrollover` (fx)
+  - `states/ui/guilds/guild_ui.lua`: `shieldrollover` (fx)
+  - `states/ui/guilds/guild_ui.lua`: `clickglove` (fx)
+  - `states/ui/guilds/guild_ui.lua`: `clickglove` (fx)
+  - `states/ui/market/market_trade.lua`: `shieldrollover` (fx)
+  - `states/ui/market/market_trade.lua`: `shieldrollover` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_1` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_1` (fx)
+  - `states/ui/market/market_trade.lua`: `shieldrollover` (fx)
+  - `states/ui/market/market_trade.lua`: `shieldrollover` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_2` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_2` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_3` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_3` (fx)
+  - `states/ui/market/market_trade.lua`: `drawbridge_control` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_3` (fx)
+  - `states/ui/market/market_trade.lua`: `menusl_3` (fx)
+  - `states/ui/market/market_trade.lua`: `drawbridge_control` (fx)
+  - `states/ui/market/market_trade.lua`: `not_enough_goods` (speech)
+  - `states/ui/market/market_trade.lua`: `not_enough_goods` (speech)
+  - `states/ui/pause/menu.lua`: `General_Saving` (speech)
 
 ## 8. Art & Audio Gap Audit ("What We Lack" vs. Complete Stronghold 1)
 

@@ -47,3 +47,32 @@ launch.json
 
 #processo#
 archive/patches/
+
+# Proprietary Original Stronghold Assets (Firefly Studios) #
+############################################################
+assets/tiles/stronghold_assets_packed_v12-hd.png
+assets/tiles/image_strip.png
+assets/tiles/info_tiles_strip.png
+assets/tiles/LICENSE
+
+assets/action_bar_animation.png
+assets/action_bar_entire_row.png
+assets/other/stronghold_2k_background.png
+assets/other/stronghold_4k_background.png
+assets/other/screenshot_*.jpg
+assets/other/screenshot_*.png
+
+assets/projectiles/arrows/
+colortables/
+assets/ui/**
+!assets/ui/
+!assets/ui/lords/
+!assets/ui/lords/**
+!assets/ui/banners/
+!assets/ui/banners/**
+
+sounds/fx/
+sounds/speech/
+sounds/music/stronghold_ost/
+
+*.pdn

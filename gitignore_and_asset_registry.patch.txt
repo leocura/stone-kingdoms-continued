@@ -1,0 +1,274 @@
+diff --git a/.gitignore b/.gitignore
+index 26b126c..3ab25a9 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -47,3 +47,32 @@ launch.json
+ 
+ #processo#
+ archive/patches/
++
++# Proprietary Original Stronghold Assets (Firefly Studios) #
++############################################################
++assets/tiles/stronghold_assets_packed_v12-hd.png
++assets/tiles/image_strip.png
++assets/tiles/info_tiles_strip.png
++assets/tiles/LICENSE
++
++assets/action_bar_animation.png
++assets/action_bar_entire_row.png
++assets/other/stronghold_2k_background.png
++assets/other/stronghold_4k_background.png
++assets/other/screenshot_*.jpg
++assets/other/screenshot_*.png
++
++assets/projectiles/arrows/
++colortables/
++assets/ui/**
++!assets/ui/
++!assets/ui/lords/
++!assets/ui/lords/**
++!assets/ui/banners/
++!assets/ui/banners/**
++
++sounds/fx/
++sounds/speech/
++sounds/music/stronghold_ost/
++
++*.pdn
+diff --git a/scripts/audit_assets.py b/scripts/audit_assets.py
+index b20c725..3aba4c1 100644
+--- a/scripts/audit_assets.py
++++ b/scripts/audit_assets.py
+@@ -810,13 +810,59 @@ def parse_animations(raw_quads: dict[str, dict[str, int]]) -> list[dict[str, Any
+     return results
+ 
+ 
++
++FORK_GENERATED_PREFIXES = (
++    "assets/tiles/generated/",
++    "assets/tiles/terrain_array/",
++    "assets/tiles/terrain_v2_",
++    "assets/tiles/sdf_atlas_",
++    "assets/other/generated_missing_sprites_sheet.png",
++    "assets/other/sk_logo_",
++    "assets/ui/lords/",
++    "assets/ui/banners/",
++    "oc_assets/",
++    "assets/replacements/",
++)
++
++CC_OPEN_PREFIXES = (
++    "sounds/music/extended_soundtrack/",
++    "assets/fonts/",
++)
++
++
++def classify_provenance(rel_path: str) -> str:
++    """Classify an asset path by legal provenance for 1-by-1 replacement tracking."""
++    norm = rel_path.replace("\\", "/")
++    for prefix in FORK_GENERATED_PREFIXES:
++        if norm.startswith(prefix):
++            return "fork_generated"
++    for prefix in CC_OPEN_PREFIXES:
++        if norm.startswith(prefix):
++            return "cc_open"
++    if norm.startswith("saves/") and norm.endswith("_preview.png"):
++        return "fork_generated"
++    return "proprietary_firefly"
++
++
++def resolve_replacement(rel_path: str, provenance: str) -> tuple[str, str | None]:
++    """Check whether a proprietary asset already has a replacement in oc_assets/ or assets/replacements/."""
++    if provenance != "proprietary_firefly":
++        return "not_needed", None
++    for base in ("assets/replacements", "oc_assets"):
++        candidate = REPO_ROOT / base / rel_path
++        if candidate.is_file():
++            return "replaced", candidate.relative_to(REPO_ROOT).as_posix()
++    return "pending", None
++
++
+ def scan_standalone_assets() -> list[dict[str, Any]]:
+-    """Catalog all files under assets/ with dimensions and subdirectory."""
++    """Catalog files under assets/, colortables/, and saves/*_preview.png with provenance."""
+     assets_dir = REPO_ROOT / "assets"
++    colortables_dir = REPO_ROOT / "colortables"
++    saves_dir = REPO_ROOT / "saves"
+     items = []
+-    for path in sorted(assets_dir.rglob("*")):
+-        if not path.is_file():
+-            continue
++
++    def add_file(path: Path, root_base: Path, domain_prefix: str = "") -> None:
+         rel = path.relative_to(REPO_ROOT).as_posix()
+         ext = path.suffix.lower()
+         if ext in IMAGE_EXTS:
+@@ -829,7 +875,10 @@ def scan_standalone_assets() -> list[dict[str, Any]]:
+             asset_type = "other"
+             dims = None
+ 
+-        sub_dir = path.parent.relative_to(assets_dir).as_posix()
++        sub_rel = path.parent.relative_to(root_base).as_posix()
++        sub_dir = f"{domain_prefix}/{sub_rel}".strip("/") if domain_prefix else sub_rel
++        provenance = classify_provenance(rel)
++        replacement_status, replacement_path = resolve_replacement(rel, provenance)
+         items.append(
+             {
+                 "path": rel,
+@@ -842,8 +891,27 @@ def scan_standalone_assets() -> list[dict[str, Any]]:
+                 "size_bytes": path.stat().st_size,
+                 "status": "unused",
+                 "used_in": [],
++                "provenance": provenance,
++                "replacement_status": replacement_status,
++                "replacement_path": replacement_path,
+             }
+         )
++
++    if assets_dir.exists():
++        for path in sorted(assets_dir.rglob("*")):
++            if path.is_file():
++                add_file(path, assets_dir)
++
++    if colortables_dir.exists():
++        for path in sorted(colortables_dir.rglob("*")):
++            if path.is_file() and path.suffix.lower() in IMAGE_EXTS:
++                add_file(path, colortables_dir, "colortables")
++
++    if saves_dir.exists():
++        for path in sorted(saves_dir.glob("*_preview.png")):
++            if path.is_file():
++                add_file(path, saves_dir, "saves")
++
+     return items
+ 
+ 
+@@ -851,17 +919,20 @@ def scan_audio() -> dict[str, Any]:
+     """Inventory sounds/fx.lua, sounds/speech.lua, sounds/music.lua vs files on disk."""
+     sounds_dir = REPO_ROOT / "sounds"
+ 
++    fx_dir = sounds_dir / "fx"
+     fx_disk = sorted(
+         p.relative_to(REPO_ROOT).as_posix()
+-        for p in (sounds_dir / "fx").rglob("*")
++        for p in (fx_dir.rglob("*") if fx_dir.exists() else [])
+         if p.is_file() and p.suffix.lower() in AUDIO_EXTS
+     )
++    music_dir = sounds_dir / "music"
+     music_disk = sorted(
+         p.relative_to(REPO_ROOT).as_posix()
+-        for p in (sounds_dir / "music").rglob("*")
++        for p in (music_dir.rglob("*") if music_dir.exists() else [])
+         if p.is_file() and p.suffix.lower() in AUDIO_EXTS
+     )
+-    speech_locales = sorted(d.name for d in (sounds_dir / "speech").iterdir() if d.is_dir())
++    speech_dir = sounds_dir / "speech"
++    speech_locales = sorted(d.name for d in speech_dir.iterdir() if d.is_dir()) if speech_dir.exists() else []
+     speech_files_by_name: dict[str, list[str]] = defaultdict(list)
+     total_speech_files_on_disk = 0
+     for loc in speech_locales:
+@@ -1875,10 +1946,80 @@ def main() -> int:
+     standalone_assets = scan_standalone_assets()
+     audio_data = scan_audio()
+     issues = cross_reference_codebase(raw_quads, families, standalone_assets, audio_data, animations)
++    for fam_name, fam in families.items():
++        fam_prov = "proprietary_firefly"
++        rep_status, rep_path = resolve_replacement(f"atlas/{fam_name}", fam_prov)
++        fam["provenance"] = fam_prov
++        fam["replacement_status"] = rep_status
++        fam["replacement_path"] = rep_path
++
++    for entry in audio_data["fx_entries"].values():
++        rel = entry.get("file") or ""
++        prov = classify_provenance(rel)
++        rep_status, rep_path = resolve_replacement(rel, prov)
++        entry["provenance"] = prov
++        entry["replacement_status"] = rep_status
++        entry["replacement_path"] = rep_path
++
++    for entry in audio_data["speech_entries"].values():
++        rel = entry.get("file") or ""
++        prov = classify_provenance(rel)
++        rep_status, rep_path = resolve_replacement(rel, prov)
++        entry["provenance"] = prov
++        entry["replacement_status"] = rep_status
++        entry["replacement_path"] = rep_path
++
++    for entry in audio_data["music_entries"]:
++        rel = entry.get("file") or ""
++        prov = classify_provenance(rel)
++        rep_status, rep_path = resolve_replacement(rel, prov)
++        entry["provenance"] = prov
++        entry["replacement_status"] = rep_status
++        entry["replacement_path"] = rep_path
++
+     summary = compute_summary(parse_stats, families, animations, standalone_assets, audio_data, issues)
++    summary["replacement_progress"] = {
++        "atlas_families_wired_proprietary": sum(
++            1 for f in families.values()
++            if f["provenance"] == "proprietary_firefly" and f["status"] in ("wired", "partial")
++        ),
++        "atlas_families_replaced": sum(
++            1 for f in families.values() if f["replacement_status"] == "replaced"
++        ),
++        "standalone_proprietary_total": sum(
++            1 for a in standalone_assets if a["provenance"] == "proprietary_firefly"
++        ),
++        "standalone_proprietary_wired": sum(
++            1 for a in standalone_assets
++            if a["provenance"] == "proprietary_firefly" and a["status"] == "wired"
++        ),
++        "standalone_replaced": sum(
++            1 for a in standalone_assets if a["replacement_status"] == "replaced"
++        ),
++        "standalone_fork_generated": sum(
++            1 for a in standalone_assets if a["provenance"] == "fork_generated"
++        ),
++        "colortables_total": sum(
++            1 for a in standalone_assets if a["path"].startswith("colortables/")
++        ),
++        "audio_fx_proprietary_wired": sum(
++            1 for e in audio_data["fx_entries"].values()
++            if e["provenance"] == "proprietary_firefly" and e["status"] == "wired"
++        ),
++        "audio_speech_proprietary_wired": sum(
++            1 for e in audio_data["speech_entries"].values()
++            if e["provenance"] == "proprietary_firefly" and e["status"] == "wired"
++        ),
++        "audio_music_proprietary": sum(
++            1 for e in audio_data["music_entries"] if e["provenance"] == "proprietary_firefly"
++        ),
++        "audio_music_cc_open": sum(
++            1 for e in audio_data["music_entries"] if e["provenance"] == "cc_open"
++        ),
++    }
+ 
+     manifest = {
+-        "schema_version": 1,
++        "schema_version": 2,
+         "repository": "stone-kingdoms-continued",
+         "summary": summary,
+         "quad_families": families,
+diff --git a/spec/love-mocks.lua b/spec/love-mocks.lua
+index ecddacd..81fa9be 100644
+--- a/spec/love-mocks.lua
++++ b/spec/love-mocks.lua
+@@ -58,9 +58,15 @@ love.graphics = {
+     end,
+     newImage = function(filename)
+         if filename and filename.clone then return font end
+-        if type(filename) ~= "string" then error("love.graphics.newImage expects a string, but got a " .. filename) end
+-        local fileExists = love.filesystem.getInfo(filename)
+-        if not fileExists then error("trying to load file: " .. tostring(filename) .. " but it doesn't exist") end
++        if type(filename) ~= "string" then
++            error("love.graphics.newImage expects a string, but got a " .. type(filename))
++        end
++        if os.getenv("SK_STRICT_ASSETS") == "1" then
++            local fileExists = love.filesystem.getInfo(filename)
++            if not fileExists then
++                error("trying to load file: " .. tostring(filename) .. " but it doesn't exist")
++            end
++        end
+         return font
+     end,
+     newVolumeImage = function()
