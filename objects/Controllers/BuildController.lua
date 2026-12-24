@@ -68,7 +68,7 @@ function BuildController:initialize()
     self.multispriteSwitchTimer = 0
     self.currentSprite = 1
     self.freeBuildings = false
-    self.resourceSound = ""
+    self.resourceSound = nil
     self.onBuildCallback = nil
     self.lastBuilding = nil
     self.firstTerrainHeight = nil
@@ -427,7 +427,7 @@ local function resourceRequestSound(resource)
 end
 
 function BuildController:mousepressed(_, _)
-    if self.resourceSound ~= nil and self.canBuild == false and self.active and self.firstTerrainHeight then
+    if self.resourceSound ~= nil and self.resourceSound ~= "" and self.canBuild == false and self.active and self.firstTerrainHeight then
         resourceRequestSound(self.resourceSound)
         self.resourceSound = nil
         return
@@ -439,7 +439,7 @@ function BuildController:mousepressed(_, _)
             if WallController:isWallType(self.building) then
                 return WallController:build()
             end
-            if not self:isBuildingAffordable(self.building, 1) then
+            if not self.start and not self:isBuildingAffordable(self.building, 1) then
                 self.resourceSound = nil
                 return false
             end

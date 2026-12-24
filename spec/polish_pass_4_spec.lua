@@ -287,6 +287,50 @@ describe("Polish Pass 4 — Four Issues Regression Suite", function()
             assert.is_false(bc._lastPlacementWasFree)
         end)
 
+        it("allows mousepressed to place free starter buildings (self.start = true) with zero resources", function()
+            local savedPaused = _G.paused
+            local savedSfx = _G.playInterfaceSfx
+            local origBuild = bc.build
+            local origRemoveNodes = bc.removeResourceNodes
+            local builtArgs = nil
+
+            _G.paused = false
+            _G.playInterfaceSfx = function() end
+            _G.state = {
+                gold = 0,
+                resources = { wood = 0, stone = 0 },
+                Terrain = { terrainSetHeight = function() end },
+            }
+            bc.start = true
+            bc.active = true
+            bc.canBuild = true
+            bc.building = "SaxonHall"
+            bc.gx, bc.gy = 10, 12
+            bc.width, bc.height = 1, 1
+            bc.firstTerrainHeight = 0
+            bc.freeBuildings = false
+            bc.build = function(_, gx, gy)
+                builtArgs = { gx = gx, gy = gy }
+                return true
+            end
+            bc.removeResourceNodes = function() end
+
+            local ok, res = pcall(function()
+                return bc:mousepressed(100, 100)
+            end)
+
+            _G.paused = savedPaused
+            _G.playInterfaceSfx = savedSfx
+            bc.build = origBuild
+            bc.removeResourceNodes = origRemoveNodes
+
+            assert.is_true(ok, tostring(res))
+            assert.is_true(res)
+            assert.is_truthy(builtArgs)
+            assert.are.equal(10, builtArgs.gx)
+            assert.are.equal(12, builtArgs.gy)
+        end)
+
         it("emits Events.OnGoldChanged in purchaseBuilding when spending gold", function()
             local emitted = {}
             _G.bus = {
