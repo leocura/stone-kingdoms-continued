@@ -82,6 +82,8 @@ end
 function HopsFarmPlant:reset()
     self.state = -1
     self.hasHopsResource = false
+    self.hopsMatureCounter = 0
+    self.startedGrowing = false
     self.tile = tileQuads["empty"]
     self.tileKey = "empty"
     self:render()
@@ -162,6 +164,8 @@ function HopsFarmPlant:takeResource()
     if self.hasHopsResource then
         self:setState(0)
         self.hasHopsResource = false
+        self.hopsMatureCounter = 0
+        self.startedGrowing = false
         return true
     end
     return false
@@ -465,7 +469,7 @@ end
 function HopsFarm:join(worker)
     if self.health == -1 then
         _G.JobController:remove("HopsFarmer", self)
-        worker:die()
+        worker:quitJob()
         return
     end
     if self.freeSpots == 1 then

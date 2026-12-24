@@ -3,12 +3,17 @@ local Rabbit = require("objects.Units.Rabbit")
 local UPDATE_PERIOD = 1
 local RABBIT_STAY_PERIOD = 15
 local MIGRATION_RADIUS = 10
+local MAX_MOVE_ATTEMPTS = 32
 
 local RabbitHerds = _G.class("RabbitHerds")
 function RabbitHerds:initialize()
     self.updateTimer = UPDATE_PERIOD
     self.initialHerdsSpawned = false
     self.rabbitHerds = {}
+end
+
+function RabbitHerds:spawnRabbit(gx, gy, herdIndex)
+    return Rabbit:new(gx, gy, herdIndex)
 end
 
 function RabbitHerds:registerRabbit(rabbit)
@@ -23,21 +28,40 @@ end
 
 function RabbitHerds:removeRabbit(rabbit)
     local herd = self.rabbitHerds[rabbit.herdIndex]
-    herd.rabbits[rabbit] = nil
-    herd.numberOfRabbits = herd.numberOfRabbits - 1
+    if not herd then return end
+    if herd.rabbits[rabbit] ~= nil then
+        herd.rabbits[rabbit] = nil
+        herd.numberOfRabbits = math.max(0, (herd.numberOfRabbits or 0) - 1)
+    end
 end
 
 function RabbitHerds:respawnHerd(herdIndex)
+    if not (_G.state and _G.state.map) then return false end
     local pointList = self:defineSpawnPoints()
     local spawnPoint = pointList[herdIndex]
+    if not spawnPoint then return false end
+    if not _G.state.map:isWalkable(spawnPoint.gx, spawnPoint.gy) then
+        return false
+    end
     local herd = self.rabbitHerds[herdIndex]
-    if _G.state.map:isWalkable(spawnPoint.gx, spawnPoint.gy) then
+    if not herd then
+        herd = {
+            ["gx"] = spawnPoint.gx,
+            ["gy"] = spawnPoint.gy,
+            ["rabbits"] = {},
+            ["waitTimer"] = 0,
+            ["migrating"] = false,
+            ["numberOfRabbits"] = 0
+        }
+        self.rabbitHerds[herdIndex] = herd
+    else
         herd.gx = spawnPoint.gx
         herd.gy = spawnPoint.gy
-        for i = 1, spawnPoint.numberOfRabbits do
-            self:spawnRabbit(spawnPoint.gx, spawnPoint.gy, herdIndex)
-        end
     end
+    for _ = 1, spawnPoint.numberOfRabbits do
+        self:spawnRabbit(spawnPoint.gx, spawnPoint.gy, herdIndex)
+    end
+    return true
 end
 
 function RabbitHerds:getHerd(herdIndex)
@@ -45,7 +69,9 @@ function RabbitHerds:getHerd(herdIndex)
 end
 
 function RabbitHerds:getHerdPosition(herdIndex)
-    return self.rabbitHerds[herdIndex].gx, self.rabbitHerds[herdIndex].gy
+    local herd = self.rabbitHerds[herdIndex]
+    if not herd then return nil, nil end
+    return herd.gx, herd.gy
 end
 
 function RabbitHerds:getRabbitHerds()
@@ -59,8 +85,6 @@ function RabbitHerds:defineSpawnPoints()
     if mapWidth == 512 then --Fernhaven
         table.insert(pointList, { ["gx"] = 202, ["gy"] = 233, ["numberOfRabbits"] = 5 })
         table.insert(pointList, { ["gx"] = 407, ["gy"] = 426, ["numberOfRabbits"] = 6 })
-    elseif mapWidth == 128 then --Grasslands
-        --       table.insert(pointList, {["gx"] = 115, ["gy"] = 112, ["numberOfRabbits"] = 5})
     end
 
     return pointList
@@ -80,8 +104,8 @@ function RabbitHerds:spawnInitialHerds()
                 ["migrating"] = false,
                 ["numberOfRabbits"] = 0
             }
-            for i = 1, v.numberOfRabbits do
-                Rabbit:new(v.gx, v.gy, herdIndex)
+            for _ = 1, v.numberOfRabbits do
+                self:spawnRabbit(v.gx, v.gy, herdIndex)
             end
         end
     end
@@ -99,18 +123,42 @@ function RabbitHerds:updateHerds()
 end
 
 function RabbitHerds:moveHerd(herd)
-    local targetX, targetY
-    repeat
-        targetX = herd.gx + math.random(-MIGRATION_RADIUS, MIGRATION_RADIUS)
-        targetY = herd.gy + math.random(-MIGRATION_RADIUS, MIGRATION_RADIUS)
-    until _G.state.map:getWalkable(targetX, targetY) == 0
-    herd.gx = targetX
-    herd.gy = targetY
-    herd.migrating = true
+    local map = _G.state and _G.state.map
+    if not herd or not map then return false end
+    local mapWidth = map.getMapWidthInTiles and map:getMapWidthInTiles() or 0
+    local mapHeight = map.getMapHeightInTiles and map:getMapHeightInTiles() or mapWidth
+    if mapWidth <= 0 or mapHeight <= 0 then
+        herd.waitTimer = 0
+        herd.migrating = false
+        return false
+    end
+    local minX = math.max(0, math.floor((herd.gx or 0) - MIGRATION_RADIUS))
+    local maxX = math.min(mapWidth - 1, math.floor((herd.gx or 0) + MIGRATION_RADIUS))
+    local minY = math.max(0, math.floor((herd.gy or 0) - MIGRATION_RADIUS))
+    local maxY = math.min(mapHeight - 1, math.floor((herd.gy or 0) + MIGRATION_RADIUS))
+    if minX > maxX or minY > maxY then
+        herd.waitTimer = 0
+        herd.migrating = false
+        return false
+    end
+    for _ = 1, MAX_MOVE_ATTEMPTS do
+        local targetX = math.random(minX, maxX)
+        local targetY = math.random(minY, maxY)
+        if map:getWalkable(targetX, targetY) == 0 then
+            herd.gx = targetX
+            herd.gy = targetY
+            herd.migrating = true
+            return true
+        end
+    end
+    herd.waitTimer = 0
+    herd.migrating = false
+    return false
 end
 
 function RabbitHerds:herdReachedLocation(herdIndex)
     local herd = self.rabbitHerds[herdIndex]
+    if not herd then return end
     herd.waitTimer = 0
     if herd.migrating then
         herd.migrating = false
@@ -147,19 +195,20 @@ function RabbitHerds:serialize()
 end
 
 function RabbitHerds:deserialize(data)
-    if data then
+    if type(data) ~= "table" then return end
+    if type(data.rabbitHerds) == "table" then
         for index, savedHerd in ipairs(data.rabbitHerds) do
             local herd = self.rabbitHerds[index]
-            if herd then
+            if herd and type(savedHerd) == "table" then
                 herd.gx = savedHerd.gx
                 herd.gy = savedHerd.gy
                 herd.waitTimer = savedHerd.waitTimer
                 herd.migrating = savedHerd.migrating
             end
         end
-        self.initialHerdsSpawned = data.initialHerdsSpawned
-        self.updateTimer = data.updateTimer
     end
+    self.initialHerdsSpawned = data.initialHerdsSpawned
+    self.updateTimer = data.updateTimer
 end
 
 return RabbitHerds:new()

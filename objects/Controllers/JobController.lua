@@ -90,8 +90,12 @@ end
 function JobController:makeWorker()
     for _, job in ipairs(JOB_ORDER) do
         local workplaces = self.list[job] or {}
-        for _, workplace in ipairs(workplaces) do
-            if workplace.freeSpots > 0 and not workplace.sleeping then
+        local i = 1
+        while i <= #workplaces do
+            local workplace = workplaces[i]
+            if workplace.health == -1 then
+                self:remove(job, workplace)
+            elseif workplace.freeSpots > 0 and not workplace.sleeping then
                 if not self.unlimitedWorkers then
                     if self.workers <= 0 then
                         if self.requestedWorkers == 0 then
@@ -109,8 +113,13 @@ function JobController:makeWorker()
                 local worker = workerClass:new(_G.spawnPointX, _G.spawnPointY, job)
 
                 workplace:join(worker)
+                if worker.toBeDeleted then
+                    return nil
+                end
                 worker.state = "Go to workplace"
                 return worker
+            else
+                i = i + 1
             end
         end
     end
