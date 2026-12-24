@@ -1159,6 +1159,8 @@ function Terrain:refreshTerrain(chunkX, chunkY)
             local gx0 = cx * cw
             local gy0 = cy * cw
             activeMap.terrainGrid:markDirtyTile(gx0, gy0)
+            activeMap.terrainGrid:markDirtyTile(gx0 + cw - 1, gy0)
+            activeMap.terrainGrid:markDirtyTile(gx0, gy0 + cw - 1)
             activeMap.terrainGrid:markDirtyTile(gx0 + cw - 1, gy0 + cw - 1)
         end
         if okTp and TerrainPipeline and TerrainPipeline.getTerrainRenderer then

@@ -151,4 +151,36 @@ describe("TerrainPipeline unified interface & depth contract (ARC-02 / COR-01)",
         assert.are.equal("legacy", list[3].id)
         assert.is_true(list[3].deprecated)
     end)
+
+    it("caches _G.TerrainRenderer on lazy require and draws terrain_v2 when _G.TerrainRenderer starts nil", function()
+        local savedTR = _G.TerrainRenderer
+        local savedLoaded = package.loaded["terrain.TerrainRenderer"]
+        local drawn = 0
+        local updated = 0
+        local fakeTR = {
+            update = function(_, dt) updated = updated + (dt or 0) end,
+            draw = function() drawn = drawn + 1; return 7 end,
+            markAllDirty = function() end,
+        }
+
+        _G.USE_DUAL_GRID_TERRAIN = nil
+        _G.USE_NEW_TERRAIN_RENDERER = true
+        _G.TerrainRenderer = nil
+        package.loaded["terrain.TerrainRenderer"] = fakeTR
+
+        local ok, err = pcall(function()
+            local pipe = TerrainPipeline:new()
+            local fakeState = { map = {} }
+            assert.are.equal("terrain_v2", pipe:getActiveId(fakeState))
+            pipe:update(0.25, fakeState)
+            assert.are.equal(fakeTR, _G.TerrainRenderer)
+            assert.are.equal(0.25, updated)
+            assert.are.equal(7, pipe:draw(fakeState))
+            assert.are.equal(1, drawn)
+        end)
+
+        _G.TerrainRenderer = savedTR
+        package.loaded["terrain.TerrainRenderer"] = savedLoaded
+        assert.is_true(ok, tostring(err))
+    end)
 end)

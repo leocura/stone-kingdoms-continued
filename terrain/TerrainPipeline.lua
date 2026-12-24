@@ -101,6 +101,7 @@ function TerrainPipeline:getTerrainRenderer(allowRequire)
     if allowRequire then
         local ok, mod = pcall(require, "terrain.TerrainRenderer")
         if ok and mod then
+            _G.TerrainRenderer = mod
             return mod
         end
     end
@@ -239,7 +240,7 @@ function TerrainPipeline:update(dt, state)
             dgr:update(dt)
         end
     elseif id == TerrainPipeline.PIPELINES.TERRAIN_V2 then
-        local tr = self:getTerrainRenderer()
+        local tr = self:getTerrainRenderer(true)
         if tr and tr.update then
             tr:update(dt)
         end
@@ -256,7 +257,7 @@ function TerrainPipeline:draw(state, viewBounds)
         end
         return 0
     elseif id == TerrainPipeline.PIPELINES.TERRAIN_V2 then
-        local tr = self:getTerrainRenderer()
+        local tr = self:getTerrainRenderer(true)
         if tr and tr.draw then
             return tr:draw()
         end
@@ -284,7 +285,7 @@ function TerrainPipeline:setActivePipeline(pipelineId, state)
         if st and st.Terrain and st.Terrain.clearLegacyTerrainVertices then
             st.Terrain:clearLegacyTerrainVertices()
         end
-        local tr = self:getTerrainRenderer()
+        local tr = self:getTerrainRenderer(true)
         if tr and tr.markAllDirty then
             tr:markAllDirty()
         end
