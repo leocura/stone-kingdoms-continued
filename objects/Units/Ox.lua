@@ -80,6 +80,8 @@ local an = {
     [WALK_STONE_SOUTHWEST] = fr_walk_stone_sw
 }
 local idleDurations = { ["1-5"] = 0.12, ["6-8"] = 0.3, ["9-12"] = 0.12, ["13-15"] = 2 }
+local DEFAULT_CARRY_CAPACITY = 8
+local STOCKPILE_RETRY_INTERVAL = 0.5
 
 local Ox = _G.class("Ox", Unit)
 function Ox:initialize(gx, gy, parent)
@@ -87,6 +89,8 @@ function Ox:initialize(gx, gy, parent)
     self.workplace = parent
     self.state = "Idle"
     self.count = 1
+    self.carriedStone = 0
+    self.stockpileRetryTimer = 0
     self.offsetY = -10
     self.offsetX = -5
     -- TODO: add custom idle animation cycle
@@ -95,10 +99,11 @@ function Ox:initialize(gx, gy, parent)
 end
 
 function Ox:dirSubUpdate()
+    local isIdleState = (self.state == "Idle" or self.state == "Waiting for stockpile")
     if self.moveDir == "west" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_WEST], 0.05, nil, WALK_STONE_WEST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_WEST], idleDurations, nil, IDLE_WEST)
         else
             self.animation = anim.newAnimation(an[WALK_WEST], 0.05, nil, WALK_WEST)
@@ -106,7 +111,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "southwest" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_SOUTHWEST], 0.05, nil, WALK_STONE_SOUTHWEST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_SOUTHWEST], idleDurations, nil, IDLE_SOUTHWEST)
         else
             self.animation = anim.newAnimation(an[WALK_SOUTHWEST], 0.05, nil, WALK_SOUTHWEST)
@@ -114,7 +119,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "northwest" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_NORTHWEST], 0.05, nil, WALK_STONE_NORTHWEST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_NORTHWEST], idleDurations, nil, IDLE_NORTHWEST)
         else
             self.animation = anim.newAnimation(an[WALK_NORTHWEST], 0.05, nil, WALK_NORTHWEST)
@@ -122,7 +127,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "north" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_NORTH], 0.05, nil, WALK_STONE_NORTH)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_NORTH], idleDurations, nil, IDLE_NORTH)
         else
             self.animation = anim.newAnimation(an[WALK_NORTH], 0.05, nil, WALK_NORTH)
@@ -130,7 +135,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "south" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_SOUTH], 0.05, nil, WALK_STONE_SOUTH)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_SOUTH], idleDurations, nil, IDLE_SOUTH)
         else
             self.animation = anim.newAnimation(an[WALK_SOUTH], 0.05, nil, WALK_SOUTH)
@@ -138,7 +143,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "east" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_EAST], 0.05, nil, WALK_STONE_EAST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_EAST], idleDurations, nil, IDLE_EAST)
         else
             self.animation = anim.newAnimation(an[WALK_EAST], 0.05, nil, WALK_EAST)
@@ -146,7 +151,7 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "southeast" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_SOUTHEAST], 0.05, nil, WALK_STONE_SOUTHEAST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_SOUTHEAST], idleDurations, nil, IDLE_SOUTHEAST)
         else
             self.animation = anim.newAnimation(an[WALK_SOUTHEAST], 0.05, nil, WALK_SOUTHEAST)
@@ -154,12 +159,47 @@ function Ox:dirSubUpdate()
     elseif self.moveDir == "northeast" then
         if self.state == "Going to stockpile" then
             self.animation = anim.newAnimation(an[WALK_STONE_NORTHEAST], 0.05, nil, WALK_STONE_NORTHEAST)
-        elseif self.state == "Idle" then
+        elseif isIdleState then
             self.animation = anim.newAnimation(an[IDLE_NORTHEAST], idleDurations, nil, IDLE_NORTHEAST)
         else
             self.animation = anim.newAnimation(an[WALK_NORTHEAST], 0.05, nil, WALK_NORTHEAST)
         end
     end
+end
+
+function Ox:tryDeliverStone()
+    local remaining = self.carriedStone
+    if type(remaining) ~= "number" or remaining ~= remaining or remaining < 0 then
+        remaining = DEFAULT_CARRY_CAPACITY
+    elseif remaining == 0 and self.state == "Going to stockpile" then
+        remaining = DEFAULT_CARRY_CAPACITY
+    end
+
+    if _G.stockpile and _G.stockpile.store then
+        while remaining > 0 do
+            if _G.stockpile:store("stone") then
+                remaining = remaining - 1
+            else
+                break
+            end
+        end
+    end
+
+    self.carriedStone = remaining
+    if remaining <= 0 then
+        self.carriedStone = 0
+        self.stockpileRetryTimer = 0
+        self.state = "Go to workplace"
+        return true
+    end
+
+    self.state = "Waiting for stockpile"
+    self.stockpileRetryTimer = 0
+    if self.moveDir == "none" or not self.moveDir then
+        self.moveDir = "north"
+    end
+    self:dirSubUpdate()
+    return false
 end
 
 function Ox:update()
@@ -169,13 +209,25 @@ function Ox:update()
         self:updateDirection()
     elseif self.moveDir == "none" and self.state == "Going to stockpile" then
         self:updateDirection()
+    elseif self.state == "Waiting for stockpile" then
+        self.stockpileRetryTimer = (self.stockpileRetryTimer or 0) + (_G.dt or STOCKPILE_RETRY_INTERVAL)
+        if self.stockpileRetryTimer >= STOCKPILE_RETRY_INTERVAL then
+            self.stockpileRetryTimer = 0
+            self:tryDeliverStone()
+        end
+        return
     elseif self.state == "Go to workplace" then
-        self:requestPath(self.workplace.gx + 1, self.workplace.gy + 3)
-        self.state = "Going to workplace"
-        self.moveDir = "none"
+        if self.workplace and type(self.workplace.gx) == "number" and type(self.workplace.gy) == "number" then
+            self:requestPath(self.workplace.gx + 1, self.workplace.gy + 3)
+            self.state = "Going to workplace"
+            self.moveDir = "none"
+        else
+            self.state = "Idle"
+            self.moveDir = "north"
+            self:dirSubUpdate()
+        end
     elseif self.state == "Go to stockpile" then
-        if _G.stockpile then
-            self.state = "Going to stockpile"
+        if _G.stockpile and type(_G.stockpile.nodeList) == "table" and #_G.stockpile.nodeList > 0 then
             local closestNode
             local distance = math.huge
             for _, v in ipairs(_G.stockpile.nodeList) do
@@ -188,9 +240,10 @@ function Ox:update()
             if not closestNode then
                 print("Closest stockpile node not found")
             else
+                self.state = "Going to stockpile"
                 self:requestPath(closestNode.gx, closestNode.gy)
+                self.moveDir = "none"
             end
-            self.moveDir = "none"
         end
     end
     if self.state == "Going to stockpile" or self.state == "Going to workplace" then
@@ -203,7 +256,7 @@ function Ox:update()
                 self.moveDir = "north"
                 self:dirSubUpdate()
                 self:clearPath()
-                if self.workplace.quantity == 8 then
+                if self.workplace and type(self.workplace.quantity) == "number" and self.workplace.quantity >= DEFAULT_CARRY_CAPACITY then
                     self:sendToStockpile()
                 end
                 return
@@ -213,11 +266,8 @@ function Ox:update()
             self.count = self.count + 1
         elseif self.state == "Going to stockpile" then
             if self:reachedPathEnd() then
-                for i = 0, 7 do
-                    _G.stockpile:store("stone")
-                end
-                self.state = "Go to workplace"
                 self:clearPath()
+                self:tryDeliverStone()
                 return
             else
                 self:setNextWaypoint()
@@ -229,9 +279,19 @@ end
 
 function Ox:sendToStockpile()
     if self.state == "Idle" then
-        self.workplace.quantity = 0
+        local loadAmount = DEFAULT_CARRY_CAPACITY
+        if self.workplace then
+            if type(self.workplace.quantity) == "number" and self.workplace.quantity > 0 then
+                loadAmount = math.min(DEFAULT_CARRY_CAPACITY, self.workplace.quantity)
+            end
+            self.workplace.quantity = 0
+            if self.workplace.update then
+                self.workplace:update()
+            end
+        end
+        self.carriedStone = loadAmount
+        self.stockpileRetryTimer = 0
         self.state = "Go to stockpile"
-        self.workplace:update()
     end
 end
 
@@ -244,16 +304,26 @@ function Ox:load(data)
     Object.deserialize(self, data)
     Unit.load(self, data)
     local anData = data.animation
-    if anData then
+    if type(anData) == "table" and anData.animationIdentifier and an[anData.animationIdentifier] then
         self.animation = anim.newAnimation(an[anData.animationIdentifier], 1, nil, anData.animationIdentifier)
         self.animation:deserialize(anData)
+    else
+        self.animation = anim.newAnimation(an[IDLE_NORTH], idleDurations, nil, IDLE_NORTH)
     end
-    self.state = data.state
+    self.state = data.state or "Idle"
     self.eatTimer = data.eatTimer
-    self.offsetY = data.offsetY
-    self.offsetX = data.offsetX
-    self.animated = data.animated
-    self.count = data.count
+    self.offsetY = data.offsetY ~= nil and data.offsetY or -10
+    self.offsetX = data.offsetX ~= nil and data.offsetX or -5
+    self.animated = data.animated ~= nil and data.animated or true
+    self.count = data.count or 1
+    if type(data.carriedStone) == "number" and data.carriedStone == data.carriedStone and data.carriedStone >= 0 then
+        self.carriedStone = math.floor(data.carriedStone)
+    elseif self.state == "Go to stockpile" or self.state == "Going to stockpile" or self.state == "Waiting for stockpile" then
+        self.carriedStone = DEFAULT_CARRY_CAPACITY
+    else
+        self.carriedStone = 0
+    end
+    self.stockpileRetryTimer = 0
 end
 
 function Ox:serialize()
@@ -272,6 +342,7 @@ function Ox:serialize()
     data.offsetX = self.offsetX
     data.animated = self.animated
     data.count = self.count
+    data.carriedStone = self.carriedStone or 0
     return data
 end
 

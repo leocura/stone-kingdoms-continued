@@ -117,31 +117,70 @@ local WEAPON_SCHEMA = {
 
 function WeaponController:deserialize(data)
     SchemaDeserialize.apply(self, type(data) == "table" and data or {}, WEAPON_SCHEMA)
+    local cleanNodes = {}
+    for _, node in ipairs(self.nodeList) do
+        if type(node) == "table"
+            and SchemaDeserialize.isFiniteNumber(node.gx)
+            and SchemaDeserialize.isFiniteNumber(node.gy) then
+            cleanNodes[#cleanNodes + 1] = node
+        end
+    end
+    self.nodeList = cleanNodes
+
     self.weapons = {}
     for _, v in pairs(WEAPON) do
         self.weapons[v] = {}
     end
     if type(data) == "table" and type(data.rawWeapon) == "table" then
         for weapontype, weaponlist in pairs(data.rawWeapon) do
-            self.weapons[weapontype] = {}
-            for i, weaponpile in ipairs(weaponlist) do
-                self.weapons[weapontype][i] = {}
-                for sk, sv in pairs(weaponpile) do
-                    if sk == "id" then
-                        self.weapons[weapontype][i][sk] = _G.state:dereferenceObject(sv)
-                    else
-                        self.weapons[weapontype][i][sk] = sv
+            if type(weapontype) == "string"
+                and self.weapons[weapontype] ~= nil
+                and type(weaponlist) == "table" then
+                local bucket = self.weapons[weapontype]
+                for _, weaponpile in ipairs(weaponlist) do
+                    if type(weaponpile) == "table" then
+                        local valid = true
+                        if weaponpile.quantity ~= nil
+                            and (not SchemaDeserialize.isFiniteNumber(weaponpile.quantity) or weaponpile.quantity < 0) then
+                            valid = false
+                        end
+                        local restoredPile = {}
+                        if valid then
+                            for sk, sv in pairs(weaponpile) do
+                                if sk == "id" then
+                                    if _G.state and _G.state.dereferenceObject then
+                                        local ok, deref = pcall(_G.state.dereferenceObject, _G.state, sv)
+                                        if ok and type(deref) == "table" then
+                                            restoredPile[sk] = deref
+                                        else
+                                            valid = false
+                                            break
+                                        end
+                                    else
+                                        valid = false
+                                        break
+                                    end
+                                elseif type(sv) ~= "function" and type(sv) ~= "userdata" then
+                                    restoredPile[sk] = sv
+                                end
+                            end
+                        end
+                        if valid then
+                            bucket[#bucket + 1] = restoredPile
+                        end
                     end
                 end
             end
         end
     end
     self.list = {}
-    if type(data) == "table" and type(data.armouryList) == "table" then
+    if type(data) == "table" and type(data.armouryList) == "table" and _G.state and _G.state.dereferenceObject then
         for _, v in ipairs(data.armouryList) do
-            local armoury = _G.state:dereferenceObject(v)
-            if armoury then
-                self.list[#self.list + 1] = armoury
+            if v ~= nil then
+                local ok, armoury = pcall(_G.state.dereferenceObject, _G.state, v)
+                if ok and type(armoury) == "table" then
+                    self.list[#self.list + 1] = armoury
+                end
             end
         end
     end

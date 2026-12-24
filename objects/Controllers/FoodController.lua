@@ -151,12 +151,24 @@ local FOOD_SCHEMA = {
 
 function FoodController:deserialize(data)
     SchemaDeserialize.apply(self, type(data) == "table" and data or {}, FOOD_SCHEMA)
+    local cleanNodes = {}
+    for _, node in ipairs(self.nodeList) do
+        if type(node) == "table"
+            and SchemaDeserialize.isFiniteNumber(node.gx)
+            and SchemaDeserialize.isFiniteNumber(node.gy) then
+            cleanNodes[#cleanNodes + 1] = node
+        end
+    end
+    self.nodeList = cleanNodes
+
     self.list = {}
-    if type(data) == "table" and type(data.granaryList) == "table" then
+    if type(data) == "table" and type(data.granaryList) == "table" and _G.state and _G.state.dereferenceObject then
         for _, v in ipairs(data.granaryList) do
-            local granary = _G.state:dereferenceObject(v)
-            if granary then
-                self.list[#self.list + 1] = granary
+            if v ~= nil then
+                local ok, granary = pcall(_G.state.dereferenceObject, _G.state, v)
+                if ok and type(granary) == "table" then
+                    self.list[#self.list + 1] = granary
+                end
             end
         end
     end
@@ -165,9 +177,16 @@ function FoodController:deserialize(data)
         self.food[v] = {}
     end
     for _, granary in ipairs(self.list) do
-        for _, pile in ipairs(granary.foodpile) do
-            if pile.quantity > 0 then
-                self.food[pile.type][pile.key] = pile
+        if type(granary.foodpile) == "table" then
+            for _, pile in ipairs(granary.foodpile) do
+                if type(pile) == "table"
+                    and type(pile.type) == "string"
+                    and self.food[pile.type] ~= nil
+                    and SchemaDeserialize.isFiniteNumber(pile.quantity)
+                    and pile.quantity > 0
+                    and pile.key ~= nil then
+                    self.food[pile.type][pile.key] = pile
+                end
             end
         end
     end

@@ -15,7 +15,14 @@ function love.conf(t)
     local resolutionHeight = config.video.resolutionHeight
     local fullscreen = config.video.fullscreen
     local resizable = config.video.resizable
+    if resizable == nil then
+        resizable = true
+    end
     local borderless = config.video.borderless
+    local fullscreenType = config.video.fullscreenType
+    if fullscreenType ~= "desktop" and fullscreenType ~= "exclusive" then
+        fullscreenType = "desktop"
+    end
     local language = config.general.language
 
     if not language then
@@ -77,7 +84,7 @@ function love.conf(t)
     t.window.minwidth = 1                    -- Minimum window width if the window is resizable (number)
     t.window.minheight = 1                   -- Minimum window height if the window is resizable (number)
     t.window.fullscreen = fullscreen         -- config.video.fullscreen -- Enable fullscreen (boolean)
-    t.window.fullscreentype = "desktop"      -- "desktop" or "exclusive" fullscreen mode (string)
+    t.window.fullscreentype = fullscreenType -- "desktop" or "exclusive" fullscreen mode (string)
     t.window.vsync = config.video.vsync      -- Enable vertical sync (boolean)
     t.window.msaa = 1                        -- The number of samples to use with multi-sampled antialiasing (number)
     t.window.display = config.video.display  -- Index of the monitor to show the window in (number)

@@ -24,6 +24,7 @@ local defaultConfig = {
         vsync = true,
         fullscreen = true,
         borderless = false,
+        resizable = true,
         display = 1,
         fullscreenType = "desktop",
         useNewTerrainRenderer = true,
@@ -66,14 +67,18 @@ function config:new()
         ini.save("config.ini", defaultConfig)
     end
     local configFile = shallowCopy(defaultConfig)
-    local configFileValues = ini.parse("config.ini")
-    for groupKey, group in pairs(configFileValues) do
-        if not configFile[groupKey] then
-            configFile[groupKey] = group
-        end
-        for k, v in pairs(group) do
-            if type(v) ~= "function" then
-                configFile[groupKey][k] = v
+    local okParse, configFileValues = pcall(ini.parse, "config.ini")
+    if okParse and type(configFileValues) == "table" then
+        for groupKey, group in pairs(configFileValues) do
+            if type(group) == "table" then
+                if type(configFile[groupKey]) ~= "table" then
+                    configFile[groupKey] = {}
+                end
+                for k, v in pairs(group) do
+                    if type(v) ~= "function" then
+                        configFile[groupKey][k] = v
+                    end
+                end
             end
         end
     end
@@ -83,7 +88,42 @@ function config:new()
         config[k] = v
     end
 
-    -- Check the config parameters
+    local function validateBoolean(sectionName, key)
+        if type(config[sectionName][key]) ~= "boolean" then
+            print(string.format(
+                "Config Parameter %s.%s is invalid type or does not exist. Using default value.", sectionName, key
+            ))
+            config[sectionName][key] = defaultConfig[sectionName][key]
+        end
+    end
+
+    local function validateIntegerMin(sectionName, key, minVal)
+        local val = config[sectionName][key]
+        if type(val) ~= "number" or val ~= val or val == math.huge or val == -math.huge then
+            print(string.format(
+                "Config Parameter %s.%s is invalid type or does not exist. Using default value.", sectionName, key
+            ))
+            config[sectionName][key] = defaultConfig[sectionName][key]
+        elseif val < minVal then
+            print(string.format(
+                "Config Parameter %s.%s is out of range (must be >= %d). Using default value.", sectionName, key, minVal
+            ))
+            config[sectionName][key] = defaultConfig[sectionName][key]
+        else
+            config[sectionName][key] = math.floor(val)
+        end
+    end
+
+    -- Validate video parameters
+    validateIntegerMin("video", "resolutionWidth", 0)
+    validateIntegerMin("video", "resolutionHeight", 0)
+    validateIntegerMin("video", "display", 1)
+    validateBoolean("video", "vsync")
+    validateBoolean("video", "fullscreen")
+    validateBoolean("video", "borderless")
+    validateBoolean("video", "resizable")
+    validateBoolean("video", "useNewTerrainRenderer")
+
     if type(config.video.fullscreenType) ~= "string" or
         (config.video.fullscreenType ~= "desktop" and config.video.fullscreenType ~= "exclusive") then
         print("Config Parameter video.fullscreenType is invalid type or does not exist. Using default value.")
@@ -92,7 +132,7 @@ function config:new()
 
     local function validateVolume(key)
         local val = config.sound[key]
-        if type(val) ~= "number" or val ~= val then
+        if type(val) ~= "number" or val ~= val or val == math.huge or val == -math.huge then
             print(string.format(
                 "Config Parameter sound.%s is invalid type or does not exist. Using default value.", key
             ))
@@ -109,10 +149,6 @@ function config:new()
     validateVolume("effects")
     validateVolume("music")
     validateVolume("speech")
-
-    if type(config.video.useNewTerrainRenderer) ~= "boolean" then
-        config.video.useNewTerrainRenderer = defaultConfig.video.useNewTerrainRenderer
-    end
 
     local dataConfig = {}
     for k, v in pairs(config) do

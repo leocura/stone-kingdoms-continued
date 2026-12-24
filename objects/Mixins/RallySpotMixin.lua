@@ -11,6 +11,13 @@ local function isSpotIncluded(cfg, xx, yy)
     return true
 end
 
+local function isSpotWalkable(self, xx, yy)
+    if not (_G.state and _G.state.map) then
+        return true
+    end
+    return _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+end
+
 function RallySpotMixin:initRallySpots()
     local cfg = getConfig(self)
     local field = cfg.field or "freeSpots"
@@ -19,7 +26,7 @@ function RallySpotMixin:initRallySpots()
     for xx = cfg.minX, cfg.maxX do
         for yy = cfg.minY, cfg.maxY do
             if isSpotIncluded(cfg, xx, yy) then
-                spots[xx][yy] = _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+                spots[xx][yy] = isSpotWalkable(self, xx, yy)
                 if cfg.terrainOnInit then
                     _G.terrainSetTileAt(self.gx + xx, self.gy + yy, _G.terrainBiome[cfg.terrainOnInit])
                 end
@@ -39,7 +46,7 @@ function RallySpotMixin:freeAllSpots()
     for xx = cfg.minX, cfg.maxX do
         for yy = cfg.minY, cfg.maxY do
             if isSpotIncluded(cfg, xx, yy) then
-                spots[xx][yy] = _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+                spots[xx][yy] = isSpotWalkable(self, xx, yy)
             end
         end
     end
@@ -82,6 +89,13 @@ local function isOccupantStale(occupant, spotGx, spotGy)
     if occupant == nil or type(occupant) == "boolean" then
         return false
     end
+    if type(occupant) ~= "table" then
+        return true
+    end
+    -- Unresolved serialization stub from a corrupt/legacy save is always stale.
+    if occupant._ref ~= nil then
+        return true
+    end
     if occupant.toBeDeleted or occupant.dead or occupant.state == "Dead" then
         return true
     end
@@ -119,7 +133,7 @@ function RallySpotMixin:reclaimStaleSpots()
                             reclaimed = reclaimed + 1
                         end
                     elseif val ~= true and val ~= nil and isOccupantStale(val, self.gx + xx, self.gy + yy) then
-                        local walkable = not (_G.state and _G.state.map) or _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+                        local walkable = isSpotWalkable(self, xx, yy)
                         row[yy] = walkable
                         if walkable then
                             reclaimed = reclaimed + 1
@@ -160,8 +174,12 @@ function RallySpotMixin:serializeRallySpots()
         local row = spots and spots[xx]
         for yy = cfg.minY, cfg.maxY do
             local val = row and row[yy]
-            if type(val) ~= "boolean" and val then
-                serialized[xx][yy] = _G.state:serializeObject(val)
+            if type(val) ~= "boolean" and val ~= nil then
+                if isOccupantStale(val, self.gx + xx, self.gy + yy) then
+                    serialized[xx][yy] = isSpotWalkable(self, xx, yy)
+                else
+                    serialized[xx][yy] = _G.state:serializeObject(val)
+                end
             else
                 serialized[xx][yy] = val
             end
@@ -173,7 +191,7 @@ end
 function RallySpotMixin:loadRallySpots(rawSpots)
     local cfg = getConfig(self)
     local field = cfg.field or "freeSpots"
-    if not rawSpots then
+    if type(rawSpots) ~= "table" then
         self:initRallySpots()
         return
     end
@@ -183,13 +201,24 @@ function RallySpotMixin:loadRallySpots(rawSpots)
         local row = rawSpots[xx]
         for yy = cfg.minY, cfg.maxY do
             if isSpotIncluded(cfg, xx, yy) then
-                local val = row and row[yy]
-                if type(val) == "table" and val.id then
-                    spots[xx][yy] = _G.state:dereferenceObject(val)
-                elseif val ~= nil then
+                local val = type(row) == "table" and row[yy] or nil
+                if type(val) == "table" and (val._ref ~= nil or val.id ~= nil) then
+                    local deref = nil
+                    if _G.state and _G.state.dereferenceObject then
+                        local ok, res = pcall(_G.state.dereferenceObject, _G.state, val)
+                        if ok and type(res) == "table" then
+                            deref = res
+                        end
+                    end
+                    if deref and not isOccupantStale(deref, self.gx + xx, self.gy + yy) then
+                        spots[xx][yy] = deref
+                    else
+                        spots[xx][yy] = isSpotWalkable(self, xx, yy)
+                    end
+                elseif type(val) == "boolean" then
                     spots[xx][yy] = val
                 else
-                    spots[xx][yy] = _G.state.map:isWalkable(self.gx + xx, self.gy + yy)
+                    spots[xx][yy] = isSpotWalkable(self, xx, yy)
                 end
             end
         end

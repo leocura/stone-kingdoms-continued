@@ -69,6 +69,10 @@ local VALID_TIERS = {
     garrison = true,
     elite = true,
 }
+local VALID_FOODS = {}
+for _, v in pairs(FOOD) do
+    VALID_FOODS[v] = true
+end
 
 local function levelKeyFromValue(val)
     for k, v in pairs(RationController.RATION_LEVELS) do
@@ -151,7 +155,7 @@ function RationController:deserialize(data)
     local cleanRecent = {}
     if type(data.recentConsumedFoods) == "table" then
         for _, foodType in ipairs(data.recentConsumedFoods) do
-            if type(foodType) == "string" then
+            if type(foodType) == "string" and VALID_FOODS[foodType] then
                 cleanRecent[#cleanRecent + 1] = foodType
             end
         end
@@ -355,6 +359,9 @@ function RationController:getConsumedFoodVarietyCount()
 end
 
 function RationController:setRationLevel(level)
+    if type(level) ~= "string" or self.class.RATION_LEVELS[level] == nil then
+        return false, "invalid_level"
+    end
     self.rationLevel = self.class.RATION_LEVELS[level]
     self.moodFoodFactor = self.class.MOOD_LEVELS[level]
     if type(self.tiers) ~= "table" then
@@ -371,11 +378,14 @@ function RationController:setRationLevel(level)
         self.recentVariantProductivity = 0
     end
     self:updateUI()
-    if level == "NoRations" then
-        _G.ScribeController:triggerUnhappyEvent()
-    elseif level == "LargeRations" then
-        _G.ScribeController:triggerHappyEvent()
+    if _G.ScribeController then
+        if level == "NoRations" and _G.ScribeController.triggerUnhappyEvent then
+            _G.ScribeController:triggerUnhappyEvent()
+        elseif level == "LargeRations" and _G.ScribeController.triggerHappyEvent then
+            _G.ScribeController:triggerHappyEvent()
+        end
     end
+    return true
 end
 
 function RationController:getRationLevel()
