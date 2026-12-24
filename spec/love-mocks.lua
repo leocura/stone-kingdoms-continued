@@ -179,8 +179,8 @@ love.graphics = {
     end,
     printf = function()
     end,
-    getHeight = function() return 1920 end,
-    getWidth = function() return 1080 end,
+    getHeight = function() return 1080 end,
+    getWidth = function() return 1920 end,
     getDimensions = function() return 1920, 1080 end,
 }
 

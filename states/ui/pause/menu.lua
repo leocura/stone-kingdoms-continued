@@ -54,6 +54,9 @@ local frMenu = {
 }
 
 loveframes.TogglePause = function()
+    if frMenu.cancelExitConfirm then
+        frMenu.cancelExitConfirm()
+    end
     if _G.paused then
         _G.paused = false
         local ActionBar = require("states.ui.ActionBar")

@@ -2,11 +2,11 @@ local loveframes = require("libraries.loveframes")
 local camera = require("objects.Controllers.CameraController")
 local easingFunctions = require("libraries.easing")
 
-function ScreenToIsoX(globalX, globalY)
+function _G.ScreenToIsoX(globalX, globalY)
     return (((globalX - _G.IsoX) / (_G.tileWidth / 2)) + ((globalY - _G.IsoY) / (_G.tileHeight / 2))) / 2
 end
 
-function ScreenToIsoY(globalX, globalY)
+function _G.ScreenToIsoY(globalX, globalY)
     return (((globalY - _G.IsoY) / (_G.tileHeight / 2)) - ((globalX - _G.IsoX) / (_G.tileWidth / 2))) / 2
 end
 
@@ -66,21 +66,7 @@ function _G.arrayRemove(t, fnKeep)
     return t
 end
 
-function _G.removeFromProjectilesArray(t, fnKeep)
-    local j, n = 1, #t
-    for i = 1, n do
-        if (fnKeep(t, i, j)) then
-            if (i ~= j) then
-                t[j] = t[i]
-                t[i] = nil
-            end
-            j = j + 1
-        else
-            t[i] = nil
-        end
-    end
-    return t
-end
+_G.removeFromProjectilesArray = _G.arrayRemove
 
 function _G.removeFromObjectsArray(t, fnKeep)
     local j, n = 1, #t
@@ -115,8 +101,8 @@ local function update(dt)
     end
     ---------------------------------------
     local CenterX, CenterY
-    CenterX = math.round(ScreenToIsoX(_G.state.viewXview, _G.state.viewYview))
-    CenterY = math.round(ScreenToIsoY(_G.state.viewXview, _G.state.viewYview))
+    CenterX = math.round(_G.ScreenToIsoX(_G.state.viewXview, _G.state.viewYview))
+    CenterY = math.round(_G.ScreenToIsoY(_G.state.viewXview, _G.state.viewYview))
 
     -- Used for culling animations
     local TX, TY = 0, 0
@@ -135,11 +121,15 @@ local function update(dt)
     _G.xchunk = math.floor(CenterX / (_G.chunkWidth))
     _G.ychunk = math.floor(CenterY / (_G.chunkHeight))
     local GX, GY = _G.getTerrainTileOnMouse(-50, -50)
-    _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
-    _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
+    if GX ~= nil and GY ~= nil then
+        _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
+        _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
+    end
     GX, GY = _G.getTerrainTileOnMouse(love.graphics.getWidth() + 50, love.graphics.getHeight() + 50)
-    _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
-    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
+    if GX ~= nil and GY ~= nil then
+        _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
+        _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
+    end
     _G.currentChunkX = _G.xchunk
     _G.currentChunkY = _G.ychunk
     if not _G.paused then
@@ -208,13 +198,17 @@ local function draw()
     end
     love.graphics.print("FPS: " .. tostring(love.timer.getFPS()), 10,
         love.graphics.getHeight() - 30)
-    love.graphics.print(tostring(_G.TimeController:getCurrentMonth()) .. " " .. tostring(_G.TimeController:getCurrentYear()), loveframes.font_times_new_normal_large_48,
-        (love.graphics.getWidth() / 2) -
-        60, 10, 0, 1, 1)
-    love.graphics.print(
-        tostring(_G.MissionController.goalsList), loveframes.font_times_new_normal_large,
-        (love.graphics.getWidth() / 2) +
-        (love.graphics.getWidth() / 2) - 300, 10, 0, 1, 1)
+    if _G.TimeController then
+        love.graphics.print(tostring(_G.TimeController:getCurrentMonth()) .. " " .. tostring(_G.TimeController:getCurrentYear()), loveframes.font_times_new_normal_large_48,
+            (love.graphics.getWidth() / 2) -
+            60, 10, 0, 1, 1)
+    end
+    if _G.MissionController and _G.MissionController.goalsList ~= nil then
+        love.graphics.print(
+            tostring(_G.MissionController.goalsList), loveframes.font_times_new_normal_large,
+            (love.graphics.getWidth() / 2) +
+            (love.graphics.getWidth() / 2) - 300, 10, 0, 1, 1)
+    end
 end
 
 local tableOfFunctions = {

@@ -2,6 +2,7 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local tileQuads = require("objects.object_quads")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
+local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 
 local class = _G.class
 local OrchardTree = require("objects.Environment.OrchardTree")
@@ -216,24 +217,19 @@ function Orchard.static:deserialize(data)
     obj.tile = quadArray[tiles + 1]
     if data.appleWorker then
         obj.appleWorker = _G.state:dereferenceObject(data.appleWorker)
-        obj.appleWorker.workplace = obj
+        if obj.appleWorker then
+            obj.appleWorker.workplace = obj
+        end
     end
-    obj.tree1 = _G.state:dereferenceObject(data.tree1)
-    obj.tree1.parent = self
-    obj.tree2 = _G.state:dereferenceObject(data.tree2)
-    obj.tree2.parent = self
-    obj.tree3 = _G.state:dereferenceObject(data.tree3)
-    obj.tree3.parent = self
-    obj.tree4 = _G.state:dereferenceObject(data.tree4)
-    obj.tree4.parent = self
-    obj.tree5 = _G.state:dereferenceObject(data.tree5)
-    obj.tree5.parent = self
-    obj.tree6 = _G.state:dereferenceObject(data.tree6)
-    obj.tree6.parent = self
-    obj.tree7 = _G.state:dereferenceObject(data.tree7)
-    obj.tree7.parent = self
-    obj.tree8 = _G.state:dereferenceObject(data.tree8)
-    obj.tree8.parent = self
+    for idx = 1, 8 do
+        local key = "tree" .. idx
+        if data[key] then
+            obj[key] = _G.state:dereferenceObject(data[key])
+            if obj[key] then
+                obj[key].parent = obj
+            end
+        end
+    end
     Structure.render(obj)
     return obj
 end
@@ -274,6 +270,11 @@ function Orchard:work(worker)
     if self.appleWorker == worker then
         self.appleWorker.state = "Working"
         if self.state == 0 then
+            local season = (_G.TimeController and _G.TimeController:getSeason()) or "Spring"
+            if not SeasonCalendar.isGrowingSeason(season) then
+                self.appleWorker.state = "Waiting for growing season"
+                return
+            end
             self.tree1.animation = self.tree1.animFull
             self.tree2.animation = self.tree2.animFull
             self.tree3.animation = self.tree3.animFull

@@ -1,3 +1,17 @@
+# Unreleased (stone-kingdoms-continued)
+
+### Architecture & Refactoring (Phase 0 + WS-1–WS-6)
+
+- **Economy (WS-1)**: Unified variant registry (`venison`, `orchard_apples`, `farm_cheese`), wired `LedgerController` balance listeners/capacity/spoilage sync, `RationController` stratified 4-food tracking, `TaxController` mood sync, bakery hardtack preservation, and seasonal crop gating across farms.
+- **Terrain & Atmosphere (WS-2)**: Migrated primary rendering to the Dual-Grid `TerrainPipeline` (`DualGridRenderer` + `dual_grid_terrain.glsl` + `ControlMap` + `ShadowLightmap`), synced water and land atmosphere/shadow shading, and fixed sprite grounding and depth-mode resets.
+- **UI & Input Router (WS-3)**: Added live `love.resize` / `uiBase.onResize` relayout hooks, centralized `KeybindManager` + live hotkeys settings panel, unified modal Escape routing, pause-gated camera/timers/exit-confirmation reset, debounced sound config persistence with live audio rescaling, and scrollable Ledger overlay with `1x`/`5x`/`10x` trade controls.
+- **Lifecycle & Persistence (WS-4)**: Hardened `SaveManager` with pre-validation and Windows-safe atomic swap/rollback, wired `State:destroy` singleton cleanup, and schema-validated deserialization across economy and video/audio configs.
+- **Combat, Pathing & Audio (WS-5 & WS-6)**: Added async `PathController` generation gating, data-driven `StructureStats`, persistent `StatusEffects` poison ticks (including Lord and uncrewed siege engines), lazy-loaded SFX volume limits, and smooth non-reshuffling music crossfades.
+
+### Bug Fixes & Hardening (Polish Passes 1–10)
+
+- Fixed `RallySpotMixin` load dereferencing, `Ox` nil guards and stone retention, `RabbitHerds` respawn crash and bounded migration, `HopsFarm` worker quit/plant reset, `JobController` dead-workplace pruning, `TaxController` pre-`autoTax` event emission, `Unit` pathfind/die/animate guards, `Peasant`/`Rabbit` string types, `Commander` pause-aware waypoints and dead-unit gating, `Orchard` deserialize tree parent and winter season gating, `ControlMap` FFI pointer/upload guards, `DualGridRenderer` GPU resource cleanup, GLSL ES blur shader portability, `postshader.lua` depth-mode resets, and CI `luacheck`/`.love` packaging hygiene.
+
 # 0.6.1
 
 ### Misc

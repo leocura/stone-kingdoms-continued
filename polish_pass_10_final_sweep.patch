@@ -1,0 +1,1391 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1605c22..8a98e5c 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -172,7 +172,33 @@ jobs:
+             objects/Herds/DeerHerds.lua \
+             objects/Controllers/ErrorHandler.lua \
+             spec/remaining_issues_spec.lua \
+-            spec/vertical_slice_economy_spec.lua
++            spec/vertical_slice_economy_spec.lua \
++            spec/phase0_tactical_fixes_spec.lua \
++            spec/ws1_single_source_economy_spec.lua \
++            spec/ws2_terrain_atmosphere_spec.lua \
++            spec/ws3_ui_input_router_spec.lua \
++            spec/ws4_lifecycle_persistence_spec.lua \
++            spec/ws5_core_loop_pathing_spec.lua \
++            spec/ws6_combat_missions_audio_spec.lua \
++            spec/polish_pass_1_spec.lua \
++            spec/polish_pass_2_spec.lua \
++            spec/polish_pass_3_spec.lua \
++            spec/polish_pass_4_spec.lua \
++            spec/polish_pass_5_spec.lua \
++            spec/polish_pass_6_spec.lua \
++            spec/polish_pass_7_spec.lua \
++            spec/polish_pass_8_spec.lua \
++            spec/polish_pass_9_spec.lua \
++            spec/polish_pass_10_spec.lua \
++            states/ui/settings/ \
++            shaders/postshader.lua \
++            objects/Herds/RabbitHerds.lua \
++            objects/Structures/HopsFarm.lua \
++            objects/Structures/Orchard.lua \
++            objects/Units/OrchardFarmer.lua \
++            objects/Units/Peasant.lua \
++            objects/Units/Rabbit.lua \
++            objects/Controllers/Commander.lua
+ 
+   package:
+     runs-on: ubuntu-24.04
+@@ -189,7 +215,7 @@ jobs:
+       - name: Build and verify .love package
+         run: |
+           zip -9 -r stone-kingdoms-continued.love . \
+-            -x '.git*' '.github/*' 'spec/*' 'busted/*' 'docs/*' 'scripts/*' 'archive/*' '*.md' '*.patch'
++            -x '.git*' '.github/*' 'spec/*' 'busted/*' 'docs/*' 'scripts/*' 'archive/*' '*.md' '*.patch' 'https.dll' 'lurker.lua' 'lume.lua'
+           unzip -t stone-kingdoms-continued.love >/dev/null
+           ls -lh stone-kingdoms-continued.love
+ 
+diff --git a/.luacheckrc b/.luacheckrc
+index f333306..9f6a679 100644
+--- a/.luacheckrc
++++ b/.luacheckrc
+@@ -8,4 +8,42 @@ globals = {
+     "newAutotable",
+     "_G",
+     math = { fields = { "round" } },
+-}
+\ No newline at end of file
++}
++
++-- Enforce strict global definitions (disallow accidental bare globals) on modern & hardened paths
++local strict_paths = {
++    "main.lua",
++    "conf.lua",
++    "config_file.lua",
++    "misc.lua",
++    "objects/Economy/",
++    "objects/Mixins/",
++    "objects/Combat/",
++    "objects/Controllers/",
++    "terrain/",
++    "shaders/",
++    "states/ui/settings/",
++    "states/ui/ledger/",
++    "spec/phase0_tactical_fixes_spec.lua",
++    "spec/ws1_single_source_economy_spec.lua",
++    "spec/ws2_terrain_atmosphere_spec.lua",
++    "spec/ws3_ui_input_router_spec.lua",
++    "spec/ws4_lifecycle_persistence_spec.lua",
++    "spec/ws5_core_loop_pathing_spec.lua",
++    "spec/ws6_combat_missions_audio_spec.lua",
++    "spec/polish_pass_1_spec.lua",
++    "spec/polish_pass_2_spec.lua",
++    "spec/polish_pass_3_spec.lua",
++    "spec/polish_pass_4_spec.lua",
++    "spec/polish_pass_5_spec.lua",
++    "spec/polish_pass_6_spec.lua",
++    "spec/polish_pass_7_spec.lua",
++    "spec/polish_pass_8_spec.lua",
++    "spec/polish_pass_9_spec.lua",
++    "spec/polish_pass_10_spec.lua",
++}
++
++files = {}
++for _, path in ipairs(strict_paths) do
++    files[path] = { allow_defined = false }
++end
+\ No newline at end of file
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 113c2bb..206cf18 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,17 @@
++# Unreleased (stone-kingdoms-continued)
++
++### Architecture & Refactoring (Phase 0 + WS-1–WS-6)
++
++- **Economy (WS-1)**: Unified variant registry (`venison`, `orchard_apples`, `farm_cheese`), wired `LedgerController` balance listeners/capacity/spoilage sync, `RationController` stratified 4-food tracking, `TaxController` mood sync, bakery hardtack preservation, and seasonal crop gating across farms.
++- **Terrain & Atmosphere (WS-2)**: Migrated primary rendering to the Dual-Grid `TerrainPipeline` (`DualGridRenderer` + `dual_grid_terrain.glsl` + `ControlMap` + `ShadowLightmap`), synced water and land atmosphere/shadow shading, and fixed sprite grounding and depth-mode resets.
++- **UI & Input Router (WS-3)**: Added live `love.resize` / `uiBase.onResize` relayout hooks, centralized `KeybindManager` + live hotkeys settings panel, unified modal Escape routing, pause-gated camera/timers/exit-confirmation reset, debounced sound config persistence with live audio rescaling, and scrollable Ledger overlay with `1x`/`5x`/`10x` trade controls.
++- **Lifecycle & Persistence (WS-4)**: Hardened `SaveManager` with pre-validation and Windows-safe atomic swap/rollback, wired `State:destroy` singleton cleanup, and schema-validated deserialization across economy and video/audio configs.
++- **Combat, Pathing & Audio (WS-5 & WS-6)**: Added async `PathController` generation gating, data-driven `StructureStats`, persistent `StatusEffects` poison ticks (including Lord and uncrewed siege engines), lazy-loaded SFX volume limits, and smooth non-reshuffling music crossfades.
++
++### Bug Fixes & Hardening (Polish Passes 1–10)
++
++- Fixed `RallySpotMixin` load dereferencing, `Ox` nil guards and stone retention, `RabbitHerds` respawn crash and bounded migration, `HopsFarm` worker quit/plant reset, `JobController` dead-workplace pruning, `TaxController` pre-`autoTax` event emission, `Unit` pathfind/die/animate guards, `Peasant`/`Rabbit` string types, `Commander` pause-aware waypoints and dead-unit gating, `Orchard` deserialize tree parent and winter season gating, `ControlMap` FFI pointer/upload guards, `DualGridRenderer` GPU resource cleanup, GLSL ES blur shader portability, `postshader.lua` depth-mode resets, and CI `luacheck`/`.love` packaging hygiene.
++
+ # 0.6.1
+ 
+ ### Misc
+diff --git a/README.md b/README.md
+index 888cf37..cb0cff3 100644
+--- a/README.md
++++ b/README.md
+@@ -37,8 +37,7 @@ classic Stronghold. Immerse yourself in a world of strategy and tactical
+ decision making as you design and defend your own castles in medieval Europe.
+ 
+ ## Prerequisites for development
+-1. Install [Git Large File Storage](https://git-lfs.github.com/)
+-2. Install LÖVE 11.4+ from the [official website](https://love2d.org/)
++1. Install LÖVE 11.4+ from the [official website](https://love2d.org/) (no Git LFS required; see `docs/GIT_LFS_EVALUATION.md`)
+ 
+ ## Install from source
+ 
+diff --git a/docs/TERRAIN_RENDERER.md b/docs/TERRAIN_RENDERER.md
+index 174c660..5519db2 100644
+--- a/docs/TERRAIN_RENDERER.md
++++ b/docs/TERRAIN_RENDERER.md
+@@ -1,63 +1,42 @@
+-# Terrain Renderer Architecture (Pass C9)
++# Terrain Renderer Architecture (Dual-Grid Terrain Pipeline)
+ 
+-This document records the packed atlas layout, `TerrainBake` channel schema, shader uniform contracts, and debug harness for the Pass C9 painterly-isometric terrain renderer in `stone-kingdoms-continued`.
++This document records the active Dual-Grid terrain rendering pipeline (`TerrainPipeline` + `DualGridRenderer` + `dual_grid_terrain.glsl`), GPU data textures, shader uniform contracts, and debug controls in `stone-kingdoms-continued`.
+ 
+-## 1. Packed Atlas & Asset Layout (`scripts/build_terrain_atlas.py`)
++> **Deprecation note:** The earlier Pass C9 `TerrainRenderer` / `terrain.glsl` / `terrain_v2_manifest.lua` workflow is retained only as a deprecated fallback behind `TerrainPipeline`. All active development targets the Dual-Grid pipeline below.
+ 
+-Running `python3 scripts/build_terrain_atlas.py` deterministically packs all legacy 32×16 tiles and Pass C9 256×256 painterly material sheets from `assets/tiles/terrain_v2_sources/` in `< 2s`.
++## 1. Pipeline Facade & Depth Contract (`terrain/TerrainPipeline.lua`)
+ 
+-| File | Dimensions | Channel Layout | Purpose |
+-| ---- | ---------- | -------------- | ------- |
+-| `assets/tiles/terrain_v2_atlas.png` | `1024×1024` RGBA8 | `y=0..255`: 32×16 legacy biome, water, transition, cliff, and slope tiles (`1 px` gutter). `y=256..767`: seven `256×256` Pass C9 materials (`RGB` = albedo, `A` = micro-height for seamless materials or native alpha for resource cutouts). | Primary terrain mesh texture (`tex`). |
+-| `assets/tiles/terrain_v2_detail_atlas.png` | `1024×512` RGBA8 | `RG` = tangent-space detail normal XY (`0.5 + 0.5 * n.xy`), `B` = roughness / snow-ice sparkle mask, `A` = cavity AO (seamless) or micro-height (resource cutouts). | World-space & slope-aligned detail normal perturbation (`u_detailAtlas`). |
+-| `assets/tiles/terrain_v2_sprite_contact_ao.png` | `64×64` RGBA8 | Soft elliptical radial contact AO falloff. | Grounded sprite contact shadow reference. |
+-| `assets/tiles/terrain_v2_macro_cloud.png` | `256×256` RGBA8 | Seamless periodic low-frequency value noise. | World-space `±8%` cloud/albedo variation (`u_cloudTex`) synced across terrain and sprites. |
+-| `assets/tiles/terrain_v2_lut_{winter,spring,summer,autumn}.png` | `256×16` RGBA8 | `16×16×16` horizontal 3D strip LUTs. | Seasonal color grading in `shaders/post_grade.glsl`. |
++`TerrainPipeline` consolidates terrain rendering behind a single interface and hardware depth contract:
+ 
+-### Material Cell Coordinates (`assets/tiles/terrain_v2_manifest.lua`)
++| Pipeline | Status | Modules | Depth Mode | Depth Clear |
++| -------- | ------ | ------- | ---------- | ----------- |
++| `dual_grid` | **Primary** | `TerrainGrid`, `ControlMap`, `DualGridMesh`, `ShadowLightmap`, `DualGridRenderer`, `shaders/dual_grid_terrain.glsl` | `lequal` | `1.0` |
++| `terrain_v2` | Deprecated fallback | `TerrainRenderer`, `TerrainBake`, `shaders/terrain.glsl` | `greater` | `0.0` |
++| `legacy` | Deprecated fallback | `terrain/terrain.lua` tilemap batches | `greater` | `0.0` |
+ 
+-| Material | `terrain_v2_atlas.png` Origin | `terrain_v2_detail_atlas.png` Origin | Type |
+-| -------- | ----------------------------- | ------------------------------------ | ---- |
+-| `snow_wind_ripples` | `(0, 256)` | `(0, 0)` | Seamless (`A` = micro-height) |
+-| `slate_cliff_rock` | `(256, 256)` | `(256, 0)` | Seamless (`A` = micro-height) |
+-| `talus_scree_rubble` | `(512, 256)` | `(512, 0)` | Seamless (`A` = micro-height) |
+-| `basin_ice_floor` | `(768, 256)` | `(768, 0)` | Seamless (`A` = micro-height) |
+-| `temperate_turf_soil` | `(0, 512)` | `(0, 256)` | Seamless (`A` = micro-height) |
+-| `ore_iron_cluster` | `(256, 512)` | `(256, 256)` | Native-alpha cutout (`detail.A` = micro-height) |
+-| `stone_boulder_cluster` | `(512, 512)` | `(512, 256)` | Native-alpha cutout (`detail.A` = micro-height) |
++## 2. GPU Data Textures & Chunk Streaming
+ 
+-## 2. Baked Spatial Texture Schema (`terrain/TerrainBake.lua`)
++- **`terrain/TerrainGrid.lua`**: Authoritative per-tile biome, fixed-point elevation, slope radius, and tile flags with 32×32 dirty-chunk tracking.
++- **`terrain/ControlMap.lua`**: Packs dirty 32×32 chunks into an `rgba16` (or `rgba8` fallback) GPU control texture using guarded FFI pointer writes (with `setPixel` fallback) and `replacePixels` partial uploads.
++- **`terrain/DualGridMesh.lua`**: Renders visible terrain chunks using the dual-grid quad mesh aligned to `_G.IsoX`, `_G.IsoY`, and hardware depth writing (`Config.DEPTH_MODE`).
++- **`terrain/ShadowLightmap.lua`**: Precomputes and updates directional horizon shadows via `shaders/shadow_raymarch.glsl`, consumed by both land and water shading in `dual_grid_terrain.glsl`.
++- **SDF Transition Atlas (`DualGridRenderer:loadSdfAtlas`)**: Loads the baked signed-distance transition atlas for smooth top-2 biome blending (`TerrainTestFixtures.evaluateBlend` mirrors the shader's corner warp and top-2 biome pruning for headless verification).
+ 
+-`TerrainBake` precomputes global lighting and shoreline cues once on map load into a single `RGBA8` texture (`u_bakeTex`, linear filter, clamp wrap), with a dirty-rect rebake API `TerrainBake:updateRegion(map, minX, minY, maxX, maxY)` padded by `SHADOW_PADDING = 16` tiles.
++## 3. Shader Uniform & Post-Processing Contracts
+ 
+-| Channel | Name | Range / Semantics |
+-| ------- | ---- | ----------------- |
+-| **R** | Directional Horizon Shadow | `0.0` = full shadow, `1.0` = sunlit. 16-step heightmap raymarch toward `SUN_DIR = (0.78, -0.62, 0.65)`. |
+-| **G** | Curvature / Laplacian Cavity AO | `0.5` = flat, `< 0.5` = concave gully / cliff toe, `> 0.5` = convex ridge (3×3 + 5×5 neighborhood average). |
+-| **B** | Basin / Shoreline SDF | `0.0` = deep basin, `0.5` = shoreline, `1.0` = inland (2-pass Chamfer distance transform). |
+-| **A** | Smoothed Macro Slope / Talus | `0.0..1.0` 3×3 low-pass filtered slope magnitude for jitter-free scree/talus transitions. |
++### `shaders/dual_grid_terrain.glsl`
+ 
+-## 3. Shader Uniform & Attribute Contracts
+-
+-### `shaders/terrain.glsl` (3 Extra Samplers `<= 4` Budget)
+-
+-- **Per-Instance Vertex Attributes (12 custom + 3 LÖVE defaults = 15 `<= 16`):**
+-  `InstancePosition` (vec3), `UVOffset` (vec2), `ImageDim` (vec2), `QuadDim` (vec2), `ImageShade` (float), `MaskUVOffset` (vec2), `TileMeta` (vec3), `CornerHeights` (vec4), `CornerShades` (vec4), `CornerSlopes` (vec4), `TileGridPos` (vec4: `gx, gy, crestOrResource, talusMask`), `CliffNormalXY` (vec4: contour-smoothed 8-neighbor normals).
+-- **Uniforms:**
+-  - Atmosphere & season: `u_time`, `u_biomeTint`, `u_saturation`, `u_seasonTint`, `u_snowAmount`, `u_droughtAmount`, `u_shadowTint`
+-  - Pass C9 samplers & flags: `u_detailAtlas`, `u_bakeTex`, `u_cloudTex`, `u_mapSize`, `u_hasBake`, `u_hasDetail`, `u_hasCloud`
+-  - Debug harness: `u_debugMode` (`0` = final, `1` = normals, `2` = horizon shadow, `3` = curvature AO, `4` = shore SDF, `5` = height-lerp material weights)
++- **Atmosphere & Season Uniforms**: `u_time`, `u_biomeTint`, `u_saturation`, `u_seasonTint`, `u_snowAmount`, `u_droughtAmount`, `u_shadowTint` (applied uniformly to both land and the water fast-path via shared `applyAtmosphereTint` and `applyShadowLightmap` helpers).
++- **Geometry & Blending Uniforms**: `u_wRamp` (`0.50`), `u_cliffLipHeight` (`0.22`), `u_cliffAoHeight` (`0.38`), `u_controlMap`, `u_shadowLightmap`, `u_sdfAtlas`, `u_terrainArray`, `u_debugView`.
+ 
+ ### Sprite Grounding & Post-Process Passes
+ 
+-- **`shaders/sprite_grounding.glsl`**: Instanced pre-pass in `objects/objects.lua` projecting directional skewed shadows (`u_sunSkew`, `u_shadowTint`, `u_shadowAlpha`) aligned to `TerrainBake.SUN_DIR` without writing to the depth buffer.
+-- **`shaders/main.glsl`**: Applies 2–4 px vertical foot tint (`u_snowAmount`, `u_groundFootTint`) and synced world-space cloud variation (`u_cloudTex`, `u_time`).
+-- **`shaders/post_grade.glsl`**: Offscreen world canvas pass (`love.postshader.applyPostGrade`) executed *before* HUD/UI rendering, combining ACES filmic tone-mapping (`u_exposure`), seasonal 3D strip LUT (`u_lutTex`, `u_lutStrength`), and far-top atmospheric haze (`u_hazeColor`, `u_hazeStrength`).
++- **`shaders/sprite_grounding.glsl`**: Instanced pre-pass in `objects/objects.lua` projecting directional skewed shadows (`u_sunSkew`, `u_shadowTint`, `u_shadowAlpha`) without writing to the depth buffer.
++- **`shaders/main.glsl`**: Applies grounded foot tinting (`u_snowAmount`, `u_groundFootTint`) and synced world-space cloud variation (`u_cloudTex`, `u_time`).
++- **`shaders/postshader.lua` + `shaders/post_grade.glsl` + `shaders/blurh.glsl` / `shaders/blurv.glsl`**: Offscreen world canvas pass executed *before* HUD/UI rendering with explicit depth-mode reset (`love.graphics.setDepthMode()`), HiDPI pixel-dimension blur sizing, GLSL ES-portable constant-bound blur loops, ACES filmic tone-mapping (`u_exposure`), seasonal 3D strip LUTs (`assets/tiles/terrain_v2_lut_{winter,spring,summer,autumn}.png`), and far-top atmospheric haze.
+ 
+-## 4. Debug Controls & Verification Bookmarks
++## 4. Debug Controls & Gameplay Invariance
+ 
+-- **Keybind:** Press `F7` in-game to cycle `u_debugMode` (`0..5`).
+-- **Console Commands:**
+-  - `setTerrainDebugMode <0..5>`
+-  - `gotoTerrainBookmark <1..4>` (deterministic `saves/map_fernhaven.bin` camera bookmarks: `1` plateau junction, `2` resource patch, `3` basin + cliff base, `4` pine/snow slope).
+-- **Gameplay Invariance:** `CLIFF_DROP_THRESHOLD = 8`, walkability, pathfinding, building placement validation, and `saves/*.bin` heightmap formats remain untouched.
++- **Keybind:** Press `F7` in-game to cycle terrain debug views.
++- **Console Commands:** `setTerrainDebugMode <0..5>` and `gotoTerrainBookmark <1..4>`.
++- **Gameplay Invariance:** `CLIFF_DROP_THRESHOLD = 8`, walkability, pathfinding, building placement validation, and `saves/*.bin` formats remain decoupled from visual rendering changes.
+diff --git a/misc.lua b/misc.lua
+index d9271c7..a818f2b 100644
+--- a/misc.lua
++++ b/misc.lua
+@@ -2,11 +2,11 @@ local loveframes = require("libraries.loveframes")
+ local camera = require("objects.Controllers.CameraController")
+ local easingFunctions = require("libraries.easing")
+ 
+-function ScreenToIsoX(globalX, globalY)
++function _G.ScreenToIsoX(globalX, globalY)
+     return (((globalX - _G.IsoX) / (_G.tileWidth / 2)) + ((globalY - _G.IsoY) / (_G.tileHeight / 2))) / 2
+ end
+ 
+-function ScreenToIsoY(globalX, globalY)
++function _G.ScreenToIsoY(globalX, globalY)
+     return (((globalY - _G.IsoY) / (_G.tileHeight / 2)) - ((globalX - _G.IsoX) / (_G.tileWidth / 2))) / 2
+ end
+ 
+@@ -66,21 +66,7 @@ function _G.arrayRemove(t, fnKeep)
+     return t
+ end
+ 
+-function _G.removeFromProjectilesArray(t, fnKeep)
+-    local j, n = 1, #t
+-    for i = 1, n do
+-        if (fnKeep(t, i, j)) then
+-            if (i ~= j) then
+-                t[j] = t[i]
+-                t[i] = nil
+-            end
+-            j = j + 1
+-        else
+-            t[i] = nil
+-        end
+-    end
+-    return t
+-end
++_G.removeFromProjectilesArray = _G.arrayRemove
+ 
+ function _G.removeFromObjectsArray(t, fnKeep)
+     local j, n = 1, #t
+@@ -115,8 +101,8 @@ local function update(dt)
+     end
+     ---------------------------------------
+     local CenterX, CenterY
+-    CenterX = math.round(ScreenToIsoX(_G.state.viewXview, _G.state.viewYview))
+-    CenterY = math.round(ScreenToIsoY(_G.state.viewXview, _G.state.viewYview))
++    CenterX = math.round(_G.ScreenToIsoX(_G.state.viewXview, _G.state.viewYview))
++    CenterY = math.round(_G.ScreenToIsoY(_G.state.viewXview, _G.state.viewYview))
+ 
+     -- Used for culling animations
+     local TX, TY = 0, 0
+@@ -135,11 +121,15 @@ local function update(dt)
+     _G.xchunk = math.floor(CenterX / (_G.chunkWidth))
+     _G.ychunk = math.floor(CenterY / (_G.chunkHeight))
+     local GX, GY = _G.getTerrainTileOnMouse(-50, -50)
+-    _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
+-    _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
++    if GX ~= nil and GY ~= nil then
++        _G.state.topLeftChunkX = math.floor(GX / _G.chunkWidth)
++        _G.state.topLeftChunkY = math.floor(GY / _G.chunkHeight)
++    end
+     GX, GY = _G.getTerrainTileOnMouse(love.graphics.getWidth() + 50, love.graphics.getHeight() + 50)
+-    _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
+-    _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
++    if GX ~= nil and GY ~= nil then
++        _G.state.bottomRightChunkX = math.floor(GX / _G.chunkWidth)
++        _G.state.bottomRightChunkY = math.floor(GY / _G.chunkHeight)
++    end
+     _G.currentChunkX = _G.xchunk
+     _G.currentChunkY = _G.ychunk
+     if not _G.paused then
+@@ -208,13 +198,17 @@ local function draw()
+     end
+     love.graphics.print("FPS: " .. tostring(love.timer.getFPS()), 10,
+         love.graphics.getHeight() - 30)
+-    love.graphics.print(tostring(_G.TimeController:getCurrentMonth()) .. " " .. tostring(_G.TimeController:getCurrentYear()), loveframes.font_times_new_normal_large_48,
+-        (love.graphics.getWidth() / 2) -
+-        60, 10, 0, 1, 1)
+-    love.graphics.print(
+-        tostring(_G.MissionController.goalsList), loveframes.font_times_new_normal_large,
+-        (love.graphics.getWidth() / 2) +
+-        (love.graphics.getWidth() / 2) - 300, 10, 0, 1, 1)
++    if _G.TimeController then
++        love.graphics.print(tostring(_G.TimeController:getCurrentMonth()) .. " " .. tostring(_G.TimeController:getCurrentYear()), loveframes.font_times_new_normal_large_48,
++            (love.graphics.getWidth() / 2) -
++            60, 10, 0, 1, 1)
++    end
++    if _G.MissionController and _G.MissionController.goalsList ~= nil then
++        love.graphics.print(
++            tostring(_G.MissionController.goalsList), loveframes.font_times_new_normal_large,
++            (love.graphics.getWidth() / 2) +
++            (love.graphics.getWidth() / 2) - 300, 10, 0, 1, 1)
++    end
+ end
+ 
+ local tableOfFunctions = {
+diff --git a/objects/State.lua b/objects/State.lua
+index 3b8b117..abd8a9d 100644
+--- a/objects/State.lua
++++ b/objects/State.lua
+@@ -258,8 +258,6 @@ function State:destroy()
+     local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
+     if okTp and TerrainPipeline and TerrainPipeline.clear then
+         TerrainPipeline:clear()
+-    elseif _G.TerrainRenderer and _G.TerrainRenderer.clear then
+-        _G.TerrainRenderer:clear()
+     end
+     if _G.ScribeController and _G.ScribeController.clear then
+         _G.ScribeController:clear()
+diff --git a/objects/Structures/Orchard.lua b/objects/Structures/Orchard.lua
+index 240699a..db2cde5 100644
+--- a/objects/Structures/Orchard.lua
++++ b/objects/Structures/Orchard.lua
+@@ -2,6 +2,7 @@ local Structure = require("objects.Structure")
+ local Object = require("objects.Object")
+ local tileQuads = require("objects.object_quads")
+ local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
++local SeasonCalendar = require("objects.Economy.SeasonCalendar")
+ 
+ local class = _G.class
+ local OrchardTree = require("objects.Environment.OrchardTree")
+@@ -216,24 +217,19 @@ function Orchard.static:deserialize(data)
+     obj.tile = quadArray[tiles + 1]
+     if data.appleWorker then
+         obj.appleWorker = _G.state:dereferenceObject(data.appleWorker)
+-        obj.appleWorker.workplace = obj
++        if obj.appleWorker then
++            obj.appleWorker.workplace = obj
++        end
++    end
++    for idx = 1, 8 do
++        local key = "tree" .. idx
++        if data[key] then
++            obj[key] = _G.state:dereferenceObject(data[key])
++            if obj[key] then
++                obj[key].parent = obj
++            end
++        end
+     end
+-    obj.tree1 = _G.state:dereferenceObject(data.tree1)
+-    obj.tree1.parent = self
+-    obj.tree2 = _G.state:dereferenceObject(data.tree2)
+-    obj.tree2.parent = self
+-    obj.tree3 = _G.state:dereferenceObject(data.tree3)
+-    obj.tree3.parent = self
+-    obj.tree4 = _G.state:dereferenceObject(data.tree4)
+-    obj.tree4.parent = self
+-    obj.tree5 = _G.state:dereferenceObject(data.tree5)
+-    obj.tree5.parent = self
+-    obj.tree6 = _G.state:dereferenceObject(data.tree6)
+-    obj.tree6.parent = self
+-    obj.tree7 = _G.state:dereferenceObject(data.tree7)
+-    obj.tree7.parent = self
+-    obj.tree8 = _G.state:dereferenceObject(data.tree8)
+-    obj.tree8.parent = self
+     Structure.render(obj)
+     return obj
+ end
+@@ -274,6 +270,11 @@ function Orchard:work(worker)
+     if self.appleWorker == worker then
+         self.appleWorker.state = "Working"
+         if self.state == 0 then
++            local season = (_G.TimeController and _G.TimeController:getSeason()) or "Spring"
++            if not SeasonCalendar.isGrowingSeason(season) then
++                self.appleWorker.state = "Waiting for growing season"
++                return
++            end
+             self.tree1.animation = self.tree1.animFull
+             self.tree2.animation = self.tree2.animFull
+             self.tree3.animation = self.tree3.animFull
+diff --git a/objects/Units/OrchardFarmer.lua b/objects/Units/OrchardFarmer.lua
+index 1cbbf67..8f09ec4 100644
+--- a/objects/Units/OrchardFarmer.lua
++++ b/objects/Units/OrchardFarmer.lua
+@@ -184,6 +184,11 @@ function OrchardFarmer:update()
+     elseif self.state ~= "No path to farm" then
+         if self.state == "Find a job" then
+             _G.JobController:findJob(self, "OrchardFarmer")
++        elseif self.state == "Waiting for growing season" then
++            if self.workplace then
++                self.workplace:work(self)
++            end
++            return
+         elseif self.state == "Go to apple tree" then
+             local sx, sy = self.endx, self.endy
+             self:clearPath()
+diff --git a/shaders/blurh.glsl b/shaders/blurh.glsl
+index 63f0f38..d247a18 100644
+--- a/shaders/blurh.glsl
++++ b/shaders/blurh.glsl
+@@ -1,14 +1,21 @@
+-extern vec2 screen = vec2(800.0, 600.0);
+-extern float steps = 2.0;
++extern vec2 screen;
++extern float steps;
++
++const int MAX_BLUR_STEPS = 32;
+ 
+ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 pixel_coords) {
+-	vec2 pSize = vec2(1.0 / screen.x, 1.0 / screen.y);
++	vec2 safeScreen = max(screen, vec2(1.0, 1.0));
++	vec2 pSize = vec2(1.0 / safeScreen.x, 1.0 / safeScreen.y);
++	float clampedSteps = clamp(floor(steps + 0.5), 0.0, float(MAX_BLUR_STEPS));
+ 	vec4 col = Texel(texture, texture_coords);
+-	for(int i = 1; float(i) <= steps; i++) {
++	for (int i = 1; i <= MAX_BLUR_STEPS; i++) {
+ 		float fi = float(i);
++		if (fi > clampedSteps) {
++			break;
++		}
+ 		col = col + Texel(texture, vec2(texture_coords.x - pSize.x * fi, texture_coords.y));
+ 		col = col + Texel(texture, vec2(texture_coords.x + pSize.x * fi, texture_coords.y));
+ 	}
+-	col = col / (steps * 2.0 + 1.0);
++	col = col / (clampedSteps * 2.0 + 1.0);
+ 	return vec4(col.r, col.g, col.b, 1.0);
+ }
+\ No newline at end of file
+diff --git a/shaders/blurv.glsl b/shaders/blurv.glsl
+index 5919d9e..e58e4be 100644
+--- a/shaders/blurv.glsl
++++ b/shaders/blurv.glsl
+@@ -1,14 +1,21 @@
+-extern vec2 screen = vec2(800.0, 600.0);
+-extern float steps = 2.0;
++extern vec2 screen;
++extern float steps;
++
++const int MAX_BLUR_STEPS = 32;
+ 
+ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 pixel_coords) {
+-	vec2 pSize = vec2(1.0 / screen.x, 1.0 / screen.y);
++	vec2 safeScreen = max(screen, vec2(1.0, 1.0));
++	vec2 pSize = vec2(1.0 / safeScreen.x, 1.0 / safeScreen.y);
++	float clampedSteps = clamp(floor(steps + 0.5), 0.0, float(MAX_BLUR_STEPS));
+ 	vec4 col = Texel(texture, texture_coords);
+-	for(int i = 1; float(i) <= steps; i++) {
++	for (int i = 1; i <= MAX_BLUR_STEPS; i++) {
+ 		float fi = float(i);
++		if (fi > clampedSteps) {
++			break;
++		}
+ 		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y - pSize.y * fi));
+ 		col = col + Texel(texture, vec2(texture_coords.x, texture_coords.y + pSize.y * fi));
+ 	}
+-	col = col / (steps * 2.0 + 1.0);
++	col = col / (clampedSteps * 2.0 + 1.0);
+ 	return vec4(col.r, col.g, col.b, 1.0);
+ }
+\ No newline at end of file
+diff --git a/shaders/postshader.lua b/shaders/postshader.lua
+index 9bd98d8..fbea4be 100644
+--- a/shaders/postshader.lua
++++ b/shaders/postshader.lua
+@@ -25,14 +25,14 @@ SOFTWARE.
+ local UniformCache = require("shaders.UniformCache")
+ local TerrainPipeline = require("terrain.TerrainPipeline")
+ 
+-LOVE_POSTSHADER_BUFFER_RENDER = nil
+-LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+-LOVE_POSTSHADER_BUFFER_BACK = nil
+-LOVE_POSTSHADER_LAST_BUFFER = nil
++_G.LOVE_POSTSHADER_BUFFER_RENDER = nil
++_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
++_G.LOVE_POSTSHADER_BUFFER_BACK = nil
++_G.LOVE_POSTSHADER_LAST_BUFFER = nil
+ 
+-LOVE_POSTSHADER_BLURV = nil
+-LOVE_POSTSHADER_BLURH = nil
+-LOVE_POSTSHADER_TILT_SHIFT = nil
++_G.LOVE_POSTSHADER_BLURV = nil
++_G.LOVE_POSTSHADER_BLURH = nil
++_G.LOVE_POSTSHADER_TILT_SHIFT = nil
+ 
+ local blurVCache = nil
+ local blurHCache = nil
+@@ -71,42 +71,42 @@ local function getCanvasPixelDimensions(canvas)
+ end
+ 
+ local function ensureBuffers()
+-    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK then
++    if _G.LOVE_POSTSHADER_BUFFER_RENDER and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH and _G.LOVE_POSTSHADER_BUFFER_BACK then
+         return true
+     end
+     if not love or not love.graphics or not love.graphics.newCanvas then
+         return false
+     end
+-    if not LOVE_POSTSHADER_BUFFER_RENDER then
+-        LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
++    if not _G.LOVE_POSTSHADER_BUFFER_RENDER then
++        _G.LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+     end
+-    if not LOVE_POSTSHADER_BUFFER_BACK_SWITCH then
+-        LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
++    if not _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH then
++        _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+     end
+-    if not LOVE_POSTSHADER_BUFFER_BACK then
+-        LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
++    if not _G.LOVE_POSTSHADER_BUFFER_BACK then
++        _G.LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+     end
+     return true
+ end
+ 
+ local function ensureTiltshiftShaders()
+-    if LOVE_POSTSHADER_BLURV and LOVE_POSTSHADER_BLURH and LOVE_POSTSHADER_TILT_SHIFT then
++    if _G.LOVE_POSTSHADER_BLURV and _G.LOVE_POSTSHADER_BLURH and _G.LOVE_POSTSHADER_TILT_SHIFT then
+         return true
+     end
+     if not love or not love.graphics or not love.graphics.newShader then
+         return false
+     end
+-    if not LOVE_POSTSHADER_BLURV then
+-        LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
+-        blurVCache = UniformCache.new(LOVE_POSTSHADER_BLURV, "postshader.blurv")
++    if not _G.LOVE_POSTSHADER_BLURV then
++        _G.LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
++        blurVCache = UniformCache.new(_G.LOVE_POSTSHADER_BLURV, "postshader.blurv")
+     end
+-    if not LOVE_POSTSHADER_BLURH then
+-        LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
+-        blurHCache = UniformCache.new(LOVE_POSTSHADER_BLURH, "postshader.blurh")
++    if not _G.LOVE_POSTSHADER_BLURH then
++        _G.LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
++        blurHCache = UniformCache.new(_G.LOVE_POSTSHADER_BLURH, "postshader.blurh")
+     end
+-    if not LOVE_POSTSHADER_TILT_SHIFT then
+-        LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
+-        tiltShiftCache = UniformCache.new(LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
++    if not _G.LOVE_POSTSHADER_TILT_SHIFT then
++        _G.LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
++        tiltShiftCache = UniformCache.new(_G.LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
+     end
+     return true
+ end
+@@ -120,18 +120,18 @@ love.postshader.init = function()
+ end
+ 
+ love.postshader.isInitialized = function()
+-    return LOVE_POSTSHADER_BUFFER_RENDER ~= nil
+-        and LOVE_POSTSHADER_BUFFER_BACK_SWITCH ~= nil
+-        and LOVE_POSTSHADER_BUFFER_BACK ~= nil
++    return _G.LOVE_POSTSHADER_BUFFER_RENDER ~= nil
++        and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH ~= nil
++        and _G.LOVE_POSTSHADER_BUFFER_BACK ~= nil
+ end
+ 
+ love.postshader.release = function()
+-    safeRelease(LOVE_POSTSHADER_BUFFER_RENDER)
+-    safeRelease(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+-    safeRelease(LOVE_POSTSHADER_BUFFER_BACK)
+-    safeRelease(LOVE_POSTSHADER_BLURV)
+-    safeRelease(LOVE_POSTSHADER_BLURH)
+-    safeRelease(LOVE_POSTSHADER_TILT_SHIFT)
++    safeRelease(_G.LOVE_POSTSHADER_BUFFER_RENDER)
++    safeRelease(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
++    safeRelease(_G.LOVE_POSTSHADER_BUFFER_BACK)
++    safeRelease(_G.LOVE_POSTSHADER_BLURV)
++    safeRelease(_G.LOVE_POSTSHADER_BLURH)
++    safeRelease(_G.LOVE_POSTSHADER_TILT_SHIFT)
+     safeRelease(LOVE_POSTSHADER_POST_GRADE)
+     if type(LOVE_POSTSHADER_LUTS) == "table" then
+         for _, img in pairs(LOVE_POSTSHADER_LUTS) do
+@@ -139,15 +139,15 @@ love.postshader.release = function()
+         end
+     end
+ 
+-    LOVE_POSTSHADER_BUFFER_RENDER = nil
+-    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+-    LOVE_POSTSHADER_BUFFER_BACK = nil
+-    LOVE_POSTSHADER_LAST_BUFFER = nil
++    _G.LOVE_POSTSHADER_BUFFER_RENDER = nil
++    _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
++    _G.LOVE_POSTSHADER_BUFFER_BACK = nil
++    _G.LOVE_POSTSHADER_LAST_BUFFER = nil
+     renderTargetSpec[1] = nil
+ 
+-    LOVE_POSTSHADER_BLURV = nil
+-    LOVE_POSTSHADER_BLURH = nil
+-    LOVE_POSTSHADER_TILT_SHIFT = nil
++    _G.LOVE_POSTSHADER_BLURV = nil
++    _G.LOVE_POSTSHADER_BLURH = nil
++    _G.LOVE_POSTSHADER_TILT_SHIFT = nil
+     blurVCache = nil
+     blurHCache = nil
+     tiltShiftCache = nil
+@@ -162,9 +162,9 @@ love.postshader.setBuffer = function(path, depthClear)
+         return
+     end
+     if path == "back" then
+-        love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
++        love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
+     else
+-        renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
++        renderTargetSpec[1] = _G.LOVE_POSTSHADER_BUFFER_RENDER
+         love.graphics.setCanvas(renderTargetSpec)
+     end
+     local clearDepth = depthClear
+@@ -177,52 +177,60 @@ love.postshader.setBuffer = function(path, depthClear)
+     end
+     local r, g, b, a = love.graphics.getBackgroundColor()
+     love.graphics.clear(r, g, b, a, false, clearDepth)
+-    LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
++    _G.LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
++end
++
++local function resetDepthMode()
++    if love and love.graphics and love.graphics.setDepthMode then
++        love.graphics.setDepthMode()
++    end
+ end
+ 
+ love.postshader.addTiltshift = function(steps)
+     if not ensureBuffers() or not ensureTiltshiftShaders() then
+         return
+     end
+-    LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
++    _G.LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
+ 
+-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
++    resetDepthMode()
++    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
+     love.graphics.setBlendMode("alpha")
+ 
+     -- Blur Shader (reuses cached vec2 buffers and skips unchanged uniforms)
+-    local w, h = getCanvasPixelDimensions(LOVE_POSTSHADER_BUFFER_RENDER)
++    local w, h = getCanvasPixelDimensions(_G.LOVE_POSTSHADER_BUFFER_RENDER)
+     blurVCache:sendVec2IfChanged("screen", w, h)
+     blurHCache:sendVec2IfChanged("screen", w, h)
+     blurVCache:sendIfChanged("steps", steps)
+     blurHCache:sendIfChanged("steps", steps)
+ 
+-    love.graphics.setShader(LOVE_POSTSHADER_BLURV)
+-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_RENDER)
++    love.graphics.setShader(_G.LOVE_POSTSHADER_BLURV)
++    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_RENDER)
+ 
+-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+-    love.graphics.setShader(LOVE_POSTSHADER_BLURH)
+-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK)
++    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
++    love.graphics.setShader(_G.LOVE_POSTSHADER_BLURH)
++    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK)
+ 
+-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
+-    tiltShiftCache:sendIfChanged("imgBuffer", LOVE_POSTSHADER_BUFFER_RENDER)
+-    love.graphics.setShader(LOVE_POSTSHADER_TILT_SHIFT)
+-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
++    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
++    tiltShiftCache:sendIfChanged("imgBuffer", _G.LOVE_POSTSHADER_BUFFER_RENDER)
++    love.graphics.setShader(_G.LOVE_POSTSHADER_TILT_SHIFT)
++    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+ 
+     love.graphics.setBlendMode("alpha")
+-    love.graphics.setCanvas(LOVE_POSTSHADER_LAST_BUFFER)
++    love.graphics.setCanvas(_G.LOVE_POSTSHADER_LAST_BUFFER)
+     love.graphics.setShader()
+     love.graphics.setColor(1, 1, 1)
+-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK)
++    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK)
+ end
+ 
+ love.postshader.draw = function()
+-    if LOVE_POSTSHADER_LAST_BUFFER then
++    if _G.LOVE_POSTSHADER_LAST_BUFFER then
++        resetDepthMode()
+         love.graphics.setBackgroundColor(26 / 255, 26 / 255, 26 / 255, 1)
+         love.graphics.setBlendMode("alpha")
+         love.graphics.setCanvas()
+         love.graphics.setShader()
+         love.graphics.setColor(1, 1, 1)
+-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
++        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
+     end
+ end
+ 
+@@ -249,10 +257,11 @@ local function ensurePostGradeResources()
+ end
+ 
+ love.postshader.applyPostGrade = function(seasonName, snowAmount)
+-    if not LOVE_POSTSHADER_LAST_BUFFER then
++    if not _G.LOVE_POSTSHADER_LAST_BUFFER then
+         return
+     end
+     ensurePostGradeResources()
++    resetDepthMode()
+     love.graphics.setBackgroundColor(26 / 255, 26 / 255, 26 / 255, 1)
+     love.graphics.setBlendMode("alpha")
+     love.graphics.setCanvas()
+@@ -276,34 +285,34 @@ love.postshader.applyPostGrade = function(seasonName, snowAmount)
+             0.86 + 0.10 * snow
+         )
+         love.graphics.setShader(sh)
+-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
++        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
+         love.graphics.setShader()
+     else
+         love.graphics.setShader()
+-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
++        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
+     end
+ end
+ 
+ love.postshader.refreshScreenSize = function()
+-    if not LOVE_POSTSHADER_BUFFER_RENDER
+-        and not LOVE_POSTSHADER_BUFFER_BACK_SWITCH
+-        and not LOVE_POSTSHADER_BUFFER_BACK then
++    if not _G.LOVE_POSTSHADER_BUFFER_RENDER
++        and not _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH
++        and not _G.LOVE_POSTSHADER_BUFFER_BACK then
+         return
+     end
+-    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
+-        LOVE_POSTSHADER_BUFFER_RENDER:release()
++    if _G.LOVE_POSTSHADER_BUFFER_RENDER and _G.LOVE_POSTSHADER_BUFFER_RENDER.release then
++        _G.LOVE_POSTSHADER_BUFFER_RENDER:release()
+     end
+-    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
+-        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
++    if _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
++        _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
+     end
+-    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
+-        LOVE_POSTSHADER_BUFFER_BACK:release()
++    if _G.LOVE_POSTSHADER_BUFFER_BACK and _G.LOVE_POSTSHADER_BUFFER_BACK.release then
++        _G.LOVE_POSTSHADER_BUFFER_BACK:release()
+     end
+-    LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+-    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+-    LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+-    renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
+-    LOVE_POSTSHADER_LAST_BUFFER = nil
++    _G.LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
++    _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
++    _G.LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
++    renderTargetSpec[1] = _G.LOVE_POSTSHADER_BUFFER_RENDER
++    _G.LOVE_POSTSHADER_LAST_BUFFER = nil
+     if blurVCache then blurVCache:invalidate() end
+     if blurHCache then blurHCache:invalidate() end
+     if tiltShiftCache then tiltShiftCache:invalidate() end
+diff --git a/spec/love-mocks.lua b/spec/love-mocks.lua
+index 7d4da9e..ecddacd 100644
+--- a/spec/love-mocks.lua
++++ b/spec/love-mocks.lua
+@@ -179,8 +179,8 @@ love.graphics = {
+     end,
+     printf = function()
+     end,
+-    getHeight = function() return 1920 end,
+-    getWidth = function() return 1080 end,
++    getHeight = function() return 1080 end,
++    getWidth = function() return 1920 end,
+     getDimensions = function() return 1920, 1080 end,
+ }
+ 
+diff --git a/spec/objects_spec.lua b/spec/objects_spec.lua
+index 62a5db7..9b33ef8 100644
+--- a/spec/objects_spec.lua
++++ b/spec/objects_spec.lua
+@@ -82,6 +82,7 @@ require("spec.polish_pass_6_spec")
+ require("spec.polish_pass_7_spec")
+ require("spec.polish_pass_8_spec")
+ require("spec.polish_pass_9_spec")
++require("spec.polish_pass_10_spec")
+ require("spec.ws1_single_source_economy_spec")
+ require("spec.ws2_terrain_atmosphere_spec")
+ require("spec.ws4_lifecycle_persistence_spec")
+diff --git a/spec/orchard_spec.lua b/spec/orchard_spec.lua
+index af28d60..6c0d52b 100644
+--- a/spec/orchard_spec.lua
++++ b/spec/orchard_spec.lua
+@@ -38,6 +38,9 @@ describe("orchard", function()
+         local testState = require("states.test")
+         testState.waitForPathfindingThreads(_G.state.thread, _G.state.thread2, 5.0)
+         _G.finder:invalidateCache()
++        if _G.TimeController and _G.TimeController.setMonth then
++            _G.TimeController:setMonth(4) -- Spring (growing season)
++        end
+     end)
+     teardown(function()
+         _G.state:destroy()
+diff --git a/spec/polish_pass_10_spec.lua b/spec/polish_pass_10_spec.lua
+new file mode 100644
+index 0000000..89defaa
+--- /dev/null
++++ b/spec/polish_pass_10_spec.lua
+@@ -0,0 +1,353 @@
++local b = require("busted")
++local describe, it, assert, before_each, after_each = b.describe, b.it, b.assert, b.before_each, b.after_each
++
++local Orchard = require("objects.Structures.Orchard")
++local ControlMap = require("terrain.ControlMap")
++local DualGridRenderer = require("terrain.DualGridRenderer")
++local TerrainGrid = require("terrain.TerrainGrid")
++local misc = require("misc")
++
++describe("Polish Pass 10: Final Sweep (Orchard, Shaders/Terrain, Pause Menu, Misc & Mocks)", function()
++    describe("Orchard deserialize tree parents & winter growing-season gating", function()
++        local savedState, savedTimeController
++
++        before_each(function()
++            savedState = _G.state
++            savedTimeController = _G.TimeController
++        end)
++
++        after_each(function()
++            _G.state = savedState
++            _G.TimeController = savedTimeController
++        end)
++
++        it("Orchard.static:deserialize sets tree1..tree8 parent to the orchard instance, not the Orchard class", function()
++            local trees = {}
++            for i = 1, 8 do
++                trees["t" .. i] = { id = "t" .. i, parent = nil }
++            end
++            local worker = { id = "w1", workplace = nil }
++            local byId = { w1 = worker }
++            for k, v in pairs(trees) do
++                byId[k] = v
++            end
++
++            _G.state = {
++                dereferenceObject = function(_, ref)
++                    return byId[ref._ref]
++                end,
++                objectMesh = nil,
++                map = {
++                    heightmap = { [0] = { [0] = { [5] = { [5] = 0 } } } },
++                    shadowmap = { [0] = { [0] = { [5] = { [5] = 0 } } } },
++                },
++                object = { [0] = { [0] = { [5] = { [5] = {} } } } },
++            }
++
++            local data = {
++                gx = 5,
++                gy = 5,
++                cx = 0,
++                cy = 0,
++                i = 5,
++                o = 5,
++                type = "Orchard",
++                id = 999,
++                health = 100,
++                maxHealth = 100,
++                appleWorker = { _ref = "w1" },
++            }
++            for i = 1, 8 do
++                data["tree" .. i] = { _ref = "t" .. i }
++            end
++
++            local Structure = require("objects.Structure")
++            local origRender = Structure.render
++            local origLoad = Structure.load
++            Structure.render = function() end
++            Structure.load = function() end
++            local ok, obj = pcall(function()
++                return Orchard:deserialize(data)
++            end)
++            Structure.render = origRender
++            Structure.load = origLoad
++            assert.is_true(ok, tostring(obj))
++
++            assert.are.equal(obj, worker.workplace)
++            for i = 1, 8 do
++                local t = obj["tree" .. i]
++                assert.is_truthy(t)
++                assert.are.equal(obj, t.parent)
++                assert.are_not.equal(Orchard, t.parent)
++            end
++        end)
++
++        it("Orchard:work pauses new harvest cycles in Winter and resumes in Spring", function()
++            local orchard = Orchard:allocate()
++            orchard.gx, orchard.gy = 10, 10
++            orchard.state = 0
++            for i = 1, 8 do
++                orchard["tree" .. i] = { animFull = "full_" .. i, animRaw = "raw_" .. i, animation = "raw_" .. i }
++            end
++            local requestedX, requestedY
++            local worker = {
++                state = "Going to workplace",
++                clearPath = function() end,
++                requestPath = function(_, x, y)
++                    requestedX, requestedY = x, y
++                end,
++            }
++            orchard.appleWorker = worker
++
++            -- Winter: must not bloom or advance state
++            _G.TimeController = { getSeason = function() return "Winter" end }
++            orchard:work(worker)
++            assert.are.equal(0, orchard.state)
++            assert.are.equal("Waiting for growing season", worker.state)
++            assert.are.equal("raw_1", orchard.tree1.animation)
++            assert.is_nil(requestedX)
++
++            -- Spring: blooms all trees and advances to state 1
++            _G.TimeController = { getSeason = function() return "Spring" end }
++            orchard:work(worker)
++            assert.are.equal(1, orchard.state)
++            assert.are.equal("Going to apple tree", worker.state)
++            assert.are.equal("full_1", orchard.tree1.animation)
++            assert.are.equal("full_8", orchard.tree8.animation)
++            assert.are.equal(11, requestedX)
++            assert.are.equal(17, requestedY)
++        end)
++    end)
++
++    describe("Postshader depth-mode reset & GLSL ES blur portability", function()
++        it("resets love.graphics.setDepthMode() in addTiltshift, draw, and applyPostGrade", function()
++            require("shaders.postshader")
++            local origSetDepthMode = love.graphics.setDepthMode
++            local origNewCanvas = love.graphics.newCanvas
++            local origNewShader = love.graphics.newShader
++            local origNewImage = love.graphics.newImage
++            local origSetCanvas = love.graphics.setCanvas
++            local origGetCanvas = love.graphics.getCanvas
++            local origSetShader = love.graphics.setShader
++            local origDraw = love.graphics.draw
++            local origClear = love.graphics.clear
++            local origGetBg = love.graphics.getBackgroundColor
++            local origSetBg = love.graphics.setBackgroundColor
++            local origSetBlend = love.graphics.setBlendMode
++            local origSetColor = love.graphics.setColor
++
++            local depthResets = 0
++            love.graphics.setDepthMode = function(mode, write)
++                if mode == nil and write == nil then
++                    depthResets = depthResets + 1
++                end
++            end
++
++            local fakeCanvas = {
++                getPixelDimensions = function() return 800, 600 end,
++                release = function() end,
++            }
++            local fakeShader = {
++                send = function() end,
++                hasUniform = function() return true end,
++                release = function() end,
++            }
++            local fakeImage = {
++                setFilter = function() end,
++                setWrap = function() end,
++                release = function() end,
++            }
++
++            love.graphics.newCanvas = function() return fakeCanvas end
++            love.graphics.newShader = function() return fakeShader end
++            love.graphics.newImage = function() return fakeImage end
++            love.graphics.setCanvas = function() end
++            love.graphics.getCanvas = function() return fakeCanvas end
++            love.graphics.setShader = function() end
++            love.graphics.draw = function() end
++            love.graphics.clear = function() end
++            love.graphics.getBackgroundColor = function() return 0, 0, 0, 1 end
++            love.graphics.setBackgroundColor = function() end
++            love.graphics.setBlendMode = function() end
++            love.graphics.setColor = function() end
++
++            local ok, err = pcall(function()
++                love.postshader.release()
++                love.postshader.setBuffer("render", 1.0)
++                love.postshader.addTiltshift(2)
++                assert.are.equal(1, depthResets)
++                love.postshader.draw()
++                assert.are.equal(2, depthResets)
++                love.postshader.applyPostGrade("Spring", 0.0)
++                assert.are.equal(3, depthResets)
++                love.postshader.release()
++            end)
++
++            love.graphics.setDepthMode = origSetDepthMode
++            love.graphics.newCanvas = origNewCanvas
++            love.graphics.newShader = origNewShader
++            love.graphics.newImage = origNewImage
++            love.graphics.setCanvas = origSetCanvas
++            love.graphics.getCanvas = origGetCanvas
++            love.graphics.setShader = origSetShader
++            love.graphics.draw = origDraw
++            love.graphics.clear = origClear
++            love.graphics.getBackgroundColor = origGetBg
++            love.graphics.setBackgroundColor = origSetBg
++            love.graphics.setBlendMode = origSetBlend
++            love.graphics.setColor = origSetColor
++
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("blurh.glsl and blurv.glsl avoid inline uniform initializers and non-constant loop bounds", function()
++            for _, path in ipairs({ "shaders/blurh.glsl", "shaders/blurv.glsl" }) do
++                local f = assert(io.open(path, "r"))
++                local src = f:read("*a")
++                f:close()
++                assert.is_nil(src:match("extern%s+[^;\n]+="), path .. " should not have inline uniform initializers")
++                assert.is_nil(src:match("float%(i%)%s*<=%s*steps"), path .. " should not use non-constant loop bound")
++                assert.is_truthy(src:match("const%s+int%s+MAX_BLUR_STEPS"), path .. " should define MAX_BLUR_STEPS")
++                assert.is_truthy(src:match("break;"), path .. " should break cleanly on clampedSteps")
++            end
++        end)
++    end)
++
++    describe("ControlMap FFI pointer fallback & upload error tracking", function()
++        it("falls back to setPixel when getFFIPointer returns nil and records replacePixels errors", function()
++            local grid = TerrainGrid:new(32, 32)
++            local cm = ControlMap:new(32, 32)
++            local setPixelCount = 0
++            local failUpload = true
++            local fakeStaging = {
++                getFFIPointer = function() return nil end,
++                setPixel = function() setPixelCount = setPixelCount + 1 end,
++            }
++            cm.getStagingForSize = function() return fakeStaging end
++            cm.texture = {
++                replacePixels = function()
++                    if failUpload then
++                        error("simulated GPU upload failure")
++                    end
++                end
++            }
++
++            local okPack = cm:packChunk(grid, 0, 0)
++            assert.is_true(okPack)
++            assert.are.equal(32 * 32, setPixelCount)
++            assert.is_truthy(cm.lastUploadError)
++            assert.is_truthy(cm.lastUploadError:match("simulated GPU upload failure"))
++
++            failUpload = false
++            cm:packChunk(grid, 0, 0)
++            assert.is_nil(cm.lastUploadError)
++        end)
++    end)
++
++    describe("DualGridRenderer resource cleanup", function()
++        it("releases rawData FileData in loadSdfAtlas and releases shader in clear", function()
++            local renderer = DualGridRenderer
++            local shaderReleased = false
++            renderer.shader = {
++                release = function() shaderReleased = true end
++            }
++            renderer:clear()
++            assert.is_true(shaderReleased)
++            assert.is_nil(renderer.shader)
++
++            local savedTestMode = _G.testMode
++            local origNewFileData = love.filesystem.newFileData
++            local origNewImageData = love.image.newImageData
++            local origNewImage = love.graphics.newImage
++
++            local rawReleased = false
++            local imgDataReleased = false
++            _G.testMode = false
++            love.filesystem.newFileData = function()
++                return { release = function() rawReleased = true end }
++            end
++            love.image.newImageData = function()
++                return { release = function() imgDataReleased = true end }
++            end
++            love.graphics.newImage = function()
++                return { setFilter = function() end, setWrap = function() end, release = function() end }
++            end
++
++            local ok, err = pcall(function()
++                local img = renderer:loadSdfAtlas()
++                assert.is_truthy(img)
++                assert.is_true(rawReleased)
++                assert.is_true(imgDataReleased)
++            end)
++
++            _G.testMode = savedTestMode
++            love.filesystem.newFileData = origNewFileData
++            love.image.newImageData = origNewImageData
++            love.graphics.newImage = origNewImage
++
++            assert.is_true(ok, tostring(err))
++        end)
++    end)
++
++    describe("Pause menu exit confirmation reset", function()
++        it("loveframes.TogglePause cancels pending exit confirmation", function()
++            local loveframes = require("libraries.loveframes")
++            local frMenu = require("states.ui.pause.menu")
++            local savedPaused = _G.paused
++            local savedState = loveframes.GetState()
++
++            _G.paused = true
++            local exited = frMenu.requestExit()
++            assert.is_false(exited)
++            assert.is_true(frMenu.exitConfirmPending)
++
++            -- Unpausing via TogglePause must reset exitConfirmPending
++            loveframes.TogglePause()
++            assert.is_false(frMenu.exitConfirmPending)
++
++            _G.paused = savedPaused
++            loveframes.SetState(savedState)
++        end)
++    end)
++
++    describe("misc.lua deduplication, globals & nil guards, and love-mocks dimensions", function()
++        it("deduplicates removeFromProjectilesArray and guards nil returns in update/draw", function()
++            assert.are.equal(_G.arrayRemove, _G.removeFromProjectilesArray)
++            assert.is_function(_G.ScreenToIsoX)
++            assert.is_function(_G.ScreenToIsoY)
++
++            local savedState = _G.state
++            local savedGetTile = _G.getTerrainTileOnMouse
++            local savedTime = _G.TimeController
++            local savedMission = _G.MissionController
++            local savedPaused = _G.paused
++
++            _G.paused = true
++            _G.state = { viewXview = 0, viewYview = 0, scaleX = 1 }
++            _G.getTerrainTileOnMouse = function() return nil, nil end
++            _G.TimeController = nil
++            _G.MissionController = nil
++
++            local ok, err = pcall(function()
++                misc.update(0.016)
++                misc.draw()
++            end)
++
++            _G.state = savedState
++            _G.getTerrainTileOnMouse = savedGetTile
++            _G.TimeController = savedTime
++            _G.MissionController = savedMission
++            _G.paused = savedPaused
++
++            assert.is_true(ok, tostring(err))
++        end)
++
++        it("spec/love-mocks.lua returns 1920x1080 matching getDimensions", function()
++            local f = assert(io.open("spec/love-mocks.lua", "r"))
++            local src = f:read("*a")
++            f:close()
++            assert.is_truthy(src:match("getHeight = function%(%) return 1080 end"))
++            assert.is_truthy(src:match("getWidth = function%(%) return 1920 end"))
++        end)
++    end)
++end)
+diff --git a/spec/polish_pass_3_spec.lua b/spec/polish_pass_3_spec.lua
+index 2300d9a..1f4f580 100644
+--- a/spec/polish_pass_3_spec.lua
++++ b/spec/polish_pass_3_spec.lua
+@@ -494,7 +494,7 @@ describe("Polish Pass 3 regressions", function()
+             local settingsFrames = require("states.ui.settings.settings_frames")
+             local frScaleHand = settingsFrames[1]["frSettingsScaleHand_2"]
+             local minX = frScaleHand.x
+-            local maxX = frScaleHand.x + frScaleHand.width - scaleHand:GetImageHeight() / 2
++            local maxX = frScaleHand.x + frScaleHand.width - (scaleHand:GetImageHeight() * scaleHand:GetScaleY()) / 2
+             local raw14 = minX + (maxX - minX) * 0.14
+             scaleHand:Update(raw14)
+             assert.are.equal(0.14, lastCbVal)
+diff --git a/spec/polish_pass_4_spec.lua b/spec/polish_pass_4_spec.lua
+index 935ca5e..984cecc 100644
+--- a/spec/polish_pass_4_spec.lua
++++ b/spec/polish_pass_4_spec.lua
+@@ -217,9 +217,9 @@ describe("Polish Pass 4 — Four Issues Regression Suite", function()
+                 assert.are.equal(3, releasedCanvases)
+                 assert.are.equal(4, releasedShaders)
+                 assert.are.equal(4, releasedImages)
+-                assert.is_nil(LOVE_POSTSHADER_BLURV)
+-                assert.is_nil(LOVE_POSTSHADER_BLURH)
+-                assert.is_nil(LOVE_POSTSHADER_TILT_SHIFT)
++                assert.is_nil(_G.LOVE_POSTSHADER_BLURV)
++                assert.is_nil(_G.LOVE_POSTSHADER_BLURH)
++                assert.is_nil(_G.LOVE_POSTSHADER_TILT_SHIFT)
+             end)
+ 
+             love.graphics.newCanvas = origNewCanvas
+diff --git a/spec/remaining_issues_spec.lua b/spec/remaining_issues_spec.lua
+index da726f1..a87e706 100644
+--- a/spec/remaining_issues_spec.lua
++++ b/spec/remaining_issues_spec.lua
+@@ -56,12 +56,13 @@ describe("Remaining roadmap issues regression suite", function()
+     end)
+ 
+     describe("COR-04: Blur shaders GLSL loop typing", function()
+-        it("uses explicit float(i) <= steps comparison in blurh.glsl and blurv.glsl", function()
++        it("uses explicit float(i) comparison with constant loop bound in blurh.glsl and blurv.glsl", function()
+             for _, path in ipairs({ "shaders/blurh.glsl", "shaders/blurv.glsl" }) do
+                 local src = love.filesystem.read(path)
+                 assert.is_string(src, "expected to read " .. path)
+                 assert.is_nil(src:match("i%s*<=%s*steps"), path .. " must not compare int i <= float steps")
+-                assert.is_truthy(src:match("float%(i%)%s*<=%s*steps"), path .. " must cast float(i) <= steps")
++                assert.is_truthy(src:match("float%(i%)"), path .. " must explicitly cast float(i)")
++                assert.is_truthy(src:match("MAX_BLUR_STEPS"), path .. " must use a constant MAX_BLUR_STEPS loop bound")
+                 if love.graphics and love.graphics.newShader then
+                     local ok, shaderOrErr = pcall(love.graphics.newShader, path)
+                     assert.is_true(ok, path .. " failed to compile: " .. tostring(shaderOrErr))
+diff --git a/states/ui/pause/menu.lua b/states/ui/pause/menu.lua
+index 6bf0099..f843888 100644
+--- a/states/ui/pause/menu.lua
++++ b/states/ui/pause/menu.lua
+@@ -54,6 +54,9 @@ local frMenu = {
+ }
+ 
+ loveframes.TogglePause = function()
++    if frMenu.cancelExitConfirm then
++        frMenu.cancelExitConfirm()
++    end
+     if _G.paused then
+         _G.paused = false
+         local ActionBar = require("states.ui.ActionBar")
+diff --git a/states/ui/settings/widgets.lua b/states/ui/settings/widgets.lua
+index 4205e38..7b83581 100644
+--- a/states/ui/settings/widgets.lua
++++ b/states/ui/settings/widgets.lua
+@@ -116,7 +116,7 @@ local function addSlider(elements, row, defaultValue, cb)
+         end
+     }
+ 
+-    local min, max = frScaleHand.x, frScaleHand.x + frScaleHand.width - scaleHandValue:GetImageHeight() / 2
++    local min, max = frScaleHand.x, frScaleHand.x + frScaleHand.width - (scaleHandValue:GetImageHeight() * scaleHandValue:GetScaleY()) / 2
+     local span = math.max(1, max - min)
+     local initialPct = math.floor(clamp(defaultValue or 0, 0, 100) + 0.5)
+     local initialX = clamp(min + (span * initialPct / 100), min, max)
+diff --git a/terrain/ControlMap.lua b/terrain/ControlMap.lua
+index 879f52b..9b50152 100644
+--- a/terrain/ControlMap.lua
++++ b/terrain/ControlMap.lua
+@@ -179,7 +179,13 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
+     local stagePtr = nil
+     local stageIsU16 = (self.format == "rgba16")
+     if staging and ffi and staging.getFFIPointer then
+-        stagePtr = ffi.cast(stageIsU16 and "uint16_t*" or "uint8_t*", staging:getFFIPointer())
++        local okPtr, rawPtr = pcall(staging.getFFIPointer, staging)
++        if okPtr and rawPtr ~= nil then
++            local okCast, casted = pcall(ffi.cast, stageIsU16 and "uint16_t*" or "uint8_t*", rawPtr)
++            if okCast and casted ~= nil then
++                stagePtr = casted
++            end
++        end
+     end
+     local useSetPixel = (staging ~= nil and stagePtr == nil and staging.setPixel ~= nil)
+ 
+@@ -223,7 +229,13 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
+     end
+ 
+     if self.texture and staging and self.texture.replacePixels then
+-        pcall(self.texture.replacePixels, self.texture, staging, 1, 1, x0, y0)
++        local okUpload, uploadErr = pcall(self.texture.replacePixels, self.texture, staging, 1, 1, x0, y0)
++        if okUpload then
++            self.lastUploadError = nil
++        else
++            self.lastUploadError = tostring(uploadErr)
++            print("ControlMap: replacePixels failed: " .. self.lastUploadError)
++        end
+     end
+ 
+     return true, x0, y0, subW, subH
+diff --git a/terrain/DualGridRenderer.lua b/terrain/DualGridRenderer.lua
+index 002c98c..8c72127 100644
+--- a/terrain/DualGridRenderer.lua
++++ b/terrain/DualGridRenderer.lua
+@@ -68,6 +68,9 @@ function DualGridRenderer:loadSdfAtlas()
+         sdfManifest.format,
+         rawData
+     )
++    if rawData.release then
++        pcall(rawData.release, rawData)
++    end
+     if not okId or not imgData then
+         return nil
+     end
+@@ -380,6 +383,9 @@ function DualGridRenderer:clear()
+     if self.terrainArray and self.terrainArray.release then
+         pcall(self.terrainArray.release, self.terrainArray)
+     end
++    if self.shader and self.shader.release then
++        pcall(self.shader.release, self.shader)
++    end
+     self.sdfAtlas = nil
+     self.terrainArray = nil
+     self.shader = nil
+diff --git a/terrain/TerrainPipeline.lua b/terrain/TerrainPipeline.lua
+index 540bde0..f94b42d 100644
+--- a/terrain/TerrainPipeline.lua
++++ b/terrain/TerrainPipeline.lua
+@@ -91,11 +91,20 @@ function TerrainPipeline:getDualGridRenderer(allowRequire)
+     return nil
+ end
+ 
+-function TerrainPipeline:getTerrainRenderer()
++function TerrainPipeline:getTerrainRenderer(allowRequire)
+     if self.terrainRenderer then
+         return self.terrainRenderer
+     end
+-    return _G.TerrainRenderer
++    if _G.TerrainRenderer then
++        return _G.TerrainRenderer
++    end
++    if allowRequire then
++        local ok, mod = pcall(require, "terrain.TerrainRenderer")
++        if ok and mod then
++            return mod
++        end
++    end
++    return nil
+ end
+ 
+ function TerrainPipeline:isDualGridReady(state)
+diff --git a/terrain/terrain.lua b/terrain/terrain.lua
+index e59450c..247722d 100644
+--- a/terrain/terrain.lua
++++ b/terrain/terrain.lua
+@@ -1152,24 +1152,36 @@ function Terrain:refreshTerrain(chunkX, chunkY)
+                 self:syncTileGameplayState(cx, cy, o, i)
+             end
+         end
+-        local renderer = _G.TerrainRenderer or require("terrain.TerrainRenderer")
+-        _G.TerrainRenderer = renderer
+-        renderer:markChunkDirty(cx, cy)
+-        if _G.isChunkCoordinateInsideMap(cx - 1, cy) then
+-            renderer:markChunkDirty(cx - 1, cy)
+-        end
+-        if _G.isChunkCoordinateInsideMap(cx + 1, cy) then
+-            renderer:markChunkDirty(cx + 1, cy)
+-        end
+-        if _G.isChunkCoordinateInsideMap(cx, cy - 1) then
+-            renderer:markChunkDirty(cx, cy - 1)
+-        end
+-        if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
+-            renderer:markChunkDirty(cx, cy + 1)
+-        end
+-        if renderer.bakeReady and renderer.rebakeRegion then
++        local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
++        local activeMap = _G.state and _G.state.map
++        if activeMap and activeMap.terrainGrid and activeMap.terrainGrid.markDirtyTile then
+             local cw = chunkWidth or 64
+-            renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
++            local gx0 = cx * cw
++            local gy0 = cy * cw
++            activeMap.terrainGrid:markDirtyTile(gx0, gy0)
++            activeMap.terrainGrid:markDirtyTile(gx0 + cw - 1, gy0 + cw - 1)
++        end
++        if okTp and TerrainPipeline and TerrainPipeline.getTerrainRenderer then
++            local renderer = TerrainPipeline:getTerrainRenderer(not TerrainPipeline:isDualGridReady(_G.state))
++            if renderer and renderer.markChunkDirty then
++                renderer:markChunkDirty(cx, cy)
++                if _G.isChunkCoordinateInsideMap(cx - 1, cy) then
++                    renderer:markChunkDirty(cx - 1, cy)
++                end
++                if _G.isChunkCoordinateInsideMap(cx + 1, cy) then
++                    renderer:markChunkDirty(cx + 1, cy)
++                end
++                if _G.isChunkCoordinateInsideMap(cx, cy - 1) then
++                    renderer:markChunkDirty(cx, cy - 1)
++                end
++                if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
++                    renderer:markChunkDirty(cx, cy + 1)
++                end
++                if renderer.bakeReady and renderer.rebakeRegion then
++                    local cw = chunkWidth or 64
++                    renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
++                end
++            end
+         end
+         self.tertiaryTilesToUpdateInChunk[cx][cy] = nil
+         return

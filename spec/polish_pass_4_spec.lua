@@ -217,9 +217,9 @@ describe("Polish Pass 4 — Four Issues Regression Suite", function()
                 assert.are.equal(3, releasedCanvases)
                 assert.are.equal(4, releasedShaders)
                 assert.are.equal(4, releasedImages)
-                assert.is_nil(LOVE_POSTSHADER_BLURV)
-                assert.is_nil(LOVE_POSTSHADER_BLURH)
-                assert.is_nil(LOVE_POSTSHADER_TILT_SHIFT)
+                assert.is_nil(_G.LOVE_POSTSHADER_BLURV)
+                assert.is_nil(_G.LOVE_POSTSHADER_BLURH)
+                assert.is_nil(_G.LOVE_POSTSHADER_TILT_SHIFT)
             end)
 
             love.graphics.newCanvas = origNewCanvas

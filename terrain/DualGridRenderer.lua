@@ -68,6 +68,9 @@ function DualGridRenderer:loadSdfAtlas()
         sdfManifest.format,
         rawData
     )
+    if rawData.release then
+        pcall(rawData.release, rawData)
+    end
     if not okId or not imgData then
         return nil
     end
@@ -379,6 +382,9 @@ function DualGridRenderer:clear()
     end
     if self.terrainArray and self.terrainArray.release then
         pcall(self.terrainArray.release, self.terrainArray)
+    end
+    if self.shader and self.shader.release then
+        pcall(self.shader.release, self.shader)
     end
     self.sdfAtlas = nil
     self.terrainArray = nil

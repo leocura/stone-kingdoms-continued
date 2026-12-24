@@ -37,8 +37,7 @@ classic Stronghold. Immerse yourself in a world of strategy and tactical
 decision making as you design and defend your own castles in medieval Europe.
 
 ## Prerequisites for development
-1. Install [Git Large File Storage](https://git-lfs.github.com/)
-2. Install LÖVE 11.4+ from the [official website](https://love2d.org/)
+1. Install LÖVE 11.4+ from the [official website](https://love2d.org/) (no Git LFS required; see `docs/GIT_LFS_EVALUATION.md`)
 
 ## Install from source
 

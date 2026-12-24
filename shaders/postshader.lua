@@ -25,14 +25,14 @@ SOFTWARE.
 local UniformCache = require("shaders.UniformCache")
 local TerrainPipeline = require("terrain.TerrainPipeline")
 
-LOVE_POSTSHADER_BUFFER_RENDER = nil
-LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
-LOVE_POSTSHADER_BUFFER_BACK = nil
-LOVE_POSTSHADER_LAST_BUFFER = nil
+_G.LOVE_POSTSHADER_BUFFER_RENDER = nil
+_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+_G.LOVE_POSTSHADER_BUFFER_BACK = nil
+_G.LOVE_POSTSHADER_LAST_BUFFER = nil
 
-LOVE_POSTSHADER_BLURV = nil
-LOVE_POSTSHADER_BLURH = nil
-LOVE_POSTSHADER_TILT_SHIFT = nil
+_G.LOVE_POSTSHADER_BLURV = nil
+_G.LOVE_POSTSHADER_BLURH = nil
+_G.LOVE_POSTSHADER_TILT_SHIFT = nil
 
 local blurVCache = nil
 local blurHCache = nil
@@ -71,42 +71,42 @@ local function getCanvasPixelDimensions(canvas)
 end
 
 local function ensureBuffers()
-    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK then
+    if _G.LOVE_POSTSHADER_BUFFER_RENDER and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH and _G.LOVE_POSTSHADER_BUFFER_BACK then
         return true
     end
     if not love or not love.graphics or not love.graphics.newCanvas then
         return false
     end
-    if not LOVE_POSTSHADER_BUFFER_RENDER then
-        LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+    if not _G.LOVE_POSTSHADER_BUFFER_RENDER then
+        _G.LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
     end
-    if not LOVE_POSTSHADER_BUFFER_BACK_SWITCH then
-        LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+    if not _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH then
+        _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
     end
-    if not LOVE_POSTSHADER_BUFFER_BACK then
-        LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+    if not _G.LOVE_POSTSHADER_BUFFER_BACK then
+        _G.LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
     end
     return true
 end
 
 local function ensureTiltshiftShaders()
-    if LOVE_POSTSHADER_BLURV and LOVE_POSTSHADER_BLURH and LOVE_POSTSHADER_TILT_SHIFT then
+    if _G.LOVE_POSTSHADER_BLURV and _G.LOVE_POSTSHADER_BLURH and _G.LOVE_POSTSHADER_TILT_SHIFT then
         return true
     end
     if not love or not love.graphics or not love.graphics.newShader then
         return false
     end
-    if not LOVE_POSTSHADER_BLURV then
-        LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
-        blurVCache = UniformCache.new(LOVE_POSTSHADER_BLURV, "postshader.blurv")
+    if not _G.LOVE_POSTSHADER_BLURV then
+        _G.LOVE_POSTSHADER_BLURV = love.graphics.newShader("shaders/blurv.glsl")
+        blurVCache = UniformCache.new(_G.LOVE_POSTSHADER_BLURV, "postshader.blurv")
     end
-    if not LOVE_POSTSHADER_BLURH then
-        LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
-        blurHCache = UniformCache.new(LOVE_POSTSHADER_BLURH, "postshader.blurh")
+    if not _G.LOVE_POSTSHADER_BLURH then
+        _G.LOVE_POSTSHADER_BLURH = love.graphics.newShader("shaders/blurh.glsl")
+        blurHCache = UniformCache.new(_G.LOVE_POSTSHADER_BLURH, "postshader.blurh")
     end
-    if not LOVE_POSTSHADER_TILT_SHIFT then
-        LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
-        tiltShiftCache = UniformCache.new(LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
+    if not _G.LOVE_POSTSHADER_TILT_SHIFT then
+        _G.LOVE_POSTSHADER_TILT_SHIFT = love.graphics.newShader("shaders/tiltshift.glsl")
+        tiltShiftCache = UniformCache.new(_G.LOVE_POSTSHADER_TILT_SHIFT, "postshader.tiltshift")
     end
     return true
 end
@@ -120,18 +120,18 @@ love.postshader.init = function()
 end
 
 love.postshader.isInitialized = function()
-    return LOVE_POSTSHADER_BUFFER_RENDER ~= nil
-        and LOVE_POSTSHADER_BUFFER_BACK_SWITCH ~= nil
-        and LOVE_POSTSHADER_BUFFER_BACK ~= nil
+    return _G.LOVE_POSTSHADER_BUFFER_RENDER ~= nil
+        and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH ~= nil
+        and _G.LOVE_POSTSHADER_BUFFER_BACK ~= nil
 end
 
 love.postshader.release = function()
-    safeRelease(LOVE_POSTSHADER_BUFFER_RENDER)
-    safeRelease(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
-    safeRelease(LOVE_POSTSHADER_BUFFER_BACK)
-    safeRelease(LOVE_POSTSHADER_BLURV)
-    safeRelease(LOVE_POSTSHADER_BLURH)
-    safeRelease(LOVE_POSTSHADER_TILT_SHIFT)
+    safeRelease(_G.LOVE_POSTSHADER_BUFFER_RENDER)
+    safeRelease(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+    safeRelease(_G.LOVE_POSTSHADER_BUFFER_BACK)
+    safeRelease(_G.LOVE_POSTSHADER_BLURV)
+    safeRelease(_G.LOVE_POSTSHADER_BLURH)
+    safeRelease(_G.LOVE_POSTSHADER_TILT_SHIFT)
     safeRelease(LOVE_POSTSHADER_POST_GRADE)
     if type(LOVE_POSTSHADER_LUTS) == "table" then
         for _, img in pairs(LOVE_POSTSHADER_LUTS) do
@@ -139,15 +139,15 @@ love.postshader.release = function()
         end
     end
 
-    LOVE_POSTSHADER_BUFFER_RENDER = nil
-    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
-    LOVE_POSTSHADER_BUFFER_BACK = nil
-    LOVE_POSTSHADER_LAST_BUFFER = nil
+    _G.LOVE_POSTSHADER_BUFFER_RENDER = nil
+    _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = nil
+    _G.LOVE_POSTSHADER_BUFFER_BACK = nil
+    _G.LOVE_POSTSHADER_LAST_BUFFER = nil
     renderTargetSpec[1] = nil
 
-    LOVE_POSTSHADER_BLURV = nil
-    LOVE_POSTSHADER_BLURH = nil
-    LOVE_POSTSHADER_TILT_SHIFT = nil
+    _G.LOVE_POSTSHADER_BLURV = nil
+    _G.LOVE_POSTSHADER_BLURH = nil
+    _G.LOVE_POSTSHADER_TILT_SHIFT = nil
     blurVCache = nil
     blurHCache = nil
     tiltShiftCache = nil
@@ -162,9 +162,9 @@ love.postshader.setBuffer = function(path, depthClear)
         return
     end
     if path == "back" then
-        love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
+        love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
     else
-        renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
+        renderTargetSpec[1] = _G.LOVE_POSTSHADER_BUFFER_RENDER
         love.graphics.setCanvas(renderTargetSpec)
     end
     local clearDepth = depthClear
@@ -177,52 +177,60 @@ love.postshader.setBuffer = function(path, depthClear)
     end
     local r, g, b, a = love.graphics.getBackgroundColor()
     love.graphics.clear(r, g, b, a, false, clearDepth)
-    LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
+    _G.LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
+end
+
+local function resetDepthMode()
+    if love and love.graphics and love.graphics.setDepthMode then
+        love.graphics.setDepthMode()
+    end
 end
 
 love.postshader.addTiltshift = function(steps)
     if not ensureBuffers() or not ensureTiltshiftShaders() then
         return
     end
-    LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
+    _G.LOVE_POSTSHADER_LAST_BUFFER = love.graphics.getCanvas()
 
-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
+    resetDepthMode()
+    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
     love.graphics.setBlendMode("alpha")
 
     -- Blur Shader (reuses cached vec2 buffers and skips unchanged uniforms)
-    local w, h = getCanvasPixelDimensions(LOVE_POSTSHADER_BUFFER_RENDER)
+    local w, h = getCanvasPixelDimensions(_G.LOVE_POSTSHADER_BUFFER_RENDER)
     blurVCache:sendVec2IfChanged("screen", w, h)
     blurHCache:sendVec2IfChanged("screen", w, h)
     blurVCache:sendIfChanged("steps", steps)
     blurHCache:sendIfChanged("steps", steps)
 
-    love.graphics.setShader(LOVE_POSTSHADER_BLURV)
-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_RENDER)
+    love.graphics.setShader(_G.LOVE_POSTSHADER_BLURV)
+    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_RENDER)
 
-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
-    love.graphics.setShader(LOVE_POSTSHADER_BLURH)
-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK)
+    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+    love.graphics.setShader(_G.LOVE_POSTSHADER_BLURH)
+    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK)
 
-    love.graphics.setCanvas(LOVE_POSTSHADER_BUFFER_BACK)
-    tiltShiftCache:sendIfChanged("imgBuffer", LOVE_POSTSHADER_BUFFER_RENDER)
-    love.graphics.setShader(LOVE_POSTSHADER_TILT_SHIFT)
-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
+    love.graphics.setCanvas(_G.LOVE_POSTSHADER_BUFFER_BACK)
+    tiltShiftCache:sendIfChanged("imgBuffer", _G.LOVE_POSTSHADER_BUFFER_RENDER)
+    love.graphics.setShader(_G.LOVE_POSTSHADER_TILT_SHIFT)
+    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH)
 
     love.graphics.setBlendMode("alpha")
-    love.graphics.setCanvas(LOVE_POSTSHADER_LAST_BUFFER)
+    love.graphics.setCanvas(_G.LOVE_POSTSHADER_LAST_BUFFER)
     love.graphics.setShader()
     love.graphics.setColor(1, 1, 1)
-    love.graphics.draw(LOVE_POSTSHADER_BUFFER_BACK)
+    love.graphics.draw(_G.LOVE_POSTSHADER_BUFFER_BACK)
 end
 
 love.postshader.draw = function()
-    if LOVE_POSTSHADER_LAST_BUFFER then
+    if _G.LOVE_POSTSHADER_LAST_BUFFER then
+        resetDepthMode()
         love.graphics.setBackgroundColor(26 / 255, 26 / 255, 26 / 255, 1)
         love.graphics.setBlendMode("alpha")
         love.graphics.setCanvas()
         love.graphics.setShader()
         love.graphics.setColor(1, 1, 1)
-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
+        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
     end
 end
 
@@ -249,10 +257,11 @@ local function ensurePostGradeResources()
 end
 
 love.postshader.applyPostGrade = function(seasonName, snowAmount)
-    if not LOVE_POSTSHADER_LAST_BUFFER then
+    if not _G.LOVE_POSTSHADER_LAST_BUFFER then
         return
     end
     ensurePostGradeResources()
+    resetDepthMode()
     love.graphics.setBackgroundColor(26 / 255, 26 / 255, 26 / 255, 1)
     love.graphics.setBlendMode("alpha")
     love.graphics.setCanvas()
@@ -276,34 +285,34 @@ love.postshader.applyPostGrade = function(seasonName, snowAmount)
             0.86 + 0.10 * snow
         )
         love.graphics.setShader(sh)
-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
+        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
         love.graphics.setShader()
     else
         love.graphics.setShader()
-        love.graphics.draw(LOVE_POSTSHADER_LAST_BUFFER)
+        love.graphics.draw(_G.LOVE_POSTSHADER_LAST_BUFFER)
     end
 end
 
 love.postshader.refreshScreenSize = function()
-    if not LOVE_POSTSHADER_BUFFER_RENDER
-        and not LOVE_POSTSHADER_BUFFER_BACK_SWITCH
-        and not LOVE_POSTSHADER_BUFFER_BACK then
+    if not _G.LOVE_POSTSHADER_BUFFER_RENDER
+        and not _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH
+        and not _G.LOVE_POSTSHADER_BUFFER_BACK then
         return
     end
-    if LOVE_POSTSHADER_BUFFER_RENDER and LOVE_POSTSHADER_BUFFER_RENDER.release then
-        LOVE_POSTSHADER_BUFFER_RENDER:release()
+    if _G.LOVE_POSTSHADER_BUFFER_RENDER and _G.LOVE_POSTSHADER_BUFFER_RENDER.release then
+        _G.LOVE_POSTSHADER_BUFFER_RENDER:release()
     end
-    if LOVE_POSTSHADER_BUFFER_BACK_SWITCH and LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
-        LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
+    if _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH and _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH.release then
+        _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH:release()
     end
-    if LOVE_POSTSHADER_BUFFER_BACK and LOVE_POSTSHADER_BUFFER_BACK.release then
-        LOVE_POSTSHADER_BUFFER_BACK:release()
+    if _G.LOVE_POSTSHADER_BUFFER_BACK and _G.LOVE_POSTSHADER_BUFFER_BACK.release then
+        _G.LOVE_POSTSHADER_BUFFER_BACK:release()
     end
-    LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
-    LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
-    LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
-    renderTargetSpec[1] = LOVE_POSTSHADER_BUFFER_RENDER
-    LOVE_POSTSHADER_LAST_BUFFER = nil
+    _G.LOVE_POSTSHADER_BUFFER_RENDER = love.graphics.newCanvas()
+    _G.LOVE_POSTSHADER_BUFFER_BACK_SWITCH = love.graphics.newCanvas()
+    _G.LOVE_POSTSHADER_BUFFER_BACK = love.graphics.newCanvas()
+    renderTargetSpec[1] = _G.LOVE_POSTSHADER_BUFFER_RENDER
+    _G.LOVE_POSTSHADER_LAST_BUFFER = nil
     if blurVCache then blurVCache:invalidate() end
     if blurHCache then blurHCache:invalidate() end
     if tiltShiftCache then tiltShiftCache:invalidate() end

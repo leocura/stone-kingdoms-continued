@@ -172,7 +172,33 @@ jobs:
             objects/Herds/DeerHerds.lua \
             objects/Controllers/ErrorHandler.lua \
             spec/remaining_issues_spec.lua \
-            spec/vertical_slice_economy_spec.lua
+            spec/vertical_slice_economy_spec.lua \
+            spec/phase0_tactical_fixes_spec.lua \
+            spec/ws1_single_source_economy_spec.lua \
+            spec/ws2_terrain_atmosphere_spec.lua \
+            spec/ws3_ui_input_router_spec.lua \
+            spec/ws4_lifecycle_persistence_spec.lua \
+            spec/ws5_core_loop_pathing_spec.lua \
+            spec/ws6_combat_missions_audio_spec.lua \
+            spec/polish_pass_1_spec.lua \
+            spec/polish_pass_2_spec.lua \
+            spec/polish_pass_3_spec.lua \
+            spec/polish_pass_4_spec.lua \
+            spec/polish_pass_5_spec.lua \
+            spec/polish_pass_6_spec.lua \
+            spec/polish_pass_7_spec.lua \
+            spec/polish_pass_8_spec.lua \
+            spec/polish_pass_9_spec.lua \
+            spec/polish_pass_10_spec.lua \
+            states/ui/settings/ \
+            shaders/postshader.lua \
+            objects/Herds/RabbitHerds.lua \
+            objects/Structures/HopsFarm.lua \
+            objects/Structures/Orchard.lua \
+            objects/Units/OrchardFarmer.lua \
+            objects/Units/Peasant.lua \
+            objects/Units/Rabbit.lua \
+            objects/Controllers/Commander.lua
 
   package:
     runs-on: ubuntu-24.04
@@ -189,7 +215,7 @@ jobs:
       - name: Build and verify .love package
         run: |
           zip -9 -r stone-kingdoms-continued.love . \
-            -x '.git*' '.github/*' 'spec/*' 'busted/*' 'docs/*' 'scripts/*' 'archive/*' '*.md' '*.patch'
+            -x '.git*' '.github/*' 'spec/*' 'busted/*' 'docs/*' 'scripts/*' 'archive/*' '*.md' '*.patch' 'https.dll' 'lurker.lua' 'lume.lua'
           unzip -t stone-kingdoms-continued.love >/dev/null
           ls -lh stone-kingdoms-continued.love
 

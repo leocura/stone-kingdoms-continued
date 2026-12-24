@@ -38,6 +38,9 @@ describe("orchard", function()
         local testState = require("states.test")
         testState.waitForPathfindingThreads(_G.state.thread, _G.state.thread2, 5.0)
         _G.finder:invalidateCache()
+        if _G.TimeController and _G.TimeController.setMonth then
+            _G.TimeController:setMonth(4) -- Spring (growing season)
+        end
     end)
     teardown(function()
         _G.state:destroy()

@@ -116,7 +116,7 @@ local function addSlider(elements, row, defaultValue, cb)
         end
     }
 
-    local min, max = frScaleHand.x, frScaleHand.x + frScaleHand.width - scaleHandValue:GetImageHeight() / 2
+    local min, max = frScaleHand.x, frScaleHand.x + frScaleHand.width - (scaleHandValue:GetImageHeight() * scaleHandValue:GetScaleY()) / 2
     local span = math.max(1, max - min)
     local initialPct = math.floor(clamp(defaultValue or 0, 0, 100) + 0.5)
     local initialX = clamp(min + (span * initialPct / 100), min, max)

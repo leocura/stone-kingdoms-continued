@@ -91,11 +91,20 @@ function TerrainPipeline:getDualGridRenderer(allowRequire)
     return nil
 end
 
-function TerrainPipeline:getTerrainRenderer()
+function TerrainPipeline:getTerrainRenderer(allowRequire)
     if self.terrainRenderer then
         return self.terrainRenderer
     end
-    return _G.TerrainRenderer
+    if _G.TerrainRenderer then
+        return _G.TerrainRenderer
+    end
+    if allowRequire then
+        local ok, mod = pcall(require, "terrain.TerrainRenderer")
+        if ok and mod then
+            return mod
+        end
+    end
+    return nil
 end
 
 function TerrainPipeline:isDualGridReady(state)

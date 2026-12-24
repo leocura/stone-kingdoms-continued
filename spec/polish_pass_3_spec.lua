@@ -494,7 +494,7 @@ describe("Polish Pass 3 regressions", function()
             local settingsFrames = require("states.ui.settings.settings_frames")
             local frScaleHand = settingsFrames[1]["frSettingsScaleHand_2"]
             local minX = frScaleHand.x
-            local maxX = frScaleHand.x + frScaleHand.width - scaleHand:GetImageHeight() / 2
+            local maxX = frScaleHand.x + frScaleHand.width - (scaleHand:GetImageHeight() * scaleHand:GetScaleY()) / 2
             local raw14 = minX + (maxX - minX) * 0.14
             scaleHand:Update(raw14)
             assert.are.equal(0.14, lastCbVal)

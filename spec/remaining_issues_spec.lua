@@ -56,12 +56,13 @@ describe("Remaining roadmap issues regression suite", function()
     end)
 
     describe("COR-04: Blur shaders GLSL loop typing", function()
-        it("uses explicit float(i) <= steps comparison in blurh.glsl and blurv.glsl", function()
+        it("uses explicit float(i) comparison with constant loop bound in blurh.glsl and blurv.glsl", function()
             for _, path in ipairs({ "shaders/blurh.glsl", "shaders/blurv.glsl" }) do
                 local src = love.filesystem.read(path)
                 assert.is_string(src, "expected to read " .. path)
                 assert.is_nil(src:match("i%s*<=%s*steps"), path .. " must not compare int i <= float steps")
-                assert.is_truthy(src:match("float%(i%)%s*<=%s*steps"), path .. " must cast float(i) <= steps")
+                assert.is_truthy(src:match("float%(i%)"), path .. " must explicitly cast float(i)")
+                assert.is_truthy(src:match("MAX_BLUR_STEPS"), path .. " must use a constant MAX_BLUR_STEPS loop bound")
                 if love.graphics and love.graphics.newShader then
                     local ok, shaderOrErr = pcall(love.graphics.newShader, path)
                     assert.is_true(ok, path .. " failed to compile: " .. tostring(shaderOrErr))

@@ -184,6 +184,11 @@ function OrchardFarmer:update()
     elseif self.state ~= "No path to farm" then
         if self.state == "Find a job" then
             _G.JobController:findJob(self, "OrchardFarmer")
+        elseif self.state == "Waiting for growing season" then
+            if self.workplace then
+                self.workplace:work(self)
+            end
+            return
         elseif self.state == "Go to apple tree" then
             local sx, sy = self.endx, self.endy
             self:clearPath()

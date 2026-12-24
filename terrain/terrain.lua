@@ -1152,24 +1152,36 @@ function Terrain:refreshTerrain(chunkX, chunkY)
                 self:syncTileGameplayState(cx, cy, o, i)
             end
         end
-        local renderer = _G.TerrainRenderer or require("terrain.TerrainRenderer")
-        _G.TerrainRenderer = renderer
-        renderer:markChunkDirty(cx, cy)
-        if _G.isChunkCoordinateInsideMap(cx - 1, cy) then
-            renderer:markChunkDirty(cx - 1, cy)
-        end
-        if _G.isChunkCoordinateInsideMap(cx + 1, cy) then
-            renderer:markChunkDirty(cx + 1, cy)
-        end
-        if _G.isChunkCoordinateInsideMap(cx, cy - 1) then
-            renderer:markChunkDirty(cx, cy - 1)
-        end
-        if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
-            renderer:markChunkDirty(cx, cy + 1)
-        end
-        if renderer.bakeReady and renderer.rebakeRegion then
+        local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
+        local activeMap = _G.state and _G.state.map
+        if activeMap and activeMap.terrainGrid and activeMap.terrainGrid.markDirtyTile then
             local cw = chunkWidth or 64
-            renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
+            local gx0 = cx * cw
+            local gy0 = cy * cw
+            activeMap.terrainGrid:markDirtyTile(gx0, gy0)
+            activeMap.terrainGrid:markDirtyTile(gx0 + cw - 1, gy0 + cw - 1)
+        end
+        if okTp and TerrainPipeline and TerrainPipeline.getTerrainRenderer then
+            local renderer = TerrainPipeline:getTerrainRenderer(not TerrainPipeline:isDualGridReady(_G.state))
+            if renderer and renderer.markChunkDirty then
+                renderer:markChunkDirty(cx, cy)
+                if _G.isChunkCoordinateInsideMap(cx - 1, cy) then
+                    renderer:markChunkDirty(cx - 1, cy)
+                end
+                if _G.isChunkCoordinateInsideMap(cx + 1, cy) then
+                    renderer:markChunkDirty(cx + 1, cy)
+                end
+                if _G.isChunkCoordinateInsideMap(cx, cy - 1) then
+                    renderer:markChunkDirty(cx, cy - 1)
+                end
+                if _G.isChunkCoordinateInsideMap(cx, cy + 1) then
+                    renderer:markChunkDirty(cx, cy + 1)
+                end
+                if renderer.bakeReady and renderer.rebakeRegion then
+                    local cw = chunkWidth or 64
+                    renderer:rebakeRegion(cx * cw, cy * cw, (cx + 1) * cw - 1, (cy + 1) * cw - 1)
+                end
+            end
         end
         self.tertiaryTilesToUpdateInChunk[cx][cy] = nil
         return

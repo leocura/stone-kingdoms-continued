@@ -179,7 +179,13 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
     local stagePtr = nil
     local stageIsU16 = (self.format == "rgba16")
     if staging and ffi and staging.getFFIPointer then
-        stagePtr = ffi.cast(stageIsU16 and "uint16_t*" or "uint8_t*", staging:getFFIPointer())
+        local okPtr, rawPtr = pcall(staging.getFFIPointer, staging)
+        if okPtr and rawPtr ~= nil then
+            local okCast, casted = pcall(ffi.cast, stageIsU16 and "uint16_t*" or "uint8_t*", rawPtr)
+            if okCast and casted ~= nil then
+                stagePtr = casted
+            end
+        end
     end
     local useSetPixel = (staging ~= nil and stagePtr == nil and staging.setPixel ~= nil)
 
@@ -223,7 +229,13 @@ function ControlMap:packChunk(terrainGrid, cx, cy)
     end
 
     if self.texture and staging and self.texture.replacePixels then
-        pcall(self.texture.replacePixels, self.texture, staging, 1, 1, x0, y0)
+        local okUpload, uploadErr = pcall(self.texture.replacePixels, self.texture, staging, 1, 1, x0, y0)
+        if okUpload then
+            self.lastUploadError = nil
+        else
+            self.lastUploadError = tostring(uploadErr)
+            print("ControlMap: replacePixels failed: " .. self.lastUploadError)
+        end
     end
 
     return true, x0, y0, subW, subH
