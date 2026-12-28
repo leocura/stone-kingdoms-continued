@@ -24,6 +24,8 @@ local strict_paths = {
     "shaders/",
     "states/ui/settings/",
     "states/ui/ledger/",
+    "src/",
+    "spec/ecs_kernel_parity_spec.lua",
     "spec/phase0_tactical_fixes_spec.lua",
     "spec/ws1_single_source_economy_spec.lua",
     "spec/ws2_terrain_atmosphere_spec.lua",
