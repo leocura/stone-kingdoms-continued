@@ -124,7 +124,12 @@ function PitchDitch:applyBurnDamage(tickDamage)
     local hits = 0
     local r2 = DAMAGE_RADIUS * DAMAGE_RADIUS
     local map = _G.state and _G.state.map
-    for _, unit in ipairs(combatants) do
+    local snapshot = {}
+    for i = 1, #combatants do
+        snapshot[i] = combatants[i]
+    end
+    for i = 1, #snapshot do
+        local unit = snapshot[i]
         if unit and not unit.toBeDeleted and not unit.isDead and unit.takeDamage then
             local dx = (unit.gx or 0) - self.gx
             local dy = (unit.gy or 0) - self.gy

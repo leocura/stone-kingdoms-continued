@@ -324,22 +324,46 @@ function GatehouseBehavior.blocksEnemyGroundTraffic(gate)
     return true
 end
 
-function GatehouseBehavior.minHostileDistanceToTiles(structure, tiles)
+function GatehouseBehavior.minHostileDistanceToTiles(structure, tiles, maxRadius)
     local combatants = _G.state and _G.state.combatants
-    if not combatants or not tiles or #tiles == 0 then
+    if not combatants or #combatants == 0 or not tiles or #tiles == 0 then
         return math.huge
     end
     local structFaction = structure.faction or Factions.PLAYER
     local best = math.huge
-    for _, unit in ipairs(combatants) do
+    local function considerUnit(unit)
         if Factions.isAlive(unit) and isHostileFaction(structFaction, unit.faction) then
-            for _, tile in ipairs(tiles) do
+            for i = 1, #tiles do
+                local tile = tiles[i]
                 local d = distanceBetween(unit.gx, unit.gy, tile[1] + 0.5, tile[2] + 0.5)
                 if d < best then
                     best = d
                 end
             end
         end
+    end
+    local spatialIndex = _G.state and _G.state.combatSpatialIndex
+    if spatialIndex and type(maxRadius) == "number" and maxRadius >= 0 then
+        if spatialIndex.count ~= #combatants then
+            spatialIndex:rebuild(combatants)
+        end
+        local minX, maxX = tiles[1][1], tiles[1][1]
+        local minY, maxY = tiles[1][2], tiles[1][2]
+        for i = 2, #tiles do
+            local tx, ty = tiles[i][1], tiles[i][2]
+            if tx < minX then minX = tx end
+            if tx > maxX then maxX = tx end
+            if ty < minY then minY = ty end
+            if ty > maxY then maxY = ty end
+        end
+        local cx = (minX + maxX) * 0.5 + 0.5
+        local cy = (minY + maxY) * 0.5 + 0.5
+        local halfSpan = math.max(maxX - minX, maxY - minY) * 0.5 + 1
+        spatialIndex:queryRadius(cx, cy, maxRadius + halfSpan, considerUnit)
+        return best
+    end
+    for i = 1, #combatants do
+        considerUnit(combatants[i])
     end
     return best
 end
@@ -366,6 +390,8 @@ function GatehouseBehavior.applyPassageTiles(gate, playSound)
             map:setTileAccess(tile[1], tile[2], accessFlags)
         end
     end
+    gate._appliedOpenState = gate.isOpen == true
+    gate._appliedAccessFlags = accessFlags
     if gate.applyVisualState then
         gate:applyVisualState()
     end
@@ -389,7 +415,10 @@ function GatehouseBehavior.setOpenState(gate, shouldBeOpen, accessFlags, playSou
 
     gate.isOpen = targetOpen
     local changedOpen = (wasOpen ~= targetOpen)
-    if map then
+    local needsMapSync = changedOpen
+        or gate._appliedOpenState ~= targetOpen
+        or gate._appliedAccessFlags ~= desiredAccess
+    if map and needsMapSync then
         local passageWalkable = targetOpen and 0 or 1
         for _, tile in ipairs(gate:getPassageTiles()) do
             map:setWalkable(tile[1], tile[2], passageWalkable)
@@ -397,6 +426,8 @@ function GatehouseBehavior.setOpenState(gate, shouldBeOpen, accessFlags, playSou
                 map:setTileAccess(tile[1], tile[2], desiredAccess)
             end
         end
+        gate._appliedOpenState = targetOpen
+        gate._appliedAccessFlags = desiredAccess
     end
     if changedOpen and gate.applyVisualState then
         gate:applyVisualState()
@@ -430,7 +461,9 @@ function GatehouseBehavior.setGateMode(gate, mode)
     elseif mode == "locked_closed" then
         GatehouseBehavior.setOpenState(gate, false, nodeFfi.ACCESS_ALL, true)
     else
-        local minDist = GatehouseBehavior.minHostileDistanceToTiles(gate, gate:getPassageTiles())
+        local minDist = GatehouseBehavior.minHostileDistanceToTiles(
+            gate, gate:getPassageTiles(), GatehouseBehavior.AUTO_CLEAR_RADIUS + 1
+        )
         if minDist <= GatehouseBehavior.AUTO_SLAM_RADIUS then
             gate.autoCloseTimer = GatehouseBehavior.AUTO_OPEN_DELAY
             GatehouseBehavior.setOpenState(gate, false, nodeFfi.ACCESS_AUTO_GATE_PLAYER, true)
@@ -459,28 +492,52 @@ function GatehouseBehavior.toggleGate(gate)
 end
 
 local function countRoofInfantry(gate)
-    if not _G.allObjectsAtGlobal then
-        return 0, 0
-    end
     local w = (gate.class and gate.class.WIDTH) or 1
     local l = (gate.class and gate.class.LENGTH) or 1
+    local minX, maxX = gate.gx, gate.gx + w - 1
+    local minY, maxY = gate.gy, gate.gy + l - 1
     local playerCount = 0
     local enemyCount = 0
     local seen = {}
+    local function consider(obj)
+        if obj and not seen[obj] and Factions.isAlive(obj)
+            and obj.canClimb and obj:canClimb()
+            and obj.getWalkingHeight and (obj:getWalkingHeight() or 0) >= GatehouseBehavior.ROOF_MIN_HEIGHT then
+            local tx = math.floor(obj.gx or -1)
+            local ty = math.floor(obj.gy or -1)
+            if tx >= minX and tx <= maxX and ty >= minY and ty <= maxY then
+                seen[obj] = true
+                if obj.faction == Factions.PLAYER then
+                    playerCount = playerCount + 1
+                elseif obj.faction == Factions.ENEMY then
+                    enemyCount = enemyCount + 1
+                end
+            end
+        end
+    end
+    local combatants = _G.state and _G.state.combatants
+    local spatialIndex = _G.state and _G.state.combatSpatialIndex
+    if spatialIndex and combatants then
+        if #combatants == 0 then
+            return 0, 0
+        end
+        if spatialIndex.count ~= #combatants then
+            spatialIndex:rebuild(combatants)
+        end
+        local cx = gate.gx + w * 0.5
+        local cy = gate.gy + l * 0.5
+        local radius = math.max(w, l) * 0.5 + 1.5
+        spatialIndex:queryRadius(cx, cy, radius, consider)
+        return playerCount, enemyCount
+    end
+    if not _G.allObjectsAtGlobal then
+        return 0, 0
+    end
     for x = 0, w - 1 do
         for y = 0, l - 1 do
             local objs = _G.allObjectsAtGlobal(gate.gx + x, gate.gy + y)
-            for _, obj in ipairs(objs) do
-                if obj and not seen[obj] and Factions.isAlive(obj)
-                    and obj.canClimb and obj:canClimb()
-                    and obj.getWalkingHeight and (obj:getWalkingHeight() or 0) >= GatehouseBehavior.ROOF_MIN_HEIGHT then
-                    seen[obj] = true
-                    if obj.faction == Factions.PLAYER then
-                        playerCount = playerCount + 1
-                    elseif obj.faction == Factions.ENEMY then
-                        enemyCount = enemyCount + 1
-                    end
-                end
+            for i = 1, #objs do
+                consider(objs[i])
             end
         end
     end
@@ -551,7 +608,9 @@ function GatehouseBehavior.updateGate(gate, dt)
         GatehouseBehavior.setOpenState(gate, false, nodeFfi.ACCESS_ALL, false)
     else
         -- Smart "auto" mode
-        local minDist = GatehouseBehavior.minHostileDistanceToTiles(gate, gate:getPassageTiles())
+        local minDist = GatehouseBehavior.minHostileDistanceToTiles(
+            gate, gate:getPassageTiles(), GatehouseBehavior.AUTO_CLEAR_RADIUS + 1
+        )
         if minDist <= GatehouseBehavior.AUTO_SLAM_RADIUS then
             gate.autoCloseTimer = GatehouseBehavior.AUTO_OPEN_DELAY
             GatehouseBehavior.setOpenState(gate, false, nodeFfi.ACCESS_AUTO_GATE_PLAYER, true)

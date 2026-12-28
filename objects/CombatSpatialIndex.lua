@@ -149,16 +149,25 @@ function CombatSpatialIndex:queryRadius(gx, gy, radius, visitor)
     local minCY = math.floor(((gy or 0) - r) / cs)
     local maxCY = math.floor(((gy or 0) + r) / cs)
     local buckets = self.buckets
+    local snapshot = {}
+    local count = 0
     for cx = minCX, maxCX do
         local rowBase = (cx + KEY_OFFSET) * KEY_STRIDE
         for cy = minCY, maxCY do
             local bucket = buckets[rowBase + (cy + KEY_OFFSET)]
             if bucket then
                 for i = 1, #bucket do
-                    visitor(bucket[i])
+                    local unit = bucket[i]
+                    if unit ~= nil then
+                        count = count + 1
+                        snapshot[count] = unit
+                    end
                 end
             end
         end
+    end
+    for i = 1, count do
+        visitor(snapshot[i])
     end
 end
 

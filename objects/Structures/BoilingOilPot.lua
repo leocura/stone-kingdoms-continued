@@ -212,7 +212,12 @@ function BoilingOilPot:pour(targetGX, targetGY, options)
 
     local combatants = _G.state and _G.state.combatants
     if combatants then
-        for _, unit in ipairs(combatants) do
+        local snapshot = {}
+        for i = 1, #combatants do
+            snapshot[i] = combatants[i]
+        end
+        for i = 1, #snapshot do
+            local unit = snapshot[i]
             if unit and not unit.toBeDeleted and not unit.isDead and unit.takeDamage
                 and Factions.isHostile(self, unit) then
                 local udx = (unit.gx or 0) - targetGX

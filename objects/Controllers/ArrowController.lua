@@ -560,22 +560,44 @@ local function applyDefaultKnockback(unit, impactGX, impactGY, knockback)
         or ((_G.chunksWide or 8) * (_G.chunkWidth or 64))
     local maxH = (map.getMapHeightInTiles and map:getMapHeightInTiles())
         or ((_G.chunksHigh or _G.chunksWide or 8) * (_G.chunkHeight or _G.chunkWidth or 64))
+    local curX = math.floor(unit.gx or impactGX)
+    local curY = math.floor(unit.gy or impactGY)
+    local curHeight = (unit.getWalkingHeight and unit:getWalkingHeight())
+        or (map.getWalkingHeight and map:getWalkingHeight(curX, curY))
+        or 0
+    local canClimb = unit.canClimb and unit:canClimb() == true
     local steps = math.max(1, math.floor(knockback + 0.5))
     for step = steps, 1, -1 do
         local nx = math.floor((unit.gx or impactGX) + dx * step + 0.5)
         local ny = math.floor((unit.gy or impactGY) + dy * step + 0.5)
         if nx >= 0 and ny >= 0 and nx < maxW and ny < maxH
             and (not map.getWalkable or map:getWalkable(nx, ny) == 0) then
-            unit.gx = nx
-            unit.gy = ny
-            unit.fx = nx * 1000
-            unit.fy = ny * 1000
-            if unit.updatePosition and unit.locationsCx then
-                unit:updatePosition()
-            elseif _G.state and _G.state.combatSpatialIndex and _G.state.combatSpatialIndex:contains(unit) then
-                _G.state.combatSpatialIndex:update(unit)
+            local destHeight = (map.getWalkingHeight and map:getWalkingHeight(nx, ny)) or 0
+            local overpassH = (map.getOverpassHeight and map:getOverpassHeight(nx, ny)) or 0
+            if (unit.elevationLayer or 0) == 1 and overpassH > 0 then
+                destHeight = overpassH
             end
-            return
+            local climbAllowed = canClimb or destHeight <= 0
+            local stepUpAllowed = (destHeight - curHeight) <= 24
+            if climbAllowed and stepUpAllowed then
+                unit.gx = nx + 0.5
+                unit.gy = ny + 0.5
+                unit.fx = unit.gx * 1000
+                unit.fy = unit.gy * 1000
+                if overpassH <= 0 and (unit.elevationLayer or 0) ~= 0 then
+                    unit.elevationLayer = 0
+                end
+                if unit.clearPath then
+                    unit:clearPath()
+                    unit.pathState = "none"
+                end
+                if unit.updatePosition and unit.locationsCx then
+                    unit:updatePosition()
+                elseif _G.state and _G.state.combatSpatialIndex and _G.state.combatSpatialIndex:contains(unit) then
+                    _G.state.combatSpatialIndex:update(unit)
+                end
+                return
+            end
         end
     end
 end
@@ -768,8 +790,12 @@ function Projectile:applySplashDamage(impactGX, impactGY)
             end
             spatialIndex:queryRadius(impactGX, impactGY, r + 1, processUnit)
         else
-            for _, unit in ipairs(combatants) do
-                processUnit(unit)
+            local snapshot = {}
+            for i = 1, #combatants do
+                snapshot[i] = combatants[i]
+            end
+            for i = 1, #snapshot do
+                processUnit(snapshot[i])
             end
         end
     end

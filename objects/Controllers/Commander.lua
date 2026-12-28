@@ -960,20 +960,35 @@ function Commander:mousereleased(x, y, button)
             }
         end
         local totalUnits = #pendingMoves
-        local function onWaypointReady()
-            totalUnits = totalUnits - 1
-            if totalUnits == 0 then
-                for _, v in ipairs(newSelectedUnitsOrder) do
-                    if Factions.isAlive(v) then
-                        v.state = "Going to waypoint"
+        local settledUnits = {}
+        local readyUnits = {}
+        local function makeOnWaypointReady(moveUnit)
+            return function(ready)
+                if settledUnits[moveUnit] then
+                    return
+                end
+                settledUnits[moveUnit] = true
+                if ready ~= false then
+                    readyUnits[moveUnit] = true
+                end
+                totalUnits = totalUnits - 1
+                if totalUnits <= 0 then
+                    for _, v in ipairs(newSelectedUnitsOrder) do
+                        if readyUnits[v] and Factions.isAlive(v)
+                            and v.state ~= "Attacking"
+                            and v.state ~= "Attack moving"
+                            and v.state ~= "Patrolling" then
+                            v.state = "Going to waypoint"
+                        end
                     end
                 end
             end
         end
         for _, move in ipairs(pendingMoves) do
-            move.unit:gotoUserWaypoint(move.gx, move.gy, move.waypointFloat, onWaypointReady, move.layer)
+            move.unit:gotoUserWaypoint(
+                move.gx, move.gy, move.waypointFloat, makeOnWaypointReady(move.unit), move.layer
+            )
         end
-        self.selectedUnits = newSelectedUnitsOrder
     end
     return false
 end

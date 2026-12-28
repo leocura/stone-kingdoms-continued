@@ -161,7 +161,10 @@ function LedgerController:syncPhysicalSpoilage(spoiledMap)
             local whole = math.floor(acc + FLOAT_EPSILON)
             local taken = 0
             if whole > 0 then
-                if def.category == "bread" or def.category == "meat" or def.category == "apples" or def.category == "cheese" then
+                local isFood = def.category == "bread" or def.category == "meat"
+                    or def.category == "apples" or def.category == "cheese"
+                    or key == "bread" or key == "meat" or key == "apples" or key == "cheese"
+                if isFood then
                     if _G.foodpile and _G.foodpile.take and _G.state and _G.state.food then
                         local avail = math.max(0, _G.state.food[key] or 0)
                         local toTake = math.min(whole, avail)

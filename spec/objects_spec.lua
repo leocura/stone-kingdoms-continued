@@ -110,6 +110,7 @@ require("spec.fortifications_phase3_gatehouse_spec")
 require("spec.fortifications_phase4_wall_scaling_spec")
 require("spec.fortifications_phase5_digger_spec")
 require("spec.fortifications_phase6_siege_e2e_spec")
+require("spec.code_review_top10_spec")
 -- =======================================================================--
 describe("addObjectAt", function()
     setup(function()

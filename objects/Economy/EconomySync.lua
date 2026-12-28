@@ -44,6 +44,7 @@ function EconomySync.getBindingForVariant(variantId)
         return nil
     end
     local isFood = FOOD_CATEGORIES[def.category] == true
+        or FOOD_CATEGORIES[def.physicalResource] == true
     if not isFood and not PHYSICAL_TO_CATEGORY[def.physicalResource] then
         return nil
     end

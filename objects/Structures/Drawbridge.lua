@@ -160,6 +160,8 @@ function Drawbridge:applyBridgeState()
             _G.state.map:setTileAccess(tile[1], tile[2], accessFlags)
         end
     end
+    self._appliedLoweredState = self.isLowered == true
+    self._appliedAccessFlags = accessFlags
     self:updateTileVisual()
 end
 
@@ -174,7 +176,10 @@ function Drawbridge:setLoweredInternal(lowered, accessFlags, playSound)
     if desiredAccess == nil then
         desiredAccess = self:getPassageAccessFlags()
     end
-    if _G.state and _G.state.map then
+    local needsMapSync = (wasLowered ~= targetLowered)
+        or self._appliedLoweredState ~= targetLowered
+        or self._appliedAccessFlags ~= desiredAccess
+    if _G.state and _G.state.map and needsMapSync then
         local walkableFlag = targetLowered and 0 or 1
         for _, tile in ipairs(self:getPassageTiles()) do
             _G.state.map:setWalkable(tile[1], tile[2], walkableFlag)
@@ -183,6 +188,8 @@ function Drawbridge:setLoweredInternal(lowered, accessFlags, playSound)
                 _G.state.map:setTileAccess(tile[1], tile[2], desiredAccess)
             end
         end
+        self._appliedLoweredState = targetLowered
+        self._appliedAccessFlags = desiredAccess
     end
     if wasLowered ~= targetLowered then
         self:updateTileVisual()
@@ -238,7 +245,9 @@ function Drawbridge:setBridgeMode(mode)
     elseif mode == "locked_closed" then
         self:setLoweredInternal(false, nodeFfi.ACCESS_ALL, true)
     else
-        local minDist = GatehouseBehavior.minHostileDistanceToTiles(self, self:getPassageTiles())
+        local minDist = GatehouseBehavior.minHostileDistanceToTiles(
+            self, self:getPassageTiles(), GatehouseBehavior.AUTO_CLEAR_RADIUS + 1
+        )
         local gateSlammed = linked and linked.gateMode == "auto" and not linked.isOpen
         if minDist <= GatehouseBehavior.AUTO_SLAM_RADIUS or gateSlammed then
             self.autoCloseTimer = GatehouseBehavior.AUTO_OPEN_DELAY
@@ -269,7 +278,9 @@ function Drawbridge:update(dt)
         self.autoCloseTimer = 0
         self:setLoweredInternal(false, nodeFfi.ACCESS_ALL, false)
     else
-        local minDist = GatehouseBehavior.minHostileDistanceToTiles(self, self:getPassageTiles())
+        local minDist = GatehouseBehavior.minHostileDistanceToTiles(
+            self, self:getPassageTiles(), GatehouseBehavior.AUTO_CLEAR_RADIUS + 1
+        )
         local gateSlammed = linked and linked.gateMode == "auto" and not linked.isOpen
         if minDist <= GatehouseBehavior.AUTO_SLAM_RADIUS or gateSlammed then
             self.autoCloseTimer = GatehouseBehavior.AUTO_OPEN_DELAY

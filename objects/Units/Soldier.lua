@@ -555,7 +555,7 @@ function Soldier:attackTarget(target)
     self.patrolDestination = nil
     self.patrolReturning = false
     self.attackMoveDestination = nil
-    self.pathFoundCallback = nil
+    self:releasePathFoundCallback()
     self.target = target
     self.manualTarget = true
     self.chaseRepathTimer = 0
@@ -563,6 +563,14 @@ function Soldier:attackTarget(target)
     self.lastChaseTargetGY = nil
     self.state = "Attacking"
     return true
+end
+
+function Soldier:releasePathFoundCallback()
+    local cb = self.pathFoundCallback
+    self.pathFoundCallback = nil
+    if type(cb) == "function" then
+        cb(false)
+    end
 end
 
 function Soldier:stop()
@@ -581,7 +589,7 @@ function Soldier:stop()
     self.patrolDestination = nil
     self.patrolReturning = false
     self.attackMoveDestination = nil
-    self.pathFoundCallback = nil
+    self:releasePathFoundCallback()
     self:clearPath()
     self.pathState = "none"
     self.state = "Idle"
@@ -605,7 +613,7 @@ function Soldier:attackMove(gx, gy)
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
-    self.pathFoundCallback = nil
+    self:releasePathFoundCallback()
     self.attackMoveDestination = { gx = gx, gy = gy }
     self.homeGX = gx
     self.homeGY = gy
@@ -625,7 +633,7 @@ function Soldier:patrol(gx, gy)
     self.target = nil
     self.manualTarget = false
     self.attackMoveDestination = nil
-    self.pathFoundCallback = nil
+    self:releasePathFoundCallback()
     self.patrolOrigin = { gx = math.floor(self.gx), gy = math.floor(self.gy) }
     self.patrolDestination = { gx = gx, gy = gy }
     self.patrolReturning = false
@@ -835,7 +843,7 @@ function Soldier:die(killer)
     self.attackMoveDestination = nil
     self.patrolOrigin = nil
     self.patrolDestination = nil
-    self.pathFoundCallback = nil
+    self:releasePathFoundCallback()
     if self.waypointFloat and self.waypointFloat.active then
         self.waypointFloat:remove()
         self.waypointFloat = nil
@@ -869,6 +877,7 @@ function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback, targetLayer)
         if callback then callback() end
         return
     end
+    self:releasePathFoundCallback()
     self.target = nil
     self.manualTarget = false
     self.lastChaseTargetGX = nil
@@ -1087,10 +1096,21 @@ function Soldier:update(dt)
 
     if self.pathState == "Waiting for path" then
         self:pathfind()
+    elseif self.state == "Waiting to go to waypoint" and self.pathState == "No path" then
+        if self.waypointFloat and self.waypointFloat.active then
+            self.waypointFloat:remove()
+        end
+        self.waypointFloat = nil
+        self:clearPath()
+        self.pathState = "none"
+        self.state = "Idle"
+        self:setIdleAnimation()
+        self:releasePathFoundCallback()
     elseif self.state == "Waiting to go to waypoint" and self.pathState == "Found" then
         if type(self.pathFoundCallback) == "function" then
-            self.pathFoundCallback()
+            local cb = self.pathFoundCallback
             self.pathFoundCallback = true
+            cb(true)
         elseif self.pathFoundCallback ~= true then
             self.state = "Going to waypoint"
         end

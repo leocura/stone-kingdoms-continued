@@ -136,15 +136,24 @@ function PathController:requestPath(startx, starty, endx, endy, profile)
 end
 
 function PathController:requestPathToMultipleGoals(startx, starty, endNodes, profile)
+    local effectiveProfile = profile
+    if endNodes and #endNodes == 1 and endNodes[1] and endNodes[1].layer ~= nil then
+        effectiveProfile = {
+            faction = profile and profile.faction,
+            canClimb = profile and profile.canClimb,
+            startLayer = profile and profile.startLayer or 0,
+            endLayer = endNodes[1].layer,
+        }
+    end
     local req = {
         sx = startx,
         sy = starty,
         endNodes = endNodes,
         generation = self.cacheGeneration or 0
     }
-    if profile ~= nil then
-        req.profile = profile
-        req.profileKey = makeProfileKey(profile)
+    if effectiveProfile ~= nil then
+        req.profile = effectiveProfile
+        req.profileKey = makeProfileKey(effectiveProfile)
     end
     _G.channel.request:push(req)
 end

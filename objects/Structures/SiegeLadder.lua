@@ -442,8 +442,12 @@ function SiegeLadder:pushOff()
     end
     local combatants = _G.state and _G.state.combatants
     if combatants then
+        local snapshot = {}
         for i = 1, #combatants do
-            knockUnit(combatants[i])
+            snapshot[i] = combatants[i]
+        end
+        for i = 1, #snapshot do
+            knockUnit(snapshot[i])
         end
     end
 

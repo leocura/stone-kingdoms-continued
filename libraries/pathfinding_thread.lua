@@ -62,6 +62,22 @@ local function isLayerNodeWalkable(x, y, layer)
     return _G.nodes[x][y].walkable == 0
 end
 
+local DEFAULT_PROFILE_KEY = "1:1:0:0"
+
+local function makeProfileKey(profile)
+    if not profile then
+        return DEFAULT_PROFILE_KEY
+    end
+    local faction = profile.faction
+    if faction == nil then
+        faction = 1
+    end
+    local climb = (profile.canClimb == false) and 0 or 1
+    local startLayer = profile.startLayer or 0
+    local endLayer = profile.endLayer or 0
+    return tostring(faction) .. ":" .. tostring(climb) .. ":" .. tostring(startLayer) .. ":" .. tostring(endLayer)
+end
+
 local function serializeNode(node)
     if node.layer == 1 then
         return { node._x, node._y, 1 }
@@ -120,6 +136,8 @@ while true do
                     startLayer = profile and profile.startLayer or 0,
                     endLayer = onlyGoal.layer,
                 }
+                pathRequest.profile = profile
+                pathRequest.profileKey = makeProfileKey(profile)
             end
             pathRequest.endNodes = nil
         end
@@ -151,7 +169,7 @@ while true do
             if inBounds(pathRequest.sx, pathRequest.sy) and #validEndNodes > 0 then
                 path = finder:getPath(pathRequest.sx, pathRequest.sy, validEndNodes, nil, nil, true, profile)
             end
-            if path and path.found and pathRequest.walkableNodes then
+            if path and pathRequest.walkableNodes and path.fill then
                 path = path:fill()
             end
             local pathToSend = {}
@@ -250,7 +268,7 @@ while true do
                 end
             end
             local path = finder:getPath(pathRequest.sx, pathRequest.sy, pathRequest.ex, pathRequest.ey, nil, false, profile)
-            if path and path.found and pathRequest.walkableNodes then
+            if path and pathRequest.walkableNodes and path.fill then
                 path = path:fill()
             end
             local pathToSend = {}

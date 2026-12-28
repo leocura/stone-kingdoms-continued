@@ -482,6 +482,11 @@ function Unit:pathfind()
             self.count = 1
             if not self.nd[0] then
                 self.pathState = "No path"
+                if self.noPathCallback then
+                    local cb = self.noPathCallback
+                    self.noPathCallback = nil
+                    cb()
+                end
                 return false
             end
             self.waypointX = self.nd[0][1] + 0.5
@@ -500,7 +505,7 @@ function Unit:pathfind()
             -- The end point that the unit reached was unwalkable,
             -- so he was shifted to the nearest walkable position
             -- reset pathfinder with new position
-            if self.startx ~= math.floor(self.gx) and self.starty ~= math.floor(self.gy) then
+            if self.startx ~= math.floor(self.gx) or self.starty ~= math.floor(self.gy) then
                 self.startx = math.floor(self.gx)
                 self.starty = math.floor(self.gy)
                 self:requestPath(self.endx, self.endy, self.noPathCallback, self.endLayer)
@@ -631,9 +636,8 @@ function Unit:updatePosition()
         local tx, ty = math.floor(self.gx), math.floor(self.gy)
         if map:getOverpassHeight(tx, ty) > 0 then
             if self.pathState == "Found" and self.waypointX and self.waypointY
-                and math.floor(self.waypointX) == tx and math.floor(self.waypointY) == ty
-                and (self.waypointLayer or 0) == 1 then
-                self.elevationLayer = 1
+                and math.floor(self.waypointX) == tx and math.floor(self.waypointY) == ty then
+                self.elevationLayer = ((self.waypointLayer or 0) == 1) and 1 or 0
             end
         elseif (self.elevationLayer or 0) ~= 0 then
             self.elevationLayer = 0
