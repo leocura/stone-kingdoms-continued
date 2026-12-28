@@ -1,4 +1,6 @@
 local VariantRegistry = require("objects.Economy.VariantRegistry")
+local EconomySync = require("objects.Economy.EconomySync")
+local EconomyText = require("objects.Economy.EconomyText")
 
 local FeudalLevyController = {}
 
@@ -84,7 +86,8 @@ function FeudalLevyController.scheduleLevy(spec)
 
     local levy = {
         id = nextId,
-        label = type(spec.label) == "string" and spec.label ~= "" and spec.label or ("Royal Levy #" .. nextId),
+        label = type(spec.label) == "string" and spec.label ~= "" and spec.label
+            or EconomyText.format("levies.defaultLabel", "Royal Levy #%d", nextId),
         gold = gold,
         variantId = variantId,
         amount = amount,
@@ -127,8 +130,9 @@ end
 ---@param levyId number
 ---@param state? table optional state override with `gold`
 ---@param ledger? table optional LedgerController override
+---@param opts? table optional EconomySync options
 ---@return boolean, string?
-function FeudalLevyController.fulfillLevy(levyId, state, ledger)
+function FeudalLevyController.fulfillLevy(levyId, state, ledger, opts)
     local targetState = state or _G.state
     local targetLedger = ledger or _G.LedgerController
     if not targetState then
@@ -168,6 +172,7 @@ function FeudalLevyController.fulfillLevy(levyId, state, ledger)
         if not ok then
             return false, err
         end
+        EconomySync.applyLevyWithdrawPhysical(found.variantId, found.amount, targetState, opts)
     end
     if found.gold > 0 then
         targetState.gold = currentGold - found.gold
@@ -177,6 +182,7 @@ function FeudalLevyController.fulfillLevy(levyId, state, ledger)
     end
     found.status = "fulfilled"
     pruneFulfilledHistory()
+    EconomySync.refreshActionBarSafe(targetState)
     return true
 end
 
@@ -237,7 +243,8 @@ function FeudalLevyController.deserialize(data)
                 local pen = isFiniteNonNegative(l.penalty) and l.penalty or 2
                 local entry = {
                     id = lid,
-                    label = type(l.label) == "string" and l.label or ("Royal Levy #" .. lid),
+                    label = type(l.label) == "string" and l.label
+                        or EconomyText.format("levies.defaultLabel", "Royal Levy #%d", lid),
                     gold = isFiniteNonNegative(l.gold) and l.gold or 0,
                     variantId = (type(l.variantId) == "string" and VariantRegistry.hasVariant(l.variantId))
                         and l.variantId or nil,

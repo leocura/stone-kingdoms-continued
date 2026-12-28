@@ -1,9 +1,21 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("church_small", true)
+local useQuaternius = envQuads.getQuadList({ "chapel", "chapel_interior" }) ~= nil
+local tiles, quadArray, quadArrayInt
+local structOffY = -85
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("chapel", true, 2, qReg)
+    local _, intArr = _G.indexBuildingQuads("chapel_interior", true, 2, qReg)
+    quadArrayInt = intArr
+    structOffY = envQuads.getStructureOffsetY("chapel", 6)
+else
+    tiles, quadArray = _G.indexBuildingQuads("church_small", true)
+end
 local ChapelAlias = _G.class("ChapelAlias", Structure)
 ChapelAlias.static.IS_ALIAS = true
 function ChapelAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -44,6 +56,14 @@ function ChapelAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -67,7 +87,7 @@ function Chapel:initialize(gx, gy)
     self.health = 50
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -85
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
 
@@ -163,12 +183,65 @@ function Chapel:sendWorkerToBlessBuilding()
     end
 end
 
+function Chapel:enterHover()
+    if not (useQuaternius and quadArrayInt) then
+        return
+    end
+    self.hover = true
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx, self.gy + (tiles - tile + 1), ChapelAlias)
+        if alias then
+            alias.tile = quadArrayInt[tile]
+            alias.tileKey = tile
+            alias:render()
+        end
+    end
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx + tile, self.gy, ChapelAlias)
+        if alias then
+            alias.tile = quadArrayInt[tiles + 1 + tile]
+            alias.tileKey = tiles + 1 + tile
+            alias:render()
+        end
+    end
+    self.tile = quadArrayInt[tiles + 1]
+    self:render()
+end
+
+function Chapel:exitHover()
+    if not useQuaternius then
+        return
+    end
+    self.hover = false
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx, self.gy + (tiles - tile + 1), ChapelAlias)
+        if alias then
+            alias.tile = quadArray[tile]
+            alias.tileKey = tile
+            alias:render()
+        end
+    end
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx + tile, self.gy, ChapelAlias)
+        if alias then
+            alias.tile = quadArray[tiles + 1 + tile]
+            alias.tileKey = tiles + 1 + tile
+            alias:render()
+        end
+    end
+    self.tile = quadArray[tiles + 1]
+    self:render()
+end
+
 function Chapel:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

@@ -3,9 +3,21 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
+local LanguageController = require("objects.Controllers.LanguageController")
 
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("beer_workshop (9)")
-local tiles, quadArray = _G.indexBuildingQuads("beer_workshop (18)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuadList({ "brewery", "brewery_interior" }) ~= nil
+local tilesExt, quadArrayExt, tiles, quadArray
+local structOffY = 64 - 131
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("brewery", true, 2, qReg)
+    tiles, quadArray = _G.indexBuildingQuads("brewery_interior", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("brewery", 4)
+else
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("beer_workshop (9)")
+    tiles, quadArray = _G.indexBuildingQuads("beer_workshop (18)")
+end
 
 local ANIM_BREWING_BEER = "Brewing_Beer"
 local ANIM_BREWING_BEER_PART2 = "Brewing_Beer_Part2"
@@ -112,6 +124,9 @@ function BreweryCooking:findWorkerExitPointAndSendToStockpile()
 end
 
 function BreweryCooking:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
     if self.animation.status == "playing" and (self.animation.animationIdentifier == ANIM_BREWING_BEER
             or self.animation.animationIdentifier == ANIM_BREWING_BEER_PART2) and self.animation.position == 1 then
@@ -176,6 +191,14 @@ function BreweryAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -188,6 +211,10 @@ Brewery.static.LENGTH = 4
 Brewery.static.HEIGHT = 17
 Brewery.static.ALIAS_NAME = "BreweryAlias"
 Brewery.static.DESTRUCTIBLE = true
+Brewery.static.VALID_PRESERVE_MODES = { ale = true, spiced_ale = true }
+Brewery.static.HOVERTEXT = (LanguageController.lines and LanguageController.lines.objects
+    and LanguageController.lines.objects.hoverText and LanguageController.lines.objects.hoverText.brewery)
+    or "Click to choose standard or spiced ale"
 
 function Brewery:initialize(gx, gy)
     _G.JobController:add("Brewer", self)
@@ -198,9 +225,10 @@ function Brewery:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = 64 - 131
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
+    self.preserveMode = "ale"
     self.cookingObj = BreweryCooking:new(self.gx + 3, self.gy + 2, self)
 
     for xx = -2, 5 do
@@ -251,7 +279,11 @@ function Brewery:destroy()
 end
 
 function Brewery:onClick()
-
+    local ActionBar = require("states.ui.ActionBar")
+    if ActionBar.setChosenPreserveWorkshop then
+        ActionBar:setChosenPreserveWorkshop(self)
+    end
+    ActionBar:switchMode("preserve_workshop")
 end
 
 function Brewery:load(data)
@@ -261,8 +293,33 @@ function Brewery:load(data)
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
     end
+    self.preserveMode = (data.preserveMode == "spiced_ale") and "spiced_ale" or "ale"
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
+end
+
+function Brewery:getPreserveMode()
+    return self.preserveMode or "ale"
+end
+
+function Brewery:setPreserveMode(mode)
+    if not Brewery.static.VALID_PRESERVE_MODES[mode] then
+        return false, "invalid_preserve_mode"
+    end
+    self.preserveMode = mode
+    return true
+end
+
+function Brewery:togglePreserveMode()
+    if self.preserveMode == "spiced_ale" then
+        self.preserveMode = "ale"
+    else
+        self.preserveMode = "spiced_ale"
+    end
+    return self.preserveMode
 end
 
 function Brewery:serialize()
@@ -279,6 +336,7 @@ function Brewery:serialize()
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
     data.freeSpots = self.freeSpots
+    data.preserveMode = self.preserveMode or "ale"
     if self.worker then
         data.worker = _G.state:serializeObject(self.worker)
     end

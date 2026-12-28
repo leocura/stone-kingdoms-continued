@@ -31,6 +31,8 @@ _G.CURRENT_MUSIC = nil
 _G.CURRENT_MUSIC_MOOD = nil
 _G.speedModifier = 1
 _G.quadOffset = {}
+_G.quadAtlas = {}
+_G.quadMeta = {}
 _G.soldiers = 0
 _G.USE_NEW_TERRAIN_RENDERER = (config.video == nil) or (config.video.useNewTerrainRenderer ~= false)
 
@@ -61,8 +63,72 @@ function _G.getClassByName(className)
     return _G.classes[className]
 end
 
-function _G.indexBuildingQuads(quadString, trimLast, lastWidthOffset)
+function _G.getQuadAtlasTag(quad)
+    if quad and _G.quadAtlas then
+        return _G.quadAtlas[quad] or "legacy"
+    end
+    return "legacy"
+end
+
+function _G.getAtlasImageForQuad(quad)
+    if _G.getQuadAtlasTag(quad) == "quaternius" then
+        return _G.quaterniusAtlas or _G.objectAtlas
+    end
+    return _G.objectAtlas
+end
+
+function _G.getChunkMesh(cx, cy, atlasTag)
+    if not _G.state then
+        return nil
+    end
+    local meshTable = (atlasTag == "quaternius") and _G.state.quaterniusMesh or _G.state.objectMesh
+    return meshTable and meshTable[cx] and meshTable[cx][cy] or nil
+end
+
+local function resolveBuildingQuad(quadString, quadSource)
+    if type(quadSource) == "table" then
+        if quadSource[quadString] then
+            return quadSource[quadString]
+        end
+        if type(quadSource.quads) == "table" and quadSource.quads[quadString] then
+            return quadSource.quads[quadString]
+        end
+    end
+    if type(quadString) == "table" or type(quadString) == "userdata" then
+        return quadString
+    end
     local tileQuads = require("objects.object_quads")
+    if tileQuads and tileQuads[quadString] then
+        return tileQuads[quadString]
+    end
+    local okQ, qRegistry = pcall(require, "objects.quaternius_quads")
+    if okQ and type(qRegistry) == "table" and type(qRegistry.quads) == "table" and qRegistry.quads[quadString] then
+        return qRegistry.quads[quadString]
+    end
+    return nil
+end
+
+local function tagStripQuad(stripQuad, atlasTag, sourceMeta, stripIndex, stripWidth, stripHeight)
+    if atlasTag == "legacy" then
+        return
+    end
+    _G.quadAtlas[stripQuad] = atlasTag
+    if sourceMeta then
+        local info = {}
+        for k, v in pairs(sourceMeta) do
+            info[k] = v
+        end
+        info.atlas = atlasTag
+        info.isStrip = true
+        info.parentKey = sourceMeta.key
+        info.stripIndex = stripIndex
+        info.width = stripWidth
+        info.height = stripHeight
+        _G.quadMeta[stripQuad] = info
+    end
+end
+
+function _G.indexBuildingQuads(quadString, trimLast, lastWidthOffset, quadSource)
     trimLast = trimLast or lastWidthOffset or false
     lastWidthOffset = lastWidthOffset or 0
     if trimLast and lastWidthOffset == 0 then
@@ -70,25 +136,38 @@ function _G.indexBuildingQuads(quadString, trimLast, lastWidthOffset)
     end
     -- NOTE: Probably wont work for non-square buildings
     local resultArray = {}
-    local quad = tileQuads[quadString]
+    local quad = resolveBuildingQuad(quadString, quadSource)
     local x, y, w, h = quad:getViewport()
+    local texW, texH
+    if quad.getTextureDimensions then
+        texW, texH = quad:getTextureDimensions()
+    end
+    if not texW or not texH or texW <= 0 or texH <= 0 then
+        texW, texH = _G.imageW, _G.imageH
+    end
+    local atlasTag = _G.getQuadAtlasTag(quad)
+    local sourceMeta = _G.quadMeta and _G.quadMeta[quad]
     local totalTilesWide = math.ceil((w - lastWidthOffset) / _G.tileWidth)
     local middleCount = 0
     for i = 1, totalTilesWide - 1 do
-        resultArray[#resultArray + 1] = love.graphics.newQuad(x + 16 * (i - 1), y, _G.tileWidth / 2, h, _G.imageW,
-            _G.imageH)
+        local stripW = _G.tileWidth / 2
+        local stripQuad = love.graphics.newQuad(x + 16 * (i - 1), y, stripW, h, texW, texH)
+        tagStripQuad(stripQuad, atlasTag, sourceMeta, #resultArray + 1, stripW, h)
+        resultArray[#resultArray + 1] = stripQuad
         middleCount = i
     end
-    resultArray[#resultArray + 1] = love.graphics.newQuad(x + 16 * (middleCount), y, _G.tileWidth, h, _G.imageW,
-        _G.imageH)
+    local centerW = (trimLast and totalTilesWide == 1) and w or _G.tileWidth
+    local centerQuad = love.graphics.newQuad(x + 16 * (middleCount), y, centerW, h, texW, texH)
+    tagStripQuad(centerQuad, atlasTag, sourceMeta, #resultArray + 1, centerW, h)
+    resultArray[#resultArray + 1] = centerQuad
     for i = middleCount + 2, middleCount + totalTilesWide do
+        local stripW = _G.tileWidth / 2
         if trimLast and i == middleCount + totalTilesWide then
-            resultArray[#resultArray + 1] = love.graphics.newQuad(x + 16 * (i), y, _G.tileWidth / 2 - lastWidthOffset,
-                h, _G.imageW, _G.imageH)
-        else
-            resultArray[#resultArray + 1] = love.graphics.newQuad(x + 16 * (i), y, _G.tileWidth / 2, h, _G.imageW,
-                _G.imageH)
+            stripW = _G.tileWidth / 2 - lastWidthOffset
         end
+        local stripQuad = love.graphics.newQuad(x + 16 * (i), y, stripW, h, texW, texH)
+        tagStripQuad(stripQuad, atlasTag, sourceMeta, #resultArray + 1, stripW, h)
+        resultArray[#resultArray + 1] = stripQuad
     end
 
     return totalTilesWide - 1, resultArray
@@ -156,7 +235,15 @@ function _G.newAutotable(dim)
 end
 
 ----Tiles
-function _G.getFreeVertexFromTile(cx, cy, object)
+function _G.getFreeVertexFromTile(cx, cy, object, atlasTag)
+    if atlasTag == "quaternius" then
+        local keeper = _G.state and _G.state.quaterniusVertexKeeper
+            and _G.state.quaterniusVertexKeeper[cx] and _G.state.quaterniusVertexKeeper[cx][cy]
+        if not keeper then
+            return false
+        end
+        return keeper:allocate(object)
+    end
     return _G.state.vertexKeeper[cx][cy]:allocate(object)
 end
 
@@ -467,8 +554,21 @@ function _G.freeChevronVertexLeft(vertId, cx, cy)
     return _G.state.cliffKeeper[cx][cy]:free(vertId)
 end
 
-function _G.freeVertexFromTile(cx, cy, vertId)
+function _G.freeVertexFromTile(cx, cy, vertId, atlasTag)
     if not vertId then return end
+    if atlasTag == "quaternius" then
+        local qMesh = _G.state and _G.state.quaterniusMesh
+            and _G.state.quaterniusMesh[cx] and _G.state.quaterniusMesh[cx][cy]
+        if qMesh then
+            qMesh:setVertex(vertId)
+        end
+        local qKeeper = _G.state and _G.state.quaterniusVertexKeeper
+            and _G.state.quaterniusVertexKeeper[cx] and _G.state.quaterniusVertexKeeper[cx][cy]
+        if qKeeper then
+            qKeeper:free(vertId)
+        end
+        return
+    end
     _G.state.tileKeeper[cx][cy]:free(vertId)
     _G.state.cliffKeeper[cx][cy]:free(vertId)
     _G.state.objectMesh[cx][cy]:setVertex(vertId)

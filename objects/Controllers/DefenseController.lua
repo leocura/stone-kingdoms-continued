@@ -1,5 +1,9 @@
 local tileQuads = require("objects.object_quads")
 local RenderUtils = require("objects.Controllers.RenderUtils")
+local Structure = require("objects.Structure")
+local nodeFfi = require("libraries.jumper.core.node_ffi")
+
+local bit = _G.bit or require("bit")
 
 local MOAT_TILE_ASSET = "assets/tiles/generated/moat_trench_tile.png"
 local PITCH_TILE_ASSET = "assets/tiles/generated/pitch_ditch_tile.png"
@@ -54,7 +58,10 @@ function DefenseController:initialize()
     self.pitchDitches = {}
     self.boilingOilPots = {}
     self.killingPits = {}
+    self.gatehouses = {}
     self.drawbridges = {}
+    self.siegeLadders = {}
+    self.dockedSiegeTowers = {}
     self.oilDropVfx = {}
     self.clock = 0
     self.fireHookRegistered = false
@@ -150,6 +157,19 @@ function DefenseController:unregisterKillingPit(pit)
     end
 end
 
+function DefenseController:registerGatehouse(gate)
+    if gate then
+        self.gatehouses = self.gatehouses or {}
+        self.gatehouses[gate] = true
+    end
+end
+
+function DefenseController:unregisterGatehouse(gate)
+    if gate and self.gatehouses then
+        self.gatehouses[gate] = nil
+    end
+end
+
 function DefenseController:registerDrawbridge(bridge)
     if bridge then
         self.drawbridges[bridge] = true
@@ -159,6 +179,162 @@ end
 function DefenseController:unregisterDrawbridge(bridge)
     if bridge then
         self.drawbridges[bridge] = nil
+    end
+end
+
+function DefenseController:syncDrawbridgesForGate(gate)
+    if not gate or not self.drawbridges then
+        return
+    end
+    for bridge in pairs(self.drawbridges) do
+        if bridge and not bridge.toBeDeleted and bridge.syncWithGatehouse then
+            bridge:syncWithGatehouse(gate)
+        end
+    end
+end
+
+function DefenseController:registerSiegeLadder(ladder)
+    if ladder then
+        self.siegeLadders = self.siegeLadders or {}
+        self.siegeLadders[ladder] = true
+    end
+end
+
+function DefenseController:unregisterSiegeLadder(ladder)
+    if ladder and self.siegeLadders then
+        self.siegeLadders[ladder] = nil
+    end
+end
+
+function DefenseController:registerDockedSiegeTower(tower)
+    if tower then
+        self.dockedSiegeTowers = self.dockedSiegeTowers or {}
+        self.dockedSiegeTowers[tower] = true
+    end
+end
+
+function DefenseController:unregisterDockedSiegeTower(tower)
+    if tower and self.dockedSiegeTowers then
+        self.dockedSiegeTowers[tower] = nil
+    end
+end
+
+---Returns any active SiegeLadder or docked SiegeTower providing a ground bridge at (gx, gy).
+---@param gx number
+---@param gy number
+---@return table|nil bridge
+function DefenseController:getActiveBridgeAt(gx, gy)
+    local tx, ty = math.floor(gx), math.floor(gy)
+    if self.siegeLadders then
+        for ladder in pairs(self.siegeLadders) do
+            if ladder and not ladder.toBeDeleted and ladder.isBridgeActive ~= false
+                and (ladder.health or 0) > 0 and ladder.gx == tx and ladder.gy == ty then
+                return ladder
+            end
+        end
+    end
+    if self.dockedSiegeTowers then
+        for tower in pairs(self.dockedSiegeTowers) do
+            if tower and not tower.toBeDeleted and not tower.isDead and (tower.health or 0) > 0
+                and tower.docked and tower.dockGX == tx and tower.dockGY == ty then
+                return tower
+            end
+        end
+    end
+    return nil
+end
+
+---Returns true if an active SiegeLadder or docked SiegeTower occupies (gx, gy).
+---@param gx number
+---@param gy number
+---@return boolean
+function DefenseController:hasActiveBridgeAt(gx, gy)
+    return self:getActiveBridgeAt(gx, gy) ~= nil
+end
+
+---Zeroes walkingHeight and clears ACCESS_CLIMB_BRIDGE on (gx, gy) when no bridge or stairs remain.
+---@param gx number
+---@param gy number
+---@return boolean restored
+function DefenseController:restoreGroundBridgeTile(gx, gy)
+    local map = _G.state and _G.state.map
+    if not map then
+        return false
+    end
+    local tx, ty = math.floor(gx), math.floor(gy)
+    if self:hasActiveBridgeAt(tx, ty) then
+        return false
+    end
+    if _G.allObjectsFromSubclassAtGlobal then
+        local structs = _G.allObjectsFromSubclassAtGlobal(tx, ty, Structure)
+        for i = 1, #structs do
+            local s = structs[i]
+            if s and not s.toBeDeleted and s.class and not s.class.IS_WALL_ATTACHMENT
+                and (s.class.WALKABLE_HEIGHT or 0) > 0 then
+                return false
+            end
+        end
+    end
+    if map.setWalkingHeight then
+        map:setWalkingHeight(tx, ty, 0)
+    end
+    if map.getTileAccess and map.setTileAccess then
+        local cur = map:getTileAccess(tx, ty) or 0
+        local cleared = bit.band(cur, bit.bnot(nodeFfi.ACCESS_CLIMB_BRIDGE))
+        if cleared ~= cur then
+            map:setTileAccess(tx, ty, cleared)
+        end
+    end
+    return true
+end
+
+---Destroys ladders and undocks siege towers attached to a collapsed wall footprint.
+---@param structure table
+function DefenseController:handleWallDestroyed(structure)
+    if not structure or structure.gx == nil or structure.gy == nil then
+        return
+    end
+    local sx, sy = structure.gx, structure.gy
+    local w = (structure.class and structure.class.WIDTH) or 1
+    local l = (structure.class and structure.class.LENGTH) or 1
+    local maxX, maxY = sx + w - 1, sy + l - 1
+
+    local laddersToDestroy = {}
+    if self.siegeLadders then
+        for ladder in pairs(self.siegeLadders) do
+            if ladder and not ladder.toBeDeleted and ladder.wallGX ~= nil and ladder.wallGY ~= nil
+                and ladder.wallGX >= sx and ladder.wallGX <= maxX
+                and ladder.wallGY >= sy and ladder.wallGY <= maxY then
+                laddersToDestroy[#laddersToDestroy + 1] = ladder
+            end
+        end
+    end
+    for i = 1, #laddersToDestroy do
+        local ladder = laddersToDestroy[i]
+        if not ladder.toBeDeleted then
+            ladder.health = -1
+            if _G.BuildingManager and _G.BuildingManager.remove then
+                _G.BuildingManager:remove(ladder)
+            end
+            ladder:destroy()
+        end
+    end
+
+    local towersToUndock = {}
+    if self.dockedSiegeTowers then
+        for tower in pairs(self.dockedSiegeTowers) do
+            if tower and tower.docked and tower.dockedWallGX ~= nil and tower.dockedWallGY ~= nil
+                and tower.dockedWallGX >= sx and tower.dockedWallGX <= maxX
+                and tower.dockedWallGY >= sy and tower.dockedWallGY <= maxY then
+                towersToUndock[#towersToUndock + 1] = tower
+            end
+        end
+    end
+    for i = 1, #towersToUndock do
+        local tower = towersToUndock[i]
+        if tower.undock then
+            tower:undock()
+        end
     end
 end
 
@@ -215,6 +391,26 @@ function DefenseController:update(dt)
     self.clock = (self.clock or 0) + delta
     self:registerFireHook()
 
+    if self.gatehouses then
+        for gate in pairs(self.gatehouses) do
+            if not gate or gate.toBeDeleted or (gate.health or 0) <= 0 then
+                self.gatehouses[gate] = nil
+            elseif gate.update then
+                gate:update(delta)
+            end
+        end
+    end
+
+    if self.drawbridges then
+        for bridge in pairs(self.drawbridges) do
+            if not bridge or bridge.toBeDeleted or (bridge.health or 0) <= 0 then
+                self.drawbridges[bridge] = nil
+            elseif bridge.update then
+                bridge:update(delta)
+            end
+        end
+    end
+
     for key, ditch in pairs(self.pitchDitches) do
         if not ditch or ditch.toBeDeleted then
             self.pitchDitches[key] = nil
@@ -236,6 +432,29 @@ function DefenseController:update(dt)
             self.killingPits[key] = nil
         elseif pit.update then
             pit:update(delta)
+        end
+    end
+
+    if self.siegeLadders then
+        for ladder in pairs(self.siegeLadders) do
+            if not ladder or ladder.toBeDeleted or (ladder.health or 0) <= 0 then
+                self.siegeLadders[ladder] = nil
+            elseif ladder.update then
+                ladder:update(delta)
+            end
+        end
+    end
+
+    if self.dockedSiegeTowers then
+        for tower in pairs(self.dockedSiegeTowers) do
+            if not tower or tower.toBeDeleted or tower.isDead or (tower.health or 0) <= 0 or not tower.docked then
+                self.dockedSiegeTowers[tower] = nil
+                if tower and tower.dockGX ~= nil and tower.dockGY ~= nil then
+                    local dx, dy = tower.dockGX, tower.dockGY
+                    tower.dockGX, tower.dockGY = nil, nil
+                    self:restoreGroundBridgeTile(dx, dy)
+                end
+            end
         end
     end
 
@@ -380,7 +599,10 @@ function DefenseController:clear()
     self.pitchDitches = {}
     self.boilingOilPots = {}
     self.killingPits = {}
+    self.gatehouses = {}
     self.drawbridges = {}
+    self.siegeLadders = {}
+    self.dockedSiegeTowers = {}
     self.oilDropVfx = {}
     self.clock = 0
     self.fireHookRegistered = false

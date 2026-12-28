@@ -8,10 +8,13 @@ if (...) then
     -- Dependencies
     local _PATH = (...):gsub('%.grid$', '')
     local ffi = require 'ffi'
+    local bit = require 'bit'
     -- Local references
     local Utils = require(_PATH .. '.core.utils')
     local Assert = require(_PATH .. '.core.assert')
     local Node = require(_PATH .. '.core.node')
+    local NodeFfi = require(_PATH .. '.core.node_ffi')
+    local Factions = require('objects.Enums.Factions')
 
     -- Local references
     local pairs = pairs
@@ -60,12 +63,77 @@ if (...) then
     Grid.MAX_STEP_HEIGHT = 28
 
     local abs = math.abs
+    local ACCESS_AUTO_GATE_PLAYER = NodeFfi.ACCESS_AUTO_GATE_PLAYER
+    local DEFAULT_PROFILE = { faction = Factions.PLAYER, canClimb = true }
+
+    local function isNodePassable(fromNode, toNode, profile)
+        if not fromNode or not toNode then
+            return false
+        end
+        local fx, fy = fromNode._x, fromNode._y
+        local tx, ty = toNode._x, toNode._y
+        if tx >= _G.MAP_W or tx < 0 or ty >= _G.MAP_H or ty < 0 then
+            return false
+        end
+        if fx >= _G.MAP_W or fx < 0 or fy >= _G.MAP_H or fy < 0 then
+            return false
+        end
+        if toNode.walkable ~= 0 then
+            return false
+        end
+        local p = profile or DEFAULT_PROFILE
+        local canClimb = p.canClimb ~= false
+        local toLayer = toNode.layer or 0
+        local hFrom = fromNode.walkingHeight or 0
+        local hTo = toNode.walkingHeight or 0
+        if not canClimb and (toLayer == 1 or hTo > 0) then
+            return false
+        end
+        if toLayer == 0 and p.faction == Factions.ENEMY
+            and bit.band(toNode.accessFlags or 0, ACCESS_AUTO_GATE_PLAYER) ~= 0 then
+            return false
+        end
+        if abs(hFrom - hTo) > Grid.MAX_STEP_HEIGHT then
+            return false
+        end
+        return true
+    end
+
+    --- Checks whether a unit with `profile` can step from `fromNode` to `toNode`
+    -- across layer 0 (ground/walls) and sparse layer 1 (gatehouse arch overpasses).
+    function Grid.canStepNode(grid, fromNode, toNode, profile)
+        if not isNodePassable(fromNode, toNode, profile) then
+            return false
+        end
+        local fx, fy = fromNode._x, fromNode._y
+        local tx, ty = toNode._x, toNode._y
+        local dx = tx - fx
+        local dy = ty - fy
+        if dx ~= 0 and dy ~= 0 then
+            local maxStep = Grid.MAX_STEP_HEIGHT
+            local hTo = toNode.walkingHeight or 0
+            local function cornerPassable(cx, cy)
+                local c0 = grid and grid:getNodeAt(cx, cy)
+                if c0 and isNodePassable(fromNode, c0, profile) and abs((c0.walkingHeight or 0) - hTo) <= maxStep then
+                    return true
+                end
+                local c1 = grid and grid.getOverpassNodeAt and grid:getOverpassNodeAt(cx, cy)
+                if c1 and isNodePassable(fromNode, c1, profile) and abs((c1.walkingHeight or 0) - hTo) <= maxStep then
+                    return true
+                end
+                return false
+            end
+            if not cornerPassable(fx + dx, fy) and not cornerPassable(fx, fy + dy) then
+                return false
+            end
+        end
+        return true
+    end
 
     --- Checks whether a unit can step from `[fromX, fromY]` to `[toX, toY]`
-    -- enforcing map bounds, destination walkability, and maximum elevation step height.
-    -- For diagonal moves, at least one flanking cardinal corner must also be passable
-    -- at compatible heights so units cannot bypass walls or elevation cliffs diagonally.
-    function Grid.canStep(nodes, fromX, fromY, toX, toY)
+    -- enforcing map bounds, destination walkability, access flags, climbing eligibility,
+    -- and maximum elevation step height.
+    function Grid.canStep(nodes, fromX, fromY, toX, toY, profile)
         if toX >= _G.MAP_W or toX < 0 or toY >= _G.MAP_H or toY < 0 then
             return false
         end
@@ -74,24 +142,18 @@ if (...) then
         end
         local fromNode = nodes[fromX][fromY]
         local toNode = nodes[toX][toY]
-        if toNode.walkable ~= 0 then
-            return false
-        end
-        local maxStep = Grid.MAX_STEP_HEIGHT
-        local hFrom = fromNode.walkingHeight or 0
-        local hTo = toNode.walkingHeight or 0
-        if abs(hFrom - hTo) > maxStep then
+        if not isNodePassable(fromNode, toNode, profile) then
             return false
         end
         local dx = toX - fromX
         local dy = toY - fromY
         if dx ~= 0 and dy ~= 0 then
+            local maxStep = Grid.MAX_STEP_HEIGHT
+            local hTo = toNode.walkingHeight or 0
             local c1 = nodes[fromX + dx][fromY]
             local c2 = nodes[fromX][fromY + dy]
-            local hC1 = c1.walkingHeight or 0
-            local hC2 = c2.walkingHeight or 0
-            local c1Passable = c1.walkable == 0 and abs(hFrom - hC1) <= maxStep and abs(hC1 - hTo) <= maxStep
-            local c2Passable = c2.walkable == 0 and abs(hFrom - hC2) <= maxStep and abs(hC2 - hTo) <= maxStep
+            local c1Passable = isNodePassable(fromNode, c1, profile) and abs((c1.walkingHeight or 0) - hTo) <= maxStep
+            local c2Passable = isNodePassable(fromNode, c2, profile) and abs((c2.walkingHeight or 0) - hTo) <= maxStep
             if not c1Passable and not c2Passable then
                 return false
             end
@@ -233,20 +295,138 @@ if (...) then
     -- @usage
     -- local aNode = myGrid:getNodeAt(5,6)
     -- local neighbours = myGrid:getNeighbours(aNode, 0, true)
-    function Grid:getNeighbours(node, walkable, allowDiagonal, tunnel, clearance)
+    function Grid:setOverpassHeight(x, y, h)
+        if x < 0 or x >= _G.MAP_W or y < 0 or y >= _G.MAP_H then
+            return
+        end
+        self._overpassNodes = self._overpassNodes or {}
+        self._overpassBuffers = self._overpassBuffers or {}
+        self._overpassCount = self._overpassCount or 0
+        local height = h or 0
+        local col = self._overpassNodes[x]
+        local existing = col and col[y]
+        if height > 0 then
+            if existing then
+                existing.walkable = 0
+                existing.walkingHeight = height
+                existing.layer = 1
+            else
+                local box = ffi.new("node[1]")
+                local n = box[0]
+                n._x = x
+                n._y = y
+                n._h = 0
+                n._g = 0
+                n._f = 0
+                n.walkable = 0
+                n.walkingHeight = height
+                n.accessFlags = 0
+                n.layer = 1
+                n._opened = false
+                n._closed = false
+                n.init = false
+                n._parent = nil
+                if not col then
+                    col = {}
+                    self._overpassNodes[x] = col
+                    self._overpassBuffers[x] = {}
+                end
+                self._overpassBuffers[x][y] = box
+                col[y] = n
+                self._overpassCount = self._overpassCount + 1
+            end
+        elseif existing then
+            col[y] = nil
+            if self._overpassBuffers[x] then
+                self._overpassBuffers[x][y] = nil
+            end
+            if next(col) == nil then
+                self._overpassNodes[x] = nil
+                self._overpassBuffers[x] = nil
+            end
+            self._overpassCount = math.max(0, self._overpassCount - 1)
+        end
+    end
+
+    function Grid:getOverpassNodeAt(x, y)
+        if (self._overpassCount or 0) == 0 then
+            return nil
+        end
+        local col = self._overpassNodes and self._overpassNodes[x]
+        return col and col[y] or nil
+    end
+
+    function Grid:hasOverpassAt(x, y)
+        return self:getOverpassNodeAt(x, y) ~= nil
+    end
+
+    function Grid:hasOverpassNear(x, y)
+        if (self._overpassCount or 0) == 0 then
+            return false
+        end
+        local map = self._overpassNodes
+        for dx = -1, 1 do
+            local col = map[x + dx]
+            if col then
+                for dy = -1, 1 do
+                    if col[y + dy] ~= nil then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    function Grid:getNodeAtLayer(x, y, layer)
+        if x < 0 or x >= _G.MAP_W or y < 0 or y >= _G.MAP_H then
+            return false
+        end
+        if layer == 1 then
+            return self:getOverpassNodeAt(x, y) or false
+        end
+        return self:getNodeAt(x, y)
+    end
+
+    function Grid:setTileAccess(x, y, flags)
+        if x < 0 or x >= _G.MAP_W or y < 0 or y >= _G.MAP_H then
+            return
+        end
+        local node = self:getNodeAt(x, y)
+        if node then
+            node.accessFlags = flags or 0
+        end
+    end
+
+    function Grid:getNeighbours(node, walkable, allowDiagonal, tunnel, clearance, profile)
         local neighbours = {}
         local x, y = node._x, node._y
+        local hasOverpass = (self._overpassCount or 0) > 0
         for i = 1, #straightOffsets do
             local nx, ny = x + straightOffsets[i].x, y + straightOffsets[i].y
-            if Grid.canStep(self._nodes, x, y, nx, ny) then
-                neighbours[#neighbours + 1] = self:getNodeAt(nx, ny)
+            local cand0 = self:getNodeAt(nx, ny)
+            if cand0 and Grid.canStepNode(self, node, cand0, profile) then
+                neighbours[#neighbours + 1] = cand0
+            end
+            if hasOverpass then
+                local cand1 = self:getOverpassNodeAt(nx, ny)
+                if cand1 and Grid.canStepNode(self, node, cand1, profile) then
+                    neighbours[#neighbours + 1] = cand1
+                end
             end
         end
         if allowDiagonal ~= false then
             for i = 1, #diagonalOffsets do
                 local nx, ny = x + diagonalOffsets[i].x, y + diagonalOffsets[i].y
-                if Grid.canStep(self._nodes, x, y, nx, ny) then
-                    neighbours[#neighbours + 1] = self:getNodeAt(nx, ny)
+                local cand0 = self:getNodeAt(nx, ny)
+                if cand0 and Grid.canStepNode(self, node, cand0, profile) then
+                    neighbours[#neighbours + 1] = cand0
+                end
+                if hasOverpass then
+                    local cand1 = self:getOverpassNodeAt(nx, ny)
+                    if cand1 and Grid.canStepNode(self, node, cand1, profile) then
+                        neighbours[#neighbours + 1] = cand1
+                    end
                 end
             end
         end
@@ -408,6 +588,9 @@ if (...) then
         newGrid._width = (newGrid._max_x - newGrid._min_x) + 1
         newGrid._height = (newGrid._max_y - newGrid._min_y) + 1
         newGrid._isAnnotated = {}
+        newGrid._overpassNodes = {}
+        newGrid._overpassBuffers = {}
+        newGrid._overpassCount = 0
         return setmetatable(newGrid, PreProcessGrid)
     end
 
@@ -420,6 +603,9 @@ if (...) then
         newGrid._width = (newGrid._max_x - newGrid._min_x) + 1
         newGrid._height = (newGrid._max_y - newGrid._min_y) + 1
         newGrid._isAnnotated = {}
+        newGrid._overpassNodes = {}
+        newGrid._overpassBuffers = {}
+        newGrid._overpassCount = 0
         return setmetatable(newGrid, PostProcessGrid)
     end
 

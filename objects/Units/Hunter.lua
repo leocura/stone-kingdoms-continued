@@ -1,5 +1,6 @@
 local Worker = require("objects.Units.Worker")
 local Object = require("objects.Object")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local anim = _G.anim
 local indexQuads = _G.indexQuads
 
@@ -186,6 +187,13 @@ local STRAIGHT_RUN_SPEED = math.floor(STRAIGHT_CARRY_SPEED * 2.5)
 local DIAGONAL_RUN_SPEED = math.floor(DIAGONAL_CARRY_SPEED * 2.5)
 
 local Hunter = _G.class('Hunter', Worker)
+
+local function storeMeat()
+    if _G.foodpile:store('meat') and _G.LedgerController then
+        ProductionChains.recordGather("venison", 1)
+    end
+end
+
 function Hunter:initialize(gx, gy, type)
     Worker.initialize(self, gx, gy, type)
     self:usePallete(2)
@@ -547,14 +555,14 @@ function Hunter:update()
     elseif self.state == "Storing second deer" and self.storeTimer > 0.3 then
         self.storeTimer = 0
         self.state = "Storing third deer"
-        _G.foodpile:store('meat')
+        storeMeat()
     elseif self.state == "Storing third deer" and self.storeTimer > 0.3 then
         self.storeTimer = 0
-        _G.foodpile:store('meat')
+        storeMeat()
         self.state = "Storing fourth deer"
     elseif self.state == "Storing fourth deer" and self.storeTimer > 0.3 then
         self.storeTimer = 0
-        _G.foodpile:store('meat')
+        storeMeat()
         self.animation:resume()
         self.state = "Go to workplace"
     elseif self.state == "Go to foodpile" then
@@ -663,7 +671,7 @@ function Hunter:update()
                 self.count = self.count + 1
             elseif self.state == "Going to foodpile" then
                 if self:reachedPathEnd() then
-                    _G.foodpile:store('meat')
+                    storeMeat()
                     self.state = "Storing second deer"
                     self.animation:pause()
                     self.storeTimer = 0

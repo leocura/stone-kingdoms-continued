@@ -4,7 +4,16 @@ local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("pitch")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("pitch_rig") ~= nil
+local tiles, quadArray
+local structOffY = -11
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("pitch_rig", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("pitch_rig", 4)
+else
+    tiles, quadArray = _G.indexBuildingQuads("pitch")
+end
 
 local ANIM_COLLECTING_PITCH = "Collecting_pitch"
 
@@ -84,6 +93,9 @@ function PitchRigCooking:findWorkerExitPointAndSendToStockpile()
 end
 
 function PitchRigCooking:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -141,6 +153,14 @@ function PitchRigAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -163,7 +183,7 @@ function PitchRig:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -11
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.cookingObj = PitchRigCooking:new(self.gx + 3, self.gy + 2, self)
@@ -224,6 +244,9 @@ function PitchRig:load(data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

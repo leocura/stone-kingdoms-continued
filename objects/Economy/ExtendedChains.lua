@@ -1,4 +1,5 @@
 local VariantRegistry = require("objects.Economy.VariantRegistry")
+local EconomyConfig = require("objects.Economy.EconomyConfig")
 local RESOURCES = require("objects.Enums.Resources")
 local FOOD = require("objects.Enums.Food")
 
@@ -121,7 +122,7 @@ local function isValidBatch(n)
     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
 end
 
----Idempotently registers all flax, roots, sheep, and bees variants.
+---Idempotently registers all flax, roots, sheep, and bees variants (opt-in for tests).
 function ExtendedChains.registerVariants()
     for id, def in pairs(EXTENDED_VARIANTS) do
         if not VariantRegistry.hasVariant(id) then
@@ -130,9 +131,35 @@ function ExtendedChains.registerVariants()
     end
 end
 
+---Registers extended chain variants only when enabled by EconomyConfig; otherwise unregisters them.
+function ExtendedChains.registerEnabledVariants()
+    if EconomyConfig.isExtendedChainsEnabled() then
+        ExtendedChains.registerVariants()
+    else
+        for id in pairs(EXTENDED_VARIANTS) do
+            VariantRegistry.unregisterVariant(id)
+        end
+    end
+end
+
+local function ensureVariantsRegistered(requiredIds)
+    for _, id in ipairs(requiredIds) do
+        if not VariantRegistry.hasVariant(id) then
+            if not EconomyConfig.isExtendedChainsEnabled() then
+                return false
+            end
+            ExtendedChains.registerEnabledVariants()
+            return true
+        end
+    end
+    return true
+end
+
 ---Weaves `flax_fiber` into `linen_cloth` (1:1 atomic conversion).
 function ExtendedChains.weaveLinen(amount, ledger)
-    ExtendedChains.registerVariants()
+    if not ensureVariantsRegistered({ "flax_fiber", "linen_cloth" }) then
+        return false, "feature_disabled"
+    end
     local target = getLedger(ledger)
     if not target then return false, "no_ledger" end
     local qty = amount or 1
@@ -142,7 +169,9 @@ end
 
 ---Weaves `raw_wool` into `wool_cloth` (1:1 atomic conversion).
 function ExtendedChains.weaveWool(amount, ledger)
-    ExtendedChains.registerVariants()
+    if not ensureVariantsRegistered({ "raw_wool", "wool_cloth" }) then
+        return false, "feature_disabled"
+    end
     local target = getLedger(ledger)
     if not target then return false, "no_ledger" end
     local qty = amount or 1
@@ -152,7 +181,9 @@ end
 
 ---Refines `honeycomb` into `honey` and `beeswax` (1:1:1 atomic conversion).
 function ExtendedChains.extractHoneyAndWax(amount, ledger)
-    ExtendedChains.registerVariants()
+    if not ensureVariantsRegistered({ "honeycomb", "honey", "beeswax" }) then
+        return false, "feature_disabled"
+    end
     local target = getLedger(ledger)
     if not target then return false, "no_ledger" end
     local qty = amount or 1
@@ -160,6 +191,8 @@ function ExtendedChains.extractHoneyAndWax(amount, ledger)
     return target:convert({ honeycomb = qty }, { honey = qty, beeswax = qty })
 end
 
-ExtendedChains.registerVariants()
+VariantRegistry.registerResetHook(ExtendedChains.registerEnabledVariants)
+EconomyConfig.registerChangeHook(ExtendedChains.registerEnabledVariants)
+ExtendedChains.registerEnabledVariants()
 
 return ExtendedChains

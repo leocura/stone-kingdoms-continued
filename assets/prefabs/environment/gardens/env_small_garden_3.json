@@ -1,0 +1,153 @@
+{
+  "id": "env_small_garden_3",
+  "version": 1,
+  "display_name": "Small Garden 3",
+  "description": "Small Garden 3",
+  "category": "environment",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 58.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "p1",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Thin.gltf",
+      "position": [
+        0.0,
+        0.0,
+        0.85
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "h1",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common.gltf",
+      "position": [
+        -0.95,
+        0.0,
+        -0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.78,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "h2",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common.gltf",
+      "position": [
+        0.95,
+        0.0,
+        -0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "scale": 0.78,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "f1",
+      "pack": "stylized_nature",
+      "asset": "Flower_4_Group.gltf",
+      "position": [
+        0.0,
+        0.0,
+        -0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        35.0,
+        0.0
+      ],
+      "scale": 0.38,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "fence",
+      "pack": "medieval_village",
+      "asset": "Prop_WoodenFence_Extension1.gltf",
+      "position": [
+        0.0,
+        0.0,
+        -1.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.95,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "border",
+      "cast_shadow": true
+    }
+  ]
+}

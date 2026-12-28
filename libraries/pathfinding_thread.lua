@@ -5,19 +5,7 @@ local mapHeight = mapWidth
 _G.MAP_W, _G.MAP_H = mapWidth, mapHeight
 
 require("love.timer")
-ffi.cdef [[
-        void *calloc(size_t nitems, size_t size);
-        void free(void *ptr);
-        typedef struct node node;
-
-        struct node {
-            short _x,_y,_h,_g,_f;
-            unsigned char walkable;
-            unsigned short walkingHeight;
-            bool _opened, _closed, init;
-            node* _parent;
-        };
-        ]]
+require("libraries.jumper.core.node_ffi")
 _G.collisionMap = ffi.new("unsigned char[" .. mapWidth .. "][" .. mapWidth .. "]", {})
 local Grid = require("libraries.jumper.grid")             -- The grid class
 local Pathfinder = require("libraries.jumper.pathfinder") -- The pathfinder class
@@ -44,6 +32,14 @@ local function applyMapUpdate(msg)
         if inBounds(msg[2], msg[3]) then
             _G.nodes[msg[2]][msg[3]].walkingHeight = msg[4]
         end
+    elseif msg[1] == "overpass" then
+        if inBounds(msg[2], msg[3]) then
+            grid:setOverpassHeight(msg[2], msg[3], msg[4])
+        end
+    elseif msg[1] == "access" then
+        if inBounds(msg[2], msg[3]) then
+            grid:setTileAccess(msg[2], msg[3], msg[4])
+        end
     else
         local x, y, walkable = msg[1], msg[2], msg[3]
         if inBounds(x, y) then
@@ -56,6 +52,21 @@ local function applyMapUpdate(msg)
             end
         end
     end
+end
+
+local function isLayerNodeWalkable(x, y, layer)
+    if layer == 1 then
+        local on = grid:getOverpassNodeAt(x, y)
+        return on ~= nil and on.walkable == 0
+    end
+    return _G.nodes[x][y].walkable == 0
+end
+
+local function serializeNode(node)
+    if node.layer == 1 then
+        return { node._x, node._y, 1 }
+    end
+    return { node._x, node._y }
 end
 
 local mapUpdate
@@ -96,12 +107,24 @@ while true do
             break
         end
         -- Get all map updates before starting pathfinding
+        local profile = pathRequest.profile
         if pathRequest.endNodes and #pathRequest.endNodes == 1 then
             -- Only one valid end node, use regular search
-            pathRequest.ex = pathRequest.endNodes[1].x
-            pathRequest.ey = pathRequest.endNodes[1].y
+            local onlyGoal = pathRequest.endNodes[1]
+            pathRequest.ex = onlyGoal.x
+            pathRequest.ey = onlyGoal.y
+            if onlyGoal.layer ~= nil then
+                profile = {
+                    faction = profile and profile.faction,
+                    canClimb = profile and profile.canClimb,
+                    startLayer = profile and profile.startLayer or 0,
+                    endLayer = onlyGoal.layer,
+                }
+            end
             pathRequest.endNodes = nil
         end
+        local startLayer = (profile and profile.startLayer) or 0
+        local endLayer = (profile and profile.endLayer) or 0
         if pathRequest.walkableNodes then
             -- Temporarily set these nodes to walkable
             -- remember them so we can revert this
@@ -126,7 +149,7 @@ while true do
             end
             local path
             if inBounds(pathRequest.sx, pathRequest.sy) and #validEndNodes > 0 then
-                path = finder:getPath(pathRequest.sx, pathRequest.sy, validEndNodes, nil, nil, true)
+                path = finder:getPath(pathRequest.sx, pathRequest.sy, validEndNodes, nil, nil, true, profile)
             end
             if path and path.found and pathRequest.walkableNodes then
                 path = path:fill()
@@ -136,6 +159,9 @@ while true do
             pathToSend.sy = pathRequest.sy
             pathToSend.found = false
             pathToSend.generation = pathRequest.generation
+            if pathRequest.profileKey then
+                pathToSend.profileKey = pathRequest.profileKey
+            end
             if pathRequest.uuid then
                 pathToSend.uuid = pathRequest.uuid
             end
@@ -154,12 +180,12 @@ while true do
                         end
                         if not isInside then
                             exitedLocalBuilding = true
-                            pathToSend.nodes[count - offsetCount] = { node._x, node._y }
+                            pathToSend.nodes[count - offsetCount] = serializeNode(node)
                         else
                             offsetCount = offsetCount + 1
                         end
                     else
-                        pathToSend.nodes[count - offsetCount] = { node._x, node._y }
+                        pathToSend.nodes[count - offsetCount] = serializeNode(node)
                     end
                 end
             end
@@ -177,15 +203,18 @@ while true do
                     found = false,
                     generation = pathRequest.generation,
                 }
+                if pathRequest.profileKey then
+                    noPathFound.profileKey = pathRequest.profileKey
+                end
                 if pathRequest.uuid then
                     noPathFound.uuid = pathRequest.uuid
                 end
                 channel.receive:push(bitser.dumps(noPathFound))
                 goto continue
             end
-            -- Check if start or end node is walkable
-            local startUnwalkable = _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1
-            local endUnwalkable = _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1
+            -- Check if start or end node is walkable on its requested layer
+            local startUnwalkable = not isLayerNodeWalkable(pathRequest.sx, pathRequest.sy, startLayer)
+            local endUnwalkable = not isLayerNodeWalkable(pathRequest.ex, pathRequest.ey, endLayer)
             if startUnwalkable or endUnwalkable then
                 -- it's not walkable, we're probably missing updates from the main thread!
                 love.timer.sleep(0.005)
@@ -199,8 +228,8 @@ while true do
                     end
                 until (not mapUpdate)
                 -- check again
-                startUnwalkable = _G.nodes[pathRequest.sx][pathRequest.sy].walkable == 1
-                endUnwalkable = _G.nodes[pathRequest.ex][pathRequest.ey].walkable == 1
+                startUnwalkable = not isLayerNodeWalkable(pathRequest.sx, pathRequest.sy, startLayer)
+                endUnwalkable = not isLayerNodeWalkable(pathRequest.ex, pathRequest.ey, endLayer)
                 if startUnwalkable or endUnwalkable then
                     -- still unwalkable, don't bother pathfinding
                     local noPathFound = {}
@@ -208,6 +237,9 @@ while true do
                     noPathFound.sy = pathRequest.sy
                     noPathFound.ex = pathRequest.ex
                     noPathFound.ey = pathRequest.ey
+                    if pathRequest.profileKey then
+                        noPathFound.profileKey = pathRequest.profileKey
+                    end
                     if pathRequest.uuid then
                         noPathFound.uuid = pathRequest.uuid
                     end
@@ -217,7 +249,7 @@ while true do
                     goto continue
                 end
             end
-            local path = finder:getPath(pathRequest.sx, pathRequest.sy, pathRequest.ex, pathRequest.ey)
+            local path = finder:getPath(pathRequest.sx, pathRequest.sy, pathRequest.ex, pathRequest.ey, nil, false, profile)
             if path and path.found and pathRequest.walkableNodes then
                 path = path:fill()
             end
@@ -226,6 +258,9 @@ while true do
             pathToSend.sy = pathRequest.sy
             pathToSend.ex = pathRequest.ex
             pathToSend.ey = pathRequest.ey
+            if pathRequest.profileKey then
+                pathToSend.profileKey = pathRequest.profileKey
+            end
             if pathRequest.uuid then
                 pathToSend.uuid = pathRequest.uuid
             end
@@ -245,12 +280,12 @@ while true do
                         end
                         if not isInside then
                             exitedLocalBuilding = true
-                            pathToSend.nodes[count - offsetCount] = { node._x, node._y }
+                            pathToSend.nodes[count - offsetCount] = serializeNode(node)
                         else
                             offsetCount = offsetCount + 1
                         end
                     else
-                        pathToSend.nodes[count - offsetCount] = { node._x, node._y }
+                        pathToSend.nodes[count - offsetCount] = serializeNode(node)
                     end
                 end
             end

@@ -34,6 +34,29 @@ local function updateProgress(prgs, lState)
     love.graphics.present()
 end
 
+function game.bootstrapFreebuildRaids()
+    if not _G.state or not _G.state.newGame or _G.state.missionNr then
+        return false
+    end
+    local cfg = _G.state.freebuildRaidConfig
+    if type(cfg) ~= "table" or not cfg.enabled then
+        return false
+    end
+    local configured = false
+    if _G.WaveController and _G.WaveController.configureEndlessRaids then
+        configured = _G.WaveController:configureEndlessRaids(cfg) == true
+    end
+    if configured and _G.DiplomacyController and _G.DiplomacyController.setActiveLord then
+        local initialLord = cfg.lordMode
+        if initialLord == "rotating" or not initialLord then
+            initialLord = (_G.WaveController.waves and _G.WaveController.waves[1]
+                and _G.WaveController.waves[1].lordId) or "baron_rickard"
+        end
+        _G.DiplomacyController:setActiveLord(initialLord)
+    end
+    return configured
+end
+
 local function delayedInit()
     updateProgress(20)
     objects = require("objects.objects")
@@ -56,6 +79,7 @@ local function delayedInit()
     local lowerSave = type(savegame) == "string" and string.lower(savegame) or ""
     _G.state.newGame = lowerSave == "map_fernhaven" or lowerSave == "map_grasslands"
     if _G.state.newGame then
+        _G.state.mapId = savegame
         if lowerSave == "map_grasslands" then
             _G.state.viewYview = -50
             _G.state:allocateMeshes()
@@ -120,6 +144,7 @@ local function delayedInit()
         buttons.castleButton:enable()
         buttons.stockpileButton:disable()
         buttons.granaryButton:disable()
+        game.bootstrapFreebuildRaids()
     else
         ActionBar:showGroup("main")
     end
@@ -209,6 +234,12 @@ function game:update(dt)
                 end
                 if (loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION) then
                     WorkshopsUI.CheckTooltip()
+                end
+                if (loveframes.GetState() == states.STATE_GATEHOUSE) then
+                    local gateUI = package.loaded["states.ui.fortifications.gatehouse_ui"]
+                    if type(gateUI) == "table" and type(gateUI.refreshUI) == "function" then
+                        gateUI.refreshUI()
+                    end
                 end
             end
             prof.pop("bcontr")
@@ -326,11 +357,17 @@ function game:draw()
             if _G.DiplomacyController and _G.DiplomacyController.draw then
                 _G.DiplomacyController:draw()
             end
+            if _G.SiegeHudOverlay and _G.SiegeHudOverlay.draw then
+                _G.SiegeHudOverlay.draw()
+            end
             if _G.AmbienceController and _G.AmbienceController.drawOverlay then
                 _G.AmbienceController:drawOverlay()
             end
             if _G.LedgerOverlay and _G.LedgerOverlay.draw then
                 _G.LedgerOverlay.draw()
+            end
+            if _G.BattleSummaryOverlay and _G.BattleSummaryOverlay.draw then
+                _G.BattleSummaryOverlay.draw()
             end
             _G.Commander:drawMouse()
             if not _G.paused then
@@ -348,7 +385,14 @@ end
 
 function game:mousepressed(x, y, button, istouch)
     if not _G.loaded then return end
+    if _G.BattleSummaryOverlay and _G.BattleSummaryOverlay.mousepressed
+        and _G.BattleSummaryOverlay.mousepressed(x, y, button) then
+        return
+    end
     if _G.LedgerOverlay and _G.LedgerOverlay.mousepressed and _G.LedgerOverlay.mousepressed(x, y, button) then
+        return
+    end
+    if _G.SiegeHudOverlay and _G.SiegeHudOverlay.mousepressed and _G.SiegeHudOverlay.mousepressed(x, y, button) then
         return
     end
     if loveframes.mousepressed(x, y, button) then
@@ -412,6 +456,13 @@ function game:keypressed(key, scancode, isRepeat)
     end
     local event = keybindManager:getEventForKeypress(key)
 
+    if _G.BattleSummaryOverlay and _G.BattleSummaryOverlay.isVisible and _G.BattleSummaryOverlay.isVisible() then
+        if not isRepeat and _G.BattleSummaryOverlay.keypressed then
+            _G.BattleSummaryOverlay.keypressed(key, event)
+        end
+        return
+    end
+
     if event == EVENT.ToggleLedger and not isRepeat and _G.LedgerOverlay and _G.LedgerOverlay.toggle then
         _G.LedgerOverlay.toggle()
         return
@@ -425,8 +476,6 @@ function game:keypressed(key, scancode, isRepeat)
             elseif key == "1" and _G.LedgerOverlay.setTab then
                 _G.LedgerOverlay.setTab("ledger")
             elseif key == "2" and _G.LedgerOverlay.setTab then
-                _G.LedgerOverlay.setTab("trade")
-            elseif key == "3" and _G.LedgerOverlay.setTab then
                 _G.LedgerOverlay.setTab("levies")
             end
         end
@@ -466,6 +515,13 @@ function game:keypressed(key, scancode, isRepeat)
         end
         if _G.BrushController and _G.BrushController.activated and _G.BrushController:activated() then
             _G.BrushController:toggle()
+            return
+        end
+        if _G.Commander and _G.Commander.commandMode then
+            _G.Commander.commandMode = nil
+            if _G.Commander.clearDigDrag then
+                _G.Commander:clearDigDrag()
+            end
             return
         end
         local uiState = loveframes.GetState()
@@ -510,6 +566,10 @@ function game:keypressed(key, scancode, isRepeat)
                 uiState == states.STATE_STOCKPILE or
                 uiState == states.STATE_GRANARY or
                 uiState == states.STATE_MARKET_MAIN or
+                uiState == states.STATE_MARKET_FIEFS or
+                uiState == states.STATE_WHEAT_FARM or
+                uiState == states.STATE_PRESERVE_WORKSHOP or
+                uiState == states.STATE_GATEHOUSE or
                 uiState == states.STATE_KEEP_TAX or
                 uiState == states.STATE_ARMOURY or
                 uiState == states.STATE_BARRACKS or
@@ -522,6 +582,14 @@ function game:keypressed(key, scancode, isRepeat)
             ActionBar:switchMode()
             return
         end
+        if _G.MissionController and _G.MissionController.youLose == true
+            and _G.BattleSummaryOverlay and _G.BattleSummaryOverlay.getSummary
+            and _G.BattleSummaryOverlay.getSummary() then
+            _G.BattleSummaryOverlay.visible = true
+            _G.paused = true
+            loveframes.SetState(states.STATE_INGAME_CONSTRUCTION)
+            return
+        end
         loveframes.TogglePause()
     elseif event == EVENT.ToggleDebugView then
         _G.DebugView:toggle()
@@ -531,6 +599,10 @@ function game:keypressed(key, scancode, isRepeat)
     elseif event == EVENT.CenterViewToGranary and _G.state.granaryX then
         _G.state.viewXview = _G.IsoToScreenX(_G.state.granaryX, _G.state.granaryY)
         _G.state.viewYview = _G.IsoToScreenY(_G.state.granaryX, _G.state.granaryY)
+    elseif event == EVENT.CenterViewToRaid and not isRepeat then
+        if _G.SiegeHudOverlay and _G.SiegeHudOverlay.snapCameraToRaid then
+            _G.SiegeHudOverlay.snapCameraToRaid()
+        end
     end
 end
 
@@ -544,6 +616,9 @@ function game:mousereleased(x, y, button, istouch)
 end
 
 function game:wheelmoved(x, y)
+    if _G.BattleSummaryOverlay and _G.BattleSummaryOverlay.isVisible and _G.BattleSummaryOverlay.isVisible() then
+        return
+    end
     if _G.LedgerOverlay and _G.LedgerOverlay.isVisible and _G.LedgerOverlay.isVisible()
         and _G.LedgerOverlay.wheelmoved and _G.LedgerOverlay.wheelmoved(x, y) then
         return

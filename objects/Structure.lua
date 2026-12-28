@@ -28,6 +28,20 @@ local function getStorageWarningTimes()
     return fallbackStorageWarningTimes
 end
 
+local function getStructureMountElevation(map, gx, gy)
+    if not map then
+        return 0
+    end
+    local wh = 0
+    if map.getWalkingHeight then
+        wh = map:getWalkingHeight(gx, gy) or 0
+    elseif map.walkingHeightmap and map.walkingHeightmap[gx] then
+        wh = map.walkingHeightmap[gx][gy] or 0
+    end
+    local oh = map.getOverpassHeight and (map:getOverpassHeight(gx, gy) or 0) or 0
+    return math.max(wh, oh)
+end
+
 local function getStructureHitSfxKey(target)
     local name = target.class and target.class.name or ""
     if string.find(name, "Stone") or string.find(name, "Keep")
@@ -125,7 +139,7 @@ function Structure:takeDamage(amount, attacker)
         end
     end
     if target.health <= 0 and _G.DestructionController then
-        _G.DestructionController:destroyAtLocation(target.gx, target.gy, false, false, true)
+        _G.DestructionController:destroyAtLocation(target.gx, target.gy, false, false, true, target)
     end
     return damage
 end
@@ -224,22 +238,28 @@ function Structure:animate(dt, forceUpdate)
     if not self.animation or not self.animated then
         return
     end
-    if not self.instancemesh and _G.state.objectMesh then
+    if not self.instancemesh and _G.state then
         local offsetX, offsetY = 0, 0
         if _G.quadOffset[self.animation:getQuad()] then
             offsetX, offsetY = _G.quadOffset[self.animation:getQuad()][1] or 0,
                 _G.quadOffset[self.animation:getQuad()][2] or 0
         end
-        local instancemesh = _G.state.objectMesh[self.cx][self.cy]
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
-            self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
+            self.y + (self.offsetY or 0) + offsetY - getStructureMountElevation(_G.state.map, self.gx, self.gy))
         if not quad then return end
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(quad) or "legacy"
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(self.cx, self.cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[self.cx] and _G.state.objectMesh[self.cx][self.cy])
+        if not targetMesh then return end
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         y = y - elevationOffsetY
         local qx, qy, qw, qh = quad:getViewport()
-        self.vertId = _G.getFreeVertexFromTile(self.cx, self.cy, self)
-        if self.vertId then
-            self.instancemesh = instancemesh
+        local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self, atlasTag)
+        if newVert then
+            self.vertId = newVert
+            self.vertCx, self.vertCy = self.cx, self.cy
+            self.vertAtlas = atlasTag
+            self.instancemesh = targetMesh
             self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, nil, nil, self.pallete)
         end
         return
@@ -251,10 +271,29 @@ function Structure:animate(dt, forceUpdate)
                 _G.quadOffset[self.animation:getQuad()][2] or 0
         end
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(self.x + (self.offsetX or 0) + offsetX,
-            self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
+            self.y + (self.offsetY or 0) + offsetY - getStructureMountElevation(_G.state.map, self.gx, self.gy))
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         y = y - elevationOffsetY
         if quad then
+            local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(quad) or "legacy"
+            local prevAtlas = self.vertAtlas or "legacy"
+            if prevAtlas ~= atlasTag then
+                local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
+                local targetMesh = _G.getChunkMesh and _G.getChunkMesh(cx, cy, atlasTag)
+                if not targetMesh then return end
+                _G.freeVertexFromTile(cx, cy, self.vertId, prevAtlas)
+                local newVert = _G.getFreeVertexFromTile(cx, cy, self, atlasTag)
+                if not newVert then
+                    self.vertId = nil
+                    self.vertAtlas = nil
+                    self.instancemesh = nil
+                    return
+                end
+                self.vertId = newVert
+                self.vertCx, self.vertCy = cx, cy
+                self.vertAtlas = atlasTag
+                self.instancemesh = targetMesh
+            end
             local qx, qy, qw, qh = quad:getViewport()
             self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, nil, nil, self.pallete)
         end

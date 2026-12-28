@@ -4,15 +4,93 @@ local RESOURCES = require("objects.Enums.Resources")
 local WEAPON = require("objects.Enums.Weapon")
 local TimeController = require("objects.Controllers.TimeController")
 local Events = require("objects.Enums.Events")
+local Factions = require("objects.Enums.Factions")
 local bitser = require("libraries.bitser")
-local path = "CampaignData.bin"
+
+local ECONOMIC_CAMPAIGN_PATH = "CampaignData.bin"
+local MILITARY_CAMPAIGN_PATH = "MilitaryCampaignData.bin"
+
+MissionController.static.ECONOMIC_CAMPAIGN_PATH = ECONOMIC_CAMPAIGN_PATH
+MissionController.static.MILITARY_CAMPAIGN_PATH = MILITARY_CAMPAIGN_PATH
 
 local missionNumber
 local mission
-local missionsCompletedLoaded = { false, false, false, false, false }
 local goldFromTax = 0
 local goldFromTrade = 0
 local saved = false
+
+local function createDefaultBattleStats()
+    return {
+        raidersSlain = 0,
+        troopsLost = 0,
+        structuresLost = 0,
+        wallsBreached = 0,
+        wavesSpawned = 0,
+        elapsedSeconds = 0,
+        continuedSandbox = false,
+    }
+end
+
+local function copyBattleStats(stats)
+    local out = createDefaultBattleStats()
+    if type(stats) ~= "table" then
+        return out
+    end
+    out.raidersSlain = tonumber(stats.raidersSlain) or 0
+    out.troopsLost = tonumber(stats.troopsLost) or 0
+    out.structuresLost = tonumber(stats.structuresLost) or 0
+    out.wallsBreached = tonumber(stats.wallsBreached) or 0
+    out.wavesSpawned = tonumber(stats.wavesSpawned) or 0
+    out.elapsedSeconds = tonumber(stats.elapsedSeconds) or 0
+    out.continuedSandbox = stats.continuedSandbox == true
+    return out
+end
+
+local function getGoalCurrentValue(mc, value)
+    local rType = value and value.resourceType
+    if rType == "tier" then
+        return (_G.state and _G.state.tier) or 1
+    elseif rType == "gold" then
+        return (_G.state and _G.state.gold) or 0
+    elseif rType == "goldTax" then
+        mc.goldFromTax = goldFromTax
+        return mc.goldFromTax or 0
+    elseif rType == "goldTrade" then
+        mc.goldFromTrade = goldFromTrade
+        return mc.goldFromTrade or 0
+    elseif rType == "buildings" then
+        if _G.BuildingManager and _G.BuildingManager.count then
+            return _G.BuildingManager:count(value.taskResource) or 0
+        end
+        return 0
+    else
+        local bucket = _G.state and rType and _G.state[rType]
+        if type(bucket) == "table" then
+            return bucket[value.taskResource] or 0
+        end
+        return 0
+    end
+end
+
+local function sortGoalKeys(goals)
+    local keys = {}
+    for k in pairs(goals) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys, function(a, b)
+        local sa, sb = tostring(a), tostring(b)
+        local pa, na = sa:match("^(.-)(%d+)$")
+        local pb, nb = sb:match("^(.-)(%d+)$")
+        if pa and pb and pa == pb then
+            local ia, ib = tonumber(na), tonumber(nb)
+            if ia ~= ib then
+                return ia < ib
+            end
+        end
+        return sa < sb
+    end)
+    return keys
+end
 local function copyGoals(goals)
     local out = {}
     if type(goals) ~= "table" then
@@ -94,6 +172,7 @@ function MissionController:initialize()
     self.winOnAllWavesCleared = false
     self.waves = nil
     self.startPopulation = 0
+    self.battleStats = createDefaultBattleStats()
     saved = false
     self.startResources = {
         [RESOURCES.wood] = 0,
@@ -138,8 +217,34 @@ local ALLOWED_MISSIONS = {
     mission3 = true,
     mission4 = true,
     mission5 = true,
+    military1 = true,
+    military2 = true,
+    military3 = true,
+    military4 = true,
+    military5 = true,
     mission_raid_test = true,
 }
+
+function MissionController.parseMissionId(name)
+    if type(name) ~= "string" then
+        return "custom", nil, nil, 0
+    end
+    local ecoIdx = name:match("^mission(%d+)$")
+    if ecoIdx then
+        local idx = tonumber(ecoIdx)
+        if idx and idx >= 1 and idx <= 5 then
+            return "economic", idx, ECONOMIC_CAMPAIGN_PATH, 5
+        end
+    end
+    local milIdx = name:match("^military(%d+)$")
+    if milIdx then
+        local idx = tonumber(milIdx)
+        if idx and idx >= 1 and idx <= 5 then
+            return "military", idx, MILITARY_CAMPAIGN_PATH, 5
+        end
+    end
+    return "custom", nil, nil, 0
+end
 
 function MissionController.isValidMissionName(name)
     if type(name) ~= "string" or name == "" then
@@ -170,7 +275,8 @@ function MissionController:setMissionState(name)
     end
     self.missionName = name
     mission = require("saves.Missions." .. name)
-    missionNumber = tonumber(name:gsub("%D", ""))
+    local _, parsedIdx = MissionController.parseMissionId(name)
+    missionNumber = parsedIdx or tonumber(name:gsub("%D", ""))
     self.missionNumber = missionNumber
     if missionNumber then
         print("Mission number: " .. missionNumber)
@@ -217,6 +323,7 @@ function MissionController:setMissionState(name)
     self.failReason = nil
     self.winOnAllWavesCleared = mission.winOnAllWavesCleared == true
     self.waves = mission.waves
+    self.battleStats = createDefaultBattleStats()
     if _G.WaveController and _G.WaveController.setWaves then
         _G.WaveController:setWaves(mission.waves or {})
     end
@@ -326,6 +433,102 @@ function MissionController:getLockedBuildings()
     return self.lockedBuildings
 end
 
+function MissionController:getUnlockedMissions(track)
+    local savePath = (track == "military") and MILITARY_CAMPAIGN_PATH or ECONOMIC_CAMPAIGN_PATH
+    local loaded = self:loadCampaignData(savePath)
+    local unlocked = { true, false, false, false, false }
+    for i = 1, 5 do
+        if loaded[i] == true then
+            unlocked[i] = true
+        end
+    end
+    return unlocked
+end
+
+function MissionController:getStructuredGoals()
+    local out = {}
+    if type(self.goals) ~= "table" then
+        return out
+    end
+    local keys = sortGoalKeys(self.goals)
+    for _, key in ipairs(keys) do
+        local value = self.goals[key]
+        if type(value) == "table" then
+            local current = getGoalCurrentValue(self, value)
+            local target = value.taskValue
+            local done
+            if self.youWin then
+                done = (value.taskDone == true) or (type(target) == "number" and current >= target)
+            elseif type(target) == "number" then
+                done = current >= target
+            else
+                done = value.taskDone == true
+            end
+            out[#out + 1] = {
+                key = key,
+                resourceType = value.resourceType,
+                taskResource = value.taskResource,
+                label = value.taskText,
+                current = current,
+                target = target,
+                done = done == true,
+            }
+        end
+    end
+    return out
+end
+
+function MissionController:subscribe()
+    if self._telemetrySubscribed or not _G.bus or not _G.bus.on then
+        return
+    end
+    local selfRef = self
+    local onUnitKilled = _G.bus.on(Events.OnUnitKilled, function(victim, _killer)
+        selfRef.battleStats = selfRef.battleStats or createDefaultBattleStats()
+        if victim and victim.faction == Factions.ENEMY then
+            selfRef.battleStats.raidersSlain = (selfRef.battleStats.raidersSlain or 0) + 1
+        elseif victim and victim.faction == Factions.PLAYER then
+            selfRef.battleStats.troopsLost = (selfRef.battleStats.troopsLost or 0) + 1
+        end
+    end)
+    local onBuildingDestroyed = _G.bus.on(Events.OnBuildingDestroyed, function(_structure, noRefund)
+        if noRefund == true then
+            selfRef.battleStats = selfRef.battleStats or createDefaultBattleStats()
+            selfRef.battleStats.structuresLost = (selfRef.battleStats.structuresLost or 0) + 1
+        end
+    end)
+    local onWallBreached = _G.bus.on(Events.OnWallBreached, function(_structure)
+        selfRef.battleStats = selfRef.battleStats or createDefaultBattleStats()
+        selfRef.battleStats.wallsBreached = (selfRef.battleStats.wallsBreached or 0) + 1
+    end)
+    local onWaveSpawned = _G.bus.on(Events.OnWaveSpawned, function()
+        selfRef.battleStats = selfRef.battleStats or createDefaultBattleStats()
+        selfRef.battleStats.wavesSpawned = (selfRef.battleStats.wavesSpawned or 0) + 1
+    end)
+    self._eventHandles = {
+        { Events.OnUnitKilled, onUnitKilled },
+        { Events.OnBuildingDestroyed, onBuildingDestroyed },
+        { Events.OnWallBreached, onWallBreached },
+        { Events.OnWaveSpawned, onWaveSpawned },
+    }
+    self._telemetrySubscribed = true
+end
+
+function MissionController:unsubscribe()
+    if not self._telemetrySubscribed then
+        return
+    end
+    if _G.bus and _G.bus.off and self._eventHandles then
+        for _, entry in ipairs(self._eventHandles) do
+            if entry[2] then
+                _G.bus.off(entry[1], entry[2])
+            end
+        end
+    end
+    self._eventHandles = {}
+    self._telemetrySubscribed = false
+end
+
 _G.bus.on(Events.OnMarketSell, function(_, _, goldBeforeTrade, goldAfterTrade)
     goldFromTrade = goldFromTrade + ((goldAfterTrade or 0) - (goldBeforeTrade or 0))
 end)
@@ -348,9 +551,14 @@ function MissionController:Display()
         return
     end
     if self.youWin == false then
+        self.battleStats = self.battleStats or createDefaultBattleStats()
+        self.battleStats.elapsedSeconds = (_G.WaveController and _G.WaveController.missionElapsed)
+            or (_G.state and _G.state.gameTime) or 0
         self.goalsList = "Tasks: "
         for key, value in pairs(self.goals) do
-            if value["resourceType"] ~= "buildings" and value["resourceType"] ~= "gold" and value["resourceType"] ~= "goldTax" and value["resourceType"] ~= "goldTrade" then
+            if value["resourceType"] ~= "buildings" and value["resourceType"] ~= "gold"
+                and value["resourceType"] ~= "goldTax" and value["resourceType"] ~= "goldTrade"
+                and value["resourceType"] ~= "tier" then
                 local bucket = _G.state and _G.state[value["resourceType"]]
                 local currentAmount = (bucket and bucket[value["taskResource"]]) or 0
                 if key and currentAmount >= value["taskValue"] then
@@ -363,6 +571,21 @@ function MissionController:Display()
                         .. "\n" ..
                         value["taskText"] ..
                         currentAmount .. " / " .. value["taskValue"]
+                else
+                    self.goalsList = self.goalsList
+                        .. "\n" ..
+                        value["taskText"] .. "Done"
+                end
+            end
+            if value["resourceType"] == "tier" then
+                local currentTier = (_G.state and _G.state.tier) or 1
+                local targetTier = value["taskValue"] or 1
+                value["taskDone"] = currentTier >= targetTier
+                if value["taskDone"] == false then
+                    self.goalsList = self.goalsList
+                        .. "\n" ..
+                        value["taskText"] ..
+                        tostring(currentTier) .. " / " .. tostring(targetTier)
                 else
                     self.goalsList = self.goalsList
                         .. "\n" ..
@@ -477,20 +700,28 @@ function MissionController:Display()
             "keep playing or get back" .. "\n" .. "to the menu to play" .. "\n" .. "the next mission"
 
         if not (self.saved or saved) then
-            missionsCompletedLoaded = self:loadCampaignData(path)
-            local completedNum = self.missionNumber or missionNumber
-            if completedNum then
-                missionsCompletedLoaded[completedNum + 1] = true
-            end
-            local campaignData = {
-                currentMission = self.missionName,
-                missionsCompleted = missionsCompletedLoaded,
-            }
-            local okSave, saveErr = pcall(bitser.dumpLoveFile, path, campaignData, true)
-            if okSave then
-                print("Campaign data saved successfully.")
-            else
-                print("Warning: failed to save campaign data: " .. tostring(saveErr))
+            local _, idx, savePath, maxMissions = MissionController.parseMissionId(self.missionName)
+            if savePath ~= nil and idx ~= nil then
+                local completed = self:loadCampaignData(savePath)
+                for i = 1, maxMissions do
+                    if completed[i] == nil then
+                        completed[i] = false
+                    end
+                end
+                completed[1] = true
+                if idx < maxMissions then
+                    completed[idx + 1] = true
+                end
+                local campaignData = {
+                    currentMission = self.missionName,
+                    missionsCompleted = completed,
+                }
+                local okSave, saveErr = pcall(bitser.dumpLoveFile, savePath, campaignData, true)
+                if okSave then
+                    print("Campaign data saved successfully.")
+                else
+                    print("Warning: failed to save campaign data: " .. tostring(saveErr))
+                end
             end
             self.saved = true
             saved = true
@@ -503,7 +734,7 @@ function MissionController:Display()
 end
 
 function MissionController:loadCampaignData(filePath)
-    local targetPath = filePath or path
+    local targetPath = filePath or ECONOMIC_CAMPAIGN_PATH
     if love.filesystem.getInfo(targetPath) == nil then
         print("No campaign progress yet!")
         return {}
@@ -551,6 +782,7 @@ function MissionController:serialize()
         startWeapon = copyWeaponTable(self.startWeapon),
         _pendingStartWeapons = self._pendingStartWeapons and copyWeaponTable(self._pendingStartWeapons) or nil,
         _startWeaponsApplied = self._startWeaponsApplied == true,
+        battleStats = copyBattleStats(self.battleStats),
     }
 end
 
@@ -616,9 +848,18 @@ function MissionController:deserialize(data)
         self._pendingStartWeapons = nil
     end
     self._startWeaponsApplied = data._startWeaponsApplied == true
+    if type(data.battleStats) == "table" then
+        self.battleStats = copyBattleStats(data.battleStats)
+    else
+        self.battleStats = createDefaultBattleStats()
+        if data.youWin == true then
+            self.battleStats.continuedSandbox = true
+        end
+    end
 end
 
 local instance = MissionController:new()
+instance:subscribe()
 
 _G.bus.on(Events.OnMissionFailed, function(reason)
     instance:fail(reason)

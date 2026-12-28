@@ -1,13 +1,23 @@
 local Object = require("objects.Object")
+local envQuads = require("objects.Environment.env_quads")
 local tilesStone = _G.indexQuads("tile_destroyed_stone", 32)
+local qStone = envQuads.getQuadList({ "env_stone_1", "env_stone_2", "env_stone_3", "env_stone_4" })
+local useQuaternius = qStone ~= nil
 
 local Stone = _G.class("Stone", Object)
 function Stone:initialize(gx, gy, type)
     Object.initialize(self, gx, gy, type)
-    self.tileKey = love.math.random(1, 32)
-    self.tile = tilesStone[self.tileKey]
-    local _, _, _, lh = self.tile:getViewport()
-    self.offsetY = 16 - lh + 3
+    if useQuaternius then
+        self.tileKey = love.math.random(1, #qStone)
+        self.tile = qStone[self.tileKey]
+        self.offsetX = 0
+        self.offsetY = 0
+    else
+        self.tileKey = love.math.random(1, 32)
+        self.tile = tilesStone[self.tileKey]
+        local _, _, _, lh = self.tile:getViewport()
+        self.offsetY = 16 - lh + 3
+    end
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
     local TerrainPipeline = require("terrain.TerrainPipeline")
     if not TerrainPipeline:ownsResourceDeposits(_G.state) then
@@ -53,7 +63,13 @@ function Stone.static:deserialize(data)
     local obj = self:allocate()
     Object.deserialize(obj, data)
     obj.tileKey = data.tileKey
-    obj.tile = tilesStone[data.tileKey]
+    if useQuaternius then
+        obj.tile = qStone[data.tileKey] or qStone[1]
+        obj.offsetX = 0
+        obj.offsetY = 0
+    else
+        obj.tile = tilesStone[data.tileKey]
+    end
     local TerrainPipeline = require("terrain.TerrainPipeline")
     if not TerrainPipeline:ownsResourceDeposits(_G.state) then
         obj:render()

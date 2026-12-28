@@ -41,7 +41,10 @@ local Quadmt = {
         return "quad: {" .. table.concat(buffer, ",") .. "}"
     end,
     getViewport = function(self)
-        return unpack(self)
+        return self[1], self[2], self[3], self[4]
+    end,
+    getTextureDimensions = function(self)
+        return self[5], self[6]
     end
 }
 
@@ -107,7 +110,8 @@ love.graphics = {
             end,
             getImage = function()
             end,
-            getTexture = function()
+            getTexture = function(self)
+                return self._texture
             end,
             getVertex = function()
             end,
@@ -133,7 +137,8 @@ love.graphics = {
             end,
             setImage = function()
             end,
-            setTexture = function()
+            setTexture = function(self, tex)
+                self._texture = tex
             end,
             setVertex = function()
             end,

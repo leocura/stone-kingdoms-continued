@@ -1,0 +1,158 @@
+{
+  "id": "env_iron_1",
+  "version": 1,
+  "display_name": "Iron Ore Vein 1",
+  "description": "Iron ore outcrop 1 with derived hematite/metallic vein PBR maps.",
+  "category": "environment",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 28,
+    "padding_px": {
+      "top": 4,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 56.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "vein_a",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_1.gltf",
+      "position": [
+        -0.08,
+        0.0,
+        0.05
+      ],
+      "rotation_deg": [
+        0.0,
+        63.0,
+        0.0
+      ],
+      "scale": [
+        0.58,
+        0.36,
+        0.56
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "iron",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    },
+    {
+      "id": "vein_b",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_3.gltf",
+      "position": [
+        0.48,
+        0.0,
+        -0.22
+      ],
+      "rotation_deg": [
+        0.0,
+        -41.0,
+        0.0
+      ],
+      "scale": [
+        0.38,
+        0.3,
+        0.36
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "iron",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    },
+    {
+      "id": "p1",
+      "pack": "stylized_nature",
+      "asset": "Pebble_Square_2.gltf",
+      "position": [
+        -0.56,
+        0.0,
+        0.44
+      ],
+      "rotation_deg": [
+        0.0,
+        63.0,
+        0.0
+      ],
+      "scale": 1.15,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "iron",
+      "cast_shadow": true
+    },
+    {
+      "id": "p2",
+      "pack": "stylized_nature",
+      "asset": "Pebble_Round_1.gltf",
+      "position": [
+        0.58,
+        0.0,
+        0.42
+      ],
+      "rotation_deg": [
+        0.0,
+        -41.0,
+        0.0
+      ],
+      "scale": 1.05,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "iron",
+      "cast_shadow": true
+    }
+  ],
+  "material_overrides": {
+    "Rocks": {
+      "base_color_texture": "Rocks_Iron_Diffuse.png",
+      "roughness_map": "Rocks_Iron_Roughness.png",
+      "metallic_map": "Rocks_Iron_Metallic.png"
+    },
+    "PathRocks": {
+      "tint_rgb": [
+        0.72,
+        0.54,
+        0.46
+      ],
+      "metallic": 0.45,
+      "roughness": 0.55
+    }
+  }
+}

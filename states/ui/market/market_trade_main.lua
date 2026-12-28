@@ -2,6 +2,7 @@ local loveframes = require("libraries.loveframes")
 local states = require("states.ui.states")
 local framesActionBar = require("states.ui.action_bar_frames")
 local actionBar = require("states.ui.ActionBar")
+local EconomyText = require("objects.Economy.EconomyText")
 local scale = actionBar.element.scalex
 
 local group = {}
@@ -22,23 +23,31 @@ local materialIconHoverImage = love.graphics.newImage("assets/ui/goods/MaterialI
 local weaponsIconImage = love.graphics.newImage("assets/ui/goods/WeaponsIcon.png")
 local weaponsIconHoverImage = love.graphics.newImage("assets/ui/goods/WeaponsIconHover.png")
 
+local fiefsIconImage = love.graphics.newImage("assets/ui/goods/scalesIcon.png")
+
 local frFoodIcon = {
-    x = framesActionBar["frFull"].x + 330 * scale,
+    x = framesActionBar["frFull"].x + 220 * scale,
     y = framesActionBar["frFull"].y + 130 * scale,
     width = foodIconImage:getWidth() * scale,
     height = foodIconImage:getHeight() * scale
 }
 local frMaterialIcon = {
-    x = framesActionBar["frFull"].x + 530 * scale,
+    x = framesActionBar["frFull"].x + 400 * scale,
     y = framesActionBar["frFull"].y + 130 * scale,
     width = materialIconImage:getWidth() * scale,
     height = materialIconImage:getHeight() * scale
 }
 local frWeaponsIcon = {
-    x = framesActionBar["frFull"].x + 730 * scale,
+    x = framesActionBar["frFull"].x + 580 * scale,
     y = framesActionBar["frFull"].y + 130 * scale,
     width = weaponsIconImage:getWidth() * scale,
     height = weaponsIconImage:getHeight() * scale
+}
+local frFiefsIcon = {
+    x = framesActionBar["frFull"].x + 760 * scale,
+    y = framesActionBar["frFull"].y + 126 * scale,
+    width = fiefsIconImage:getWidth() * scale,
+    height = fiefsIconImage:getHeight() * scale
 }
 
 local foodIconButton = loveframes.Create("image")
@@ -106,5 +115,39 @@ end
 weaponsIconButton.OnMouseExit = function(self)
     self:SetImage(weaponsIconImage)
 end
+
+local fiefsIconButton = loveframes.Create("image")
+fiefsIconButton:SetState(states.STATE_MARKET_MAIN)
+fiefsIconButton:SetImage(fiefsIconImage)
+fiefsIconButton:SetScaleX(frFiefsIcon.width / fiefsIconButton:GetImageWidth())
+fiefsIconButton:SetScaleY(fiefsIconButton:GetScaleX())
+fiefsIconButton:SetPos(frFiefsIcon.x, frFiefsIcon.y)
+fiefsIconButton:setTooltip(
+    EconomyText.get("trade.neighboringFiefs", "Neighboring Fiefs"),
+    EconomyText.get("trade.neighboringFiefsTooltip", "Trade regional variants with neighboring fiefs")
+)
+fiefsIconButton.OnMouseEnter = function(self)
+    self:setTooltip(
+        EconomyText.get("trade.neighboringFiefs", "Neighboring Fiefs"),
+        EconomyText.get("trade.neighboringFiefsTooltip", "Trade regional variants with neighboring fiefs")
+    )
+    self:SetColor(1, 0.88, 0.56, 1)
+end
+fiefsIconButton.OnMouseDown = function(self)
+    self:SetColor(0.85, 0.72, 0.45, 1)
+end
+fiefsIconButton.OnClick = function(self)
+    self:SetColor(1, 1, 1, 1)
+    group.name = 4
+    actionBar:switchMode("market_fiefs")
+end
+fiefsIconButton.OnMouseExit = function(self)
+    self:SetColor(1, 1, 1, 1)
+end
+
+group.foodIconButton = foodIconButton
+group.materialIconButton = materialIconButton
+group.weaponsIconButton = weaponsIconButton
+group.fiefsIconButton = fiefsIconButton
 
 return group

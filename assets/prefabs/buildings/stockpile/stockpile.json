@@ -1,0 +1,71 @@
+{
+  "id": "stockpile",
+  "version": 1,
+  "display_name": "Stockpile",
+  "description": "5x5 stone-and-timber stockpile yard holding four 2x2 resource pile pads.",
+  "category": "stockpile",
+  "footprint": {
+    "width": 5,
+    "length": 5,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "sp_pad",
+      "pack": "medieval_village",
+      "asset": "Stockpile_Platform.glb",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "foundation",
+      "cast_shadow": false
+    }
+  ]
+}

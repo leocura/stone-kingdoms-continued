@@ -1,6 +1,7 @@
 local _, _ = ...
 local Unit = require("objects.Units.Unit")
 local Object = require("objects.Object")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local anim = require("libraries.anim8")
 
 local fr_idle_e = _G.indexQuads("body_ox_idle_e", 8, nil, true)
@@ -175,12 +176,23 @@ function Ox:tryDeliverStone()
         remaining = DEFAULT_CARRY_CAPACITY
     end
 
+    local stored = 0
     if _G.stockpile and _G.stockpile.store then
         while remaining > 0 do
             if _G.stockpile:store("stone") then
                 remaining = remaining - 1
+                stored = stored + 1
             else
                 break
+            end
+        end
+    end
+    if stored > 0 and _G.LedgerController then
+        local ok, err = ProductionChains.recordGather("fieldstone", stored)
+        if not ok and err == "capacity_exceeded" and _G.LedgerController.getRemainingCapacity then
+            local rem = _G.LedgerController:getRemainingCapacity("stone")
+            if rem > 0 then
+                ProductionChains.recordGather("fieldstone", math.min(stored, math.floor(rem)))
             end
         end
     end

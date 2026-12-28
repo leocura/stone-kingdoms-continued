@@ -6,7 +6,16 @@ local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 local Cow = require("objects.Units.Cow")
 local SID = require("objects.Controllers.LanguageController").lines
 
-local tiles, quadArray = _G.indexBuildingQuads("farm (4)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("dairy_farm") ~= nil
+local tiles, quadArray
+local structOffY = -48 - 6
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("dairy_farm", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("dairy_farm", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("farm (4)")
+end
 
 local ANIM_BABYCOW = "Baby_cow"
 local ANIM_FERMENT = "Ferment"
@@ -76,6 +85,9 @@ function CheeseCrafting.static:deserialize(data)
 end
 
 function CheeseCrafting:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -147,6 +159,9 @@ function CowMilking.static:deserialize(data)
 end
 
 function CowMilking:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -218,6 +233,9 @@ function CowMilkingFarmer.static:deserialize(data)
 end
 
 function CowMilkingFarmer:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -311,6 +329,9 @@ function CowBreeding.static:deserialize(data)
 end
 
 function CowBreeding:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, false)
+    end
     Structure.animate(self, _G.dt, true)
 end
 
@@ -373,6 +394,14 @@ function DairyFarmAlias.static:deserialize(data)
         if type(data.tileKey) == "number" then
             obj.tile = quadArray[data.tileKey]
             obj.tileKey = data.tileKey
+            if useQuaternius then
+                if data.tileKey <= tiles then
+                    obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+                elseif data.tileKey > tiles + 1 then
+                    obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+                end
+                obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+            end
         elseif type(data.tileKey) == "string" then
             obj.tile = tileQuads[data.tileKey]
             obj.tileKey = data.tileKey
@@ -400,7 +429,7 @@ function DairyFarm:initialize(gx, gy)
     self.unloading = false
     self.cowCounter = 0
     self.offsetX = 0
-    self.offsetY = -48 - 6
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.cheeseCrafting = CheeseCrafting:new(self.gx + 3, self.gy + 2, self)

@@ -1,0 +1,51 @@
+{
+  "id": "pine_1",
+  "version": 1,
+  "display_name": "Pine Tree 1 (Calibration 1x1 Prop)",
+  "description": "Pine_1 calibration prefab verifying Y=0 sloped-terrain root-skirt clipping (-0.235 m -> 0.0 m), alpha-masked foliage utility passes, and 32x16 trunk anchor offset.",
+  "category": "calibration",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": ["exterior"],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 32,
+    "padding_px": { "top": 4, "bottom": 4, "left": 4, "right": 4 },
+    "shadow_catcher": true,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 46.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.85,
+    "saturation": 1.05,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "pine_mesh",
+      "pack": "stylized_nature",
+      "asset": "Pine_1.gltf",
+      "position": [0.0, 0.0, 0.0],
+      "rotation_deg": [0.0, 15.0, 0.0],
+      "scale": 1.0,
+      "clip_below_ground": true,
+      "layers": ["exterior"],
+      "sub_assembly": "tree"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "id": "env_rock_1x1_1",
+  "version": 1,
+  "display_name": "Rock 1x1 #1",
+  "description": "1x1 boulder cluster based on Rock_Medium_1.gltf.",
+  "category": "environment",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 4,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 54.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.0,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "boulder",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_1.gltf",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        20.0,
+        0.0
+      ],
+      "scale": 0.56,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rock",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    },
+    {
+      "id": "peb_a",
+      "pack": "stylized_nature",
+      "asset": "Pebble_Round_1.gltf",
+      "position": [
+        0.65,
+        0.0,
+        0.52
+      ],
+      "rotation_deg": [
+        0.0,
+        35.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rock",
+      "cast_shadow": true
+    },
+    {
+      "id": "peb_b",
+      "pack": "stylized_nature",
+      "asset": "Pebble_Square_1.gltf",
+      "position": [
+        -0.62,
+        0.0,
+        0.45
+      ],
+      "rotation_deg": [
+        0.0,
+        -25.0,
+        0.0
+      ],
+      "scale": 0.9,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rock",
+      "cast_shadow": true
+    }
+  ]
+}

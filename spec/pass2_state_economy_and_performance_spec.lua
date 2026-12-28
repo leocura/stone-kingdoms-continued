@@ -247,9 +247,13 @@ describe("Pass 2 state lifecycle, economy integrity, and hot-path performance", 
             _G.paused = true
 
             -- Read-only actions still work while paused
-            local okTab = LedgerOverlay.handleAction({ type = "select_tab", tab = "trade" })
+            local okTab = LedgerOverlay.handleAction({ type = "select_tab", tab = "levies" })
             assert.is_true(okTab)
-            assert.are.equal("trade", LedgerOverlay.getTab())
+            assert.are.equal("levies", LedgerOverlay.getTab())
+
+            local okLedgerTab = LedgerOverlay.handleAction({ type = "select_tab", tab = "ledger" })
+            assert.is_true(okLedgerTab)
+            assert.are.equal("ledger", LedgerOverlay.getTab())
 
             local okFief = LedgerOverlay.handleAction({ type = "select_fief", fiefId = "abadia_dourada" })
             assert.is_true(okFief)

@@ -526,7 +526,10 @@ function AmbienceController:drawOverlay()
         end
     end
 
-    if self.endBanner then
+    local hideBannerForModal = _G.BattleSummaryOverlay
+        and _G.BattleSummaryOverlay.isVisible
+        and _G.BattleSummaryOverlay.isVisible()
+    if self.endBanner and not hideBannerForModal then
         local b = self.endBanner
         local alpha = math.min(1, (b.elapsed or 0) * 2.0)
         local img = loadImageSafe(b.imagePath)

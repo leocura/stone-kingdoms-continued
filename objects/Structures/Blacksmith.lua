@@ -7,8 +7,19 @@ local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 local SmokeLoop = require("objects.Floats.SmokeLoop")
 local _, _, _, _, swordIconButton, maceIconButton = unpack(require("states.ui.workshops.workshops_ui"))
 
-local tiles, quadArray = _G.indexBuildingQuads("blacksmith_workshop (18)")
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("blacksmith_workshop (9)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuadList({ "blacksmith", "blacksmith_interior" }) ~= nil
+local tiles, quadArray, tilesExt, quadArrayExt
+local structOffY = -64
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("blacksmith_interior", true, 2, qReg)
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("blacksmith", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("blacksmith", 4)
+else
+    tiles, quadArray = _G.indexBuildingQuads("blacksmith_workshop (18)")
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("blacksmith_workshop (9)")
+end
 
 local ANIM_CRAFTING_SWORD = "Crafting_SWORD"
 local ANIM_CRAFTING_ANVIL = "Crafting_ANVIL"
@@ -108,6 +119,9 @@ function AnvilCrafting:craftCallback_2()
 end
 
 function AnvilCrafting:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, false)
+    end
     Structure.animate(self, _G.dt, true)
 end
 
@@ -183,6 +197,9 @@ function SwordCrafting.static:deserialize(data)
 end
 
 function SwordCrafting:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
@@ -276,6 +293,14 @@ function BlacksmithAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -298,7 +323,7 @@ function BlacksmithWorkshop:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -64
+    self.offsetY = structOffY
     self.weaponType = WEAPON.sword
     self.nextWeapon = self.weaponType
     self.freeSpots = 1
@@ -399,6 +424,9 @@ function BlacksmithWorkshop:load(data)
     end
     if data.smoke then
         self.smoke = _G.state:dereferenceObject(data.smoke)
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

@@ -227,18 +227,7 @@ describe("Remaining roadmap issues regression suite", function()
 
         it("clears Pathfinder._toClear immediately after getPath to prevent FFI UAF across reallocs", function()
             local ffi = require("ffi")
-            pcall(ffi.cdef, [[
-                void *calloc(size_t nitems, size_t size);
-                void free(void *ptr);
-                typedef struct node {
-                    short _x, _y, _clearance;
-                    float _h, _g, _f;
-                    unsigned char walkable;
-                    unsigned char walkingHeight;
-                    bool _opened, _closed, init;
-                    struct node *_parent;
-                } node;
-            ]])
+            require("libraries.jumper.core.node_ffi")
             local Grid = require("libraries.jumper.grid")
             local Pathfinder = require("libraries.jumper.pathfinder")
 

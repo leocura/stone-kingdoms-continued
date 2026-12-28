@@ -1,0 +1,1609 @@
+{
+  "id": "apothecary",
+  "version": 1,
+  "display_name": "Apothecary",
+  "description": "6x6 healer's cottage with herb garden and potion-lab cutaway interior.",
+  "category": "civic",
+  "footprint": {
+    "width": 6,
+    "length": 6,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior",
+    "interior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "ap_g_fl_0_0",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_0_1",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_0_2",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_1_0",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_1_1",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_1_2",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_2_0",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        0.8,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_2_1",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        0.8,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_fl_2_2",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        0.8,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_g_wfz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Window_Wide_Round.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wfz_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Door_Round.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wfz_2",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        0.8,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wfx_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Window_Wide_Flat.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wfx_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wfx_2",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Window_Thin_Round.gltf",
+      "position": [
+        1.8,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbz_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbz_2",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        0.8,
+        0.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbx_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        -4.2,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbx_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        -4.2,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_wbx_2",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight.gltf",
+      "position": [
+        -4.2,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_c_nw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        -4.2,
+        0.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_c_sw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        -4.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_c_ne",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_g_c_se",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        1.8,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_d_frame",
+      "pack": "medieval_village",
+      "asset": "DoorFrame_Round_WoodDark.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_d_leaf",
+      "pack": "medieval_village",
+      "asset": "Door_2_Round.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "auto_compensate_pivot": true,
+      "door_open_deg": 0.0
+    },
+    {
+      "id": "ap_w1_win",
+      "pack": "medieval_village",
+      "asset": "Window_Wide_Round1.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_w1_shut",
+      "pack": "medieval_village",
+      "asset": "WindowShutters_Wide_Round_Open.gltf",
+      "position": [
+        -3.2,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_w2_win",
+      "pack": "medieval_village",
+      "asset": "Window_Wide_Flat1.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_w2_shut",
+      "pack": "medieval_village",
+      "asset": "WindowShutters_Wide_Flat_Open.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_w3_win",
+      "pack": "medieval_village",
+      "asset": "Window_Thin_Round1.gltf",
+      "position": [
+        1.8,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_w3_shut",
+      "pack": "medieval_village",
+      "asset": "WindowShutters_Thin_Round_Open.gltf",
+      "position": [
+        1.8,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_r_roof",
+      "pack": "medieval_village",
+      "asset": "Roof_RoundTiles_6x6.gltf",
+      "position": [
+        -1.2,
+        3.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "auto_compensate_pivot": true
+    },
+    {
+      "id": "ap_r_gb_a",
+      "pack": "medieval_village",
+      "asset": "Roof_Front_Brick6.gltf",
+      "position": [
+        -1.2,
+        3.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof"
+    },
+    {
+      "id": "ap_r_gb_b",
+      "pack": "medieval_village",
+      "asset": "Roof_Front_Brick6.gltf",
+      "position": [
+        -1.2,
+        3.0,
+        -4.0
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof"
+    },
+    {
+      "id": "ap_chim",
+      "pack": "medieval_village",
+      "asset": "Prop_Chimney.gltf",
+      "position": [
+        -3.15,
+        2.9,
+        -2.85
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "scale": 1.08
+    },
+    {
+      "id": "ap_vine1",
+      "pack": "medieval_village",
+      "asset": "Prop_Vine1.gltf",
+      "position": [
+        -4.32,
+        2.0,
+        -0.5
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "ap_vine2",
+      "pack": "medieval_village",
+      "asset": "Prop_Vine4.gltf",
+      "position": [
+        1.92,
+        1.8,
+        -0.9
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "ap_wing_fl_0_0",
+      "pack": "medieval_village",
+      "asset": "Floor_Brick.gltf",
+      "position": [
+        2.8,
+        0.0,
+        -2.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_wing_fl_0_1",
+      "pack": "medieval_village",
+      "asset": "Floor_Brick.gltf",
+      "position": [
+        2.8,
+        0.0,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors"
+    },
+    {
+      "id": "ap_wing_wfz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_UnevenBrick_Window_Thin_Round.gltf",
+      "position": [
+        2.8,
+        0.0,
+        0.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_wfx_0",
+      "pack": "medieval_village",
+      "asset": "Wall_UnevenBrick_Window_Wide_Flat.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -2.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_wfx_1",
+      "pack": "medieval_village",
+      "asset": "Wall_UnevenBrick_Door_Flat.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_wbz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_UnevenBrick_Straight.gltf",
+      "position": [
+        2.8,
+        0.0,
+        -3.8
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_c_nw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Brick.gltf",
+      "position": [
+        1.8,
+        0.0,
+        -3.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_c_sw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Brick.gltf",
+      "position": [
+        1.8,
+        0.0,
+        0.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_c_ne",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Brick.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -3.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wing_c_se",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Brick.gltf",
+      "position": [
+        3.8,
+        0.0,
+        0.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_ww1_win",
+      "pack": "medieval_village",
+      "asset": "Window_Thin_Round1.gltf",
+      "position": [
+        2.8,
+        0.0,
+        0.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_ww1_shut",
+      "pack": "medieval_village",
+      "asset": "WindowShutters_Thin_Round_Open.gltf",
+      "position": [
+        2.8,
+        0.0,
+        0.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_ww2_win",
+      "pack": "medieval_village",
+      "asset": "Window_Wide_Flat1.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -2.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_ww2_shut",
+      "pack": "medieval_village",
+      "asset": "WindowShutters_Wide_Flat_Open.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -2.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wd_frame",
+      "pack": "medieval_village",
+      "asset": "DoorFrame_Flat_WoodDark.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls"
+    },
+    {
+      "id": "ap_wd_leaf",
+      "pack": "medieval_village",
+      "asset": "Door_1_Flat.gltf",
+      "position": [
+        3.8,
+        0.0,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "auto_compensate_pivot": true,
+      "door_open_deg": 0.0
+    },
+    {
+      "id": "ap_wing_roof",
+      "pack": "medieval_village",
+      "asset": "Roof_2x4_RoundTile.gltf",
+      "position": [
+        2.8,
+        2.95,
+        -1.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "scale": 0.95
+    },
+    {
+      "id": "ap_path1",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        3.05
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.88,
+      "cast_shadow": false
+    },
+    {
+      "id": "ap_path2",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Round_Wide.gltf",
+      "position": [
+        1.2,
+        0.0,
+        2.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.86,
+      "cast_shadow": false
+    },
+    {
+      "id": "ap_bush1",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common.gltf",
+      "position": [
+        2.4,
+        0.0,
+        2.7
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.68
+    },
+    {
+      "id": "ap_flw1",
+      "pack": "stylized_nature",
+      "asset": "Flower_3_Group.gltf",
+      "position": [
+        0.85,
+        0.0,
+        3.15
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.45,
+      "cast_shadow": false
+    },
+    {
+      "id": "ap_flw2",
+      "pack": "stylized_nature",
+      "asset": "Flower_4_Group.gltf",
+      "position": [
+        3.1,
+        0.0,
+        1.55
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.45,
+      "cast_shadow": false
+    },
+    {
+      "id": "ap_bar_out",
+      "pack": "fantasy_props",
+      "asset": "Barrel.gltf",
+      "position": [
+        0.55,
+        0.0,
+        2.5
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "ap_fence1",
+      "pack": "medieval_village",
+      "asset": "Prop_WoodenFence_Single.gltf",
+      "position": [
+        2.6,
+        0.0,
+        3.65
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.95
+    },
+    {
+      "id": "ap_fence2",
+      "pack": "medieval_village",
+      "asset": "Prop_WoodenFence_Single.gltf",
+      "position": [
+        3.9,
+        0.0,
+        2.6
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "yard",
+      "scale": 0.95
+    },
+    {
+      "id": "ap_i_bc1",
+      "pack": "fantasy_props",
+      "asset": "Bookcase_2.gltf",
+      "position": [
+        -3.15,
+        0.01,
+        -3.55
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 0.92,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_bc2",
+      "pack": "fantasy_props",
+      "asset": "Bookcase_2.gltf",
+      "position": [
+        -1.65,
+        0.01,
+        -3.55
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 0.92,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_sh1",
+      "pack": "fantasy_props",
+      "asset": "Shelf_Small_Bottles.gltf",
+      "position": [
+        -3.85,
+        1.25,
+        -2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.05,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_sh2",
+      "pack": "fantasy_props",
+      "asset": "Shelf_Small_Bottles.gltf",
+      "position": [
+        -3.85,
+        1.25,
+        -0.5
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.05,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_cauld",
+      "pack": "fantasy_props",
+      "asset": "Cauldron.gltf",
+      "position": [
+        -0.8,
+        0.01,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.18,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_tbl",
+      "pack": "fantasy_props",
+      "asset": "Table_Large.gltf",
+      "position": [
+        -2.2,
+        0.01,
+        0.25
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 0.68,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_p1",
+      "pack": "fantasy_props",
+      "asset": "Potion_1.gltf",
+      "position": [
+        -2.55,
+        0.554,
+        0.25
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.8,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_p2",
+      "pack": "fantasy_props",
+      "asset": "Potion_2.gltf",
+      "position": [
+        -2.22,
+        0.554,
+        0.15
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.7,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_p4",
+      "pack": "fantasy_props",
+      "asset": "Potion_4.gltf",
+      "position": [
+        -1.92,
+        0.554,
+        0.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.8,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_bs",
+      "pack": "fantasy_props",
+      "asset": "BookStand.gltf",
+      "position": [
+        0.55,
+        0.01,
+        -2.75
+      ],
+      "rotation_deg": [
+        0.0,
+        145.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_stool",
+      "pack": "fantasy_props",
+      "asset": "Stool.gltf",
+      "position": [
+        -2.2,
+        0.01,
+        0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_bag1",
+      "pack": "fantasy_props",
+      "asset": "Bag.gltf",
+      "position": [
+        2.6,
+        0.01,
+        -2.6
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_bag2",
+      "pack": "fantasy_props",
+      "asset": "Bag.gltf",
+      "position": [
+        3.15,
+        0.01,
+        -2.2
+      ],
+      "rotation_deg": [
+        0.0,
+        35.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 0.92,
+      "include_in_icon": false
+    },
+    {
+      "id": "ap_i_vase",
+      "pack": "fantasy_props",
+      "asset": "Vase_4.gltf",
+      "position": [
+        2.4,
+        0.01,
+        -1.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "furnishings",
+      "scale": 1.15,
+      "include_in_icon": false
+    }
+  ]
+}

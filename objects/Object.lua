@@ -14,6 +14,16 @@
 local Object = _G.class("Object")
 local TerrainGrounding = require("terrain.TerrainGrounding")
 
+local function getMountElevationOffset(self)
+    if self.class and self.class.IS_WALL_ATTACHMENT and _G.state and _G.state.map then
+        local map = _G.state.map
+        local wh = map.getWalkingHeight and (map:getWalkingHeight(self.gx, self.gy) or 0) or 0
+        local oh = map.getOverpassHeight and (map:getOverpassHeight(self.gx, self.gy) or 0) or 0
+        return math.max(wh, oh)
+    end
+    return 0
+end
+
 function Object:initialize(gx, gy, type)
     local cw = _G.chunkWidth
     local ch = _G.chunkHeight or cw
@@ -55,19 +65,32 @@ function Object:render()
     if self.vertId then
         return self:updateVertex()
     end
-    if _G.state.objectMesh then
+    if self.tile and _G.state then
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(self.tile) or "legacy"
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(self.cx, self.cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[self.cx] and _G.state.objectMesh[self.cx][self.cy])
+        if not targetMesh then
+            if atlasTag == "legacy" and _G.state.objectMesh then
+                error("Object has no instance mesh " ..
+                    tostring(self) .. "\n coordinates: " .. tostring(self.gx) .. ", " .. tostring(self.gy))
+            end
+            return
+        end
         local offsetX, offsetY = 0, 0
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
         end
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
-        local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
+        local mountElevation = getMountElevationOffset(self)
+        local x, y = self.x + (self.offsetX or 0) + offsetX,
+            self.y + (self.offsetY or 0) + offsetY - elevationOffsetY - mountElevation
         local qx, qy, qw, qh = self.tile:getViewport()
 
-        local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self)
+        local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self, atlasTag)
         if newVert ~= false then
             self.vertId = newVert
             self.vertCx, self.vertCy = self.cx, self.cy
+            self.vertAtlas = atlasTag
             self.lastI, self.lastO = self.i, self.o
         else
             if not _G.testMode then
@@ -76,11 +99,7 @@ function Object:render()
             end
             return
         end
-        self.instancemesh = _G.state.objectMesh[self.cx][self.cy]
-        if (not self.instancemesh) then
-            error("Object has no instance mesh " ..
-                tostring(self) .. "\n coordinates: " .. tostring(self.gx) .. ", " .. tostring(self.gy))
-        end
+        self.instancemesh = targetMesh
 
         self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, self.lScale or 1)
     end
@@ -90,7 +109,9 @@ function Object:onVertChange(oldVert, newVert)
     local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
     self.previousVertId = oldVert
     self.vertId = newVert
-    local instancemesh = _G.state.objectMesh[cx][cy]
+    local instancemesh = self.instancemesh
+        or (_G.getChunkMesh and _G.getChunkMesh(cx, cy, self.vertAtlas))
+        or _G.state.objectMesh[cx][cy]
     local x, y, z, qx, qy, qw, qh, sv, sx, sy, pl = instancemesh:getVertex(oldVert)
     instancemesh:setVertex(newVert, x, y, z, qx, qy, qw, qh, sv, sx, sy, pl)
     instancemesh:setVertex(oldVert)
@@ -126,7 +147,16 @@ function Object:renderAlias()
     if self.vertId then
         return self:updateVertex()
     end
-    if _G.state.objectMesh then
+    if self.tile and _G.state then
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(self.tile) or "legacy"
+        local aliasGx = math.max(0, self.gx - 1)
+        local aliasGy = math.max(0, self.gy - 1)
+        local cx, cy = _G.getLocalCoordinatesFromGlobal(aliasGx, aliasGy)
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(cx, cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[cx] and _G.state.objectMesh[cx][cy])
+        if not targetMesh then
+            return
+        end
         local offsetX, offsetY = 0, 0
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
@@ -134,18 +164,11 @@ function Object:renderAlias()
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
         local qx, qy, qw, qh = self.tile:getViewport()
-        local aliasGx = math.max(0, self.gx - 1)
-        local aliasGy = math.max(0, self.gy - 1)
-        local cx, cy = _G.getLocalCoordinatesFromGlobal(aliasGx, aliasGy)
-        local meshRow = _G.state.objectMesh[cx]
-        local targetMesh = meshRow and meshRow[cy]
-        if not targetMesh then
-            return
-        end
-        local newVert = _G.getFreeVertexFromTile(cx, cy, self)
+        local newVert = _G.getFreeVertexFromTile(cx, cy, self, atlasTag)
         if newVert ~= false then
             self.vertId = newVert
             self.vertCx, self.vertCy = cx, cy
+            self.vertAtlas = atlasTag
             self.lastI, self.lastO = self.i, self.o
         else
             if not _G.testMode then
@@ -184,10 +207,12 @@ end
 
 function Object:destroy()
     if self.vertId then
-        _G.freeVertexFromTile(self.vertCx or self.cx, self.vertCy or self.cy, self.vertId)
+        _G.freeVertexFromTile(self.vertCx or self.cx, self.vertCy or self.cy, self.vertId, self.vertAtlas)
         self.vertId = nil
         self.vertCx = nil
         self.vertCy = nil
+        self.vertAtlas = nil
+        self.instancemesh = nil
     end
     _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
     _G.state.chunkObjects[self.cx][self.cy][self] = nil
@@ -195,20 +220,40 @@ function Object:destroy()
 end
 
 function Object:updateVertex()
-    if _G.state.objectMesh and self.tile and self.vertId then
+    if _G.state and self.tile and self.vertId then
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(self.tile) or "legacy"
+        local prevAtlas = self.vertAtlas or "legacy"
+        local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(cx, cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[cx] and _G.state.objectMesh[cx][cy])
+        if not targetMesh then
+            return
+        end
+        if prevAtlas ~= atlasTag then
+            _G.freeVertexFromTile(cx, cy, self.vertId, prevAtlas)
+            local newVert = _G.getFreeVertexFromTile(cx, cy, self, atlasTag)
+            if newVert == false then
+                self.vertId = nil
+                self.vertCx = nil
+                self.vertCy = nil
+                self.vertAtlas = nil
+                self.instancemesh = nil
+                return
+            end
+            self.vertId = newVert
+            self.vertCx, self.vertCy = cx, cy
+            self.vertAtlas = atlasTag
+        end
         local offsetX, offsetY = 0, 0
         if _G.quadOffset[self.tile] then
             offsetX, offsetY = _G.quadOffset[self.tile][1] or 0, _G.quadOffset[self.tile][2] or 0
         end
         local elevationOffsetY = TerrainGrounding.sampleElevationOffsetPx(_G.state.map, self.gx, self.gy)
-        local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY - elevationOffsetY
+        local mountElevation = getMountElevationOffset(self)
+        local x, y = self.x + (self.offsetX or 0) + offsetX,
+            self.y + (self.offsetY or 0) + offsetY - elevationOffsetY - mountElevation
         local qx, qy, qw, qh = self.tile:getViewport()
-        local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
-        local meshRow = _G.state.objectMesh[cx]
-        self.instancemesh = meshRow and meshRow[cy]
-        if not self.instancemesh then
-            return
-        end
+        self.instancemesh = targetMesh
         x, y = adjustVertexCoordsForChunk(self, x, y, cx, cy)
         self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, self.lScale or 1)
     end

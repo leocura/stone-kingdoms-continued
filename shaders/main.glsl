@@ -22,6 +22,7 @@ uniform vec2 u_mapSize;
 uniform vec2 u_isoOrigin;
 uniform vec2 u_tileSize;
 uniform float u_billboardDepthBias;
+uniform int u_alphaMode;
 
 #ifdef VERTEX
 attribute vec3 InstancePosition;
@@ -80,6 +81,12 @@ vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
     vec2 maxUv = max(uvoff, uvoff + imgdim - vec2(1.0));
     ivec2 textr = ivec2(clamp(floor(uvoff + imgdim * texture_coords), uvoff, maxUv));
     vec4 texcolor = texelFetch(tex, textr, 0);
+    if (u_alphaMode == 1) {
+        if (texcolor.a <= 0.0 || texcolor.a >= 1.0) {
+            discard;
+        }
+        return texcolor * color;
+    }
     if (texcolor.a < 1.0) {
         discard;
     }

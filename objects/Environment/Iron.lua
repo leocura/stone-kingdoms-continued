@@ -1,12 +1,23 @@
 local Object = require("objects.Object")
+local envQuads = require("objects.Environment.env_quads")
 local tilesIron = _G.indexQuads("tile_land3_iron", 16)
+local qIron = envQuads.getQuadList({ "env_iron_1", "env_iron_2", "env_iron_3", "env_iron_4" })
+local useQuaternius = qIron ~= nil
 
 local Iron = _G.class("Iron", Object)
 function Iron:initialize(gx, gy, type)
     Object.initialize(self, gx, gy, type)
-    self.tile = tilesIron[love.math.random(1, 16)]
-    local _, _, _, lh = self.tile:getViewport()
-    self.offsetY = 16 - lh + 3
+    if useQuaternius then
+        self.tileKey = love.math.random(1, #qIron)
+        self.tile = qIron[self.tileKey]
+        self.offsetX = 0
+        self.offsetY = 0
+    else
+        self.tileKey = love.math.random(1, 16)
+        self.tile = tilesIron[self.tileKey]
+        local _, _, _, lh = self.tile:getViewport()
+        self.offsetY = 16 - lh + 3
+    end
     _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
     local TerrainPipeline = require("terrain.TerrainPipeline")
     if not TerrainPipeline:ownsResourceDeposits(_G.state) then
@@ -36,12 +47,27 @@ function Iron:serialize()
             data[k] = v
         end
     end
+    data.tileKey = self.tileKey
+    data.offsetY = self.offsetY
     return data
 end
 
 function Iron.static:deserialize(data)
-    local obj = self:new(data.gx, data.gy, data.type)
+    local obj = self:allocate()
     Object.deserialize(obj, data)
+    obj.tileKey = data.tileKey
+    if useQuaternius then
+        obj.tile = qIron[data.tileKey] or qIron[1]
+        obj.offsetX = 0
+        obj.offsetY = 0
+    else
+        obj.tile = tilesIron[data.tileKey] or tilesIron[1]
+    end
+    local TerrainPipeline = require("terrain.TerrainPipeline")
+    if not TerrainPipeline:ownsResourceDeposits(_G.state) then
+        obj:render()
+    end
+    _G.addObjectAt(obj.cx, obj.cy, obj.i, obj.o, obj)
     return obj
 end
 

@@ -1,0 +1,80 @@
+{
+  "id": "env_pine_4_olive",
+  "version": 1,
+  "display_name": "Pine Tree 4 (Warm Olive)",
+  "description": "Warm cedar/olive pine variant using untinted Leaf_Pine.png mask.",
+  "category": "environment",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 4,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 54.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.02,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "pine_4_o",
+      "pack": "stylized_nature",
+      "asset": "Pine_4.gltf",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        118.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "tree",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    }
+  ],
+  "material_overrides": {
+    "Leaves_Pine": {
+      "base_color_texture": "Leaf_Pine.png",
+      "tint_rgb": [
+        0.28,
+        0.4,
+        0.11
+      ]
+    }
+  }
+}

@@ -39,6 +39,7 @@ local BUILTIN_VARIANTS = {
         morale = -0.2,
         productivity = 0.0,
         spoilageRate = 0.015,
+        plantable = true,
         tint = { 0.76, 0.65, 0.45, 1 },
     },
     barley = {
@@ -51,6 +52,7 @@ local BUILTIN_VARIANTS = {
         morale = 0.0,
         productivity = 0.0,
         spoilageRate = 0.018,
+        plantable = true,
         tint = { 0.88, 0.78, 0.48, 1 },
     },
     fine_wheat = {
@@ -63,6 +65,7 @@ local BUILTIN_VARIANTS = {
         morale = 0.4,
         productivity = 0.05,
         spoilageRate = 0.025,
+        plantable = true,
         tint = { 0.98, 0.88, 0.56, 1 },
     },
 
@@ -237,6 +240,7 @@ local variants = {}
 local categoryIndex = {}
 local categoryOrder = {}
 local defaultVariants = {}
+local resetHooks = {}
 
 local function cloneTint(tint)
     if type(tint) ~= "table" then
@@ -251,7 +255,7 @@ local function cloneTint(tint)
 end
 
 local function cloneVariant(def)
-    return {
+    local copy = {
         id = def.id,
         name = def.name,
         category = def.category,
@@ -263,6 +267,10 @@ local function cloneVariant(def)
         spoilageRate = def.spoilageRate,
         tint = cloneTint(def.tint),
     }
+    if def.plantable == true then
+        copy.plantable = true
+    end
+    return copy
 end
 
 local function isFiniteNumber(v)
@@ -303,6 +311,20 @@ local function insertVariant(variantId, def)
     if not defaultVariants[def.category] then
         defaultVariants[def.category] = variantId
     end
+end
+
+---Registers a hook invoked after `VariantRegistry.reset(...)` restores built-ins.
+---@param fn function
+function VariantRegistry.registerResetHook(fn)
+    if type(fn) ~= "function" then
+        return
+    end
+    for _, existing in ipairs(resetHooks) do
+        if existing == fn then
+            return
+        end
+    end
+    resetHooks[#resetHooks + 1] = fn
 end
 
 ---Returns true if `variantId` is one of the canonical built-in variants.
@@ -373,6 +395,10 @@ function VariantRegistry.reset(preserveCustom)
             end
         end
     end
+
+    for _, hook in ipairs(resetHooks) do
+        hook(keepCustom)
+    end
 end
 
 ---Registers or updates a variant definition.
@@ -412,6 +438,7 @@ function VariantRegistry.registerVariant(variantId, def)
         morale = morale,
         productivity = productivity,
         spoilageRate = spoilageRate,
+        plantable = def.plantable == true,
         tint = def.tint,
     })
 
@@ -494,6 +521,23 @@ function VariantRegistry.getVariantsByCategory(category)
     for _, id in ipairs(list) do
         local def = variants[id]
         if def then
+            result[#result + 1] = cloneVariant(def)
+        end
+    end
+    return result
+end
+
+---Returns an ordered array of plantable grain variant definitions.
+---@return table[]
+function VariantRegistry.getPlantableGrainVariants()
+    local result = {}
+    local list = categoryIndex["grain"]
+    if not list then
+        return result
+    end
+    for _, id in ipairs(list) do
+        local def = variants[id]
+        if def and def.plantable == true then
             result[#result + 1] = cloneVariant(def)
         end
     end

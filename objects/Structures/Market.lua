@@ -1,10 +1,22 @@
 local _, _, _, _ = ...
 
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local SID = require("objects.Controllers.LanguageController").lines
 
-local tiles, quadArray = _G.indexBuildingQuads("market", true)
+local useQuaternius = envQuads.getQuadList({ "market", "market_interior" }) ~= nil
+local tiles, quadArray, quadArrayInt
+local structOffY = -47.5 * 2
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("market", true, 2, qReg)
+    local _, intArr = _G.indexBuildingQuads("market_interior", true, 2, qReg)
+    quadArrayInt = intArr
+    structOffY = envQuads.getStructureOffsetY("market", 5)
+else
+    tiles, quadArray = _G.indexBuildingQuads("market", true)
+end
 local MarketAlias = _G.class("MarketAlias", Structure)
 MarketAlias.static.IS_ALIAS = true
 function MarketAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -45,6 +57,14 @@ function MarketAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -64,7 +84,7 @@ function Market:initialize(gx, gy)
     self.health = 200
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -47.5 * 2
+    self.offsetY = structOffY
     for tile = 1, tiles do
         local hsl = MarketAlias:new(quadArray[tile], self.gx, self.gy + (tiles - tile + 1), self,
             -self.offsetY + 8 * (tiles - tile + 1))
@@ -94,9 +114,62 @@ function Market:onClick()
     ActionBar:switchMode("market")
 end
 
+function Market:enterHover()
+    if not (useQuaternius and quadArrayInt) then
+        return
+    end
+    self.hover = true
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx, self.gy + (tiles - tile + 1), MarketAlias)
+        if alias then
+            alias.tile = quadArrayInt[tile]
+            alias.tileKey = tile
+            alias:render()
+        end
+    end
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx + tile, self.gy, MarketAlias)
+        if alias then
+            alias.tile = quadArrayInt[tiles + 1 + tile]
+            alias.tileKey = tiles + 1 + tile
+            alias:render()
+        end
+    end
+    self.tile = quadArrayInt[tiles + 1]
+    self:render()
+end
+
+function Market:exitHover()
+    if not useQuaternius then
+        return
+    end
+    self.hover = false
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx, self.gy + (tiles - tile + 1), MarketAlias)
+        if alias then
+            alias.tile = quadArray[tile]
+            alias.tileKey = tile
+            alias:render()
+        end
+    end
+    for tile = 1, tiles do
+        local alias = _G.objectFromClassAtGlobal(self.gx + tile, self.gy, MarketAlias)
+        if alias then
+            alias.tile = quadArray[tiles + 1 + tile]
+            alias.tileKey = tiles + 1 + tile
+            alias:render()
+        end
+    end
+    self.tile = quadArray[tiles + 1]
+    self:render()
+end
+
 function Market:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end

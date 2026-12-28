@@ -372,27 +372,34 @@ describe("raids, destructible structures, and defeat conditions", function()
             assert.are.equal("Attacking", raider.state)
         end)
 
-        it("skips open WoodenGate and StoneGate in both line-walk and BuildingManager fallback", function()
+        it("treats auto gates as blocking targets and skips locked_open gates in line-walk and fallback", function()
             local keep = SaxonHall:new(30, 20)
             _G.BuildingManager:add(keep)
             _G.state.keepX = keep.gx
             _G.state.keepY = keep.gy
 
-            local openWoodenGate = WoodenGateEast:new(12, 18, "east")
-            local openStoneGate = StoneGateEast:new(18, 18, "east")
-            assert.is_true(openWoodenGate.isOpen)
-            assert.is_true(openStoneGate.isOpen)
-            _G.BuildingManager:add(openWoodenGate)
-            _G.BuildingManager:add(openStoneGate)
+            local woodenGate = WoodenGateEast:new(12, 18, "east")
+            local stoneGate = StoneGateEast:new(18, 18, "east")
+            assert.is_true(woodenGate.isOpen)
+            assert.is_true(stoneGate.isOpen)
+            assert.are.equal("auto", woodenGate:getGateMode())
+            assert.are.equal("auto", stoneGate:getGateMode())
+            _G.BuildingManager:add(woodenGate)
+            _G.BuildingManager:add(stoneGate)
 
             local raider = Spearman:new(8, 20, Factions.ENEMY)
+            -- Smart "auto" gates remain valid blocking breach targets even while open for friendlies
+            assert.are.equal(woodenGate, _G.WaveController:findBlockingStructure(raider, keep))
+
+            woodenGate:setGateMode("locked_open")
+            stoneGate:setGateMode("locked_open")
             assert.is_nil(_G.WaveController:findBlockingStructure(raider, keep))
 
             local wall = WoodenWall:new(25, 20)
             _G.BuildingManager:add(wall)
             assert.are.equal(wall, _G.WaveController:findBlockingStructure(raider, keep))
 
-            -- Also verify BuildingManager fallback skips open gates when line-walk misses them
+            -- Also verify BuildingManager fallback skips locked_open gates when line-walk misses them
             local savedLookup = _G.allObjectsFromSubclassAtGlobal
             _G.allObjectsFromSubclassAtGlobal = function() return {} end
             local ok, result = pcall(function()

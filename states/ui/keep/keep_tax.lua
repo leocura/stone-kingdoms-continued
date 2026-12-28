@@ -3,6 +3,8 @@ local states = require("states.ui.states")
 local framesActionBar = require("states.ui.action_bar_frames")
 local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
+local EconomyText = require("objects.Economy.EconomyText")
+local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 local scale = actionBar.element.scalex
 
 local group = {}
@@ -168,6 +170,12 @@ local frTick = {
     y = framesActionBar.frFull.y + 140 * scale,
     width = keepTickOff:getWidth() * scale,
     height = keepTickOff:getHeight() * scale
+}
+local frLeviesButton = {
+    x = framesActionBar.frFull.x + 272 * scale,
+    y = framesActionBar.frFull.y + 154 * scale,
+    width = 148 * scale,
+    height = 25 * scale
 }
 local taxTextGui = loveframes.Create("text")
 taxTextGui:SetState(states.STATE_KEEP_TAX)
@@ -394,5 +402,75 @@ TickButton.OnClick = function(self)
     end
     _G.TaxController.autoTax = TickIsClicked
 end
+
+local leviesButton = loveframes.Create("button")
+leviesButton:SetState(states.STATE_KEEP_TAX)
+leviesButton:SetPos(frLeviesButton.x, frLeviesButton.y)
+leviesButton:SetSize(frLeviesButton.width, frLeviesButton.height)
+local function refreshLeviesButton()
+    local active = FeudalLevyController.getActiveLevies()
+    local label
+    if #active > 0 then
+        label = EconomyText.format("levies.keepShortcutActive", "Royal Levies (%d)", #active)
+    else
+        label = EconomyText.get("levies.keepShortcut", "Royal Levies")
+    end
+    leviesButton:SetText(label)
+    leviesButton._hasActiveLevies = (#active > 0)
+    return label
+end
+leviesButton.Draw = function(self)
+    if not love or not love.graphics or not love.graphics.rectangle then
+        return
+    end
+    local x, y = self:GetX(), self:GetY()
+    local w, h = self:GetWidth(), self:GetHeight()
+    local hover = self:GetHover()
+    local down = self:GetDown()
+    local hasLevies = self._hasActiveLevies == true
+
+    local bgR, bgG, bgB, bgA = 0.25, 0.19, 0.13, 0.92
+    local brR, brG, brB, brA = 0.65, 0.50, 0.28, 0.95
+    if hasLevies then
+        bgR, bgG, bgB, bgA = 0.42, 0.21, 0.13, 0.95
+        brR, brG, brB, brA = 0.92, 0.72, 0.34, 1
+    end
+    if down then
+        bgR, bgG, bgB = bgR * 0.8, bgG * 0.8, bgB * 0.8
+    elseif hover then
+        bgR, bgG, bgB = math.min(1, bgR + 0.10), math.min(1, bgG + 0.08), math.min(1, bgB + 0.06)
+        brR, brG, brB = 0.96, 0.80, 0.42
+    end
+
+    love.graphics.push("all")
+    love.graphics.setColor(bgR, bgG, bgB, bgA)
+    love.graphics.rectangle("fill", x, y, w, h, 4, 4)
+    love.graphics.setColor(brR, brG, brB, brA)
+    love.graphics.setLineWidth(1.5)
+    love.graphics.rectangle("line", x, y, w, h, 4, 4)
+    local font = loveframes.basicfontsmall or (love.graphics.getFont and love.graphics.getFont())
+    if font and love.graphics.setFont then
+        love.graphics.setFont(font)
+    end
+    love.graphics.setColor(0.98, 0.93, 0.80, 1)
+    local fh = (font and font.getHeight) and font:getHeight() or 12
+    local ty = math.floor(y + (h - fh) * 0.5)
+    if love.graphics.printf then
+        love.graphics.printf(tostring(self:GetText() or ""), x + 4, ty, math.max(1, w - 8), "center")
+    end
+    love.graphics.pop()
+end
+leviesButton.OnMouseEnter = function()
+    refreshLeviesButton()
+end
+leviesButton.OnClick = function()
+    local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
+    LedgerOverlay.handleAction({ type = "open_levies" })
+    refreshLeviesButton()
+end
+refreshLeviesButton()
+
+group["leviesButton"] = leviesButton
+group["refreshLeviesButton"] = refreshLeviesButton
 
 return group

@@ -1,8 +1,12 @@
 local anim = require("libraries.anim8")
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local Maypole = _G.class("Maypole", Structure)
+
+local qMaypoleQuad = envQuads.getQuad("maypole")
+local useQuaternius = qMaypoleQuad ~= nil
 
 local ANIM_EMPTY = "Empty"
 local ANIM_FULL = "Full"
@@ -26,14 +30,22 @@ end
 local MaypolePillar = _G.class("MaypolePillar", Structure)
 function MaypolePillar:initialize(gx, gy, parent)
     Structure.initialize(self, gx, gy, "MaypolePillar")
-    self.tile = tileQuads["empty"]
     self.parent = parent
-    self.offsetX = 32
-    self.offsetY = -74
-    self.animated = true
-    self.animation = anim.newAnimation(an[ANIM_FULL], 0.11, self:animCallback(), ANIM_FULL)
-    self:render()
-    _G.registerAnimatedEntity(self)
+    if useQuaternius then
+        self.tile = qMaypoleQuad
+        self.offsetX = 64
+        self.offsetY = -16
+        self.animated = false
+        self:render()
+    else
+        self.tile = tileQuads["empty"]
+        self.offsetX = 32
+        self.offsetY = -74
+        self.animated = true
+        self.animation = anim.newAnimation(an[ANIM_FULL], 0.11, self:animCallback(), ANIM_FULL)
+        self:render()
+        _G.registerAnimatedEntity(self)
+    end
 end
 
 function MaypolePillar:animCallback()
@@ -49,7 +61,7 @@ function Maypole:initialize(gx, gy)
     local tileKey = "anim_maypole_full (1)"
     self.tile = tileQuads["empty"]
     self.offsetY = -96 + 16
-    self.animated = true
+    self.animated = not useQuaternius
 
     for xx = -2, 4 do
         for yy = -2, 4 do
@@ -78,7 +90,9 @@ function MaypolePillar:serialize()
             data[k] = v
         end
     end
-    data.animation = self.animation:serialize()
+    if self.animation then
+        data.animation = self.animation:serialize()
+    end
     data.animated = self.animated
     data.offsetX = self.offsetX
     data.offsetY = self.offsetY
@@ -91,6 +105,14 @@ function MaypolePillar.static:deserialize(data)
     Object.deserialize(obj, data)
     Structure.load(obj, data)
     obj.parent = _G.state:dereferenceObject(data.parent)
+    if useQuaternius and not data.animation then
+        obj.tile = qMaypoleQuad
+        obj.offsetX = 64
+        obj.offsetY = -16
+        obj.animated = false
+        obj:render()
+        return obj
+    end
     local callback
     local anData = data.animation
     if anData.animationIdentifier == ANIM_FULL then

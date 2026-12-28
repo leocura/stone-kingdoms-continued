@@ -6,8 +6,8 @@ DrawbridgeSouth.static.HEIGHT = 2
 DrawbridgeSouth.static.ALIAS_NAME = "DrawbridgeAlias"
 DrawbridgeSouth.static.DESTRUCTIBLE = true
 
-function DrawbridgeSouth:initialize(gx, gy)
-    Drawbridge.initialize(self, gx, gy, "south")
+function DrawbridgeSouth:initialize(gx, gy, underlyingMoatCoords)
+    Drawbridge.initialize(self, gx, gy, "south", underlyingMoatCoords)
 end
 
 return DrawbridgeSouth

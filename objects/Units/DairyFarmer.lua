@@ -2,6 +2,7 @@ local Worker = require("objects.Units.Worker")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local FOOD = require("objects.Enums.Food")
+local ProductionChains = require("objects.Economy.ProductionChains")
 
 local fr_walking_cheese_east = _G.indexQuads("body_farmer_walk_cheese_e", 16)
 local fr_walking_cheese_north = _G.indexQuads("body_farmer_walk_cheese_n", 16)
@@ -187,7 +188,9 @@ function DairyFarmer:update()
                 self.count = self.count + 1
             elseif self.state == "Going to granary" then
                 if self:reachedPathEnd() then
-                    _G.foodpile:store(FOOD.cheese)
+                    if _G.foodpile:store(FOOD.cheese) and _G.LedgerController then
+                        ProductionChains.recordGather("farm_cheese", 1)
+                    end
                     self.state = "Go to workplace"
                     self:clearPath()
                     return

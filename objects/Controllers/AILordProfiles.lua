@@ -22,6 +22,9 @@ local PROFILES = {
                 { type = "BatteringRam", count = 1 },
             },
         },
+        escalationUnits = {
+            { type = "Ladderman", count = 1, minWave = 2, maxCount = 2 },
+        },
         lines = {
             raid = {
                 "Your timber walls will kindle my campfires!",
@@ -62,6 +65,9 @@ local PROFILES = {
                 { type = "Archer", count = 3 },
                 { type = "PortableShield", count = 1 },
             },
+        },
+        escalationUnits = {
+            { type = "Ladderman", count = 2, minWave = 2, maxCount = 2 },
         },
         lines = {
             raid = {
@@ -104,6 +110,9 @@ local PROFILES = {
                 { type = "Catapult", count = 1 },
             },
         },
+        escalationUnits = {
+            { type = "SiegeTower", count = 1, minWave = 2, isSiege = true },
+        },
         lines = {
             raid = {
                 "Feast tonight inside that stone hall of yours!",
@@ -144,6 +153,9 @@ local PROFILES = {
                 { type = "Crossbowman", count = 2 },
                 { type = "Trebuchet", count = 1 },
             },
+        },
+        escalationUnits = {
+            { type = "Digger", count = 1, minWave = 2, maxCount = 2 },
         },
         lines = {
             raid = {

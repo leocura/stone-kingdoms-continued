@@ -4,7 +4,27 @@ local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("windmill_whole", nil, 2)
+local envQuads = require("objects.Environment.env_quads")
+local windmillKeys = {
+    "windmill_1", "windmill_2", "windmill_3", "windmill_4",
+    "windmill_5", "windmill_6", "windmill_7", "windmill_8",
+}
+local useQuaternius = envQuads.getQuadList(windmillKeys) ~= nil
+local windmillFrames = {}
+local tiles, quadArray
+local structOffY
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    for i = 1, 8 do
+        local ft, fqa = _G.indexBuildingQuads(windmillKeys[i], true, 2, qReg)
+        tiles = ft
+        windmillFrames[i] = fqa
+    end
+    quadArray = windmillFrames[1]
+    structOffY = envQuads.getStructureOffsetY("windmill_1", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("windmill_whole", nil, 2)
+end
 
 local frWindmillFan = _G.indexQuads("anim_windmill_fan", 15)
 local frAnimWindmillOutside = _G.indexQuads("anim_windmill_outside", 15)
@@ -93,6 +113,14 @@ function WindmillBlade.static:deserialize(data)
 end
 
 function WindmillBlade:animate(dt)
+    if useQuaternius then
+        envQuads.advanceProductionTimer(self, dt, false)
+        if self.parent and self.parent.setSailFrame and self.animation then
+            local frame = ((self.animation.position - 1) % 8) + 1
+            self.parent:setSailFrame(frame)
+        end
+        return
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -148,6 +176,9 @@ function WindmillFilling:findWorkerExitPointAndSendToStockpile()
 end
 
 function WindmillFilling:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, true)
+    end
     Structure.animateProduction(self, dt, true)
 end
 
@@ -242,6 +273,9 @@ function WindmillShadow.static:deserialize(data)
 end
 
 function WindmillShadow:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -303,6 +337,14 @@ function WindmillAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -322,12 +364,18 @@ function Windmill:initialize(gx, gy, type)
     Structure.initialize(self, gx, gy, type)
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 400
+    self.sailFrame = 1
     self.tile = quadArray[tiles + 1]
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    local _, _, _, lh = self.tile:getViewport()
-    self.offsetY = 48 - lh
+    if useQuaternius then
+        self.offsetY = structOffY
+        self.sailFrame = 1
+    else
+        local _, _, _, lh = self.tile:getViewport()
+        self.offsetY = 48 - lh
+    end
 
     self.freeSpots = 3
     self.worker = nil
@@ -444,6 +492,37 @@ function Windmill:destroy()
     end
 end
 
+function Windmill:setSailFrame(frame)
+    if not useQuaternius then
+        return
+    end
+    local idx = math.max(1, math.min(8, frame))
+    if self.sailFrame == idx then
+        return
+    end
+    local fqa = windmillFrames[idx]
+    if not fqa then
+        return
+    end
+    self.sailFrame = idx
+    self.tile = fqa[tiles + 1]
+    self:render()
+    for tile = 1, tiles do
+        local left = _G.objectFromClassAtGlobal(self.gx, self.gy + (tiles - tile + 1), WindmillAlias)
+        if left then
+            left.tile = fqa[tile]
+            left.tileKey = tile
+            left:render()
+        end
+        local right = _G.objectFromClassAtGlobal(self.gx + tile, self.gy, WindmillAlias)
+        if right then
+            right.tile = fqa[tiles + 1 + tile]
+            right.tileKey = tiles + 1 + tile
+            right:render()
+        end
+    end
+end
+
 function Windmill:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
@@ -451,7 +530,7 @@ function Windmill:load(data)
     self.working = data.working
     self.unloading = data.unloading
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
     self.freeSpots = data.freeSpots
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
@@ -471,6 +550,7 @@ function Windmill:load(data)
     self.bladeShadow.parent = self
     self.fillingFlour = _G.state:dereferenceObject(data.fillingFlour)
     self.fillingFlour.parent = self
+    self.sailFrame = 1
     self.tile = quadArray[tiles + 1]
     if self.restoreExitPoint then
         self.fillingFlour:findWorkerExitPointAndSendToStockpile()

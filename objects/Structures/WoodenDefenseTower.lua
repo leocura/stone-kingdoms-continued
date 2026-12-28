@@ -92,10 +92,6 @@ function WoodenDefenseTower:applyWalkableDeck()
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, WoodenDefenseTower.static.WALKABLE_HEIGHT)
         end
     end
-    local entryX = self.gx + math.floor(WoodenDefenseTower.static.WIDTH / 2)
-    local entryY = self.gy + WoodenDefenseTower.static.LENGTH - 1
-    _G.state.map:setWalkable(entryX, entryY, 0)
-    _G.state.map:setWalkingHeight(entryX, entryY, WoodenDefenseTower.static.ENTRY_HEIGHT)
 end
 
 function WoodenDefenseTower:load(data)

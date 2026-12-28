@@ -251,7 +251,10 @@ function Brewer:update()
                 if self:reachedPathEnd() then
                     if self.state == "Going to stockpile" then
                         if _G.stockpile:store('ale') and _G.LedgerController then
-                            ProductionChains.brewAle(1, false)
+                            local ok, outputAle = ProductionChains.brewAle(1, false)
+                            if ok and self.workplace and self.workplace.preserveMode == "spiced_ale" then
+                                ProductionChains.Preservation.spiceAle(outputAle, 1)
+                            end
                         end
                     end
                     local gotResource = _G.stockpile:take('hop')

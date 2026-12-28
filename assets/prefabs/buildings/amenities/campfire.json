@@ -1,0 +1,150 @@
+{
+  "id": "campfire",
+  "version": 1,
+  "display_name": "Village Campfire (Unlit)",
+  "description": "2x2 stone fire ring, tripod cooking pot, bench, and firewood.",
+  "category": "prop",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "cf_base",
+      "pack": "medieval_village",
+      "asset": "Campfire_Unlit.glb",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "pit"
+    },
+    {
+      "id": "cf_pot",
+      "pack": "fantasy_props",
+      "asset": "Pot_1.gltf",
+      "position": [
+        0.0,
+        0.72,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        15.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "cookware",
+      "scale": 1.35
+    },
+    {
+      "id": "cf_torch",
+      "pack": "fantasy_props",
+      "asset": "Torch_Metal.gltf",
+      "position": [
+        0.98,
+        0.35,
+        -0.45
+      ],
+      "rotation_deg": [
+        0.0,
+        -35.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 0.85
+    },
+    {
+      "id": "cf_log_seat1",
+      "pack": "fantasy_props",
+      "asset": "Bench.gltf",
+      "position": [
+        -0.82,
+        0.0,
+        1.05
+      ],
+      "rotation_deg": [
+        0.0,
+        -24.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 0.45
+    },
+    {
+      "id": "cf_log_seat2",
+      "pack": "fantasy_props",
+      "asset": "Stool.gltf",
+      "position": [
+        1.02,
+        0.0,
+        0.42
+      ],
+      "rotation_deg": [
+        0.0,
+        10.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 0.9
+    }
+  ]
+}

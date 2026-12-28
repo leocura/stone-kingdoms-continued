@@ -1,11 +1,22 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("apothecary_inside")
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("apothecary")
+local useQuaternius = envQuads.getQuadList({ "apothecary", "apothecary_interior" }) ~= nil
+local tiles, quadArray, tilesExt, quadArrayExt
+local structOffY = -85
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("apothecary_interior", true, 2, qReg)
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("apothecary", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("apothecary", 6)
+else
+    tiles, quadArray = _G.indexBuildingQuads("apothecary_inside")
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("apothecary")
+end
 
 local ApothecaryAlias = _G.class("ApothecaryAlias", Structure)
 ApothecaryAlias.static.IS_ALIAS = true
@@ -86,6 +97,12 @@ function ApothecaryCooking:brewCallback_1()
 end
 
 function ApothecaryCooking:animate()
+    if useQuaternius then
+        if self.animated and self.animation then
+            self.animation:update(_G.dt)
+        end
+        return
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -144,6 +161,14 @@ function ApothecaryAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -160,9 +185,12 @@ function Apothecary:initialize(gx, gy)
     self.animated = false
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 50
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -85
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.cookingObj = ApothecaryCooking:new(self.gx + 3, self.gy + 2, self)
@@ -271,6 +299,9 @@ function Apothecary:enterHover(induced)
         alias:render()
     end
 
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self:render()
 end
@@ -314,6 +345,9 @@ function Apothecary:load(data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

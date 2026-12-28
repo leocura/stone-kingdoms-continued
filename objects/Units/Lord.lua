@@ -57,6 +57,10 @@ function Lord:onClick()
     playLordSound(self, self.class.SELECTED_SOUNDS, true, 1)
 end
 
+function Lord:canClimb()
+    return true
+end
+
 function Lord:applyFactionPalette(faction)
     local palette = self.lordPalette or Factions.getDefaultPalette(faction)
     if _G.colortables and _G.colortables[self.class.name] and _G.colortables[self.class.name][tostring(palette)] then

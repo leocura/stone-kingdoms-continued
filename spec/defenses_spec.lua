@@ -126,8 +126,9 @@ describe("castle defenses", function()
                 assert.are.equal(1, _G.state.map:getWalkable(tile[1], tile[2]))
             end
 
-            -- Legacy save missing isLowered defaults to lowered/walkable
+            -- Legacy save missing isLowered/bridgeMode defaults to lowered/walkable
             saved.isLowered = nil
+            saved.bridgeMode = nil
             local legacy = Drawbridge:deserialize(saved)
             assert.is_true(legacy.isLowered)
             for _, tile in ipairs(legacy:getPassageTiles()) do

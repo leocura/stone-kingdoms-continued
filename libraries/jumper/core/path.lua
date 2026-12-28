@@ -99,6 +99,7 @@ if (...) then
   -- @see Path:filter
 	-- @usage p:fill()
   function Path:fill()
+    if #self._nodes < 2 then return self end
     local i = 2
     local xi,yi,dx,dy
     local N = #self._nodes
@@ -109,7 +110,15 @@ if (...) then
       if (abs(dx) > 1 or abs(dy) > 1) then
         incrX = dx/max(abs(dx),1)
         incrY = dy/max(abs(dy),1)
-        t_insert(self._nodes, i, self._grid:getNodeAt(self._nodes[i-1]._x + incrX, self._nodes[i-1]._y +incrY))
+        local layer = (self._nodes[i-1].layer == 1 and self._nodes[i].layer == 1) and 1 or 0
+        local nextNode
+        if self._grid.getNodeAtLayer then
+          nextNode = self._grid:getNodeAtLayer(self._nodes[i-1]._x + incrX, self._nodes[i-1]._y + incrY, layer)
+            or self._grid:getNodeAt(self._nodes[i-1]._x + incrX, self._nodes[i-1]._y + incrY)
+        else
+          nextNode = self._grid:getNodeAt(self._nodes[i-1]._x + incrX, self._nodes[i-1]._y + incrY)
+        end
+        t_insert(self._nodes, i, nextNode)
         N = N+1
       else i=i+1
       end

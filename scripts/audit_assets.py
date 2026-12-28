@@ -873,33 +873,67 @@ def scan_audio() -> dict[str, Any]:
     fx_lua_text = strip_lua_comments((sounds_dir / "fx.lua").read_text(encoding="utf-8", errors="ignore"))
     fx_entries: dict[str, dict[str, Any]] = {}
     for m in re.finditer(
-        r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*(love\.audio\.newSource\(\s*["\']([^"\']+)["\']|getSoundSource\(\s*["\']([^"\']+)["\'])',
+        r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*(?:love\.audio\.newSource\(\s*)?["\'](sounds/[^"\']+)["\']',
         fx_lua_text,
     ):
-        key = m.group(1)
-        direct_path = m.group(3)
-        speech_fn = m.group(4)
-        if direct_path:
-            file_path = direct_path
-            exists = (REPO_ROOT / direct_path).exists()
-            origin = "fx"
-        else:
-            file_path = f"sounds/speech/eng/{speech_fn}"
-            exists = speech_fn in speech_files_by_name
-            origin = "speech_via_fx"
+        key, file_path = m.group(1), m.group(2)
         fx_entries[key] = {
             "key": key,
             "registry": "sounds/fx.lua",
-            "origin": origin,
+            "origin": "fx",
             "file": file_path,
-            "exists_on_disk": exists,
+            "exists_on_disk": (REPO_ROOT / file_path).exists(),
             "category": categorize_audio(key, "fx"),
             "status": "registered_unused",
             "used_in": [],
         }
+    for m in re.finditer(
+        r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*getSoundSource\(\s*["\']([^"\']+)["\']',
+        fx_lua_text,
+    ):
+        key, speech_fn = m.group(1), m.group(2)
+        fx_entries[key] = {
+            "key": key,
+            "registry": "sounds/fx.lua",
+            "origin": "speech_via_fx",
+            "file": f"sounds/speech/eng/{speech_fn}",
+            "exists_on_disk": speech_fn in speech_files_by_name,
+            "category": categorize_audio(key, "fx"),
+            "status": "registered_unused",
+            "used_in": [],
+        }
+    fx_speech_block = re.search(r"local\s+fxSpeechFiles\s*=\s*\{(.*?)\}", fx_lua_text, re.DOTALL)
+    if fx_speech_block:
+        for m in re.finditer(r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*["\']([^"\']+)["\']', fx_speech_block.group(1)):
+            key, speech_fn = m.group(1), m.group(2)
+            fx_entries[key] = {
+                "key": key,
+                "registry": "sounds/fx.lua",
+                "origin": "speech_via_fx",
+                "file": f"sounds/speech/eng/{speech_fn}",
+                "exists_on_disk": speech_fn in speech_files_by_name,
+                "category": categorize_audio(key, "fx"),
+                "status": "registered_unused",
+                "used_in": [],
+            }
 
     speech_lua_text = strip_lua_comments((sounds_dir / "speech.lua").read_text(encoding="utf-8", errors="ignore"))
     speech_entries: dict[str, dict[str, Any]] = {}
+    speech_block = re.search(r"local\s+speechFiles\s*=\s*\{(.*?)\}", speech_lua_text, re.DOTALL)
+    if speech_block:
+        for m in re.finditer(r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*["\']([^"\']+)["\']', speech_block.group(1)):
+            key, fn = m.group(1), m.group(2)
+            speech_entries[key] = {
+                "key": key,
+                "registry": "sounds/speech.lua",
+                "origin": "speech",
+                "file": f"sounds/speech/eng/{fn}",
+                "locales": speech_files_by_name.get(fn, []),
+                "exists_on_disk": fn in speech_files_by_name,
+                "category": "Scribe & Advisor Speech",
+                "status": "registered_unused",
+                "used_in": [],
+            }
     for m in re.finditer(
         r'\[\s*["\']([^"\']+)["\']\s*\]\s*=\s*getSoundSource\(\s*["\']([^"\']+)["\']',
         speech_lua_text,
@@ -921,7 +955,7 @@ def scan_audio() -> dict[str, Any]:
     music_lua_text = strip_lua_comments((sounds_dir / "music.lua").read_text(encoding="utf-8", errors="ignore"))
     music_entries: list[dict[str, Any]] = []
     for m in re.finditer(
-        r'table\.insert\(\s*music\[\s*["\']([^"\']+)["\']\s*\]\s*,\s*love\.audio\.newSource\(\s*["\']([^"\']+)["\']',
+        r'table\.insert\(\s*music\[\s*["\']([^"\']+)["\']\s*\]\s*,\s*(?:love\.audio\.newSource\(\s*)?["\']([^"\']+)["\']',
         music_lua_text,
     ):
         mood = m.group(1)
@@ -975,10 +1009,273 @@ def collect_lua_source_files() -> list[Path]:
                 continue
             p = Path(root) / fn
             rel = p.relative_to(REPO_ROOT).as_posix()
-            if rel in ("objects/object_quads.lua", "objects/quad_offset.lua"):
+            if rel in ("objects/object_quads.lua", "objects/quad_offset.lua", "objects/quaternius_quads.lua"):
                 continue
             lua_files.append(p)
     return lua_files
+
+
+def parse_quaternius_atlas() -> dict[str, Any]:
+    """Parse objects/quaternius_quads.lua and compare secondary vs legacy atlas utilization."""
+    q_lua_path = REPO_ROOT / "objects" / "quaternius_quads.lua"
+    q_png_path = REPO_ROOT / "assets" / "tiles" / "quaternius_atlas.png"
+    legacy_png_path = REPO_ROOT / "assets" / "tiles" / "stronghold_assets_packed_v12-hd.png"
+
+    legacy_dims = read_image_dimensions(legacy_png_path) if legacy_png_path.exists() else None
+    legacy_info = {
+        "path": "assets/tiles/stronghold_assets_packed_v12-hd.png",
+        "exists": legacy_png_path.exists(),
+        "width": legacy_dims[0] if legacy_dims else None,
+        "height": legacy_dims[1] if legacy_dims else None,
+        "total_pixels": (legacy_dims[0] * legacy_dims[1]) if legacy_dims else 0,
+        "size_bytes": legacy_png_path.stat().st_size if legacy_png_path.exists() else 0,
+    }
+
+    if not q_lua_path.exists():
+        return {
+            "present": False,
+            "atlas_path": "assets/tiles/quaternius_atlas.png",
+            "legacy_atlas": legacy_info,
+            "quads": {},
+            "sprite_count": 0,
+        }
+
+    text = q_lua_path.read_text(encoding="utf-8")
+    dims_m = re.search(r"local\s+ATLAS_WIDTH,\s*ATLAS_HEIGHT\s*=\s*(\d+),\s*(\d+)", text)
+    atlas_w = int(dims_m.group(1)) if dims_m else 0
+    atlas_h = int(dims_m.group(2)) if dims_m else 0
+    png_dims = read_image_dimensions(q_png_path) if q_png_path.exists() else None
+    png_bytes = q_png_path.stat().st_size if q_png_path.exists() else 0
+
+    reg_re = re.compile(
+        r'register\("([^"]+)",\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*\{(.*?)\}\)',
+        re.DOTALL,
+    )
+    quads: dict[str, dict[str, Any]] = {}
+    used_area = 0
+    by_category: dict[str, int] = defaultdict(int)
+    prefab_ids: set[str] = set()
+    team_pixel_sprites = 0
+    restyled_sprites = 0
+    interior_sprites = 0
+
+    for m in reg_re.finditer(text):
+        key = m.group(1)
+        x, y, w, h = int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))
+        body = m.group(6)
+        pid_m = re.search(r'prefabId\s*=\s*"([^"]+)"', body)
+        cat_m = re.search(r'category\s*=\s*"([^"]+)"', body)
+        layer_m = re.search(r'layer\s*=\s*"([^"]+)"', body)
+        team_m = re.search(r"hasTeamPixels\s*=\s*(true|false)", body)
+        rest_m = re.search(r"restyled\s*=\s*(true|false)", body)
+
+        prefab_id = pid_m.group(1) if pid_m else key
+        category = cat_m.group(1) if cat_m else "misc"
+        layer = layer_m.group(1) if layer_m else "exterior"
+        has_team = (team_m.group(1) == "true") if team_m else False
+        restyled = (rest_m.group(1) == "true") if rest_m else False
+
+        used_area += w * h
+        by_category[category] += 1
+        prefab_ids.add(prefab_id)
+        if has_team:
+            team_pixel_sprites += 1
+        if restyled:
+            restyled_sprites += 1
+        if layer == "interior":
+            interior_sprites += 1
+
+        quads[key] = {
+            "key": key,
+            "prefab_id": prefab_id,
+            "category": category,
+            "layer": layer,
+            "x": x,
+            "y": y,
+            "w": w,
+            "h": h,
+            "has_team_pixels": has_team,
+            "restyled": restyled,
+        }
+
+    total_area = atlas_w * atlas_h
+    fill_pct = round(100.0 * used_area / total_area, 1) if total_area > 0 else 0.0
+    pixel_ratio = round(legacy_info["total_pixels"] / max(1, total_area), 1) if total_area > 0 else 0.0
+    byte_ratio = round(legacy_info["size_bytes"] / max(1, png_bytes), 1) if png_bytes > 0 else 0.0
+
+    return {
+        "present": True,
+        "atlas_path": "assets/tiles/quaternius_atlas.png",
+        "atlas_dims_lua": [atlas_w, atlas_h],
+        "atlas_dims_png": list(png_dims) if png_dims else None,
+        "atlas_dims_match": (list(png_dims) == [atlas_w, atlas_h]) if png_dims else False,
+        "total_pixels": total_area,
+        "used_pixels": used_area,
+        "fill_pct": fill_pct,
+        "size_bytes": png_bytes,
+        "sprite_count": len(quads),
+        "unique_prefab_ids": len(prefab_ids),
+        "interior_cutaway_sprites": interior_sprites,
+        "team_pixel_sprites": team_pixel_sprites,
+        "restyled_sprites": restyled_sprites,
+        "by_category": dict(sorted(by_category.items())),
+        "legacy_atlas": legacy_info,
+        "legacy_vs_quaternius_pixel_ratio": pixel_ratio,
+        "legacy_vs_quaternius_byte_ratio": byte_ratio,
+        "quads": quads,
+    }
+
+
+def scan_quaternius_prefabs() -> dict[str, Any]:
+    """Scan assets/prefabs/**/*.json provenance and load oc_assets GLB validation report if present."""
+    prefabs_dir = REPO_ROOT / "assets" / "prefabs"
+    if not prefabs_dir.is_dir():
+        return {"present": False, "blueprint_count": 0}
+
+    blueprints_by_dir: dict[str, int] = defaultdict(int)
+    blueprints_by_category: dict[str, int] = defaultdict(int)
+    direct_native_by_pack: dict[str, set[str]] = defaultdict(set)
+    derived_glb_refs: set[str] = set()
+    generator_specs = 0
+    blueprint_count = 0
+
+    for jpath in sorted(prefabs_dir.rglob("*.json")):
+        if jpath.name == "schema.json":
+            continue
+        blueprint_count += 1
+        rel_dir = jpath.parent.relative_to(prefabs_dir).as_posix()
+        blueprints_by_dir[rel_dir] += 1
+        data = json.loads(jpath.read_text(encoding="utf-8"))
+        blueprints_by_category[str(data.get("category", rel_dir))] += 1
+        if data.get("generator") and not data.get("parts"):
+            generator_specs += 1
+        for part in data.get("parts", []):
+            pack = str(part.get("pack", ""))
+            asset = str(part.get("asset", ""))
+            if asset.endswith(".glb"):
+                derived_glb_refs.add(f"{pack}:{asset}")
+            elif asset.endswith(".gltf") and pack:
+                direct_native_by_pack[pack].add(asset)
+
+    pack_provenance: dict[str, dict[str, int | None]] = {}
+    q_root = REPO_ROOT / "oc_assets" / "quaternius"
+    known_packs = ("medieval_village", "fantasy_props", "stylized_nature")
+    for pack in known_packs:
+        pack_dir = q_root / pack
+        if pack_dir.is_dir():
+            on_disk = {p.name for p in pack_dir.rglob("*.gltf")}
+            # Exclude derived staging directory if any .gltf existed there
+            total_src = len(on_disk)
+            used_cnt = len(direct_native_by_pack.get(pack, set()) & on_disk)
+            unused_cnt = total_src - used_cnt
+        else:
+            total_src = None
+            used_cnt = len(direct_native_by_pack.get(pack, set()))
+            unused_cnt = None
+        pack_provenance[pack] = {
+            "source_models_total": total_src,
+            "referenced_direct_in_blueprints": used_cnt,
+            "unused_native_models": unused_cnt,
+        }
+
+    glb_report_path = q_root / "glb_validation_report.json"
+    glb_validation: dict[str, Any]
+    if glb_report_path.is_file():
+        rep = json.loads(glb_report_path.read_text(encoding="utf-8"))
+        glb_validation = {"present": True, "report_path": "oc_assets/quaternius/glb_validation_report.json", "summary": rep.get("summary", {})}
+    else:
+        glb_validation = {
+            "present": False,
+            "report_path": "oc_assets/quaternius/glb_validation_report.json",
+            "note": "Run `.venv/bin/python scripts/quaternius/validate_glbs.py` when oc_assets/quaternius/renders/ is present.",
+        }
+
+    return {
+        "present": True,
+        "blueprint_count": blueprint_count,
+        "generator_based_specs": generator_specs,
+        "derived_glb_part_refs": len(derived_glb_refs),
+        "blueprints_by_dir": dict(sorted(blueprints_by_dir.items())),
+        "blueprints_by_category": dict(sorted(blueprints_by_category.items())),
+        "pack_provenance": pack_provenance,
+        "tracked_glbs_in_assets_prefabs": len(list(prefabs_dir.rglob("*.glb"))),
+        "glb_validation": glb_validation,
+    }
+
+
+def scan_quaternius_module_coverage(q_quads: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Measure legacy-vs-Quaternius module wiring across Structures, Environment, and quad keys."""
+    coverage: dict[str, dict[str, Any]] = {}
+    for label, subdir in (("structures", "objects/Structures"), ("environment", "objects/Environment")):
+        folder = REPO_ROOT / subdir
+        wired: list[str] = []
+        legacy: list[str] = []
+        for p in sorted(folder.glob("*.lua")):
+            if p.name == "env_quads.lua":
+                continue
+            txt = strip_lua_comments(p.read_text(encoding="utf-8", errors="ignore"))
+            if "env_quads" in txt or "quaternius_quads" in txt or '"quaternius"' in txt:
+                wired.append(p.stem)
+            else:
+                legacy.append(p.stem)
+        coverage[label] = {
+            "total": len(wired) + len(legacy),
+            "quaternius_wired": len(wired),
+            "legacy_only": len(legacy),
+            "wired_pct": round(100.0 * len(wired) / max(1, len(wired) + len(legacy)), 1),
+            "wired_modules": wired,
+            "legacy_modules": legacy,
+        }
+
+    # Check which Quaternius quad keys / prefab IDs are referenced directly in Lua code.
+    # Dynamic prefix references (e.g., "wood_stockpile_" .. i, "tree_pine_fall_" .. i, "windmill_" .. frame)
+    # are matched via prefab_id substring presence in active Lua files.
+    lua_texts = "\n".join(
+        strip_lua_comments(p.read_text(encoding="utf-8", errors="ignore"))
+        for p in collect_lua_source_files()
+    )
+    wired_prefabs: set[str] = set()
+    unused_prefabs: set[str] = set()
+    prefab_ids = {q["prefab_id"] for q in q_quads.values()}
+    for pid in sorted(prefab_ids):
+        if re.search(rf'["\']{re.escape(pid)}(?:["\']|_)', lua_texts):
+            wired_prefabs.add(pid)
+        else:
+            unused_prefabs.add(pid)
+
+    # Handle tree species patterns assembled dynamically inside envQuads.getTreeSpecies("pine", ...)
+    for sp_m in re.finditer(r'getTreeSpecies\(\s*"([^"]+)"', lua_texts):
+        species = sp_m.group(1)
+        for pid in prefab_ids:
+            if pid.startswith(f"tree_{species}_"):
+                wired_prefabs.add(pid)
+                unused_prefabs.discard(pid)
+
+    # Handle windmill_1..8 loop references
+    if "windmill_" in lua_texts:
+        for pid in list(unused_prefabs):
+            if pid.startswith("windmill_"):
+                wired_prefabs.add(pid)
+                unused_prefabs.discard(pid)
+
+    # Handle stock/goods dynamic references (e.g. "wood_stockpile" .. "_" .. i)
+    for pid in list(unused_prefabs):
+        if pid.endswith(("_stockpile", "_goods")) and f'"{pid}' in lua_texts:
+            wired_prefabs.add(pid)
+            unused_prefabs.discard(pid)
+
+    wired_sprites = sum(1 for q in q_quads.values() if q["prefab_id"] in wired_prefabs)
+    unused_sprites = len(q_quads) - wired_sprites
+
+    return {
+        "modules": coverage,
+        "quaternius_prefabs_total": len(prefab_ids),
+        "quaternius_prefabs_wired": len(wired_prefabs),
+        "quaternius_prefabs_unused": len(unused_prefabs),
+        "quaternius_unused_prefab_ids": sorted(unused_prefabs),
+        "quaternius_sprites_wired": wired_sprites,
+        "quaternius_sprites_unused": unused_sprites,
+    }
 
 
 def cross_reference_codebase(
@@ -987,9 +1284,11 @@ def cross_reference_codebase(
     standalone_assets: list[dict[str, Any]],
     audio_data: dict[str, Any],
     animations: list[dict[str, Any]],
+    quaternius_quad_keys: set[str] | None = None,
 ) -> dict[str, Any]:
     """Scan all Lua source files to determine Wired vs Unused assets and Broken/Placeholder refs."""
     lua_files = collect_lua_source_files()
+    q_keys = quaternius_quad_keys or set()
 
     base_to_family: dict[str, str] = {}
     for fname, fdata in families.items():
@@ -1110,7 +1409,7 @@ def cross_reference_codebase(
             if fam:
                 family_used_in[fam].add(rel)
                 family_ref_bases[fam].add(base)
-            elif qname not in raw_quads:
+            elif qname not in raw_quads and qname not in q_keys:
                 broken_quad_refs.append({"file": rel, "ref": qname, "kind": "indexBuildingQuads"})
 
         for m in dyn_index_bldg_re.finditer(text):
@@ -1469,6 +1768,32 @@ def generate_markdown(manifest: dict[str, Any]) -> str:
         f"| **Music (`sounds/music.lua`)** | {au['music_registered_tracks']} tracks ({au['music_disk_files']} disk) | {au['music_registered_tracks']} | — | {au['music_unregistered_disk_files']} disk | "
         f"Played via `sounds/music_playlist.lua` |"
     )
+    qm = manifest.get("quaternius")
+    if qm and qm.get("atlas", {}).get("present"):
+        qa = qm["atlas"]
+        qmod = qm["coverage"]["modules"]
+        qpf = qm["prefabs"]
+        lines.append(
+            f"| **Quaternius Secondary Atlas** | {qa['sprite_count']:,} sprites ({qa['atlas_dims_lua'][0]}×{qa['atlas_dims_lua'][1]}) | "
+            f"{qm['coverage']['quaternius_sprites_wired']:,} | — | {qm['coverage']['quaternius_sprites_unused']:,} | "
+            f"{qa['fill_pct']}% fill, {round(qa['size_bytes'] / (1024 * 1024), 2)} MB PNG (`assets/tiles/quaternius_atlas.png`) |"
+        )
+        lines.append(
+            f"| **Structure Modules (Legacy vs Quaternius)** | {qmod['structures']['total']} | {qmod['structures']['quaternius_wired']} Quaternius | — | "
+            f"{qmod['structures']['legacy_only']} Legacy | {qmod['structures']['wired_pct']}% migrated; see `docs/QUATERNIUS_GAP_LEDGER.md` |"
+        )
+        lines.append(
+            f"| **Environment Modules (Legacy vs Quaternius)** | {qmod['environment']['total']} | {qmod['environment']['quaternius_wired']} Quaternius | — | "
+            f"{qmod['environment']['legacy_only']} Legacy | {qmod['environment']['wired_pct']}% migrated (`OrchardTree` remaining) |"
+        )
+        gv = qpf.get("glb_validation", {})
+        if gv.get("present"):
+            gs = gv["summary"]
+            lines.append(
+                f"| **Quaternius 3D Prefab Blueprints / GLBs** | {qpf['blueprint_count']} blueprints | "
+                f"{gs['prefab_glbs_valid']}/{gs['prefab_glbs_total']} GLBs valid | — | "
+                f"{gs['prefab_glbs_invalid']} invalid | {gs['sizes']['prefab_glbs_mb']:.1f} MB embedded ({gs['sizes']['unique_embedded_images_global_mb']:.1f} MB unique PNGs) |"
+            )
     lines.append("")
 
     lines.append("### Atlas Sprite Families by Category")
@@ -1866,19 +2191,156 @@ def generate_markdown(manifest: dict[str, Any]) -> str:
     )
     lines.append("")
 
+    # 9. Quaternius 3D-to-2D Adaptation, Secondary Atlas & GLB Prefab Validation
+    qm = manifest.get("quaternius")
+    if qm:
+        qa = qm["atlas"]
+        qpf = qm["prefabs"]
+        qcov = qm["coverage"]
+        lines.append("## 9. Quaternius 3D-to-2D Adaptation, Secondary Atlas & GLB Prefab Validation")
+        lines.append("")
+        lines.append(
+            "Tracks the non-destructive secondary atlas (`assets/tiles/quaternius_atlas.png` + `objects/quaternius_quads.lua`), "
+            "source provenance across the 3 CC0 Quaternius MegaKits, legacy-vs-Quaternius module coverage, and exported `.glb` readiness. "
+            "Remaining unadapted domains are cataloged in `docs/QUATERNIUS_GAP_LEDGER.md`."
+        )
+        lines.append("")
+        if qa.get("present"):
+            la = qa["legacy_atlas"]
+            lines.append("### 9.1 Atlas Comparison & Utilization")
+            lines.append("")
+            lines.append("| Atlas | Dimensions | Total Pixels | File Size | Contents | Utilization |")
+            lines.append("|---|---|---:|---:|---|---|")
+            lines.append(
+                f"| **Legacy (`stronghold_assets_packed_v12-hd.png`)** | {la['width']}×{la['height']} | {la['total_pixels']:,} | "
+                f"{la['size_bytes'] / (1024 * 1024):.2f} MB | {qs['total_quad_entries']:,} quads ({qs['wired_quads']:,} wired) | Untouched (non-destructive) |"
+            )
+            lines.append(
+                f"| **Quaternius (`quaternius_atlas.png`)** | {qa['atlas_dims_lua'][0]}×{qa['atlas_dims_lua'][1]} | {qa['total_pixels']:,} | "
+                f"{qa['size_bytes'] / (1024 * 1024):.2f} MB | {qa['sprite_count']:,} sprites ({qcov['quaternius_sprites_wired']:,} wired) | "
+                f"{qa['fill_pct']}% fill ({qa['legacy_vs_quaternius_pixel_ratio']}× fewer px, {qa['legacy_vs_quaternius_byte_ratio']}× smaller PNG) |"
+            )
+            lines.append("")
+            lines.append(
+                f"- **Atlas dimensions match PNG**: `{qa['atlas_dims_match']}` | "
+                f"**Unique prefab IDs packed**: `{qa['unique_prefab_ids']}` "
+                f"(`{qa['interior_cutaway_sprites']}` interior cutaways, `{qa['team_pixel_sprites']}` team-mask sprites, `{qa['restyled_sprites']}` restyled)"
+            )
+            cat_str = ", ".join(f"`{k}`: {v}" for k, v in qa["by_category"].items())
+            lines.append(f"- **Sprites by category**: {cat_str}")
+            lines.append("")
+
+        if qpf.get("present"):
+            lines.append("### 9.2 Prefab Provenance (3 CC0 Quaternius MegaKits)")
+            lines.append("")
+            lines.append("| Source Pack (CC0 1.0) | Total `.gltf` Models | Direct in Blueprints | Unused Native Models |")
+            lines.append("|---|---:|---:|---:|")
+            for pack_id, pinfo in qpf["pack_provenance"].items():
+                tot = str(pinfo["source_models_total"]) if pinfo["source_models_total"] is not None else "n/a (gitignored)"
+                unu = str(pinfo["unused_native_models"]) if pinfo["unused_native_models"] is not None else "n/a"
+                lines.append(f"| `{pack_id}` | {tot} | {pinfo['referenced_direct_in_blueprints']} | {unu} |")
+            lines.append("")
+            lines.append(
+                f"- **Tracked blueprints (`assets/prefabs/**/*.json`)**: `{qpf['blueprint_count']}` "
+                f"(`{qpf['generator_based_specs']}` generator-based stockpile fill specs, `{qpf['derived_glb_part_refs']}` derived Blender kitbash `.glb` sub-assemblies, "
+                f"`{qpf['tracked_glbs_in_assets_prefabs']}` `.glb` files tracked in `assets/prefabs/`)"
+            )
+            dir_str = ", ".join(f"`{k}`: {v}" for k, v in qpf["blueprints_by_dir"].items())
+            lines.append(f"- **Blueprints by directory**: {dir_str}")
+            lines.append("")
+
+            gv = qpf.get("glb_validation", {})
+            if gv.get("present"):
+                gs = gv["summary"]
+                sz = gs["sizes"]
+                ck = gs["checks"]
+                lines.append("### 9.3 Exported `.glb` Validation (Gitignored `oc_assets/quaternius/`)")
+                lines.append("")
+                lines.append(
+                    f"- **Structural validity (`numpy_deep_check={gs['numpy_deep_check']}`)**: "
+                    f"`{gs['prefab_glbs_valid']}/{gs['prefab_glbs_total']}` prefab `.glb`s valid (`{len(gs['missing_glbs_for_blueprints'])}` missing for blueprints), "
+                    f"`{gs['derived_glbs_valid']}/{gs['derived_glbs_total']}` derived kitbash/stump `.glb`s valid."
+                )
+                lines.append(
+                    f"- **Disk footprint & texture deduplication**: `{sz['prefab_glbs_mb']:.1f} MB` prefabs + `{sz['derived_glbs_mb']:.1f} MB` derived = "
+                    f"`{sz['total_all_glbs_mb']:.1f} MB` total. Embedded PNGs total `{sz['prefab_embedded_images_mb']:.1f} MB` vs "
+                    f"`{sz['unique_embedded_images_global_mb']:.1f} MB` unique (**{sz['unique_embedded_images_global_count']}** PNGs, **{sz['duplication_factor']}×** duplication) "
+                    f"+ `{sz['prefab_geometry_mb']:.1f} MB` geometry."
+                )
+                lines.append(
+                    f"- **3D-engine & backface-cull checks**: "
+                    f"`neg_scale={ck['negative_scale_glbs']}`, "
+                    f"`bark_normaltree_mask={ck['bark_normaltree_mask_violations']}`, "
+                    f"`missing_normals={ck['primitives_missing_normals_glbs']}`, "
+                    f"`4K_textures={ck['oversized_4k_texture_glbs']}`, "
+                    f"`elevated_min_y={len(ck['elevated_min_y_warnings'])}`, "
+                    f"`footprint_overhang={len(ck['footprint_overhang_warnings'])}`, "
+                    f"`winding_gt5pct={ck['winding_flipped_gt_5pct_count']}` (solid non-foliage: `{ck.get('winding_solid_flipped_gt_5pct_count', 'n/a')}`)."
+                )
+                lines.append(
+                    f"- **Known export optimization items (for future 3D git-tracking pass)**: "
+                    f"`{ck['double_sided_solid_opaque_glbs']}` prefab `.glb`s (`{ck['double_sided_solid_opaque_materials']}` solid opaque materials) export Blender's default `doubleSided: true`; "
+                    f"`{ck['duplicate_mat_suffix_glbs']}` `.glb`s contain Blender `.001`-suffixed material names; "
+                    f"`{ck['textureless_procedural_pbr_glbs']}` `.glb`s include uniform procedural PBR materials (`SK_Pile*`, `MI_WindowGlass`, `SK_ForgeCoal`)."
+                )
+                lines.append("")
+
+        lines.append("### 9.4 Legacy-vs-Quaternius Module Coverage")
+        lines.append("")
+        lines.append("| Entity Group | Total Modules | Quaternius-Wired | Legacy-Only | Coverage |")
+        lines.append("|---|---:|---:|---:|---:|")
+        for label, display in (("structures", "`objects/Structures/*.lua`"), ("environment", "`objects/Environment/*.lua`")):
+            m = qcov["modules"][label]
+            lines.append(f"| {display} | {m['total']} | {m['quaternius_wired']} | {m['legacy_only']} | {m['wired_pct']}% |")
+        if qcov.get("quaternius_unused_prefab_ids"):
+            un_list = ", ".join(f"`{pid}`" for pid in qcov["quaternius_unused_prefab_ids"][:20])
+            if len(qcov["quaternius_unused_prefab_ids"]) > 20:
+                un_list += f" (+{len(qcov['quaternius_unused_prefab_ids']) - 20} more)"
+            lines.append("")
+            lines.append(
+                f"- **Packed Quaternius prefabs not yet referenced in active Lua modules ({qcov['quaternius_prefabs_unused']}/{qcov['quaternius_prefabs_total']})**: {un_list}"
+            )
+        lines.append("")
+
     return "\n".join(lines)
 
 
 def main() -> int:
     raw_quads, families, parse_stats = parse_object_quads()
+    q_atlas = parse_quaternius_atlas()
+    q_quad_dict = q_atlas.get("quads", {})
     animations = parse_animations(raw_quads)
     standalone_assets = scan_standalone_assets()
     audio_data = scan_audio()
-    issues = cross_reference_codebase(raw_quads, families, standalone_assets, audio_data, animations)
+    issues = cross_reference_codebase(
+        raw_quads,
+        families,
+        standalone_assets,
+        audio_data,
+        animations,
+        quaternius_quad_keys=set(q_quad_dict.keys()),
+    )
     summary = compute_summary(parse_stats, families, animations, standalone_assets, audio_data, issues)
+    q_prefabs = scan_quaternius_prefabs()
+    q_coverage = scan_quaternius_module_coverage(q_quad_dict)
+    q_atlas_summary = {k: v for k, v in q_atlas.items() if k != "quads"}
+    quaternius_section = {
+        "atlas": q_atlas_summary,
+        "prefabs": q_prefabs,
+        "coverage": q_coverage,
+    }
+    summary["quaternius"] = {
+        "atlas_sprites": q_atlas_summary.get("sprite_count", 0),
+        "atlas_fill_pct": q_atlas_summary.get("fill_pct", 0.0),
+        "blueprints_total": q_prefabs.get("blueprint_count", 0),
+        "structures_wired": q_coverage["modules"]["structures"]["quaternius_wired"],
+        "structures_legacy": q_coverage["modules"]["structures"]["legacy_only"],
+        "environment_wired": q_coverage["modules"]["environment"]["quaternius_wired"],
+        "environment_legacy": q_coverage["modules"]["environment"]["legacy_only"],
+    }
 
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "repository": "stone-kingdoms-continued",
         "summary": summary,
         "quad_families": families,
@@ -1892,6 +2354,7 @@ def main() -> int:
             "unregistered_speech": audio_data["unregistered_speech"],
             "unregistered_music": audio_data["unregistered_music"],
         },
+        "quaternius": quaternius_section,
         "issues": issues,
     }
 
@@ -1931,6 +2394,13 @@ def main() -> int:
         f"{summary['issues']['broken_image_refs']} broken image refs, "
         f"{summary['issues']['broken_audio_refs']} broken audio refs, "
         f"{summary['issues']['placeholder_fallbacks']} placeholder fallbacks"
+    )
+    print(
+        f"  Quaternius:  {q_atlas_summary.get('sprite_count', 0)} sprites "
+        f"({q_atlas_summary.get('fill_pct', 0.0)}% fill), "
+        f"{q_prefabs.get('blueprint_count', 0)} blueprints, "
+        f"Structures {q_coverage['modules']['structures']['quaternius_wired']}/{q_coverage['modules']['structures']['total']} wired, "
+        f"Environment {q_coverage['modules']['environment']['quaternius_wired']}/{q_coverage['modules']['environment']['total']} wired"
     )
     print(f"  Wrote:       {manifest_path.relative_to(REPO_ROOT)} and {md_path.relative_to(REPO_ROOT)}")
     return 0

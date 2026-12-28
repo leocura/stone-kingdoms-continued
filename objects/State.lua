@@ -53,6 +53,7 @@ function State:initialize()
     self.savename = SaveManager:getNextFreeName()
     self.newGame = true
     self.objectBatch = newAutotable(2)
+    self.quaterniusBatch = newAutotable(2)
     self.serializedObjectIds = {}
     self.projectiles = {}
     self.deserializedObjectIds = {}
@@ -62,6 +63,7 @@ function State:initialize()
     self.bottomRightChunkY = 0
     self.object = newAutotable(4)
     self.objectMesh = newAutotable(2)
+    self.quaterniusMesh = newAutotable(2)
     self.objectMeshVertIdMap = newAutotable(3)
     self.verticesPerTile = 6
     self.chunkObjects = newAutotable(3)
@@ -79,6 +81,8 @@ function State:initialize()
     self.postitiveBuildings = 0
     self.gameTime = 0 --Represents how long a game running in game time (not real time)
     self.missionNr = nil
+    self.mapId = nil
+    self.freebuildRaidConfig = nil
     self.resources = buildDefaultCounts(RESOURCES)
     self.food = buildDefaultCounts(FOOD)
     self.notFullStockpiles = buildDefaultCounts(RESOURCES)
@@ -93,14 +97,17 @@ function State:initialize()
     self.keepY = 0
 
     self.vertexKeeper = {}
+    self.quaterniusVertexKeeper = {}
     self.tileKeeper = {}
     self.cliffKeeper = {}
     for i = 0, _G.chunksWide - 1 do
         self.vertexKeeper[i] = {}
+        self.quaterniusVertexKeeper[i] = {}
         self.tileKeeper[i] = {}
         self.cliffKeeper[i] = {}
         for o = 0, _G.chunksHigh - 1 do
             self.vertexKeeper[i][o] = CompactArray:new(i, o)
+            self.quaterniusVertexKeeper[i][o] = CompactArray:new(i, o, "quaterniusMesh")
             self.tileKeeper[i][o] = TileKeeper:new(i, o, self.vertexKeeper[i][o])
             self.cliffKeeper[i][o] = TileKeeper:new(i, o, self.vertexKeeper[i][o])
         end
@@ -262,7 +269,17 @@ function State:destroy()
     if _G.ScribeController and _G.ScribeController.clear then
         _G.ScribeController:clear()
     end
+    if _G.BattleSummaryOverlay then
+        if _G.BattleSummaryOverlay.reset then
+            _G.BattleSummaryOverlay.reset()
+        end
+        if _G.BattleSummaryOverlay.unsubscribe then
+            _G.BattleSummaryOverlay.unsubscribe()
+        end
+    end
     self.missionNr = nil
+    self.mapId = nil
+    self.freebuildRaidConfig = nil
     self.combatants = {}
     if self.combatSpatialIndex and self.combatSpatialIndex.clear then
         self.combatSpatialIndex:clear()
@@ -287,28 +304,52 @@ function State:destroy()
     local FeudalLevyController = require("objects.Economy.FeudalLevyController")
     local AgronomySystem = require("objects.Economy.AgronomySystem")
     local VariantRegistry = require("objects.Economy.VariantRegistry")
+    local PreservationChains = require("objects.Economy.PreservationChains")
+    local ExtendedChains = require("objects.Economy.ExtendedChains")
+    VariantRegistry.reset(true)
+    PreservationChains.registerEnabledVariants()
+    ExtendedChains.registerEnabledVariants()
     FiefTradeNetwork.reset()
     FeudalLevyController.reset()
     AgronomySystem.reset(self.biome or (self.map and self.map.biome) or "grasslands")
-    VariantRegistry.reset(true)
     if _G.finder and _G.finder.invalidateCache then
         _G.finder:invalidateCache()
     end
 
     self.vertexKeeper = {}
+    self.quaterniusVertexKeeper = {}
     self.tileKeeper = {}
     self.cliffKeeper = {}
     for i = 0, _G.chunksWide - 1 do
         self.vertexKeeper[i] = {}
+        self.quaterniusVertexKeeper[i] = {}
         self.tileKeeper[i] = {}
         self.cliffKeeper[i] = {}
         for o = 0, _G.chunksHigh - 1 do
             self.vertexKeeper[i][o] = CompactArray:new(i, o)
+            self.quaterniusVertexKeeper[i][o] = CompactArray:new(i, o, "quaterniusMesh")
             self.tileKeeper[i][o] = TileKeeper:new(i, o, self.vertexKeeper[i][o])
             self.cliffKeeper[i][o] = TileKeeper:new(i, o, self.vertexKeeper[i][o])
         end
     end
     collectgarbage()
+end
+
+function State:bindQuaterniusAtlas(atlas)
+    if not atlas or not self.quaterniusBatch then
+        return
+    end
+    for cx = 0, _G.chunksWide - 1 do
+        local col = self.quaterniusBatch[cx]
+        if col then
+            for cy = 0, _G.chunksHigh - 1 do
+                local batch = col[cy]
+                if batch and batch.setTexture then
+                    batch:setTexture(atlas)
+                end
+            end
+        end
+    end
 end
 
 function State:allocateMeshes()
@@ -344,6 +385,30 @@ function State:allocateMesh(cx, cy)
     self.objectBatch[chunkX][chunkY]:attachAttribute("ImageShade", instancemesh, "perinstance")
     self.objectBatch[chunkX][chunkY]:attachAttribute("Scale", instancemesh, "perinstance")
     self.objectBatch[chunkX][chunkY]:attachAttribute("Pallete", instancemesh, "perinstance")
+
+    local instanceFormat = {
+        { "InstancePosition", "float", 3 },
+        { "UVOffset",         "float", 2 },
+        { "ImageDim",         "float", 2 },
+        { "ImageShade",       "float", 1 },
+        { "Scale",            "float", 2 },
+        { "Pallete",          "float", 1 },
+    }
+    if self.quaterniusBatch[chunkX][chunkY] == nil then
+        self.quaterniusBatch[chunkX][chunkY] = love.graphics.newMesh(treeverts, "strip", "static")
+    end
+    local qMesh = love.graphics.newMesh(instanceFormat,
+        _G.chunkWidth * _G.chunkHeight * 2 + 256, nil, "dynamic")
+    self.quaterniusMesh[chunkX][chunkY] = qMesh
+    if _G.quaterniusAtlas then
+        self.quaterniusBatch[chunkX][chunkY]:setTexture(_G.quaterniusAtlas)
+    end
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("InstancePosition", qMesh, "perinstance")
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("UVOffset", qMesh, "perinstance")
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("ImageDim", qMesh, "perinstance")
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("ImageShade", qMesh, "perinstance")
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("Scale", qMesh, "perinstance")
+    self.quaterniusBatch[chunkX][chunkY]:attachAttribute("Pallete", qMesh, "perinstance")
 end
 
 function State:save()
@@ -594,6 +659,14 @@ function State:serialize()
     data.herdController = _G.HerdController:serialize()
     data.popularityController = _G.PopularityController:serialize()
     data.missionNr = self.missionNr
+    data.mapId = self.mapId
+    if type(self.freebuildRaidConfig) == "table" then
+        data.freebuildRaidConfig = {
+            enabled = self.freebuildRaidConfig.enabled == true,
+            lordMode = self.freebuildRaidConfig.lordMode,
+            intensity = self.freebuildRaidConfig.intensity,
+        }
+    end
     if _G.MissionController and _G.MissionController.serialize then
         data.missionController = _G.MissionController:serialize()
     end
@@ -737,12 +810,41 @@ function State:deserialize(load)
     if not self.newGame and _G.LedgerController and _G.LedgerController.deserialize then
         _G.LedgerController:deserialize(load.ledgerController)
     end
+    if _G.LedgerController and _G.LedgerController.recalculateCapacities then
+        _G.LedgerController:recalculateCapacities()
+    end
     if not self.newGame and _G.AleController and _G.AleController.deserialize then
         _G.AleController:deserialize(load.aleController)
     end
     self.missionNr = load.missionNr
+    if not self.newGame and load.mapId ~= nil then
+        self.mapId = load.mapId
+    end
+    if not self.newGame or (self.freebuildRaidConfig == nil and type(load.freebuildRaidConfig) == "table") then
+        if type(load.freebuildRaidConfig) == "table" then
+            self.freebuildRaidConfig = {
+                enabled = load.freebuildRaidConfig.enabled == true,
+                lordMode = load.freebuildRaidConfig.lordMode,
+                intensity = load.freebuildRaidConfig.intensity,
+            }
+        elseif not self.newGame then
+            self.freebuildRaidConfig = nil
+        end
+    end
     if not self.newGame and _G.MissionController and _G.MissionController.deserialize and load.missionController then
         _G.MissionController:deserialize(load.missionController)
+    end
+    if not self.newGame and _G.MissionController and _G.MissionController.youWin == true then
+        _G.MissionController.battleStats = _G.MissionController.battleStats or {}
+        _G.MissionController.battleStats.continuedSandbox = true
+    end
+    if _G.BattleSummaryOverlay then
+        if _G.BattleSummaryOverlay.reset then
+            _G.BattleSummaryOverlay.reset()
+        end
+        if not self.newGame and _G.BattleSummaryOverlay.subscribe then
+            _G.BattleSummaryOverlay.subscribe()
+        end
     end
     if not self.newGame and _G.SleepController and _G.SleepController.deserialize and load.sleepController then
         _G.SleepController:deserialize(load.sleepController)

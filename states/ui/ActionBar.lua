@@ -147,8 +147,53 @@ function ActionBar:relayout()
     end
 end
 
+function ActionBar:setChosenWheatFarm(farm)
+    self.chosenWheatFarm = farm
+    local farmUI = package.loaded["states.ui.farms.wheat_farm_ui"]
+    if type(farmUI) == "table" and type(farmUI.setFarm) == "function" then
+        farmUI.setFarm(farm)
+    end
+end
+
+function ActionBar:setChosenPreserveWorkshop(workshop)
+    self.chosenPreserveWorkshop = workshop
+    local workshopUI = package.loaded["states.ui.workshops.preserve_workshop_ui"]
+    if type(workshopUI) == "table" and type(workshopUI.setWorkshop) == "function" then
+        workshopUI.setWorkshop(workshop)
+    end
+end
+
+function ActionBar:setChosenGatehouse(structure)
+    self.chosenGatehouse = structure
+    local gateUI = package.loaded["states.ui.fortifications.gatehouse_ui"]
+    if type(gateUI) == "table" and type(gateUI.setStructure) == "function" then
+        gateUI.setStructure(structure)
+    end
+end
+
 function ActionBar:switchMode(mode)
     self:unselectAll()
+    if mode ~= "wheat_farm" then
+        self.chosenWheatFarm = nil
+        local farmUI = package.loaded["states.ui.farms.wheat_farm_ui"]
+        if type(farmUI) == "table" then
+            farmUI.currentFarm = nil
+        end
+    end
+    if mode ~= "preserve_workshop" then
+        self.chosenPreserveWorkshop = nil
+        local workshopUI = package.loaded["states.ui.workshops.preserve_workshop_ui"]
+        if type(workshopUI) == "table" then
+            workshopUI.currentWorkshop = nil
+        end
+    end
+    if mode ~= "gatehouse" then
+        self.chosenGatehouse = nil
+        local gateUI = package.loaded["states.ui.fortifications.gatehouse_ui"]
+        if type(gateUI) == "table" then
+            gateUI.currentStructure = nil
+        end
+    end
     if not _G.BuildController.start then
         _G.BuildController:disable()
     end
@@ -203,6 +248,19 @@ function ActionBar:switchMode(mode)
         self.element:SetImage(ActionBar.actionBarMarketImage)
         buildingHover:SetState(states.STATE_MARKET)
         self:showGroup(mode)
+    elseif mode == "market_fiefs" then
+        loveframes.SetState(states.STATE_MARKET_FIEFS)
+        self.popularityText:SetState(states.STATE_MARKET_FIEFS)
+        self.populationText:SetState(states.STATE_MARKET_FIEFS)
+        self.goldText:SetState(states.STATE_MARKET_FIEFS)
+        self.element:SetState(states.STATE_MARKET_FIEFS)
+        self.element:SetImage(ActionBar.actionBarMarketImage)
+        buildingHover:SetState(states.STATE_MARKET_FIEFS)
+        self:showGroup(mode)
+        local okFief, fiefUI = pcall(require, "states.ui.market.market_fief_trade")
+        if okFief and type(fiefUI) == "table" and type(fiefUI.refreshUI) == "function" then
+            fiefUI.refreshUI()
+        end
     elseif mode == "keep_tax" then
         loveframes.SetState(states.STATE_KEEP_TAX)
         self.popularityText:SetState(states.STATE_KEEP_TAX)
@@ -212,6 +270,10 @@ function ActionBar:switchMode(mode)
         self.element:SetImage(ActionBar.actionBarKeepTaxImage)
         buildingHover:SetState(states.STATE_KEEP_TAX)
         self:showGroup(mode)
+        local keepTax = package.loaded["states.ui.keep.keep_tax"]
+        if type(keepTax) == "table" and type(keepTax.refreshLeviesButton) == "function" then
+            keepTax.refreshLeviesButton()
+        end
     elseif mode == "armoury" then
         loveframes.SetState(states.STATE_ARMOURY)
         self.popularityText:SetState(states.STATE_ARMOURY)
@@ -275,6 +337,45 @@ function ActionBar:switchMode(mode)
         self.element:SetImage(ActionBar.actionBarStockpileImage)
         buildingHover:SetState(states.STATE_RELIGION)
         self:showGroup(mode)
+    elseif mode == "wheat_farm" then
+        local okFarm, farmUI = pcall(require, "states.ui.farms.wheat_farm_ui")
+        loveframes.SetState(states.STATE_WHEAT_FARM)
+        self.popularityText:SetState(states.STATE_WHEAT_FARM)
+        self.populationText:SetState(states.STATE_WHEAT_FARM)
+        self.goldText:SetState(states.STATE_WHEAT_FARM)
+        self.element:SetState(states.STATE_WHEAT_FARM)
+        self.element:SetImage(ActionBar.actionBarStockpileImage)
+        buildingHover:SetState(states.STATE_WHEAT_FARM)
+        self:showGroup(mode)
+        if okFarm and type(farmUI) == "table" and type(farmUI.refreshUI) == "function" then
+            farmUI.refreshUI(self.chosenWheatFarm)
+        end
+    elseif mode == "preserve_workshop" then
+        local okWs, workshopUI = pcall(require, "states.ui.workshops.preserve_workshop_ui")
+        loveframes.SetState(states.STATE_PRESERVE_WORKSHOP)
+        self.popularityText:SetState(states.STATE_PRESERVE_WORKSHOP)
+        self.populationText:SetState(states.STATE_PRESERVE_WORKSHOP)
+        self.goldText:SetState(states.STATE_PRESERVE_WORKSHOP)
+        self.element:SetState(states.STATE_PRESERVE_WORKSHOP)
+        self.element:SetImage(ActionBar.actionBarStockpileImage)
+        buildingHover:SetState(states.STATE_PRESERVE_WORKSHOP)
+        self:showGroup(mode)
+        if okWs and type(workshopUI) == "table" and type(workshopUI.refreshUI) == "function" then
+            workshopUI.refreshUI(self.chosenPreserveWorkshop)
+        end
+    elseif mode == "gatehouse" then
+        local okGate, gateUI = pcall(require, "states.ui.fortifications.gatehouse_ui")
+        loveframes.SetState(states.STATE_GATEHOUSE)
+        self.popularityText:SetState(states.STATE_GATEHOUSE)
+        self.populationText:SetState(states.STATE_GATEHOUSE)
+        self.goldText:SetState(states.STATE_GATEHOUSE)
+        self.element:SetState(states.STATE_GATEHOUSE)
+        self.element:SetImage(ActionBar.actionBarStockpileImage)
+        buildingHover:SetState(states.STATE_GATEHOUSE)
+        self:showGroup(mode)
+        if okGate and type(gateUI) == "table" and type(gateUI.refreshUI) == "function" then
+            gateUI.refreshUI(self.chosenGatehouse)
+        end
     else
         loveframes.SetState(states.STATE_INGAME_CONSTRUCTION)
         self.popularityText:SetState(states.STATE_INGAME_CONSTRUCTION)
@@ -313,6 +414,43 @@ function ActionBar:draw()
             actionBarFrames.frFull.y + 109 * scale, 0,
             scale,
             scale)
+    end
+    if self.currentGroup == "main" and loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION
+        and love and love.graphics and love.graphics.circle and love.graphics.setColor and love.graphics.setLineWidth then
+        local okLevy, FeudalLevyController = pcall(require, "objects.Economy.FeudalLevyController")
+        if okLevy and FeudalLevyController and FeudalLevyController.getActiveLevies then
+            local activeLevies = FeudalLevyController.getActiveLevies()
+            local count = #activeLevies
+            if count > 0 and actionBarFrames.frAction_9 then
+                local slot9 = actionBarFrames.frAction_9
+                local scale = self.element.scalex
+                local radius = math.max(7, math.floor(9 * scale))
+                local cx = slot9.x + slot9.width - radius - 2 * scale
+                local cy = slot9.y + radius + 2 * scale
+                local overdue = FeudalLevyController.getOverduePenalty and FeudalLevyController.getOverduePenalty() > 0
+                love.graphics.push("all")
+                if overdue then
+                    love.graphics.setColor(0.75, 0.14, 0.14, 0.96)
+                else
+                    love.graphics.setColor(0.62, 0.18, 0.14, 0.96)
+                end
+                love.graphics.circle("fill", cx, cy, radius)
+                love.graphics.setColor(0.94, 0.78, 0.36, 1)
+                love.graphics.setLineWidth(1.5)
+                love.graphics.circle("line", cx, cy, radius)
+                local countStr = tostring(count)
+                love.graphics.setColor(0.99, 0.96, 0.86, 1)
+                if loveframes.basicfontsmall and love.graphics.setFont then
+                    love.graphics.setFont(loveframes.basicfontsmall)
+                    local fw = loveframes.basicfontsmall:getWidth(countStr)
+                    local fh = loveframes.basicfontsmall:getHeight()
+                    love.graphics.print(countStr, math.floor(cx - fw * 0.5), math.floor(cy - fh * 0.5))
+                elseif love.graphics.printf then
+                    love.graphics.printf(countStr, cx - radius, cy - 6, radius * 2, "center")
+                end
+                love.graphics.pop()
+            end
+        end
     end
 end
 
@@ -492,6 +630,9 @@ function ActionBar:registerGroup(name, listOfElements, callback)
 end
 
 function ActionBar:hideGroup(name)
+    if not name or not self.groups[name] then
+        return
+    end
     for _, el in pairs(self.groups[name]) do
         el:hide()
     end
@@ -503,13 +644,18 @@ end
 
 function ActionBar:showGroup(name, playSound, skipAnimation)
     if name == self.currentGroup then return end
+    local animateConstructionBar = loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION and not skipAnimation
     if self.animation.status ~= "paused" then
-        if self.lastCommand == nil then
-            self.lastCommand = name
-        else
-            self.lastCommand = "ignoreCommands"
+        if animateConstructionBar then
+            if self.lastCommand == nil then
+                self.lastCommand = name
+            else
+                self.lastCommand = "ignoreCommands"
+            end
+            return
         end
-        return
+        self.animation:pause()
+        self.lastCommand = nil
     end
     if playSound then
         _G.playInterfaceSfx(playSound, 1)
@@ -522,7 +668,6 @@ function ActionBar:showGroup(name, playSound, skipAnimation)
             end
         end
     end
-    local animateConstructionBar = loveframes.GetState() == states.STATE_INGAME_CONSTRUCTION and not skipAnimation
     self.currentGroup = name
     if self.callback[name] then
         self.callback[name]()
@@ -551,7 +696,7 @@ function ActionBar:showGroup(name, playSound, skipAnimation)
         end
     end
     self.buttonsToAnimate = {}
-    if name then
+    if name and self.groups[name] then
         for _, el in pairs(self.groups[name]) do
             if animateConstructionBar then
                 self.buttonsToAnimate[#self.buttonsToAnimate + 1] = el

@@ -24,19 +24,7 @@ local ArrowController = require("objects.Controllers.ArrowController")
 local bitser = require("libraries.bitser")
 
 local function ensureNodeFfi()
-    pcall(ffi.cdef, [[
-        void *calloc(size_t nitems, size_t size);
-        void free(void *ptr);
-        typedef struct node node;
-
-        struct node {
-            short _x,_y,_h,_g,_f;
-            unsigned char walkable;
-            unsigned short walkingHeight;
-            bool _opened, _closed, init;
-            node* _parent;
-        };
-    ]])
+    require("libraries.jumper.core.node_ffi")
 end
 
 describe("castle fortifications", function()
@@ -218,11 +206,11 @@ describe("castle fortifications", function()
             end
         end
 
-        it("connects adjacent walls directly to tower decks while blocking ground exterior climbs", function()
+        it("connects adjacent walls and stairs to pure sheer-walled tower decks", function()
             local Grid = require("libraries.jumper.grid")
             local ox, oy = 40, 40
 
-            -- StoneWall flush against DefenseTower (east side & north side)
+            -- StoneWall flush against DefenseTower (west side)
             local dt = DefenseTower:new(ox + 5, oy + 5)
             StoneWall:new(ox + 4, oy + 5)
             syncMapToNodes(ox, oy)
@@ -235,13 +223,19 @@ describe("castle fortifications", function()
                 assert.are.equal(StoneWall.static.WALKABLE_HEIGHT, _G.nodes[node._x][node._y].walkingHeight)
             end
 
-            -- Ground cannot climb tower exterior except via the entry tile (7, 9)
+            -- Pure sheer exterior on all 4 sides: NO built-in ground entry ramp on south border
+            assert.are.equal(DefenseTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(ox + 7, oy + 9))
             assert.is_false(Grid.canStep(_G.nodes, 4, 7, 5, 7))
             assert.is_false(Grid.canStep(_G.nodes, 6, 10, 6, 9))
-            assert.is_true(Grid.canStep(_G.nodes, 7, 10, 7, 9))
-            assert.is_true(Grid.canStep(_G.nodes, 7, 9, 7, 8))
+            assert.is_false(Grid.canStep(_G.nodes, 7, 10, 7, 9))
 
-            -- Legacy load re-applies full deck even if map tiles were cleared
+            -- Attaching StoneStairs on the courtyard side grants access onto the tower deck
+            StoneStairs:new(ox + 7, oy + 10)
+            syncMapToNodes(ox, oy)
+            assert.is_true(Grid.canStep(_G.nodes, 7, 11, 7, 10))
+            assert.is_true(Grid.canStep(_G.nodes, 7, 10, 7, 9))
+
+            -- Legacy load re-applies full sheer deck even if map tiles were cleared
             _G.state.map:setWalkable(ox + 5, oy + 5, 1)
             _G.state.map:setWalkingHeight(ox + 5, oy + 5, 0)
             local dtSaved = bitser.loads(bitser.dumps(dt:serialize()))
@@ -249,8 +243,9 @@ describe("castle fortifications", function()
             local dtRestored = DefenseTower:deserialize(dtSaved)
             assert.are.equal(0, _G.state.map:getWalkable(dtRestored.gx, dtRestored.gy))
             assert.are.equal(DefenseTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(dtRestored.gx, dtRestored.gy))
+            assert.are.equal(DefenseTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(dtRestored.gx + 2, dtRestored.gy + 4))
 
-            -- WalkableWoodenWall -> WoodenTower (2x2)
+            -- WalkableWoodenWall -> WoodenTower (2x2), pure sheer deck
             local wox, woy = 60, 60
             local wt = WoodenTower:new(wox + 5, woy + 5)
             WalkableWoodenWall:new(wox + 4, woy + 6)
@@ -258,12 +253,18 @@ describe("castle fortifications", function()
 
             assert.are.equal(0, _G.state.map:getWalkable(wt.gx, wt.gy + 1))
             assert.are.equal(WoodenTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(wt.gx, wt.gy + 1))
-            assert.are.equal(WoodenTower.static.ENTRY_HEIGHT, _G.state.map:getWalkingHeight(wt.gx + 1, wt.gy + 1))
+            assert.are.equal(WoodenTower.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(wt.gx + 1, wt.gy + 1))
             assert.is_true(Grid.canStep(_G.nodes, 4, 6, 5, 6))
             assert.is_false(Grid.canStep(_G.nodes, 5, 7, 5, 6))
+            assert.is_false(Grid.canStep(_G.nodes, 6, 7, 6, 6))
+
+            -- Attaching WoodenStairs grants ground access to WoodenTower
+            WoodenStairs:new(wox + 6, woy + 7)
+            syncMapToNodes(wox, woy)
+            assert.is_true(Grid.canStep(_G.nodes, 6, 8, 6, 7))
             assert.is_true(Grid.canStep(_G.nodes, 6, 7, 6, 6))
 
-            -- WalkableWoodenWall -> WoodenDefenseTower (5x5)
+            -- WalkableWoodenWall -> WoodenDefenseTower (5x5), pure sheer deck
             local wdox, wdoy = 80, 80
             WoodenDefenseTower:new(wdox + 5, wdoy + 5)
             WalkableWoodenWall:new(wdox + 4, wdoy + 6)
@@ -276,9 +277,9 @@ describe("castle fortifications", function()
                 assert.are.equal(WalkableWoodenWall.static.WALKABLE_HEIGHT, _G.nodes[node._x][node._y].walkingHeight)
             end
             assert.is_false(Grid.canStep(_G.nodes, 6, 10, 6, 9))
-            assert.is_true(Grid.canStep(_G.nodes, 7, 10, 7, 9))
+            assert.is_false(Grid.canStep(_G.nodes, 7, 10, 7, 9))
 
-            -- Smoke check load() re-applies full outer deck on remaining tower classes
+            -- Smoke check load() re-applies full sheer deck on remaining tower classes
             for _, towerClass in ipairs({ PerimeterTower, SquareTower, RoundTower, WoodenPerimeterTower }) do
                 local tx, ty = 100, 100
                 local t = towerClass:new(tx, ty)
@@ -287,8 +288,15 @@ describe("castle fortifications", function()
                 local tData = bitser.loads(bitser.dumps(t:serialize()))
                 t:destroy()
                 local tRestored = towerClass:deserialize(tData)
-                assert.are.equal(0, _G.state.map:getWalkable(tRestored.gx, tRestored.gy))
-                assert.are.equal(towerClass.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(tRestored.gx, tRestored.gy))
+                for xx = 0, towerClass.static.WIDTH - 1 do
+                    for yy = 0, towerClass.static.LENGTH - 1 do
+                        assert.are.equal(0, _G.state.map:getWalkable(tRestored.gx + xx, tRestored.gy + yy))
+                        assert.are.equal(
+                            towerClass.static.WALKABLE_HEIGHT,
+                            _G.state.map:getWalkingHeight(tRestored.gx + xx, tRestored.gy + yy)
+                        )
+                    end
+                end
                 tRestored:destroy()
             end
         end)
@@ -466,8 +474,9 @@ describe("castle fortifications", function()
             end
             assert.are.equal(StoneGate.static.WALKABLE_HEIGHT, _G.state.map:getWalkingHeight(gx + 2, gy + 1))
 
-            -- Legacy saves without isOpen default to open
+            -- Legacy saves without isOpen/gateMode default to open
             savedData.isOpen = nil
+            savedData.gateMode = nil
             local legacyRestored = StoneGate:deserialize(savedData)
             assert.is_true(legacyRestored.isOpen)
             assert.is_false(legacyRestored.overlayVisible)

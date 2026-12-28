@@ -8,6 +8,19 @@ local portcullisSouth = _G.indexQuads("body_gate_north", 6)
 
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+local GatehouseBehavior = require("objects.Combat.GatehouseBehavior")
+
+local function getDefenseController()
+    if _G.DefenseController then
+        return _G.DefenseController
+    end
+    local ok, dc = pcall(require, "objects.Controllers.DefenseController")
+    if ok then
+        _G.DefenseController = dc
+        return dc
+    end
+    return nil
+end
 
 local StoneGateAlias = _G.class("StoneGateAlias", Structure)
 StoneGateAlias.static.IS_ALIAS = true
@@ -57,6 +70,22 @@ function StoneGateAlias.static:deserialize(data)
     return obj
 end
 
+local function resolveGateInnerSide(gx, gy, width, length, orientation, options)
+    if options and (options.innerSide == "min" or options.innerSide == "max") then
+        return options.innerSide
+    end
+    local state = _G.state
+    local keepX = state and state.keepX or 0
+    local keepY = state and state.keepY or 0
+    if keepX == 0 and keepY == 0 then
+        return "min"
+    end
+    if orientation == "east" then
+        return math.abs(keepX - gx) <= math.abs(keepX - (gx + width - 1)) and "min" or "max"
+    end
+    return math.abs(keepY - gy) <= math.abs(keepY - (gy + length - 1)) and "min" or "max"
+end
+
 local StoneGate = _G.class("StoneGate", Structure)
 StoneGate.static.WIDTH = 5
 StoneGate.static.LENGTH = 5
@@ -64,11 +93,12 @@ StoneGate.static.HEIGHT = 17
 StoneGate.static.DESTRUCTIBLE = true
 StoneGate.static.WALKABLE_HEIGHT = 48
 StoneGate.static.ENTRY_HEIGHT = 24
-function StoneGate:initialize(gx, gy, orientation)
+function StoneGate:initialize(gx, gy, orientation, options)
     Structure.initialize(self, gx, gy)
     self.health = StructureStats.getHealth("StoneGate", 100)
     self.maxHealth = self.health
     self.isOpen = true
+    GatehouseBehavior.initFields(self, options)
     local arr, tiles
     if orientation == "east" then
         arr, tiles = quadArrayEast, tilesEast
@@ -76,6 +106,9 @@ function StoneGate:initialize(gx, gy, orientation)
         arr, tiles = quadArraySouth, tilesSouth
     end
     self.orientation = orientation
+    self.innerSide = resolveGateInnerSide(
+        self.gx, self.gy, StoneGate.static.WIDTH, StoneGate.static.LENGTH, orientation, options
+    )
     self.tile = arr[tiles + 1]
     self.offsetX = 0
     local _, _, _, sh = self.tile:getViewport()
@@ -109,6 +142,10 @@ function StoneGate:initialize(gx, gy, orientation)
 
     self:applyBuildingHeightMap(nil, true)
     self:applyVisualState()
+    local dc = getDefenseController()
+    if dc and dc.registerGatehouse then
+        dc:registerGatehouse(self)
+    end
 end
 
 function StoneGate:getPassageTiles()
@@ -118,6 +155,20 @@ function StoneGate:getPassageTiles()
             if (self.orientation == "east" and y == 2) or (self.orientation ~= "east" and x == 2) then
                 tilesList[#tilesList + 1] = { self.gx + x, self.gy + y }
             end
+        end
+    end
+    return tilesList
+end
+
+function StoneGate:getArchOverpassTiles()
+    local tilesList = {}
+    if self.orientation == "east" then
+        for x = 1, StoneGate.static.WIDTH - 2 do
+            tilesList[#tilesList + 1] = { self.gx + x, self.gy + 2 }
+        end
+    else
+        for y = 1, StoneGate.static.LENGTH - 2 do
+            tilesList[#tilesList + 1] = { self.gx + 2, self.gy + y }
         end
     end
     return tilesList
@@ -153,6 +204,15 @@ function StoneGate:applyVisualState()
 end
 
 function StoneGate:destroy()
+    local dc = getDefenseController()
+    if dc and dc.unregisterGatehouse then
+        dc:unregisterGatehouse(self)
+    end
+    if _G.state and _G.state.map and _G.state.map.setTileAccess then
+        for _, tile in ipairs(self:getPassageTiles()) do
+            _G.state.map:setTileAccess(tile[1], tile[2], 0)
+        end
+    end
     if self.doorOverlay and not self.doorOverlay.toBeDeleted then
         self.doorOverlay:destroy()
         self.doorOverlay = nil
@@ -162,30 +222,61 @@ end
 
 function StoneGate:applyGateState()
     local passageWalkable = self.isOpen and 0 or 1
+    local passageAccess = GatehouseBehavior.getPassageAccessFlags(self)
+    local innerSide = self.innerSide == "max" and "max" or "min"
+    local stairX = innerSide == "max" and (StoneGate.static.WIDTH - 1) or 0
+    local stairY = innerSide == "max" and (StoneGate.static.LENGTH - 1) or 0
+    local map = _G.state.map
     for x = 0, StoneGate.static.WIDTH - 1 do
         for y = 0, StoneGate.static.LENGTH - 1 do
             local tx, ty = self.gx + x, self.gy + y
             if self.orientation == "east" then
                 if y == 2 then
-                    _G.state.map:setWalkable(tx, ty, passageWalkable)
-                    _G.state.map:setWalkingHeight(tx, ty, 0)
-                elseif x == 0 and (y == 1 or y == 3) then
-                    _G.state.map:setWalkable(tx, ty, 0)
-                    _G.state.map:setWalkingHeight(tx, ty, StoneGate.static.ENTRY_HEIGHT)
+                    map:setWalkable(tx, ty, passageWalkable)
+                    map:setWalkingHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, passageAccess)
+                    end
+                    local isArch = x >= 1 and x <= StoneGate.static.WIDTH - 2
+                    map:setOverpassHeight(tx, ty, isArch and StoneGate.static.WALKABLE_HEIGHT or 0)
+                elseif x == stairX and (y == 1 or y == 3) then
+                    map:setWalkable(tx, ty, 0)
+                    map:setWalkingHeight(tx, ty, StoneGate.static.ENTRY_HEIGHT)
+                    map:setOverpassHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, 0)
+                    end
                 else
-                    _G.state.map:setWalkable(tx, ty, 0)
-                    _G.state.map:setWalkingHeight(tx, ty, StoneGate.static.WALKABLE_HEIGHT)
+                    map:setWalkable(tx, ty, 0)
+                    map:setWalkingHeight(tx, ty, StoneGate.static.WALKABLE_HEIGHT)
+                    map:setOverpassHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, 0)
+                    end
                 end
             else
                 if x == 2 then
-                    _G.state.map:setWalkable(tx, ty, passageWalkable)
-                    _G.state.map:setWalkingHeight(tx, ty, 0)
-                elseif y == 0 and (x == 1 or x == 3) then
-                    _G.state.map:setWalkable(tx, ty, 0)
-                    _G.state.map:setWalkingHeight(tx, ty, StoneGate.static.ENTRY_HEIGHT)
+                    map:setWalkable(tx, ty, passageWalkable)
+                    map:setWalkingHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, passageAccess)
+                    end
+                    local isArch = y >= 1 and y <= StoneGate.static.LENGTH - 2
+                    map:setOverpassHeight(tx, ty, isArch and StoneGate.static.WALKABLE_HEIGHT or 0)
+                elseif y == stairY and (x == 1 or x == 3) then
+                    map:setWalkable(tx, ty, 0)
+                    map:setWalkingHeight(tx, ty, StoneGate.static.ENTRY_HEIGHT)
+                    map:setOverpassHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, 0)
+                    end
                 else
-                    _G.state.map:setWalkable(tx, ty, 0)
-                    _G.state.map:setWalkingHeight(tx, ty, StoneGate.static.WALKABLE_HEIGHT)
+                    map:setWalkable(tx, ty, 0)
+                    map:setWalkingHeight(tx, ty, StoneGate.static.WALKABLE_HEIGHT)
+                    map:setOverpassHeight(tx, ty, 0)
+                    if map.setTileAccess then
+                        map:setTileAccess(tx, ty, 0)
+                    end
                 end
             end
         end
@@ -194,32 +285,42 @@ function StoneGate:applyGateState()
 end
 
 function StoneGate:toggleGate()
-    self.isOpen = not self.isOpen
-    local passageWalkable = self.isOpen and 0 or 1
-    for _, tile in ipairs(self:getPassageTiles()) do
-        _G.state.map:setWalkable(tile[1], tile[2], passageWalkable)
-    end
-    self:applyVisualState()
-    if _G.playSfx and _G.fx then
-        local sfx = self.isOpen and _G.fx["portlift1"] or _G.fx["portdrop1"]
-        if sfx then
-            _G.playSfx(self, sfx)
-        end
-    end
-    return self.isOpen
+    return GatehouseBehavior.toggleGate(self)
+end
+
+function StoneGate:setGateMode(mode)
+    return GatehouseBehavior.setGateMode(self, mode)
+end
+
+function StoneGate:getGateMode()
+    return self.gateMode or "auto"
+end
+
+function StoneGate:blocksEnemyGroundTraffic()
+    return GatehouseBehavior.blocksEnemyGroundTraffic(self)
+end
+
+function StoneGate:getLinkedDrawbridge()
+    return GatehouseBehavior.findLinkedDrawbridge(self)
+end
+
+function StoneGate:getStatusBadge()
+    return GatehouseBehavior.getStatusBadge(self)
+end
+
+function StoneGate:update(dt)
+    GatehouseBehavior.updateGate(self, dt)
 end
 
 function StoneGate:onClick()
-    self:toggleGate()
+    return GatehouseBehavior.openUI(self)
 end
 
 function StoneGate:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
-    self.isOpen = data.isOpen
-    if self.isOpen == nil then
-        self.isOpen = true
-    end
+    GatehouseBehavior.loadFields(self, data)
+    self.innerSide = (data.innerSide == "max") and "max" or "min"
     local arr, tiles
     if self.orientation == "east" then
         arr, tiles = quadArrayEast, tilesEast
@@ -228,6 +329,10 @@ function StoneGate:load(data)
     end
     self.tile = arr[tiles + 1]
     self:applyGateState()
+    local dc = getDefenseController()
+    if dc and dc.registerGatehouse then
+        dc:registerGatehouse(self)
+    end
     self:render()
 end
 
@@ -244,6 +349,8 @@ function StoneGate:serialize()
     data.offsetY = self.offsetY
     data.orientation = self.orientation
     data.isOpen = self.isOpen
+    data.innerSide = self.innerSide or "min"
+    GatehouseBehavior.serializeFields(self, data)
     return data
 end
 

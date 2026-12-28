@@ -1,4 +1,5 @@
 local Object = require("objects.Object")
+local ProductionChains = require("objects.Economy.ProductionChains")
 local anim = _G.anim
 local indexQuads = _G.indexQuads
 local Worker = require("objects.Units.Worker")
@@ -90,6 +91,13 @@ local an = {
 }
 
 local Woodcutter = _G.class('Woodcutter', Worker)
+
+local function storePlank()
+    if _G.stockpile:store('wood') and _G.LedgerController then
+        ProductionChains.recordGather("pine_timber", 1)
+    end
+end
+
 function Woodcutter:initialize(gx, gy, type)
     Worker.initialize(self, gx, gy, type)
     self:usePallete(2)
@@ -454,14 +462,14 @@ function Woodcutter:update()
     elseif self.state == "Storing second plank" and self.storeTimer > 0.3 then
         self.storeTimer = 0
         self.state = "Storing third plank"
-        _G.stockpile:store('wood')
+        storePlank()
     elseif self.state == "Storing third plank" and self.storeTimer > 0.3 then
         self.storeTimer = 0
-        _G.stockpile:store('wood')
+        storePlank()
         self.state = "Storing fourth plank"
     elseif self.state == "Storing fourth plank" and self.storeTimer > 0.3 then
         self.storeTimer = 0
-        _G.stockpile:store('wood')
+        storePlank()
         self.animation:resume()
         self.state = "Looking to chop tree"
     elseif self.state == "Go to stockpile" then
@@ -523,7 +531,7 @@ function Woodcutter:update()
                 self.count = self.count + 1
             elseif self.state == "Going to stockpile" then
                 if self:reachedPathEnd() then
-                    _G.stockpile:store('wood')
+                    storePlank()
                     self.state = "Storing second plank"
                     self.animation:pause()
                     self.storeTimer = 0

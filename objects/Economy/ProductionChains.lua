@@ -47,6 +47,26 @@ function ProductionChains.recordHarvest(variantId, amount, ledger)
     return target:deposit(resolved, qty)
 end
 
+---Records gathered base resources (meat, apples, cheese, timber, stone) in the virtualized ledger.
+---@param variantId string
+---@param amount number|nil defaults to 1
+---@param ledger? table optional LedgerController override
+---@return boolean, string?
+function ProductionChains.recordGather(variantId, amount, ledger)
+    local target = getLedger(ledger)
+    if not target then
+        return false, "no_ledger"
+    end
+    if type(variantId) ~= "string" or not VariantRegistry.hasVariant(variantId) then
+        return false, "unknown_variant"
+    end
+    local qty = amount or 1
+    if type(qty) ~= "number" or qty <= 0 or qty ~= qty or qty == math.huge then
+        return false, "invalid_amount"
+    end
+    return target:deposit(variantId, qty)
+end
+
 ---Atomically mills grain into flour in the virtualized ledger.
 ---@param preferredGrain string|nil optional specific grain variant
 ---@param batches number|nil defaults to 1

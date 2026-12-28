@@ -598,16 +598,67 @@ attackIconButton.OnMouseExit = function(self)
     self:SetImage(attack_icon)
 end
 
+local function getUnitFortTooltip(key, fallback)
+    local lc = package.loaded["objects.Controllers.LanguageController"]
+    local units = lc and lc.lines and lc.lines.fortifications and lc.lines.fortifications.units
+    local val = units and units[key]
+    if type(val) == "string" and val ~= "" then
+        return val
+    end
+    return fallback
+end
+
+local function attachUnitTooltip(widget, key, fallback)
+    if not loveframes or not loveframes.Create then
+        return nil
+    end
+    local ok, tooltip = pcall(loveframes.Create, "tooltip")
+    if not ok or not tooltip or not tooltip.SetObject then
+        return nil
+    end
+    tooltip:SetObject(widget)
+    if tooltip.SetState then
+        tooltip:SetState(states.STATE_UNITS)
+    end
+    if tooltip.SetPadding then
+        tooltip:SetPadding(8)
+    end
+    tooltip.visible = false
+    if tooltip.SetText then
+        tooltip:SetText(getUnitFortTooltip(key, fallback), "")
+    end
+    return tooltip
+end
+
+local digTooltip
+local oilTooltip
+
 digIconButton:SetState(states.STATE_UNITS)
 digIconButton:SetImage(dig_icon)
 digIconButton:SetScaleX(frBotMid.width / digIconButton:GetImageWidth())
 digIconButton:SetScaleY(digIconButton:GetScaleX())
 digIconButton:SetPos(frBotMid.x, frBotMid.y)
+digTooltip = attachUnitTooltip(
+    digIconButton,
+    "digMoatTooltip",
+    "Dig or fill a moat line (click/drag), or click a wall or small tower to undermine it."
+)
 digIconButton.OnMouseEnter = function(self)
     self:SetImage(dig_icon_hover)
+    if digTooltip and digTooltip.SetText then
+        digTooltip:SetText(
+            getUnitFortTooltip(
+                "digMoatTooltip",
+                "Dig or fill a moat line (click/drag), or click a wall or small tower to undermine it."
+            ),
+            ""
+        )
+    end
 end
 digIconButton.OnClick = function(self)
-    --
+    if _G.Commander and _G.Commander.beginDigMode then
+        _G.Commander:beginDigMode()
+    end
 end
 digIconButton.OnMouseExit = function(self)
     self:SetImage(dig_icon)
@@ -724,11 +775,27 @@ oilIconButton:SetImage(oil_icon)
 oilIconButton:SetScaleX(frBotLeft.width / oilIconButton:GetImageWidth())
 oilIconButton:SetScaleY(oilIconButton:GetScaleX())
 oilIconButton:SetPos(frBotLeft.x, frBotLeft.y)
+oilTooltip = attachUnitTooltip(
+    oilIconButton,
+    "crewOilPotTooltip",
+    "Order an Engineer to crew a friendly Boiling Oil Pot on a wall, tower, or gatehouse."
+)
 oilIconButton.OnMouseEnter = function(self)
     self:SetImage(oil_icon_hover)
+    if oilTooltip and oilTooltip.SetText then
+        oilTooltip:SetText(
+            getUnitFortTooltip(
+                "crewOilPotTooltip",
+                "Order an Engineer to crew a friendly Boiling Oil Pot on a wall, tower, or gatehouse."
+            ),
+            ""
+        )
+    end
 end
 oilIconButton.OnClick = function(self)
-    --
+    if _G.Commander and _G.Commander.beginAssignOilPotMode then
+        _G.Commander:beginAssignOilPotMode()
+    end
 end
 oilIconButton.OnMouseExit = function(self)
     self:SetImage(oil_icon)

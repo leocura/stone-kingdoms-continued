@@ -1,0 +1,463 @@
+{
+  "id": "env_large_garden_1",
+  "version": 1,
+  "display_name": "Large Garden 1",
+  "description": "Large Garden 1",
+  "category": "environment",
+  "footprint": {
+    "width": 4,
+    "length": 4,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 58.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "p_c0",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        -1.0,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_c1",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        1.0,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_c2",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        -1.0,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_c3",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        1.0,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_n",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        0.0,
+        0.0,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_s",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_w",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        -3.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p_e",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "h_nw",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        -2.75,
+        0.0,
+        -2.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "h_ne",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        2.75,
+        0.0,
+        -2.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "h_sw",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        -2.75,
+        0.0,
+        2.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "h_se",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        2.75,
+        0.0,
+        2.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "vase",
+      "pack": "fantasy_props",
+      "asset": "Vase_2.gltf",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.45,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "furniture",
+      "cast_shadow": true
+    },
+    {
+      "id": "bench_n",
+      "pack": "fantasy_props",
+      "asset": "Bench.gltf",
+      "position": [
+        0.0,
+        0.0,
+        -1.65
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.64,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "furniture",
+      "cast_shadow": true
+    },
+    {
+      "id": "bench_s",
+      "pack": "fantasy_props",
+      "asset": "Bench.gltf",
+      "position": [
+        0.0,
+        0.0,
+        1.65
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "scale": 0.64,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "furniture",
+      "cast_shadow": true
+    },
+    {
+      "id": "mf_n1",
+      "pack": "medieval_village",
+      "asset": "Prop_MetalFence_Ornament.gltf",
+      "position": [
+        -2.0,
+        0.0,
+        -3.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        0.48,
+        1.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "border",
+      "cast_shadow": true
+    },
+    {
+      "id": "mf_n2",
+      "pack": "medieval_village",
+      "asset": "Prop_MetalFence_Ornament.gltf",
+      "position": [
+        2.0,
+        0.0,
+        -3.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        0.48,
+        1.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "border",
+      "cast_shadow": true
+    },
+    {
+      "id": "mf_w1",
+      "pack": "medieval_village",
+      "asset": "Prop_MetalFence_Ornament.gltf",
+      "position": [
+        -3.75,
+        0.0,
+        -2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        0.48,
+        1.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "border",
+      "cast_shadow": true
+    },
+    {
+      "id": "mf_w2",
+      "pack": "medieval_village",
+      "asset": "Prop_MetalFence_Ornament.gltf",
+      "position": [
+        -3.75,
+        0.0,
+        2.0
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        0.48,
+        1.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "border",
+      "cast_shadow": true
+    }
+  ]
+}

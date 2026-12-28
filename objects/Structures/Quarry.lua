@@ -2,7 +2,16 @@ local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
-local tiles, quadArray = _G.indexBuildingQuads("stone_quarry")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("quarry") ~= nil
+local tiles, quadArray
+local structOffY = -7 * 16 - 6
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("quarry", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("quarry", 6)
+else
+    tiles, quadArray = _G.indexBuildingQuads("stone_quarry")
+end
 local Stone = require("objects.Environment.Stone")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
@@ -146,6 +155,9 @@ function QuarryLifter:lifterCallback_4()
 end
 
 function QuarryLifter:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -207,6 +219,9 @@ function QuarryHook:hookCallback_2()
 end
 
 function QuarryHook:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -293,6 +308,9 @@ function QuarryShaper:findWorkerExitPointAndSendToStockpile()
 end
 
 function QuarryShaper:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, dt, true)
     local newPosition = self.animation.position
@@ -403,6 +421,9 @@ function QuarryPuller:pullerCallback_2()
 end
 
 function QuarryPuller:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -491,6 +512,9 @@ function QuarryStack:initialize(gx, gy, parent)
 end
 
 function QuarryStack:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -611,6 +635,15 @@ function QuarryAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+                obj.offsetX = 16
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -632,7 +665,7 @@ function Quarry:initialize(gx, gy, stones)
     self.tile = quadArray[tiles + 1]
     self.working = false
     self.offsetX = 0
-    self.offsetY = -7 * 16 - 6
+    self.offsetY = structOffY
     self.freeSpots = 3
     self.assignedOxHandler = nil
     self.liftWorker = nil
@@ -668,7 +701,7 @@ function Quarry:initialize(gx, gy, stones)
 
     for tile = 1, tiles do
         local qur = QuarryAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile, 14)
+            -self.offsetY + 8 * tile, useQuaternius and 16 or 14)
         qur.tileKey = tiles + 1 + tile
     end
 
@@ -929,7 +962,7 @@ function Quarry:load(data)
     self.health = data.health
     self.working = data.working
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
     self.freeSpots = data.freeSpots
     if data.liftWorker then
         self.liftWorker = _G.state:dereferenceObject(data.liftWorker)

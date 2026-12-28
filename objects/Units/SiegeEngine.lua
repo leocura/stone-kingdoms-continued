@@ -210,6 +210,10 @@ function SiegeEngine.static.getRangedProtectionAt(gx, gy, faction)
     return best
 end
 
+function SiegeEngine:canClimb()
+    return false
+end
+
 function SiegeEngine:applyFactionPalette(faction)
     local palette = Factions.getDefaultPalette(faction)
     local key = tostring(palette)

@@ -92,10 +92,6 @@ function SquareTower:applyWalkableDeck()
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, SquareTower.static.WALKABLE_HEIGHT)
         end
     end
-    local entryX = self.gx + math.floor(SquareTower.static.WIDTH / 2)
-    local entryY = self.gy + SquareTower.static.LENGTH - 1
-    _G.state.map:setWalkable(entryX, entryY, 0)
-    _G.state.map:setWalkingHeight(entryX, entryY, SquareTower.static.ENTRY_HEIGHT)
 end
 
 function SquareTower:load(data)

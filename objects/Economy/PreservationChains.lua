@@ -1,4 +1,5 @@
 local VariantRegistry = require("objects.Economy.VariantRegistry")
+local EconomyConfig = require("objects.Economy.EconomyConfig")
 local RESOURCES = require("objects.Enums.Resources")
 local FOOD = require("objects.Enums.Food")
 
@@ -48,7 +49,7 @@ local function isValidBatch(n)
     return type(n) == "number" and n == n and n > 0 and n ~= math.huge
 end
 
----Registers preservation variants in VariantRegistry (idempotent).
+---Registers all preservation variants in VariantRegistry (idempotent, opt-in for tests).
 function PreservationChains.registerVariants()
     for variantId, def in pairs(PRESERVED_VARIANTS) do
         if not VariantRegistry.hasVariant(variantId) then
@@ -57,8 +58,29 @@ function PreservationChains.registerVariants()
     end
 end
 
+---Registers live-enabled preservation variants (`hardtack`, `spiced_ale`, and `dried_grain` only if enabled).
+function PreservationChains.registerEnabledVariants()
+    for _, variantId in ipairs({ "hardtack", "spiced_ale" }) do
+        if not VariantRegistry.hasVariant(variantId) then
+            VariantRegistry.registerVariant(variantId, PRESERVED_VARIANTS[variantId])
+        end
+    end
+    if EconomyConfig.isDriedGrainEnabled() then
+        if not VariantRegistry.hasVariant("dried_grain") then
+            VariantRegistry.registerVariant("dried_grain", PRESERVED_VARIANTS.dried_grain)
+        end
+    else
+        VariantRegistry.unregisterVariant("dried_grain")
+    end
+end
+
 local function convertPreserved(category, defaultSource, targetVariant, sourceVariant, amount, ledger)
-    PreservationChains.registerVariants()
+    if not VariantRegistry.hasVariant(targetVariant) then
+        if targetVariant == "dried_grain" and not EconomyConfig.isDriedGrainEnabled() then
+            return false, "feature_disabled"
+        end
+        VariantRegistry.registerVariant(targetVariant, PRESERVED_VARIANTS[targetVariant])
+    end
     local target = getLedger(ledger)
     if not target then
         return false, "no_ledger"
@@ -101,6 +123,8 @@ function PreservationChains.spiceAle(sourceVariant, amount, ledger)
     return convertPreserved("ale", "strong_ale", "spiced_ale", sourceVariant, amount, ledger)
 end
 
-PreservationChains.registerVariants()
+VariantRegistry.registerResetHook(PreservationChains.registerEnabledVariants)
+EconomyConfig.registerChangeHook(PreservationChains.registerEnabledVariants)
+PreservationChains.registerEnabledVariants()
 
 return PreservationChains

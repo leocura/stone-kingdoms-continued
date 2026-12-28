@@ -1,9 +1,18 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local Events = require("objects.Enums.Events")
 
-local tiles, quadArray = _G.indexBuildingQuads("housing (5)", true)
+local useQuaternius = envQuads.getQuad("residence") ~= nil
+local tiles, quadArray
+local structOffY = -52
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("residence", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("residence", 4)
+else
+    tiles, quadArray = _G.indexBuildingQuads("housing (5)", true)
+end
 local ResidenceAlias = _G.class("ResidenceAlias", Structure)
 ResidenceAlias.static.IS_ALIAS = true
 function ResidenceAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -44,6 +53,14 @@ function ResidenceAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -62,7 +79,10 @@ function Residence:initialize(gx, gy)
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 200
     self.offsetX = 0
-    self.offsetY = -52
+    self.offsetY = structOffY
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     for tile = 1, tiles do
         local hsl = ResidenceAlias:new(quadArray[tile], self.gx, self.gy + (tiles - tile + 1), self,
@@ -97,6 +117,9 @@ end
 function Residence:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end

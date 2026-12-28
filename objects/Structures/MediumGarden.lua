@@ -1,6 +1,10 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+
+local qGardenKeys = { "env_medium_garden_1", "env_medium_garden_2", "env_medium_garden_3" }
+local useQuaternius = envQuads.getQuadList(qGardenKeys) ~= nil
 
 local MediumGardenAlias = _G.class("MediumGardenAlias", Structure)
 MediumGardenAlias.static.IS_ALIAS = true
@@ -22,28 +26,43 @@ MediumGarden.static.DESTRUCTIBLE = true
 function MediumGarden:initialize(gx, gy, currentSprite)
     currentSprite = currentSprite or 1
     Structure.initialize(self, gx, gy, "MediumGarden")
-    local tileKey = "tile_buildings_gardens (" .. currentSprite + 6 .. ")"
-    local tiles, quadArray = _G.indexBuildingQuads(tileKey)
     self.currentSprite = currentSprite
     self.tile = tileQuads["empty"]
-    if currentSprite == 1 then
-        self.offsetY = -48 + 3 - 8
-    elseif currentSprite == 2 then
-        self.offsetY = -42 + 3 - 8
-    elseif currentSprite == 3 then
-        self.offsetY = -32 + 3 - 8
-    end
 
-    for tile = 1, tiles do
-        MediumGardenAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + tiles, self,
-            self.offsetY + 24 - 8 * tile)
-    end
-
-    MediumGardenAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, self.offsetY)
-
-    for tile = 1, tiles do
-        MediumGardenAlias:new(quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile), self,
-            self.offsetY + 24 - 9 - 8 * (tiles - tile), 16)
+    if useQuaternius then
+        local idx = qGardenKeys[currentSprite] and currentSprite or 1
+        local qKey = qGardenKeys[idx]
+        local tiles, quadArray = _G.indexBuildingQuads(qKey, true, 2)
+        local centerOffY = envQuads.getBuildingOffsets(qKey, 3)
+        self.offsetY = centerOffY
+        for tile = 1, tiles do
+            MediumGardenAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + tiles, self,
+                envQuads.getLeftStripOffsetY(centerOffY, 3, tile))
+        end
+        MediumGardenAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, centerOffY)
+        for tile = 1, tiles do
+            MediumGardenAlias:new(quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile), self,
+                envQuads.getRightStripOffsetY(centerOffY, tile), 16)
+        end
+    else
+        local tileKey = "tile_buildings_gardens (" .. currentSprite + 6 .. ")"
+        local tiles, quadArray = _G.indexBuildingQuads(tileKey)
+        if currentSprite == 1 then
+            self.offsetY = -48 + 3 - 8
+        elseif currentSprite == 2 then
+            self.offsetY = -42 + 3 - 8
+        elseif currentSprite == 3 then
+            self.offsetY = -32 + 3 - 8
+        end
+        for tile = 1, tiles do
+            MediumGardenAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + tiles, self,
+                self.offsetY + 24 - 8 * tile)
+        end
+        MediumGardenAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, self.offsetY)
+        for tile = 1, tiles do
+            MediumGardenAlias:new(quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile), self,
+                self.offsetY + 24 - 9 - 8 * (tiles - tile), 16)
+        end
     end
 
     for xx = 0, self.class.WIDTH - 1 do

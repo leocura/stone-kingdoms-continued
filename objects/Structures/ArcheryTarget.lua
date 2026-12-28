@@ -1,6 +1,9 @@
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
+local archeryQuad = envQuads.getQuad("archery_target")
+local useQuaternius = archeryQuad ~= nil
 
 
 local ArcheryTarget = _G.class("ArcheryTarget", Structure)
@@ -14,9 +17,9 @@ function ArcheryTarget:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "ArcheryTarget")
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 1000
-    self.tile = tileQuads["barracks_target_actual (1)"]
+    self.tile = useQuaternius and archeryQuad or tileQuads["barracks_target_actual (1)"]
     self.offsetX = 0
-    self.offsetY = -45
+    self.offsetY = useQuaternius and 0 or -45
     self:applyBuildingHeightMap()
 end
 
@@ -31,7 +34,7 @@ function ArcheryTarget:load(data)
     if self.parent then
         self.parent = _G.state:dereferenceObject(self.parent)
     end
-    self.tile = tileQuads["barracks_target_actual (1)"]
+    self.tile = useQuaternius and archeryQuad or tileQuads["barracks_target_actual (1)"]
     Structure.render(self)
 end
 

@@ -4,6 +4,7 @@ local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
 local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 local AgronomySystem = require("objects.Economy.AgronomySystem")
+local EconomyText = require("objects.Economy.EconomyText")
 local SchemaDeserialize = require("objects.SchemaDeserialize")
 TimeController.static.TIME_MONTHS = {
     SID.months.jan,
@@ -146,7 +147,7 @@ function TimeController:maybeScheduleLevy()
     local halfYearIndex = (elapsedYears * 2) + (self.month == 12 and 2 or 1)
     local variantId = LEVY_VARIANTS[((halfYearIndex - 1) % #LEVY_VARIANTS) + 1]
     return FeudalLevyController.scheduleLevy({
-        label = string.format("Royal Levy (Year %d)", year),
+        label = EconomyText.format("levies.scheduledLabel", "Royal Levy (Year %d)", year),
         gold = math.min(200, 20 + elapsedYears * 15),
         variantId = variantId,
         amount = math.min(30, 5 + elapsedYears * 3),

@@ -11,6 +11,7 @@ local SID = require("objects.Controllers.LanguageController").lines
 
 local building = require("objects.buildings")
 local SchemaDeserialize = require("objects.SchemaDeserialize")
+local EconomySync = require("objects.Economy.EconomySync")
 
 local function removeWhileIterating(t, fnKeep)
     local j, n = 1, #t
@@ -174,7 +175,10 @@ function BuildController:upgradeKeep(level)
         _G.DestructionController:destroyAtLocation(_G.state.keepX + 4, _G.state.keepY + 7, true, true, true)
         _G.DestructionController:destroyAtLocation(_G.state.keepX, _G.state.keepY, true, nil, true)
         local WoodenKeep = require("objects.Structures.WoodenKeep")
-        WoodenKeep:new(_G.state.keepX, _G.state.keepY)
+        local built = WoodenKeep:new(_G.state.keepX, _G.state.keepY)
+        if built and _G.BuildingManager and _G.BuildingManager.add then
+            _G.BuildingManager:add(built)
+        end
         return true
     elseif level == 3 and self:isBuildingAffordable("Keep") then
         self:purchaseBuilding("Keep")
@@ -182,7 +186,10 @@ function BuildController:upgradeKeep(level)
         _G.DestructionController:destroyAtLocation(_G.state.keepX + 4, _G.state.keepY + 7, true, true, true)
         _G.DestructionController:destroyAtLocation(_G.state.keepX, _G.state.keepY, true, nil, true)
         local Keep = require("objects.Structures.Keep")
-        Keep:new(_G.state.keepX, _G.state.keepY)
+        local built = Keep:new(_G.state.keepX, _G.state.keepY)
+        if built and _G.BuildingManager and _G.BuildingManager.add then
+            _G.BuildingManager:add(built)
+        end
         return true
     elseif level == 4 and self:isBuildingAffordable("Fortress") then
         self:purchaseBuilding("Fortress")
@@ -196,7 +203,10 @@ function BuildController:upgradeKeep(level)
         _G.DestructionController:destroyAtLocation(_G.state.keepX, _G.state.keepY - 1, true)
         _G.DestructionController:destroyAtLocation(_G.state.keepX, _G.state.keepY - 2, true)
         local Fortress = require("objects.Structures.Fortress")
-        Fortress:new(_G.state.keepX - 1, _G.state.keepY - 2)
+        local built = Fortress:new(_G.state.keepX - 1, _G.state.keepY - 2)
+        if built and _G.BuildingManager and _G.BuildingManager.add then
+            _G.BuildingManager:add(built)
+        end
         return true
     end
 end
@@ -353,10 +363,12 @@ function BuildController:update()
                     warningTooltip:ShowTooltip(SID.tips.warning.notEnoughResources)
                 end
                 self.batch:clear()
+                local isAttach = spec.isWallAttachment == true
                 for xx = 0, self.width - 1 do
                     for yy = 0, self.height - 1 do
-                        local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(xx + self.gx, yy + self.gy)
-                        if _G.state.map:getWalkable(xx + self.gx, yy + self.gy) == 1 then
+                        local tx, ty = xx + self.gx, yy + self.gy
+                        local ccx, ccy, xxx, yyy = _G.getLocalCoordinatesFromGlobal(tx, ty)
+                        if _G.state.map:getWalkable(tx, ty) == 1 then
                             if self.canBuild then
                                 tileType = 2
                             else
@@ -370,6 +382,11 @@ function BuildController:update()
                             end
                         end
                         local elevationOffsetY = safeHeightAt(ccx, ccy, xxx, yyy) * 2
+                        if isAttach and _G.state and _G.state.map then
+                            local wh = _G.state.map.getWalkingHeight and (_G.state.map:getWalkingHeight(tx, ty) or 0) or 0
+                            local oh = _G.state.map.getOverpassHeight and (_G.state.map:getOverpassHeight(tx, ty) or 0) or 0
+                            elevationOffsetY = elevationOffsetY + math.max(wh, oh)
+                        end
                         self.batch:add(self.quads[tileType], (xx - yy) * _G.tileWidth * 0.5,
                             (xx + yy) * _G.tileHeight * 0.5 - elevationOffsetY, 0, 1, 1)
                     end
@@ -443,11 +460,14 @@ function BuildController:mousepressed(_, _)
                 self.resourceSound = nil
                 return false
             end
+            local spec = building[self.building]
             local built = self:build(self.gx, self.gy)
             if built then
-                for xx = 0, self.width - 1 do
-                    for yy = 0, self.height - 1 do
-                        _G.state.Terrain:terrainSetHeight(xx + self.gx, yy + self.gy, targetHeight)
+                if not (spec and spec.isWallAttachment) then
+                    for xx = 0, self.width - 1 do
+                        for yy = 0, self.height - 1 do
+                            _G.state.Terrain:terrainSetHeight(xx + self.gx, yy + self.gy, targetHeight)
+                        end
                     end
                 end
                 _G.playInterfaceSfx({ _G.fx["building_place"], _G.fx["building_place_v2"] })
@@ -501,6 +521,7 @@ end
 function BuildController:purchaseHouseUpgrade()
     if self.freeBuildings then return true end
     _G.stockpile:take(RESOURCES.wood, woodCostForHouseUpgrade)
+    EconomySync.syncConstructionSpend(RESOURCES.wood, woodCostForHouseUpgrade, _G.LedgerController)
 end
 
 function BuildController:isBuildingAffordable(buildingKey, amountOfBuildings)
@@ -539,6 +560,7 @@ function BuildController:purchaseBuilding(buildingKey)
                 _G.stockpile:take(resource, 0)
             else
                 _G.stockpile:take(resource, amount)
+                EconomySync.syncConstructionSpend(resource, amount, _G.LedgerController)
             end
         end
     end
@@ -686,9 +708,19 @@ function BuildController:draw()
                 offsetY = building[self.building].offsetY
             end
             if self.canBuild then
-                love.graphics.draw(objectAtlas, quad,
-                    self.FX - (offsetX) * _G.state.scaleX, self.FY - self.elevationOffsetY *
-                    _G.state.scaleX - (offsetY) * _G.state.scaleX, 0, _G.state.scaleX)
+                local mountOffsetY = 0
+                if building[self.building].isWallAttachment and _G.state and _G.state.map then
+                    local wh = _G.state.map.getWalkingHeight and (_G.state.map:getWalkingHeight(self.gx, self.gy) or 0) or 0
+                    local oh = _G.state.map.getOverpassHeight and (_G.state.map:getOverpassHeight(self.gx, self.gy) or 0) or 0
+                    mountOffsetY = math.max(wh, oh)
+                end
+                local atlas = (_G.getQuadAtlasTag and _G.getQuadAtlasTag(quad) == "quaternius")
+                    and (_G.quaterniusAtlas or objectAtlas)
+                    or objectAtlas
+                love.graphics.draw(atlas, quad,
+                    self.FX - (offsetX) * _G.state.scaleX,
+                    self.FY - (self.elevationOffsetY + mountOffsetY) * _G.state.scaleX - (offsetY) * _G.state.scaleX,
+                    0, _G.state.scaleX)
             end
             love.graphics.setColor(1, 1, 1, 1)
         end

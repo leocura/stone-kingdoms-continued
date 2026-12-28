@@ -15,6 +15,8 @@ local WEAPON = require("objects.Enums.Weapon")
 local Events = require "objects.Enums.Events"
 local goodsPrice = require("objects.Enums.goodsPrices")
 local SID = require("objects.Controllers.LanguageController").lines
+local EconomySync = require("objects.Economy.EconomySync")
+local EconomyText = require("objects.Economy.EconomyText")
 
 local good = nil
 local goodPrice
@@ -316,6 +318,12 @@ local frMaterial = {
 }
 local frWeapon = {
     x = framesActionBar.frFull.x + 198 * scale,
+    y = framesActionBar.frFull.y + 60 * scale,
+    width = foodButtonImage:getWidth() * scale,
+    height = foodButtonImage:getWidth() * scale
+}
+local frFiefsTab = {
+    x = framesActionBar.frFull.x + 236 * scale,
     y = framesActionBar.frFull.y + 60 * scale,
     width = foodButtonImage:getWidth() * scale,
     height = foodButtonImage:getWidth() * scale
@@ -873,6 +881,15 @@ marketBuyButton.OnClick = function(self)
         _G.playSpeech(category.fullSpeech)
         return
     end
+    local okSync, errSync = EconomySync.syncMarketBuy(good, bought, _G.LedgerController)
+    if not okSync and errSync == "capacity_exceeded"
+        and _G.LedgerController and _G.LedgerController.getRemainingCapacity then
+        local cat = EconomySync.PHYSICAL_TO_CATEGORY[good]
+        local rem = cat and _G.LedgerController:getRemainingCapacity(cat) or 0
+        if rem > 0 then
+            EconomySync.syncMarketBuy(good, math.min(bought, math.floor(rem)), _G.LedgerController)
+        end
+    end
     _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
     _G.bus.emit(Events.OnMarketBuy, bought, good)
     _G.bus.emit(Events.OnGoldChanged, goldBeforeTrade, _G.state.gold)
@@ -928,6 +945,7 @@ marketSellButton.OnClick = function(self)
     local unitPrice = price / quantity
     -- FUTURE: Move to a Gold, Silver, Copper system
     _G.state.gold = _G.state.gold + toSell * (unitPrice / 2)
+    EconomySync.syncMarketSell(good, toSell, _G.LedgerController)
     local goldAfterTrade = _G.state.gold
     _G.playInterfaceSfx(_G.fx["drawbridge_control"], nil, true)
     _G.bus.emit(Events.OnMarketSell, toSell, good, goldBeforeTrade, goldAfterTrade)
@@ -953,4 +971,36 @@ function setButtonVisibility(visible)
     currentStock.visible = visible
 end
 
-return { switchTradeGroup, DisplayCurrentStock }
+local fiefsTabButton = loveframes.Create("image")
+fiefsTabButton:SetState(states.STATE_MARKET)
+fiefsTabButton:SetImage(ScalesIcon)
+fiefsTabButton:SetScaleX(frFiefsTab.width / fiefsTabButton:GetImageWidth())
+fiefsTabButton:SetScaleY(fiefsTabButton:GetScaleX())
+fiefsTabButton:SetPos(frFiefsTab.x, frFiefsTab.y)
+if fiefsTabButton.SetSize and fiefsTabButton.GetImageHeight then
+    fiefsTabButton:SetSize(frFiefsTab.width, fiefsTabButton:GetImageHeight() * fiefsTabButton:GetScaleX())
+end
+fiefsTabButton:setTooltip(
+    EconomyText.get("trade.neighboringFiefs", "Neighboring Fiefs"),
+    EconomyText.get("trade.neighboringFiefsTooltip", "Trade regional variants with neighboring fiefs")
+)
+fiefsTabButton.OnMouseEnter = function(self)
+    self:setTooltip(
+        EconomyText.get("trade.neighboringFiefs", "Neighboring Fiefs"),
+        EconomyText.get("trade.neighboringFiefsTooltip", "Trade regional variants with neighboring fiefs")
+    )
+    self:SetColor(1, 0.88, 0.56, 1)
+end
+fiefsTabButton.OnMouseDown = function(self)
+    self:SetColor(0.85, 0.72, 0.45, 1)
+end
+fiefsTabButton.OnClick = function(self)
+    self:SetColor(1, 1, 1, 1)
+    groupTypeMarket.name = 4
+    actionBar:switchMode("market_fiefs")
+end
+fiefsTabButton.OnMouseExit = function(self)
+    self:SetColor(1, 1, 1, 1)
+end
+
+return { switchTradeGroup, DisplayCurrentStock, fiefsTabButton }

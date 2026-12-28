@@ -64,18 +64,40 @@ function love.load()
     _G.fx = require("sounds.fx")
     if _G.testMode then
         _G.objectAtlas = love.graphics.newImage("assets/tiles/stronghold_assets_packed_v12-hd.png")
+        if love.filesystem.getInfo("assets/tiles/quaternius_atlas.png") then
+            _G.quaterniusAtlas = love.graphics.newImage("assets/tiles/quaternius_atlas.png")
+        end
         Gamestate.switch(test)
         return
     else
         local splashscreen = require("states.splash_screen")
         Gamestate.switch(splashscreen)
     end
+    local quaterniusAtlasPath = "assets/tiles/quaternius_atlas.png"
+    local hasQuaterniusAtlas = love.filesystem.getInfo(quaterniusAtlasPath) ~= nil
+    local pendingAtlases = hasQuaterniusAtlas and 2 or 1
+    local function onAtlasLoaded()
+        pendingAtlases = pendingAtlases - 1
+        if pendingAtlases <= 0 then
+            loader.quit()
+        end
+    end
     loader.newImage("assets/tiles/stronghold_assets_packed_v12-hd.png"):onComplete(function(_, image)
         print("loading...")
         _G.objectAtlas = image
         print("loaded object atlas")
-        loader.quit()
+        onAtlasLoaded()
     end)
+    if hasQuaterniusAtlas then
+        loader.newImage(quaterniusAtlasPath):onComplete(function(_, image)
+            _G.quaterniusAtlas = image
+            if _G.state and _G.state.bindQuaterniusAtlas then
+                _G.state:bindQuaterniusAtlas(image)
+            end
+            print("loaded quaternius atlas")
+            onAtlasLoaded()
+        end)
+    end
     local cursorImg = love.image.newImageData("assets/ui/cursor.png")
     local cursor = love.mouse.newCursor(cursorImg, 2, 2)
     love.mouse.setCursor(cursor)

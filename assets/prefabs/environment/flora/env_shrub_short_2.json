@@ -1,0 +1,111 @@
+{
+  "id": "env_shrub_short_2",
+  "version": 1,
+  "display_name": "Short Shrub 2 (Clover & Wildflowers)",
+  "description": "RTS-calibrated undergrowth cluster (Short Shrub 2 (Clover & Wildflowers)).",
+  "category": "environment",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 4,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 54.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "f1",
+      "pack": "stylized_nature",
+      "asset": "Flower_4_Group.gltf",
+      "position": [
+        -0.1,
+        0.0,
+        -0.08
+      ],
+      "rotation_deg": [
+        0.0,
+        12.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "c1",
+      "pack": "stylized_nature",
+      "asset": "Clover_2.gltf",
+      "position": [
+        0.36,
+        0.0,
+        0.25
+      ],
+      "rotation_deg": [
+        0.0,
+        70.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "p7",
+      "pack": "stylized_nature",
+      "asset": "Plant_7.gltf",
+      "position": [
+        -0.38,
+        0.0,
+        0.3
+      ],
+      "rotation_deg": [
+        0.0,
+        -30.0,
+        0.0
+      ],
+      "scale": 0.65,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    }
+  ]
+}

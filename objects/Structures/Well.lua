@@ -1,6 +1,10 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
+
+local qWellQuad = envQuads.getQuad("well")
+local useQuaternius = qWellQuad ~= nil
 
 local WellAlias = _G.class("WellAlias", Structure)
 WellAlias.static.IS_ALIAS = true
@@ -48,9 +52,9 @@ function Well:initialize(gx, gy)
     Structure.initialize(self, gx, gy, "Well")
     self.health = 75
     self.maxHealth = 75
-    self.tile = tileQuads["well"]
-    self.offsetX = -16
-    self.offsetY = -44
+    self.tile = useQuaternius and qWellQuad or tileQuads["well"]
+    self.offsetX = useQuaternius and 0 or -16
+    self.offsetY = useQuaternius and 8 or -44
 
     for xx = 0, self.class.WIDTH - 1 do
         for yy = 0, self.class.LENGTH - 1 do
@@ -88,9 +92,9 @@ function Well.static:deserialize(data)
     local obj = self:allocate()
     Object.deserialize(obj, data)
     Structure.load(obj, data)
-    obj.tile = tileQuads["well"]
-    obj.offsetX = data.offsetX or -16
-    obj.offsetY = data.offsetY or -44
+    obj.tile = useQuaternius and qWellQuad or tileQuads["well"]
+    obj.offsetX = useQuaternius and 0 or (data.offsetX or -16)
+    obj.offsetY = useQuaternius and 8 or (data.offsetY or -44)
     for xx = 0, self.WIDTH - 1 do
         for yy = 0, self.LENGTH - 1 do
             _G.state.map:setWalkable(obj.gx + xx, obj.gy + yy, 1)

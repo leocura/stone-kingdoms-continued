@@ -1,0 +1,554 @@
+{
+  "id": "orchard",
+  "version": 1,
+  "display_name": "Orchard Farmhouse",
+  "description": "3x3 orchard cottage with apple barrel and harvest crates (apple trees surround it in-game).",
+  "category": "agriculture",
+  "footprint": {
+    "width": 3,
+    "length": 3,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "oc_fl_0_0",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        -1.58
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_fl_0_1",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        -0.02
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_fl_1_0",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -0.02,
+        0.0,
+        -1.58
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_fl_1_1",
+      "pack": "medieval_village",
+      "asset": "Floor_WoodLight.gltf",
+      "position": [
+        -0.02,
+        0.0,
+        -0.02
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "floors",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wfz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Door_Flat.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wfz_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Window_Wide_Round.gltf",
+      "position": [
+        -0.02,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wfx_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Window_Wide_Flat.gltf",
+      "position": [
+        0.76,
+        0.0,
+        -1.58
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wfx_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight_Base.gltf",
+      "position": [
+        0.76,
+        0.0,
+        -0.02
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wbz_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight_Base.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        -2.36
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wbz_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight_Base.gltf",
+      "position": [
+        -0.02,
+        0.0,
+        -2.36
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wbx_0",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight_Base.gltf",
+      "position": [
+        -2.36,
+        0.0,
+        -1.58
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_wbx_1",
+      "pack": "medieval_village",
+      "asset": "Wall_Plaster_Straight_Base.gltf",
+      "position": [
+        -2.36,
+        0.0,
+        -0.02
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_c_nw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        -2.36,
+        0.0,
+        -2.36
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_c_sw",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        -2.36,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_c_ne",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        0.76,
+        0.0,
+        -2.36
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_c_se",
+      "pack": "medieval_village",
+      "asset": "Corner_Exterior_Wood.gltf",
+      "position": [
+        0.76,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_d_frame",
+      "pack": "medieval_village",
+      "asset": "DoorFrame_Flat_WoodDark.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_d_leaf",
+      "pack": "medieval_village",
+      "asset": "Door_1_Flat.gltf",
+      "position": [
+        -1.58,
+        0.0,
+        0.76
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "walls",
+      "scale": 0.78,
+      "auto_compensate_pivot": true,
+      "door_open_deg": 0.0
+    },
+    {
+      "id": "oc_r_roof",
+      "pack": "medieval_village",
+      "asset": "Roof_RoundTiles_4x4.gltf",
+      "position": [
+        -0.8,
+        2.34,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "scale": 0.78,
+      "auto_compensate_pivot": true
+    },
+    {
+      "id": "oc_r_gb_a",
+      "pack": "medieval_village",
+      "asset": "Roof_Front_Brick4.gltf",
+      "position": [
+        0.76,
+        2.34,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_r_gb_b",
+      "pack": "medieval_village",
+      "asset": "Roof_Front_Brick4.gltf",
+      "position": [
+        -2.36,
+        2.34,
+        -0.8
+      ],
+      "rotation_deg": [
+        0.0,
+        -90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "roof",
+      "scale": 0.78
+    },
+    {
+      "id": "oc_ap1",
+      "pack": "fantasy_props",
+      "asset": "Barrel_Apples.gltf",
+      "position": [
+        1.45,
+        0.0,
+        0.85
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "oc_ap2",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Apple.gltf",
+      "position": [
+        0.55,
+        0.0,
+        1.65
+      ],
+      "rotation_deg": [
+        0.0,
+        14.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "oc_fc",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Empty.gltf",
+      "position": [
+        1.65,
+        0.0,
+        -0.45
+      ],
+      "rotation_deg": [
+        0.0,
+        -12.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "oc_bkt",
+      "pack": "fantasy_props",
+      "asset": "Bucket_Wooden_1.gltf",
+      "position": [
+        -1.2,
+        0.0,
+        1.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    }
+  ]
+}

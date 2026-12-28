@@ -362,18 +362,126 @@ function ArrowController:spawnLandingEffect(landingKey, gx, gy, pivotX, pivotY, 
     }
 end
 
-function ArrowController:getRangedDamageMultiplier(gx, gy)
-    if _G.objectFromClassAtGlobal then
-        local wall = _G.objectFromClassAtGlobal(gx, gy, "StoneWall")
-        if wall and wall.crenelated then
-            return CRENELLATION_DAMAGE_MULTIPLIER
-        end
+local STONE_COVER_CLASSES = {
+    SquareTower = true,
+    RoundTower = true,
+    DefenseTower = true,
+    PerimeterTower = true,
+    StoneGate = true,
+    StoneGateEast = true,
+    StoneGateSouth = true,
+    StoneGateBig = true,
+    StoneGateBigEast = true,
+    StoneGateBigSouth = true,
+    StoneGateEastBig = true,
+    StoneGateSouthBig = true,
+}
+
+local WOOD_COVER_CLASSES = {
+    WoodenTower = true,
+    WoodenPerimeterTower = true,
+    WoodenDefenseTower = true,
+    WalkableWoodenWall = true,
+    WoodenGate = true,
+    WoodenGateEast = true,
+    WoodenGateSouth = true,
+    WoodenGateBig = true,
+    WoodenGateEastBig = true,
+    WoodenGateSouthBig = true,
+}
+
+local function dereferenceParent(obj)
+    local target = obj and obj.parent or obj
+    if target and target["_ref"] and _G.state and _G.state.dereferenceObject then
+        target = _G.state:dereferenceObject(target)
     end
-    return 1
+    return target
 end
 
-function ArrowController:modifyDamageForTile(damage, gx, gy)
-    local mult = self:getRangedDamageMultiplier(gx, gy)
+local function isTileInArchOverpass(gate, tx, ty)
+    if not gate or not gate.getArchOverpassTiles then
+        return false
+    end
+    local tiles = gate:getArchOverpassTiles()
+    for i = 1, #tiles do
+        if tiles[i][1] == tx and tiles[i][2] == ty then
+            return true
+        end
+    end
+    return false
+end
+
+function ArrowController:getRangedDamageMultiplier(gx, gy, attackerHeight, targetHeight)
+    local tx, ty = math.floor(gx), math.floor(gy)
+    if attackerHeight == nil then
+        if _G.objectFromClassAtGlobal then
+            local wall = _G.objectFromClassAtGlobal(tx, ty, "StoneWall")
+            if wall and wall.crenelated then
+                return CRENELLATION_DAMAGE_MULTIPLIER
+            end
+        end
+        return 1
+    end
+    local aH = attackerHeight or 0
+    local tH = targetHeight or 0
+    if aH + 12 >= tH then
+        return 1.0
+    end
+    if not _G.allObjectsFromSubclassAtGlobal
+        or not _G.isGlobalCoordInsideMap
+        or not _G.isGlobalCoordInsideMap(tx, ty) then
+        return 1.0
+    end
+    local bestMult = 1.0
+    local structs = _G.allObjectsFromSubclassAtGlobal(tx, ty, Structure)
+    for _, obj in ipairs(structs) do
+        if not (obj.class and obj.class.IS_WALL_ATTACHMENT) then
+            local base = dereferenceParent(obj)
+            if base and not base.toBeDeleted and not (base.class and base.class.IS_WALL_ATTACHMENT) then
+                local name = base.class and base.class.name
+                local mult = 1.0
+                if name == "StoneWall" then
+                    mult = base.crenelated and 0.55 or 0.80
+                elseif name and STONE_COVER_CLASSES[name] then
+                    mult = 0.60
+                elseif name and WOOD_COVER_CLASSES[name] then
+                    mult = 0.75
+                end
+                if mult < bestMult then
+                    bestMult = mult
+                end
+            end
+        end
+    end
+    if bestMult == 1.0 and _G.state and _G.state.map and _G.state.map.getOverpassHeight
+        and _G.state.map:getOverpassHeight(tx, ty) > 0 then
+        local offsets = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+        for i = 1, 4 do
+            local nx, ny = tx + offsets[i][1], ty + offsets[i][2]
+            if _G.isGlobalCoordInsideMap(nx, ny) then
+                local nStructs = _G.allObjectsFromSubclassAtGlobal(nx, ny, Structure)
+                for _, obj in ipairs(nStructs) do
+                    if not (obj.class and obj.class.IS_WALL_ATTACHMENT) then
+                        local base = dereferenceParent(obj)
+                        if base and not base.toBeDeleted and not (base.class and base.class.IS_WALL_ATTACHMENT)
+                            and isTileInArchOverpass(base, tx, ty) then
+                            local name = base.class and base.class.name
+                            if name and STONE_COVER_CLASSES[name] and 0.60 < bestMult then
+                                bestMult = 0.60
+                            elseif name and WOOD_COVER_CLASSES[name] and 0.75 < bestMult then
+                                bestMult = 0.75
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestMult
+end
+
+function ArrowController:modifyDamageForTile(damage, gx, gy, attackerHeight, targetHeight)
+    local mult = self:getRangedDamageMultiplier(gx, gy, attackerHeight, targetHeight)
     if mult < 1 then
         return math.max(1, math.floor((damage or 0) * mult + 0.5))
     end
@@ -392,28 +500,31 @@ local function anglerad(x1, y1, x2, y2)
     return math.atan2(y2 - y1, x2 - x1)
 end
 
-local function getTileElevation(gx, gy)
+local function getTerrainHeight(gx, gy)
     if not (_G.state and _G.state.map and _G.state.map.heightmap) then
         return 0
     end
+    local map = _G.state.map
     local cx, cy, xx, yy = _G.getLocalCoordinatesFromGlobal(gx, gy)
-    local h = 0
-    if _G.state.map.heightmap[cx] and _G.state.map.heightmap[cx][cy] and _G.state.map.heightmap[cx][cy][xx] then
-        h = (_G.state.map.heightmap[cx][cy][xx][yy] or 0) * 2
+    if map.heightmap[cx] and map.heightmap[cx][cy] and map.heightmap[cx][cy][xx] then
+        return (map.heightmap[cx][cy][xx][yy] or 0) * 2
     end
-    local wh = 0
-    if _G.state.map.getWalkingHeight then
-        wh = _G.state.map:getWalkingHeight(gx, gy) or 0
-    end
-    return h + wh
+    return 0
 end
 
-local function dereferenceParent(obj)
-    local target = obj and obj.parent or obj
-    if target and target["_ref"] and _G.state and _G.state.dereferenceObject then
-        target = _G.state:dereferenceObject(target)
+local function getTileElevation(gx, gy, layer)
+    if not (_G.state and _G.state.map and _G.state.map.heightmap) then
+        return 0
     end
-    return target
+    local map = _G.state.map
+    local h = getTerrainHeight(gx, gy)
+    local wh = 0
+    if map.getEffectiveWalkingHeight then
+        wh = map:getEffectiveWalkingHeight(gx, gy, layer or 0) or 0
+    elseif map.getWalkingHeight then
+        wh = map:getWalkingHeight(gx, gy) or 0
+    end
+    return h + wh
 end
 
 local function isHostileFaction(projFaction, targetFaction, friendlyFire)
@@ -514,6 +625,10 @@ function Projectile:initialize(
     self.onFireImpact = options.onFireImpact
     self.onPoisonImpact = options.onPoisonImpact
     self.onKnockback = options.onKnockback
+    self.targetLayer = options.targetLayer or 0
+    self.targetHeight = options.targetHeight
+    self.targetTileGX = options.targetTileGX
+    self.targetTileGY = options.targetTileGY
     self.hitTargets = {}
 
     self.onHit = onhit or function()
@@ -728,7 +843,12 @@ function Projectile:update(dt)
     self.altitude = ARROW_CONSTANT - newy
 
     local tileGX, tileGY = math.floor(self.fx / 10), math.floor(self.fy / 10)
-    local elevationOffsetY = getTileElevation(tileGX, tileGY)
+    local elevationOffsetY
+    if self.targetHeight ~= nil and tileGX == self.targetTileGX and tileGY == self.targetTileGY then
+        elevationOffsetY = getTerrainHeight(tileGX, tileGY) + self.targetHeight
+    else
+        elevationOffsetY = getTileElevation(tileGX, tileGY, self.targetLayer)
+    end
     if self.altitude <= elevationOffsetY then
         self.hsp = 0
         self.flying = false
@@ -768,9 +888,27 @@ function ArrowController:shootProjectile(projectileType, originUnit, targetGX, t
     local angle = anglerad(targetGX * 10, targetGY * 10, ox * 10, oy * 10) - math.pi
     local _x = distance - x
     local originGX, originGY = math.floor(originUnit.gx), math.floor(originUnit.gy)
-    local elevationOffsetY = getTileElevation(originGX, originGY)
+    local originLayer = options.originLayer
+    if originLayer == nil then
+        originLayer = originUnit.elevationLayer or 0
+    end
+    local elevationOffsetY
+    if options.originHeight ~= nil then
+        elevationOffsetY = getTerrainHeight(originGX, originGY) + options.originHeight
+    else
+        elevationOffsetY = getTileElevation(originGX, originGY, originLayer)
+    end
     local targetTileGX, targetTileGY = math.floor(targetGX), math.floor(targetGY)
-    local targetElevationOffsetY = getTileElevation(targetTileGX, targetTileGY)
+    local targetLayer = options.targetLayer or 0
+    local targetElevationOffsetY
+    if options.targetHeight ~= nil then
+        targetElevationOffsetY = getTerrainHeight(targetTileGX, targetTileGY) + options.targetHeight
+    else
+        targetElevationOffsetY = getTileElevation(targetTileGX, targetTileGY, targetLayer)
+    end
+    options.targetLayer = targetLayer
+    options.targetTileGX = targetTileGX
+    options.targetTileGY = targetTileGY
     local _y = elevationOffsetY - targetElevationOffsetY + 40
 
     local speed = options.speed or config.speed or 20.0
@@ -788,7 +926,7 @@ function ArrowController:shootProjectile(projectileType, originUnit, targetGX, t
         local directLOS = bresenham.los(math.floor(ox), math.floor(oy), targetGX, targetGY, function(gx, gy)
             if gx == math.floor(ox) and gy == math.floor(oy) then return true end
             local tileGX, tileGY = math.floor(gx), math.floor(gy)
-            local elevationOffsetAtTile = getTileElevation(tileGX, tileGY)
+            local elevationOffsetAtTile = getTileElevation(tileGX, tileGY, 0)
             if elevationOffsetY > targetElevationOffsetY then
                 if elevationOffsetY >= elevationOffsetAtTile - 10
                     and elevationOffsetAtTile + 10 >= targetElevationOffsetY then
@@ -894,7 +1032,7 @@ function ArrowController:draw()
         local fx, fy = worldToScreenXY(gx, gy, scaleX)
         local sfx, sfy = worldToScreenXY(sx, sy, scaleX)
 
-        local elevationOffsetY = getTileElevation(math.floor(gx), math.floor(gy))
+        local elevationOffsetY = getTileElevation(math.floor(gx), math.floor(gy), proj.targetLayer)
         local cfg = proj.config or PROJECTILE_TYPES.arrow
         local pivotX = cfg.pivotX or 27
         local pivotY = cfg.pivotY or 27

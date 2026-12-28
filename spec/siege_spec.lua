@@ -62,6 +62,9 @@ describe("siege engines and siege-breach AI", function()
     end)
 
     after_each(function()
+        if _G.DefenseController and _G.DefenseController.clear then
+            _G.DefenseController:clear()
+        end
         _G.WaveController = savedWaveController
         _G.DestructionController = savedDestructionController
         _G.ArrowController = savedArrowController
@@ -233,7 +236,7 @@ describe("siege engines and siege-breach AI", function()
         assert.equal("boulder_small", _G.state.projectiles[3].projectileType)
     end)
 
-    it("applies melee breach damage with SiegeTower bridge deployment and noRefund = true", function()
+    it("applies ram melee breach damage and docks SiegeTower without wall bashing", function()
         local destroyCalls = {}
         _G.DestructionController = {
             destroyAtLocation = function(_, gx, gy, _, _, noRefund)
@@ -251,15 +254,21 @@ describe("siege engines and siege-breach AI", function()
         assert.equal(1, #destroyCalls)
         assert.is_true(destroyCalls[1].noRefund)
 
+        assert.equal(0, UnitStats.SiegeTower.meleeDamage)
+        assert.equal(0, UnitStats.SiegeTower.structureDamageMultiplier)
         local tower = SiegeTower:new(14, 20, Factions.ENEMY, { preCrewed = true })
         assert.is_false(tower.bridgeDeployed)
+        assert.is_false(tower.docked)
         local wall = StoneWall:new(15, 20)
         wall.health = 300
         wall.maxHealth = 300
         assert.is_true(tower:performMeleeAttack(wall))
         assert.is_true(tower.bridgeDeployed)
+        assert.is_true(tower.docked)
         assert.is_not_nil(tower.bridgeQuadKey)
-        assert.equal(200, wall.health)
+        assert.equal(300, wall.health)
+        assert.equal(24, _G.state.map:getWalkingHeight(14, 20))
+        assert.equal(0, tower:getWalkingHeight())
     end)
 
     it("provides ranged damage reduction via crewed PortableShield", function()

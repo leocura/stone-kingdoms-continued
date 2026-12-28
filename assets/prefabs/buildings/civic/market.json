@@ -1,0 +1,957 @@
+{
+  "id": "market",
+  "version": 1,
+  "display_name": "Village Market",
+  "description": "5x5 open-air medieval market square with stalls, cart, produce, coins, and treasury chest.",
+  "category": "civic",
+  "footprint": {
+    "width": 5,
+    "length": 5,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior",
+    "interior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 52.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "mk_fl_-2_-2",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -3.0,
+        -0.02,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-2_-1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -3.0,
+        -0.02,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-2_0",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -3.0,
+        -0.02,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-2_1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -3.0,
+        -0.02,
+        3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-1_-2",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -1.0,
+        -0.02,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-1_-1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -1.0,
+        -0.02,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-1_0",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -1.0,
+        -0.02,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_-1_1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        -1.0,
+        -0.02,
+        3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_0_-2",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        1.0,
+        -0.02,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_0_-1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        1.0,
+        -0.02,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_0_0",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        1.0,
+        -0.02,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_0_1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        1.0,
+        -0.02,
+        3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_1_-2",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        3.0,
+        -0.02,
+        -3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_1_-1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        3.0,
+        -0.02,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_1_0",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        3.0,
+        -0.02,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_fl_1_1",
+      "pack": "medieval_village",
+      "asset": "Floor_UnevenBrick.gltf",
+      "position": [
+        3.0,
+        -0.02,
+        3.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "cast_shadow": false
+    },
+    {
+      "id": "mk_stall1",
+      "pack": "fantasy_props",
+      "asset": "Stall_Empty.gltf",
+      "position": [
+        -2.1,
+        0.0,
+        -2.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "stalls",
+      "scale": 1.08
+    },
+    {
+      "id": "mk_stall2",
+      "pack": "fantasy_props",
+      "asset": "Stall_Empty.gltf",
+      "position": [
+        1.25,
+        0.0,
+        -2.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "stalls",
+      "scale": 1.08
+    },
+    {
+      "id": "mk_cart",
+      "pack": "fantasy_props",
+      "asset": "Stall_Cart_Empty.gltf",
+      "position": [
+        -2.45,
+        0.0,
+        1.35
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "stalls",
+      "scale": 0.92
+    },
+    {
+      "id": "mk_i_tbl1",
+      "pack": "fantasy_props",
+      "asset": "Table_Large.gltf",
+      "position": [
+        -2.1,
+        0.0,
+        -2.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "counters",
+      "scale": 0.72,
+      "include_in_icon": false
+    },
+    {
+      "id": "mk_i_tbl2",
+      "pack": "fantasy_props",
+      "asset": "Table_Large.gltf",
+      "position": [
+        1.25,
+        0.0,
+        -2.3
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "counters",
+      "scale": 0.72,
+      "include_in_icon": false
+    },
+    {
+      "id": "mk_i_tbl3",
+      "pack": "fantasy_props",
+      "asset": "Table_Large.gltf",
+      "position": [
+        -2.45,
+        0.0,
+        1.1
+      ],
+      "rotation_deg": [
+        0.0,
+        90.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "counters",
+      "scale": 0.65,
+      "include_in_icon": false
+    },
+    {
+      "id": "mk_apple1",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Apple.gltf",
+      "position": [
+        -2.55,
+        0.0,
+        -1.2
+      ],
+      "rotation_deg": [
+        0.0,
+        12.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.18
+    },
+    {
+      "id": "mk_carrot1",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Carrot.gltf",
+      "position": [
+        -1.65,
+        0.0,
+        -1.2
+      ],
+      "rotation_deg": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.18
+    },
+    {
+      "id": "mk_apple2",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Apple.gltf",
+      "position": [
+        0.85,
+        0.0,
+        -1.15
+      ],
+      "rotation_deg": [
+        0.0,
+        5.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.15
+    },
+    {
+      "id": "mk_carrot2",
+      "pack": "fantasy_props",
+      "asset": "FarmCrate_Carrot.gltf",
+      "position": [
+        1.75,
+        0.0,
+        -1.18
+      ],
+      "rotation_deg": [
+        0.0,
+        -10.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.15
+    },
+    {
+      "id": "mk_bar_ap",
+      "pack": "fantasy_props",
+      "asset": "Barrel_Apples.gltf",
+      "position": [
+        2.65,
+        0.0,
+        -0.55
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.05
+    },
+    {
+      "id": "mk_bar",
+      "pack": "fantasy_props",
+      "asset": "Barrel.gltf",
+      "position": [
+        2.75,
+        0.0,
+        0.35
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods"
+    },
+    {
+      "id": "mk_crate_w",
+      "pack": "fantasy_props",
+      "asset": "Crate_Wooden.gltf",
+      "position": [
+        2.6,
+        0.0,
+        1.45
+      ],
+      "rotation_deg": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 0.88
+    },
+    {
+      "id": "mk_bag1",
+      "pack": "fantasy_props",
+      "asset": "Bag.gltf",
+      "position": [
+        -0.35,
+        0.0,
+        -1.7
+      ],
+      "rotation_deg": [
+        0.0,
+        22.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.05
+    },
+    {
+      "id": "mk_bag2",
+      "pack": "fantasy_props",
+      "asset": "Bag.gltf",
+      "position": [
+        0.15,
+        0.0,
+        -2.25
+      ],
+      "rotation_deg": [
+        0.0,
+        -14.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 0.95
+    },
+    {
+      "id": "mk_bag3",
+      "pack": "fantasy_props",
+      "asset": "Bag.gltf",
+      "position": [
+        -1.45,
+        0.0,
+        1.2
+      ],
+      "rotation_deg": [
+        0.0,
+        45.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 0.98
+    },
+    {
+      "id": "mk_bucket",
+      "pack": "fantasy_props",
+      "asset": "Bucket_Wooden_1.gltf",
+      "position": [
+        0.95,
+        0.0,
+        1.85
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "goods",
+      "scale": 1.18
+    },
+    {
+      "id": "mk_desk",
+      "pack": "fantasy_props",
+      "asset": "Table_Large.gltf",
+      "position": [
+        0.2,
+        0.0,
+        0.35
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 0.68
+    },
+    {
+      "id": "mk_stool",
+      "pack": "fantasy_props",
+      "asset": "Stool.gltf",
+      "position": [
+        0.2,
+        0.0,
+        -0.32
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "desk"
+    },
+    {
+      "id": "mk_coin1",
+      "pack": "fantasy_props",
+      "asset": "Coin_Pile.gltf",
+      "position": [
+        -0.35,
+        0.554,
+        0.35
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 1.8
+    },
+    {
+      "id": "mk_coin2",
+      "pack": "fantasy_props",
+      "asset": "Coin_Pile_2.gltf",
+      "position": [
+        0.12,
+        0.554,
+        0.42
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 1.7
+    },
+    {
+      "id": "mk_pouch",
+      "pack": "fantasy_props",
+      "asset": "Pouch_Large.gltf",
+      "position": [
+        0.58,
+        0.554,
+        0.32
+      ],
+      "rotation_deg": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 1.45
+    },
+    {
+      "id": "mk_scroll",
+      "pack": "fantasy_props",
+      "asset": "Scroll_1.gltf",
+      "position": [
+        0.35,
+        0.554,
+        0.22
+      ],
+      "rotation_deg": [
+        0.0,
+        32.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 1.4,
+      "include_in_icon": false
+    },
+    {
+      "id": "mk_chest_ext",
+      "pack": "fantasy_props",
+      "asset": "Chest_Wood.gltf",
+      "position": [
+        1.28,
+        0.0,
+        0.55
+      ],
+      "rotation_deg": [
+        0.0,
+        -35.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 0.95,
+      "armature_pose": {
+        "action": "Chest_Closed",
+        "frame": 1
+      }
+    },
+    {
+      "id": "mk_chest_int",
+      "pack": "fantasy_props",
+      "asset": "Chest_Wood.gltf",
+      "position": [
+        1.28,
+        0.0,
+        0.55
+      ],
+      "rotation_deg": [
+        0.0,
+        -35.0,
+        0.0
+      ],
+      "layers": [
+        "interior"
+      ],
+      "sub_assembly": "desk",
+      "scale": 0.95,
+      "include_in_icon": false,
+      "armature_pose": {
+        "action": "Chest_Opened",
+        "frame": 1
+      }
+    },
+    {
+      "id": "mk_bd1",
+      "pack": "medieval_village",
+      "asset": "Prop_ExteriorBorder_Straight1.gltf",
+      "position": [
+        -2.6,
+        0.0,
+        3.6
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "scale": 0.95
+    },
+    {
+      "id": "mk_bd2",
+      "pack": "medieval_village",
+      "asset": "Prop_ExteriorBorder_Straight1.gltf",
+      "position": [
+        2.6,
+        0.0,
+        3.6
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior",
+        "interior"
+      ],
+      "sub_assembly": "plaza",
+      "scale": 0.95
+    }
+  ]
+}

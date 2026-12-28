@@ -1,4 +1,6 @@
 local VariantRegistry = require("objects.Economy.VariantRegistry")
+local EconomySync = require("objects.Economy.EconomySync")
+local EconomyText = require("objects.Economy.EconomyText")
 
 local FiefTradeNetwork = {}
 
@@ -95,20 +97,24 @@ function FiefTradeNetwork.reset()
     end
 end
 
+local function copyFiefView(f)
+    return {
+        id = f.id,
+        name = EconomyText.fiefName(f.id),
+        specialty = f.specialty,
+        demand = { unpack(f.demand or {}) },
+        stock = cloneStock(f.stock),
+        priceModifier = f.priceModifier,
+    }
+end
+
 ---@return table[]
 function FiefTradeNetwork.getAllFiefs()
     local result = {}
     for _, id in ipairs(fiefOrder) do
         local f = fiefs[id]
         if f then
-            result[#result + 1] = {
-                id = f.id,
-                name = f.name,
-                specialty = f.specialty,
-                demand = { unpack(f.demand or {}) },
-                stock = cloneStock(f.stock),
-                priceModifier = f.priceModifier,
-            }
+            result[#result + 1] = copyFiefView(f)
         end
     end
     return result
@@ -121,14 +127,7 @@ function FiefTradeNetwork.getFief(fiefId)
     if not f then
         return nil
     end
-    return {
-        id = f.id,
-        name = f.name,
-        specialty = f.specialty,
-        demand = { unpack(f.demand or {}) },
-        stock = cloneStock(f.stock),
-        priceModifier = f.priceModifier,
-    }
+    return copyFiefView(f)
 end
 
 ---Computes the dynamic unit price for buying or selling a variant at a fief.
@@ -185,16 +184,17 @@ function FiefTradeNetwork.getUnitPrice(fiefId, variantId, side)
     return sellPrice
 end
 
----Executes an atomic trade order between the player (gold + ledger) and an off-map fief.
----All prerequisites (fief, variant, stock, gold, ledger balance, capacity) are validated before mutation.
+---Executes an atomic trade order between the player (gold + ledger + physical storage) and an off-map fief.
+---All prerequisites (fief, variant, stock, gold, ledger balance, capacity, physical storage) are validated before mutation.
 ---@param fiefId string
 ---@param variantId string
 ---@param side string "buy" | "sell"
 ---@param quantity number
 ---@param state? table optional state override with `gold`
 ---@param ledger? table optional LedgerController override
+---@param opts? table optional EconomySync options
 ---@return boolean, table|string
-function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state, ledger)
+function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state, ledger, opts)
     local targetState = state or _G.state
     local targetLedger = ledger or _G.LedgerController
     if not targetState or not targetLedger then
@@ -233,12 +233,18 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
         end
         local cat = VariantRegistry.getCategory(variantId)
         local cap = targetLedger:getCategoryCapacity(cat)
-        if cap ~= nil and (targetLedger:getCategoryTotal(cat) + qty) > cap then
+        if cap ~= nil and (targetLedger:getCategoryTotal(cat) + qty) > (cap + 1e-9) then
             return false, "capacity_exceeded"
+        end
+
+        local physOk, physErr = EconomySync.applyFiefBuyPhysical(variantId, qty, targetState, opts)
+        if not physOk then
+            return false, physErr
         end
 
         local ok, err = targetLedger:deposit(variantId, qty)
         if not ok then
+            EconomySync.applyFiefSellPhysical(variantId, qty, targetState, opts)
             return false, err
         end
         targetState.gold = currentGold - totalPrice
@@ -251,6 +257,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
         if not ok then
             return false, err
         end
+        EconomySync.applyFiefSellPhysical(variantId, qty, targetState, opts)
         targetState.gold = currentGold + totalPrice
         f.stock[variantId] = (f.stock[variantId] or 0) + qty
     end
@@ -267,6 +274,7 @@ function FiefTradeNetwork.executeOrder(fiefId, variantId, side, quantity, state,
     if #tradeHistory > maxHistory then
         table.remove(tradeHistory, 1)
     end
+    EconomySync.refreshActionBarSafe(targetState)
     return true, receipt
 end
 

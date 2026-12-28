@@ -3,6 +3,7 @@ local AgronomySystem = require("objects.Economy.AgronomySystem")
 local BiomeRegistry = require("objects.Economy.BiomeRegistry")
 local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
+local EconomyText = require("objects.Economy.EconomyText")
 
 local LedgerOverlay = {}
 LedgerOverlay.visible = false
@@ -16,27 +17,22 @@ LedgerOverlay.tradeQuantity = 5
 LedgerOverlay.scrollOffset = 0
 LedgerOverlay.maxScrollOffset = 0
 
-local TRADE_QUANTITIES = { 1, 5, 10 }
+local function getMarketFiefTrade()
+    return require("states.ui.market.market_fief_trade")
+end
 
 function LedgerOverlay.setTradeQuantity(qty)
-    for _, valid in ipairs(TRADE_QUANTITIES) do
-        if valid == qty then
-            LedgerOverlay.tradeQuantity = qty
-            return true
-        end
-    end
-    return false
+    local mft = getMarketFiefTrade()
+    local ok = mft.setTradeQuantity(qty)
+    LedgerOverlay.tradeQuantity = mft.tradeQuantity
+    return ok
 end
 
 function LedgerOverlay.cycleTradeQuantity()
-    for i, valid in ipairs(TRADE_QUANTITIES) do
-        if valid == LedgerOverlay.tradeQuantity then
-            LedgerOverlay.tradeQuantity = TRADE_QUANTITIES[(i % #TRADE_QUANTITIES) + 1]
-            return LedgerOverlay.tradeQuantity
-        end
-    end
-    LedgerOverlay.tradeQuantity = 5
-    return 5
+    local mft = getMarketFiefTrade()
+    local nextQty = mft.cycleTradeQuantity()
+    LedgerOverlay.tradeQuantity = nextQty
+    return nextQty
 end
 
 function LedgerOverlay.wheelmoved(_, dy)
@@ -57,43 +53,31 @@ function LedgerOverlay.wheelmoved(_, dy)
     return true
 end
 
-local TABS = { "ledger", "trade", "levies" }
-local TAB_LABELS = {
-    ledger = "1:Ledger",
-    trade = "2:Trade",
-    levies = "3:Levies",
-}
+local TABS = { "ledger", "levies" }
 
-local LEVY_ERROR_MESSAGES = {
-    insufficient_gold = "Insufficient gold",
-    insufficient_balance = "Insufficient goods",
-    unknown_levy = "Levy not found",
-    already_fulfilled = "Levy already fulfilled",
-    missing_context = "Missing game state",
-}
-
-local TRADE_ERROR_MESSAGES = {
-    market_required = "Build a Market to trade",
-    insufficient_gold = "Insufficient gold",
-    insufficient_balance = "Insufficient goods",
-    insufficient_fief_stock = "Fief out of stock",
-    capacity_exceeded = "Ledger capacity full",
-    missing_context = "Missing game state",
-    unknown_fief = "Unknown fief",
-    unknown_variant = "Unknown variant",
-}
+local function getTabLabel(tabId)
+    if tabId == "ledger" then
+        return EconomyText.get("ledger.tabLedger", "1: Ledger")
+    elseif tabId == "levies" then
+        return EconomyText.get("ledger.tabLevies", "2: Levies")
+    end
+    return tostring(tabId)
+end
 
 local ICON_PATHS_BY_CATEGORY = {
     grain = "assets/ui/goods/wheatIcon.png",
     flour = "assets/ui/goods/flourIcon.png",
     bread = "assets/ui/goods/breadIcon.png",
+    meat = "assets/ui/goods/meatIcon.png",
+    apples = "assets/ui/goods/appleIcon.png",
+    cheese = "assets/ui/goods/cheeseIcon.png",
     ale = "assets/ui/goods/aleIcon.png",
     timber = "assets/ui/goods/woodIcon.png",
     stone = "assets/ui/goods/stoneIcon.png",
 }
 LedgerOverlay.ICON_PATHS_BY_CATEGORY = ICON_PATHS_BY_CATEGORY
 
-local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "ale" }
+local DISPLAY_CATEGORIES = { "grain", "flour", "bread", "meat", "apples", "cheese", "ale", "timber", "stone" }
 
 local iconCache = {}
 local iconPathCache = {}
@@ -102,6 +86,10 @@ local function refreshActionBarGoldSafe()
     local ok, ActionBar = pcall(require, "states.ui.ActionBar")
     if ok and type(ActionBar) == "table" and type(ActionBar.updateGoldCount) == "function" then
         pcall(ActionBar.updateGoldCount, ActionBar)
+    end
+    local keepTax = package.loaded["states.ui.keep.keep_tax"]
+    if type(keepTax) == "table" and type(keepTax.refreshLeviesButton) == "function" then
+        pcall(keepTax.refreshLeviesButton)
     end
 end
 
@@ -195,6 +183,10 @@ function LedgerOverlay.getTab()
     return LedgerOverlay.activeTab
 end
 
+function LedgerOverlay.getTabs()
+    return { unpack(TABS) }
+end
+
 function LedgerOverlay.cycleTab()
     for i, t in ipairs(TABS) do
         if t == LedgerOverlay.activeTab then
@@ -212,19 +204,15 @@ function LedgerOverlay.setSelectedFief(fiefId)
         return false
     end
     LedgerOverlay.selectedFiefId = fiefId
+    local mft = getMarketFiefTrade()
+    mft.setSelectedFief(fiefId)
     LedgerOverlay.scrollOffset = 0
     LedgerOverlay.statusMessage = nil
     return true
 end
 
 function LedgerOverlay.hasMarket()
-    if not (_G.BuildingManager and _G.BuildingManager.count) then
-        return false
-    end
-    if _G.BuildingManager.buildings and not _G.BuildingManager.buildings["Market"] then
-        return false
-    end
-    return (_G.BuildingManager:count("Market") or 0) > 0
+    return getMarketFiefTrade().hasMarket()
 end
 
 ---Builds a pure-data snapshot of rows for rendering and headless UI testing.
@@ -242,8 +230,9 @@ function LedgerOverlay.buildSnapshot(ledger)
             local qty = target:getBalance(def.id)
             rows[#rows + 1] = {
                 id = def.id,
-                name = def.name,
+                name = EconomyText.variantName(def.id),
                 category = category,
+                categoryName = EconomyText.categoryName(category),
                 quantity = qty,
                 morale = def.morale,
                 productivity = def.productivity,
@@ -284,6 +273,7 @@ function LedgerOverlay.buildAgronomySummary()
     local avgFertility = plotCount > 0 and (fertilitySum / plotCount) or baseFertility
     return {
         biome = biomeId,
+        biomeName = EconomyText.biomeName(biomeId),
         plotCount = plotCount,
         avgFertility = avgFertility,
     }
@@ -319,91 +309,22 @@ function LedgerOverlay.buildLeviesSnapshot(state, ledger)
         levies = levies,
         overduePenalty = overduePenalty,
         penaltyCadence = "month",
+        penaltyCadenceLabel = EconomyText.get("levies.cadenceMonth", "month"),
         hasGraceWarning = hasGraceWarning,
         canFulfillById = canFulfillById,
     }
 end
 
----Builds a pure-data snapshot for the Fief Trade tab.
+---Compatibility delegate for `MarketFiefTrade.buildTradeSnapshot`.
 ---@param fiefId? string
 ---@param state? table
 ---@param ledger? table
+---@param quantity? number
 ---@return table
 function LedgerOverlay.buildTradeSnapshot(fiefId, state, ledger, quantity)
-    local targetState = state or _G.state
-    local targetLedger = ledger or _G.LedgerController
-    local fiefs = FiefTradeNetwork.getAllFiefs()
-    local resolvedId = fiefId or LedgerOverlay.selectedFiefId
-    local selectedFief = FiefTradeNetwork.getFief(resolvedId) or fiefs[1]
-    local marketBuilt = LedgerOverlay.hasMarket()
-    local gold = (targetState and targetState.gold) or 0
-    local qty = quantity or LedgerOverlay.tradeQuantity or 5
-    local rows = {}
-
-    if selectedFief then
-        local seen = {}
-        local variantIds = {}
-        if type(selectedFief.stock) == "table" then
-            for variantId in pairs(selectedFief.stock) do
-                if VariantRegistry.hasVariant(variantId) and not seen[variantId] then
-                    seen[variantId] = true
-                    variantIds[#variantIds + 1] = variantId
-                end
-            end
-        end
-        if targetLedger and type(targetLedger.balances) == "table" then
-            for variantId, bal in pairs(targetLedger.balances) do
-                if type(bal) == "number" and bal > 0
-                    and VariantRegistry.hasVariant(variantId) and not seen[variantId] then
-                    seen[variantId] = true
-                    variantIds[#variantIds + 1] = variantId
-                end
-            end
-        end
-        table.sort(variantIds)
-
-        for _, variantId in ipairs(variantIds) do
-            local def = VariantRegistry.getVariant(variantId)
-            local fiefStock = (selectedFief.stock and selectedFief.stock[variantId]) or 0
-            local playerBalance = targetLedger and targetLedger:getBalance(variantId) or 0
-            local buyPrice = FiefTradeNetwork.getUnitPrice(selectedFief.id, variantId, "buy")
-            local sellPrice = FiefTradeNetwork.getUnitPrice(selectedFief.id, variantId, "sell")
-
-            local capOk = true
-            if targetLedger and def and targetLedger.getCategoryCapacity then
-                local cap = targetLedger:getCategoryCapacity(def.category)
-                if cap ~= nil and (targetLedger:getCategoryTotal(def.category) + qty) > cap then
-                    capOk = false
-                end
-            end
-
-            local canBuy = marketBuilt and capOk and fiefStock >= qty and buyPrice ~= nil and gold >= (buyPrice * qty)
-            local canSell = marketBuilt and playerBalance >= qty and sellPrice ~= nil
-
-            rows[#rows + 1] = {
-                variantId = variantId,
-                name = def and def.name or variantId,
-                fiefStock = fiefStock,
-                playerBalance = playerBalance,
-                buyPrice = buyPrice,
-                sellPrice = sellPrice,
-                capOk = capOk,
-                canBuy = canBuy,
-                canSell = canSell,
-                canBuy5 = canBuy,
-                canSell5 = canSell,
-            }
-        end
-    end
-
-    return {
-        fiefs = fiefs,
-        selectedFief = selectedFief,
-        marketBuilt = marketBuilt,
-        gold = gold,
-        tradeQuantity = qty,
-        rows = rows,
-    }
+    local mft = getMarketFiefTrade()
+    local qty = quantity or LedgerOverlay.tradeQuantity or mft.tradeQuantity or 5
+    return mft.buildTradeSnapshot(fiefId or LedgerOverlay.selectedFiefId, state, ledger, qty)
 end
 
 ---Pure headless-testable action dispatcher for overlay buttons.
@@ -430,42 +351,33 @@ function LedgerOverlay.handleAction(action, state, ledger)
         return true
     elseif action.type == "fulfill_levy" then
         if _G.paused then
-            LedgerOverlay.statusMessage = "Game is paused"
+            LedgerOverlay.statusMessage = EconomyText.errorMessage("game_paused")
             return false, "game_paused"
         end
         local ok, err = FeudalLevyController.fulfillLevy(action.levyId, state, ledger)
         if ok then
             refreshActionBarGoldSafe()
-            LedgerOverlay.statusMessage = "Levy fulfilled"
+            LedgerOverlay.statusMessage = EconomyText.get("levies.fulfilled", "Levy fulfilled")
             return true
         end
-        LedgerOverlay.statusMessage = LEVY_ERROR_MESSAGES[err] or tostring(err)
+        LedgerOverlay.statusMessage = EconomyText.errorMessage(err)
         return false, err
-    elseif action.type == "select_fief" then
-        local ok = LedgerOverlay.setSelectedFief(action.fiefId)
-        return ok, ok and nil or "unknown_fief"
-    elseif action.type == "trade" then
-        if _G.paused then
-            LedgerOverlay.statusMessage = "Game is paused"
-            return false, "game_paused"
+    elseif action.type == "select_fief" or action.type == "trade" then
+        local mft = getMarketFiefTrade()
+        local fiefAction = action
+        if action.type == "trade" and not action.fiefId then
+            fiefAction = {
+                type = "trade",
+                fiefId = LedgerOverlay.selectedFiefId,
+                variantId = action.variantId,
+                side = action.side,
+                quantity = action.quantity or LedgerOverlay.tradeQuantity or 5,
+            }
         end
-        if not LedgerOverlay.hasMarket() then
-            LedgerOverlay.statusMessage = TRADE_ERROR_MESSAGES.market_required
-            return false, "market_required"
-        end
-        local fiefId = action.fiefId or LedgerOverlay.selectedFiefId
-        local qty = action.quantity or LedgerOverlay.tradeQuantity or 5
-        local ok, res = FiefTradeNetwork.executeOrder(fiefId, action.variantId, action.side, qty, state, ledger)
-        if ok then
-            refreshActionBarGoldSafe()
-            local def = VariantRegistry.getVariant(action.variantId)
-            local label = def and def.name or tostring(action.variantId)
-            local verb = action.side == "buy" and "Bought" or "Sold"
-            LedgerOverlay.statusMessage = string.format("%s %d %s (%dg)", verb, res.quantity, label, res.totalPrice)
-            return true, res
-        end
-        LedgerOverlay.statusMessage = TRADE_ERROR_MESSAGES[res] or tostring(res)
-        return false, res
+        local ok, res = mft.handleAction(fiefAction, state, ledger)
+        LedgerOverlay.selectedFiefId = mft.selectedFiefId
+        LedgerOverlay.statusMessage = mft.statusMessage
+        return ok, res
     end
     return false, "unknown_action"
 end
@@ -528,10 +440,6 @@ local function drawAlertPill()
         return
     end
     local overduePenalty = FeudalLevyController.getOverduePenalty()
-    local ax, ay, aw, ah = 16, 90, 178, 28
-    LedgerOverlay.alertBounds = { x = ax, y = ay, w = aw, h = ah }
-
-    love.graphics.push("all")
     local dueSoon = false
     for _, levy in ipairs(activeLevies) do
         if levy.status == "pending" and (levy.monthsRemaining or 0) <= 1 then
@@ -539,6 +447,23 @@ local function drawAlertPill()
             break
         end
     end
+    local label
+    if overduePenalty > 0 then
+        label = EconomyText.format("levies.alertOverdue", "Levy Overdue (%d)!", #activeLevies)
+    elseif dueSoon then
+        label = EconomyText.get("levies.alertDueSoon", "Levy Due Next Month!")
+    else
+        label = EconomyText.format("levies.alertDue", "Royal Levy Due (%d)", #activeLevies)
+    end
+
+    local textW = 158
+    if love.graphics.getFont and love.graphics.getFont() then
+        textW = love.graphics.getFont():getWidth(label)
+    end
+    local ax, ay, aw, ah = 16, 90, math.max(178, textW + 22), 28
+    LedgerOverlay.alertBounds = { x = ax, y = ay, w = aw, h = ah }
+
+    love.graphics.push("all")
     if overduePenalty > 0 then
         love.graphics.setColor(0.55, 0.12, 0.12, 0.92)
     elseif dueSoon then
@@ -552,14 +477,6 @@ local function drawAlertPill()
     love.graphics.rectangle("line", ax, ay, aw, ah, 6, 6)
 
     love.graphics.setColor(0.98, 0.95, 0.86, 1)
-    local label
-    if overduePenalty > 0 then
-        label = string.format("Levy Overdue (%d)!", #activeLevies)
-    elseif dueSoon then
-        label = "Levy Due Next Month!"
-    else
-        label = string.format("Royal Levy Due (%d)", #activeLevies)
-    end
     love.graphics.print(label, ax + 10, ay + 7)
     love.graphics.pop()
 end
@@ -592,14 +509,26 @@ local function drawLedgerBody(x, startY, panelW, rows)
 
     local prodMult = 1.0
     if _G.PopularityController and _G.PopularityController.getProductivityMultiplier then
-        prodMult = _G.PopularityController:getProductivityMultiplier()
+        local okProd, mult = pcall(_G.PopularityController.getProductivityMultiplier, _G.PopularityController)
+        if okProd and type(mult) == "number" then
+            prodMult = mult
+        end
     end
     love.graphics.setColor(0.85, 0.88, 0.72, 1)
-    love.graphics.print(string.format("Productivity: x%.2f", prodMult), x + 12, cy + 6)
+    love.graphics.print(
+        EconomyText.format("ledger.productivity", "Productivity: x%.2f", prodMult),
+        x + 12,
+        cy + 6
+    )
     local agronomy = LedgerOverlay.buildAgronomySummary()
     love.graphics.setColor(0.78, 0.84, 0.68, 1)
     love.graphics.print(
-        string.format("Biome: %s | Soil: %d%%", agronomy.biome, math.floor(agronomy.avgFertility * 100 + 0.5)),
+        EconomyText.format(
+            "ledger.biomeSoil",
+            "Biome: %s | Soil: %d%%",
+            agronomy.biomeName or EconomyText.biomeName(agronomy.biome),
+            math.floor(agronomy.avgFertility * 100 + 0.5)
+        ),
         x + 12,
         cy + 24
     )
@@ -609,15 +538,17 @@ local function drawLeviesBody(x, startY, panelW, snap)
     local cy = startY
     if #snap.levies == 0 then
         love.graphics.setColor(0.82, 0.80, 0.74, 0.9)
-        love.graphics.print("No active royal levies.", x + 12, cy + 8)
+        love.graphics.print(EconomyText.get("levies.noneActive", "No active royal levies."), x + 12, cy + 8)
         cy = cy + 36
     else
+        local fulfillLabel = EconomyText.get("levies.fulfill", "Fulfill")
         for _, levy in ipairs(snap.levies) do
-            local variantDef = levy.variantId and VariantRegistry.getVariant(levy.variantId) or nil
-            local variantName = variantDef and variantDef.name or (levy.variantId or "")
+            local variantName = levy.variantId and EconomyText.variantName(levy.variantId) or ""
             local isOverdue = levy.status == "overdue"
             love.graphics.setColor(isOverdue and 1.0 or 0.96, isOverdue and 0.45 or 0.92, isOverdue and 0.45 or 0.78, 1)
-            local dueText = isOverdue and "OVERDUE" or string.format("%dm left", levy.monthsRemaining)
+            local dueText = isOverdue
+                and EconomyText.get("levies.overdue", "OVERDUE")
+                or EconomyText.format("levies.monthsLeft", "%dm left", levy.monthsRemaining)
             love.graphics.print(string.format("%s (%s)", levy.label, dueText), x + 12, cy + 2)
 
             local reqParts = {}
@@ -641,7 +572,7 @@ local function drawLeviesBody(x, startY, panelW, snap)
             love.graphics.setColor(0.82, 0.74, 0.52, canFulfill and 0.95 or 0.45)
             love.graphics.rectangle("line", bx, by, bw, bh, 4, 4)
             love.graphics.setColor(0.96, 0.95, 0.90, canFulfill and 1 or 0.5)
-            love.graphics.printf("Fulfill", bx, by + 4, bw, "center")
+            love.graphics.printf(fulfillLabel, bx, by + 4, bw, "center")
             registerHitbox(bx, by, bw, bh, { type = "fulfill_levy", levyId = levy.id })
 
             cy = cy + 44
@@ -651,114 +582,23 @@ local function drawLeviesBody(x, startY, panelW, snap)
     local penaltyColor = snap.overduePenalty > 0 and { 0.95, 0.42, 0.42, 1 } or { 0.82, 0.86, 0.72, 1 }
     love.graphics.setColor(penaltyColor[1], penaltyColor[2], penaltyColor[3], penaltyColor[4])
     love.graphics.print(
-        string.format("Overdue Penalty: -%d popularity / %s", snap.overduePenalty, snap.penaltyCadence or "month"),
+        EconomyText.format(
+            "levies.overduePenalty",
+            "Overdue Penalty: -%d popularity / %s",
+            snap.overduePenalty,
+            snap.penaltyCadenceLabel or EconomyText.get("levies.cadenceMonth", "month")
+        ),
         x + 12, cy + 4
     )
     local msgY = cy + 22
     if snap.hasGraceWarning and snap.overduePenalty == 0 then
         love.graphics.setColor(0.98, 0.76, 0.32, 1)
-        love.graphics.print("Grace Warning: Levy due next month", x + 12, msgY)
+        love.graphics.print(EconomyText.get("levies.graceWarning", "Grace Warning: Levy due next month"), x + 12, msgY)
         msgY = msgY + 18
     end
     if LedgerOverlay.statusMessage then
         love.graphics.setColor(0.96, 0.86, 0.54, 1)
         love.graphics.print(LedgerOverlay.statusMessage, x + 12, msgY)
-    end
-end
-
-local function drawTradeButton(bx, by, bw, bh, label, enabled, action)
-    if enabled then
-        love.graphics.setColor(0.24, 0.42, 0.28, 0.95)
-    else
-        love.graphics.setColor(0.24, 0.21, 0.18, 0.65)
-    end
-    love.graphics.rectangle("fill", bx, by, bw, bh, 3, 3)
-    love.graphics.setColor(0.80, 0.70, 0.46, enabled and 0.95 or 0.35)
-    love.graphics.rectangle("line", bx, by, bw, bh, 3, 3)
-    love.graphics.setColor(0.96, 0.94, 0.88, enabled and 1 or 0.45)
-    love.graphics.printf(label, bx, by + 3, bw, "center")
-    registerHitbox(bx, by, bw, bh, action)
-end
-
-local function drawTradeBody(x, startY, panelW, snap)
-    local cy = startY
-    local fiefCount = #snap.fiefs
-    if fiefCount > 0 then
-        local fw = math.floor((panelW - 24 - (fiefCount - 1) * 4) / fiefCount)
-        for i, fief in ipairs(snap.fiefs) do
-            local fx = x + 12 + (i - 1) * (fw + 4)
-            local isSel = snap.selectedFief and snap.selectedFief.id == fief.id
-            if isSel then
-                love.graphics.setColor(0.34, 0.27, 0.15, 0.95)
-            else
-                love.graphics.setColor(0.18, 0.15, 0.11, 0.85)
-            end
-            love.graphics.rectangle("fill", fx, cy, fw, 22, 4, 4)
-            love.graphics.setColor(0.76, 0.62, 0.36, isSel and 1 or 0.5)
-            love.graphics.rectangle("line", fx, cy, fw, 22, 4, 4)
-            love.graphics.setColor(0.96, 0.92, 0.80, isSel and 1 or 0.72)
-            love.graphics.printf(fief.name, fx + 2, cy + 4, fw - 4, "center")
-            registerHitbox(fx, cy, fw, 22, { type = "select_fief", fiefId = fief.id })
-        end
-        cy = cy + 28
-    end
-
-    if snap.selectedFief then
-        local demands = table.concat(snap.selectedFief.demand or {}, ", ")
-        love.graphics.setColor(0.84, 0.82, 0.72, 0.95)
-        love.graphics.print(
-            string.format("Specialty: %s | Demands: %s", snap.selectedFief.specialty or "-", demands),
-            x + 12,
-            cy
-        )
-        cy = cy + 20
-    end
-
-    if not snap.marketBuilt then
-        love.graphics.setColor(0.95, 0.58, 0.42, 1)
-        love.graphics.print("Build a Market to trade with neighboring fiefs.", x + 12, cy)
-        cy = cy + 20
-    end
-
-    for _, row in ipairs(snap.rows) do
-        love.graphics.setColor(0.95, 0.93, 0.86, 1)
-        love.graphics.print(row.name, x + 12, cy + 2)
-        love.graphics.setColor(0.78, 0.80, 0.72, 0.95)
-        love.graphics.print(
-            string.format(
-                "F:%d P:%d | B:%dg S:%dg",
-                row.fiefStock, row.playerBalance, row.buyPrice or 0, row.sellPrice or 0
-            ),
-            x + 12,
-            cy + 17
-        )
-        local fiefId = snap.selectedFief and snap.selectedFief.id or LedgerOverlay.selectedFiefId
-        local qty = snap.tradeQuantity or LedgerOverlay.tradeQuantity or 5
-        local canBuyQty = row.canBuy
-        if canBuyQty == nil then
-            local capOk = row.capOk ~= false
-            canBuyQty = snap.marketBuilt and capOk and row.fiefStock >= qty and row.buyPrice ~= nil and snap.gold >= (row.buyPrice * qty)
-        end
-        local canSellQty = row.canSell
-        if canSellQty == nil then
-            canSellQty = snap.marketBuilt and row.playerBalance >= qty and row.sellPrice ~= nil
-        end
-        drawTradeButton(
-            x + panelW - 118, cy + 7, 50, 20, "Buy " .. tostring(qty), canBuyQty,
-            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "buy", quantity = qty }
-        )
-        drawTradeButton(
-            x + panelW - 62, cy + 7, 50, 20, "Sell " .. tostring(qty), canSellQty,
-            { type = "trade", fiefId = fiefId, variantId = row.variantId, side = "sell", quantity = qty }
-        )
-        cy = cy + 36
-    end
-
-    love.graphics.setColor(0.94, 0.86, 0.50, 1)
-    love.graphics.print(string.format("Gold: %dg", snap.gold), x + 12, cy + 4)
-    if LedgerOverlay.statusMessage then
-        love.graphics.setColor(0.96, 0.86, 0.54, 1)
-        love.graphics.print(LedgerOverlay.statusMessage, x + 12, cy + 22)
     end
 end
 
@@ -789,15 +629,10 @@ function LedgerOverlay.draw()
     local bodyH
     local ledgerRows
     local leviesSnap
-    local tradeSnap
     if LedgerOverlay.activeTab == "levies" then
         leviesSnap = LedgerOverlay.buildLeviesSnapshot(_G.state, ledger)
         local itemsH = math.max(36, #leviesSnap.levies * 44)
         bodyH = itemsH + 44
-    elseif LedgerOverlay.activeTab == "trade" then
-        tradeSnap = LedgerOverlay.buildTradeSnapshot(LedgerOverlay.selectedFiefId, _G.state, ledger)
-        local extraWarn = tradeSnap.marketBuilt and 0 or 20
-        bodyH = 48 + extraWarn + (#tradeSnap.rows * 36) + 44
     else
         ledgerRows = LedgerOverlay.buildSnapshot(ledger)
         bodyH = (#ledgerRows * 24) + 44
@@ -823,7 +658,7 @@ function LedgerOverlay.draw()
     love.graphics.rectangle("line", x, y, panelW, panelH, 6, 6)
 
     love.graphics.setColor(0.98, 0.93, 0.78, 1)
-    love.graphics.print("Economic Ledger (L)", x + 12, y + 8)
+    love.graphics.print(EconomyText.get("ledger.buttonTooltip", "Economic Ledger (L)"), x + 12, y + 8)
     local closeX, closeY, closeW, closeH = x + panelW - 28, y + 5, 20, 20
     love.graphics.setColor(0.32, 0.16, 0.14, 0.92)
     love.graphics.rectangle("fill", closeX, closeY, closeW, closeH, 3, 3)
@@ -832,16 +667,6 @@ function LedgerOverlay.draw()
     LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
         x = closeX, y = closeY, w = closeW, h = closeH, action = { type = "close" },
     }
-    if LedgerOverlay.activeTab == "trade" then
-        local qtyX, qtyY, qtyW, qtyH = closeX - 58, y + 5, 52, 20
-        love.graphics.setColor(0.24, 0.22, 0.16, 0.95)
-        love.graphics.rectangle("fill", qtyX, qtyY, qtyW, qtyH, 3, 3)
-        love.graphics.setColor(0.96, 0.90, 0.64, 1)
-        love.graphics.print("Qty:" .. tostring(LedgerOverlay.tradeQuantity or 5), qtyX + 6, qtyY + 3)
-        LedgerOverlay.hitboxes[#LedgerOverlay.hitboxes + 1] = {
-            x = qtyX, y = qtyY, w = qtyW, h = qtyH, action = { type = "cycle_trade_qty" },
-        }
-    end
 
     local tabW = math.floor((panelW - 24 - (#TABS - 1) * 6) / #TABS)
     local tabY = y + headerH
@@ -857,7 +682,7 @@ function LedgerOverlay.draw()
         love.graphics.setColor(0.76, 0.62, 0.36, isActive and 1 or 0.55)
         love.graphics.rectangle("line", tx, tabY, tabW, 22, 4, 4)
         love.graphics.setColor(0.96, 0.92, 0.80, isActive and 1 or 0.72)
-        love.graphics.printf(TAB_LABELS[tabId] or tabId, tx, tabY + 4, tabW, "center")
+        love.graphics.printf(getTabLabel(tabId), tx, tabY + 4, tabW, "center")
         registerHitbox(tx, tabY, tabW, 22, { type = "select_tab", tab = tabId })
     end
 
@@ -882,8 +707,6 @@ function LedgerOverlay.draw()
 
     if LedgerOverlay.activeTab == "levies" then
         drawLeviesBody(x, bodyY, panelW, leviesSnap)
-    elseif LedgerOverlay.activeTab == "trade" then
-        drawTradeBody(x, bodyY, panelW, tradeSnap)
     else
         drawLedgerBody(x, bodyY, panelW, ledgerRows)
     end

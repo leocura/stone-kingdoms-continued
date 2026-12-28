@@ -1,0 +1,26 @@
+{
+  "id": "apple_goods",
+  "version": 1,
+  "display_name": "Apple Goods",
+  "category": "stockpile",
+  "generator": "scripts/quaternius/generate_phase6_stockpiles.py",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "fill_levels": 8,
+  "layers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+  ],
+  "glb_relative_path": "oc_assets/quaternius/renders/phase6_piles/apple_goods/apple_goods.glb"
+}

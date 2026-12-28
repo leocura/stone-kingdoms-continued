@@ -165,6 +165,10 @@ function ScribeController:subscribe()
         selfRef:triggerUnhappyEvent()
         selfRef:playAdvisorSfx("drumhorn", "wave_horn", WAVE_SFX_COOLDOWN)
     end)
+    local onWaveApproaching = _G.bus.on(Events.OnWaveApproaching, function()
+        selfRef:triggerUnhappyEvent()
+        selfRef:playAdvisorSfx("drumhorn", "wave_scout_horn", 15)
+    end)
     local onBreach = _G.bus.on(Events.OnWallBreached, function()
         selfRef:triggerUnhappyEvent()
     end)
@@ -182,6 +186,7 @@ function ScribeController:subscribe()
     self.eventHandles = {
         { Events.OnPopulationChange, onPopChange },
         { Events.OnWaveSpawned, onWave },
+        { Events.OnWaveApproaching, onWaveApproaching },
         { Events.OnWallBreached, onBreach },
         { Events.OnMissionCompleted, onVictory },
         { Events.OnMissionFailed, onDefeat },

@@ -2,6 +2,7 @@ local Worker = require("objects.Units.Worker")
 local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local FOOD = require("objects.Enums.Food")
+local ProductionChains = require("objects.Economy.ProductionChains")
 
 local fr_walking_apples_east = _G.indexQuads("body_farmer_walk_apples_e", 16)
 local fr_walking_apples_north = _G.indexQuads("body_farmer_walk_apples_n", 16)
@@ -248,10 +249,21 @@ function OrchardFarmer:update()
                 self.count = self.count + 1
             elseif self.state == "Going to granary" then
                 if self:reachedPathEnd() then
-                    _G.foodpile:store(FOOD.apples)
-                    _G.foodpile:store(FOOD.apples)
-                    _G.foodpile:store(FOOD.apples)
-                    _G.foodpile:store(FOOD.apples)
+                    local storedApples = 0
+                    for _ = 1, 4 do
+                        if _G.foodpile:store(FOOD.apples) then
+                            storedApples = storedApples + 1
+                        end
+                    end
+                    if storedApples > 0 and _G.LedgerController then
+                        local ok, err = ProductionChains.recordGather("orchard_apples", storedApples)
+                        if not ok and err == "capacity_exceeded" and _G.LedgerController.getRemainingCapacity then
+                            local rem = _G.LedgerController:getRemainingCapacity("apples")
+                            if rem > 0 then
+                                ProductionChains.recordGather("orchard_apples", math.min(storedApples, math.floor(rem)))
+                            end
+                        end
+                    end
                     self.state = "Go to workplace"
                     self:clearPath()
                     return

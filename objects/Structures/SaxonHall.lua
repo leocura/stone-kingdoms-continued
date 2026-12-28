@@ -1,9 +1,18 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local SID = require("objects.Controllers.LanguageController").lines
 
-local tiles, quadArray = _G.indexBuildingQuads("small_wooden_castle (1)")
+local useQuaternius = envQuads.getQuad("saxon_hall") ~= nil
+local tiles, quadArray
+local saxonCenterOffY
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("saxon_hall", true, 2, envQuads.getRegistry())
+    saxonCenterOffY = envQuads.getBuildingOffsets("saxon_hall", 7)
+else
+    tiles, quadArray = _G.indexBuildingQuads("small_wooden_castle (1)")
+end
 local tileSaxonHallDoor1 = tileQuads["doors_bits (3)"]
 local tileSaxonHallDoor2 = tileQuads["doors_bits (4)"]
 
@@ -52,21 +61,35 @@ function SaxonHall:initialize(gx, gy, type)
     self.offsetY = -93
     _G.state.keepX, _G.state.keepY = gx, gy
 
-    for tile = 1, tiles do
-        SaxonHallAlias:new(quadArray[tile], self.gx + tile, self.gy + tiles, self, -self.offsetY + 8 * tile + 48, -16)
+    if useQuaternius then
+        self.offsetY = envQuads.getStructureOffsetY("saxon_hall", 7)
+        for tile = 1, tiles do
+            SaxonHallAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + tiles, self,
+                -envQuads.getLeftStripOffsetY(saxonCenterOffY, 7, tile), 0)
+        end
+        SaxonHallAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, -saxonCenterOffY, 0)
+        for tile = 1, tiles do
+            SaxonHallAlias:new(
+                quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile), self,
+                -envQuads.getRightStripOffsetY(saxonCenterOffY, tile), 16)
+        end
+    else
+        for tile = 1, tiles do
+            SaxonHallAlias:new(quadArray[tile], self.gx + tile, self.gy + tiles, self, -self.offsetY + 8 * tile + 48, -16)
+        end
+
+        local _, _, _, centerTileOffsetY = quadArray[tiles + 1]:getViewport()
+        SaxonHallAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, centerTileOffsetY - 16)
+
+        for tile = 1, tiles do
+            SaxonHallAlias:new(
+                quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile + 1), self,
+                -self.offsetY + 8 * (tiles - tile + 1) + 48, 32)
+        end
+
+        SaxonHallDoor:new(tileSaxonHallDoor1, self.gx + 2, self.gy + 7, self)
+        SaxonHallDoor:new(tileSaxonHallDoor2, self.gx + 4, self.gy + 7, self)
     end
-
-    local _, _, _, centerTileOffsetY = quadArray[tiles + 1]:getViewport()
-    SaxonHallAlias:new(quadArray[tiles + 1], self.gx + tiles, self.gy + tiles, self, centerTileOffsetY - 16)
-
-    for tile = 1, tiles do
-        SaxonHallAlias:new(
-            quadArray[tiles + 1 + tile], self.gx + tiles, self.gy + (tiles - tile + 1), self,
-            -self.offsetY + 8 * (tiles - tile + 1) + 48, 32)
-    end
-
-    SaxonHallDoor:new(tileSaxonHallDoor1, self.gx + 2, self.gy + 7, self)
-    SaxonHallDoor:new(tileSaxonHallDoor2, self.gx + 4, self.gy + 7, self)
     _G.spawnPointX, _G.spawnPointY = self.gx + 3, self.gy + 8
 
     for xx = 0, 5 do

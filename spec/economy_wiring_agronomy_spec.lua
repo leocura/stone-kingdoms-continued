@@ -9,6 +9,8 @@ local TimeController = require("objects.Controllers.TimeController")
 local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
 local WheatFarm = require("objects.Structures.WheatFarm")
 local WheatFarmer = require("objects.Units.WheatFarmer")
+local loveframes = require("libraries.loveframes")
+local states = require("states.ui.states")
 
 local function makeMockFarm(gx, gy, cropVariant, isFallow)
     local farm = WheatFarm:allocate()
@@ -35,12 +37,14 @@ describe("Phase 1: AgronomySystem Wiring (WheatFarm, WheatFarmer, TimeController
     local savedStockpile
     local savedTimeController
     local savedDt
+    local savedUiState
 
     before_each(function()
         savedBuildingManager = _G.BuildingManager
         savedStockpile = _G.stockpile
         savedTimeController = _G.TimeController
         savedDt = _G.dt
+        savedUiState = loveframes.GetState()
 
         VariantRegistry.reset()
         AgronomySystem.reset("grasslands")
@@ -57,27 +61,34 @@ describe("Phase 1: AgronomySystem Wiring (WheatFarm, WheatFarmer, TimeController
         _G.TimeController = savedTimeController
         _G.dt = savedDt
 
+        local actionBar = package.loaded["states.ui.ActionBar"]
+        if type(actionBar) == "table" and type(actionBar.switchMode) == "function" then
+            actionBar:switchMode()
+        end
+        loveframes.SetState(savedUiState)
+
         VariantRegistry.reset()
         AgronomySystem.reset("grasslands")
         LedgerController:initialize()
         TimeController:initialize()
     end)
 
-    it("provides stable plot IDs, crop/fallow cycling via onClick, and fallow work guard", function()
+    it("provides stable plot IDs, crop/fallow cycling via cycleCropVariant, panel opening on onClick, and fallow work guard", function()
+        local ActionBar = require("states.ui.ActionBar")
         local farm = makeMockFarm(12, 34)
         assert.are.equal("wheat_12_34", farm:getPlotId())
         assert.is_false(farm:isFallowPlot())
         assert.are.equal("rye", farm:getCropVariant())
 
-        assert.are.equal("barley", farm:onClick())
+        assert.are.equal("barley", farm:cycleCropVariant())
         assert.are.equal("barley", farm:getCropVariant())
         assert.is_false(farm:isFallowPlot())
 
-        assert.are.equal("fine_wheat", farm:onClick())
+        assert.are.equal("fine_wheat", farm:cycleCropVariant())
         assert.are.equal("fine_wheat", farm:getCropVariant())
         assert.is_false(farm:isFallowPlot())
 
-        assert.are.equal("fallow", farm:onClick())
+        assert.are.equal("fallow", farm:cycleCropVariant())
         assert.is_true(farm:isFallowPlot())
 
         -- Guard prevents sowing while fallow while keeping worker assignment intact
@@ -90,9 +101,14 @@ describe("Phase 1: AgronomySystem Wiring (WheatFarm, WheatFarmer, TimeController
         assert.are.equal(worker, farm.wheatWorker)
 
         -- Cycling again exits fallow back to rye
-        assert.are.equal("rye", farm:onClick())
+        assert.are.equal("rye", farm:cycleCropVariant())
         assert.is_false(farm:isFallowPlot())
         assert.are.equal("rye", farm:getCropVariant())
+
+        -- Clicking the WheatFarm opens its dedicated ActionBar panel
+        farm:onClick()
+        assert.are.equal(states.STATE_WHEAT_FARM, loveframes.GetState())
+        assert.are.equal(farm, ActionBar.chosenWheatFarm)
     end)
 
     it("round-trips cropVariant and isFallow through serialize and load", function()

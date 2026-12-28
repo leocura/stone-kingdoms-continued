@@ -8,6 +8,7 @@ local EVENTS = {
     ToggleDebugView    = "ToggleDebugView",
     CenterViewToKeep   = "CenterViewToKeep",
     CenterViewToGranary = "CenterViewToGranary",
+    CenterViewToRaid   = "CenterViewToRaid",
     ToggleLedger       = "ToggleLedger",
     ToggleBrush        = "ToggleBrush",
     ToggleDestruction  = "ToggleDestruction",

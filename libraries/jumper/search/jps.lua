@@ -11,12 +11,25 @@ if (...) then
     local sNodex, sNodey
     local max, abs = math.max, math.abs
 
-    local function canStep(fromX, fromY, toX, toY)
+    local function canStep(grid, fromX, fromY, toX, toY, profile)
         if toX >= _G.MAP_W or toX < 0 or toY >= _G.MAP_H or toY < 0
             or abs(sNodex - toX) > _G.MAP_W or abs(sNodey - toY) > _G.MAP_H then
             return false
         end
-        return Grid.canStep(_G.nodes, fromX, fromY, toX, toY)
+        return Grid.canStepNode(grid, grid:getNodeAt(fromX, fromY), grid:getNodeAt(toX, toY), profile)
+    end
+
+    local function matchesGoal(node, endNodes, multipleEndNodes)
+        local nLayer = node.layer or 0
+        if multipleEndNodes then
+            for _, nd in ipairs(endNodes) do
+                if node._x == nd._x and node._y == nd._y and nLayer == (nd.layer or 0) then
+                    return true
+                end
+            end
+            return false
+        end
+        return node._x == endNodes._x and node._y == endNodes._y and nLayer == (endNodes.layer or 0)
     end
 
     -- Local helpers, these routines will stay private
@@ -39,14 +52,18 @@ if (...) then
     of move) in the neighbours list.
   --]]
     local function findNeighbours(finder, node, clearance)
-        --if
-        --print("par",node._parent.declared)
+        local grid = finder._grid
+        local profile = finder._profile
         if node.init == true then
-            -- Elevation transition: return all valid neighbors so JPS does not prune
-            -- newly reachable or newly blocked tiles after stepping onto a stair/ramp.
-            if (node.walkingHeight or 0) ~= (node._parent.walkingHeight or 0) then
-                return finder._grid:getNeighbours(
-                    node, finder._walkable, finder._allowDiagonal, finder._tunnel, clearance)
+            -- Layer, overpass-adjacency, elevation, or access transitions: return all valid
+            -- neighbors so JPS never prunes a turn onto/off a gatehouse overpass, stair, or gate.
+            if (node.layer or 0) == 1
+                or (node._parent.layer or 0) == 1
+                or (node.walkingHeight or 0) ~= (node._parent.walkingHeight or 0)
+                or (node.accessFlags or 0) ~= (node._parent.accessFlags or 0)
+                or grid:hasOverpassNear(node._x, node._y) then
+                return grid:getNeighbours(
+                    node, finder._walkable, finder._allowDiagonal, finder._tunnel, clearance, profile)
             end
             local neighbours = {}
             local x, y = node._x, node._y
@@ -60,68 +77,68 @@ if (...) then
                 local walkY, walkX
 
                 -- Natural neighbours
-                if canStep(x, y, x, y + dy) then
-                    neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + dy)
+                if canStep(grid, x, y, x, y + dy, profile) then
+                    neighbours[#neighbours + 1] = grid:getNodeAt(x, y + dy)
                     walkY = true
                 end
-                if canStep(x, y, x + dx, y) then
-                    neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y)
+                if canStep(grid, x, y, x + dx, y, profile) then
+                    neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y)
                     walkX = true
                 end
-                if (walkX or walkY) and canStep(x, y, x + dx, y + dy) then
-                    neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y + dy)
+                if (walkX or walkY) and canStep(grid, x, y, x + dx, y + dy, profile) then
+                    neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y + dy)
                 end
 
                 -- Forced neighbours
-                if (not canStep(x, y, x - dx, y)) and walkY and canStep(x, y, x - dx, y + dy) then
-                    neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - dx, y + dy)
+                if (not canStep(grid, x, y, x - dx, y, profile)) and walkY and canStep(grid, x, y, x - dx, y + dy, profile) then
+                    neighbours[#neighbours + 1] = grid:getNodeAt(x - dx, y + dy)
                 end
-                if (not canStep(x, y, x, y - dy)) and walkX and canStep(x, y, x + dx, y - dy) then
-                    neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y - dy)
+                if (not canStep(grid, x, y, x, y - dy, profile)) and walkX and canStep(grid, x, y, x + dx, y - dy, profile) then
+                    neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y - dy)
                 end
             else
                 -- Move along Y-axis case
                 if dx == 0 then
-                    if canStep(x, y, x, y + dy) then
-                        neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + dy)
+                    if canStep(grid, x, y, x, y + dy, profile) then
+                        neighbours[#neighbours + 1] = grid:getNodeAt(x, y + dy)
 
                         -- Forced neighbours are left and right ahead along Y
-                        if (not canStep(x, y, x + 1, y)) and canStep(x, y, x + 1, y + dy) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + 1, y + dy)
+                        if (not canStep(grid, x, y, x + 1, y, profile)) and canStep(grid, x, y, x + 1, y + dy, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x + 1, y + dy)
                         end
-                        if (not canStep(x, y, x - 1, y)) and canStep(x, y, x - 1, y + dy) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - 1, y + dy)
+                        if (not canStep(grid, x, y, x - 1, y, profile)) and canStep(grid, x, y, x - 1, y + dy, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x - 1, y + dy)
                         end
                     end
                     -- In case diagonal moves are forbidden : Needs to be optimized
                     if not finder._allowDiagonal then
-                        if canStep(x, y, x + 1, y) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + 1, y)
+                        if canStep(grid, x, y, x + 1, y, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x + 1, y)
                         end
-                        if canStep(x, y, x - 1, y) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x - 1, y)
+                        if canStep(grid, x, y, x - 1, y, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x - 1, y)
                         end
                     end
                 else
                     -- Move along X-axis case
-                    if canStep(x, y, x + dx, y) then
-                        neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y)
+                    if canStep(grid, x, y, x + dx, y, profile) then
+                        neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y)
 
                         -- Forced neighbours are up and down ahead along X
-                        if (not canStep(x, y, x, y + 1)) and canStep(x, y, x + dx, y + 1) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y + 1)
+                        if (not canStep(grid, x, y, x, y + 1, profile)) and canStep(grid, x, y, x + dx, y + 1, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y + 1)
                         end
-                        if (not canStep(x, y, x, y - 1)) and canStep(x, y, x + dx, y - 1) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x + dx, y - 1)
+                        if (not canStep(grid, x, y, x, y - 1, profile)) and canStep(grid, x, y, x + dx, y - 1, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x + dx, y - 1)
                         end
                     end
                     -- : In case diagonal moves are forbidden
                     if not finder._allowDiagonal then
-                        if canStep(x, y, x, y + 1) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y + 1)
+                        if canStep(grid, x, y, x, y + 1, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x, y + 1)
                         end
-                        if canStep(x, y, x, y - 1) then
-                            neighbours[#neighbours + 1] = finder._grid:getNodeAt(x, y - 1)
+                        if canStep(grid, x, y, x, y - 1, profile) then
+                            neighbours[#neighbours + 1] = grid:getNodeAt(x, y - 1)
                         end
                     end
                 end
@@ -129,7 +146,7 @@ if (...) then
             return neighbours
         end
         -- Node do not have parent, we return all neighbouring nodes
-        return finder._grid:getNeighbours(node, finder._walkable, finder._allowDiagonal, finder._tunnel, clearance)
+        return grid:getNeighbours(node, finder._walkable, finder._allowDiagonal, finder._tunnel, clearance, profile)
     end
 
     --[[
@@ -143,27 +160,32 @@ if (...) then
     to perform a straight move.
   --]]
     local function jump(finder, node, parent, endNodes, clearance, multipleEndNodes)
-        --finder._allowDiagonal = false
         if not node then return end
+        local grid = finder._grid
+        local profile = finder._profile
         local x, y = node._x, node._y
+        if x >= _G.MAP_W or x < 0 or y >= _G.MAP_H or y < 0
+            or abs(sNodex - x) > _G.MAP_W or abs(sNodey - y) > _G.MAP_H then
+            return
+        end
         local dx, dy = x - parent._x, y - parent._y
         -- If the node to be examined cannot be stepped to from parent, return nil
-        if not canStep(parent._x, parent._y, x, y) then return end
-        -- If the node to be examined is the endNode, return this node
-        if multipleEndNodes then
-            for _, nd in ipairs(endNodes) do
-                if node._x == nd._x and node._y == nd._y then return node end
-            end
-        else
-            if node._x == endNodes._x and node._y == endNodes._y then return node end
+        if not Grid.canStepNode(grid, parent, node, profile) then return end
+        -- If the node to be examined is the endNode (matching layer too), return this node
+        if matchesGoal(node, endNodes, multipleEndNodes) then return node end
+        -- Stop jumping at layer, overpass-adjacency, elevation, or access transitions
+        if (node.layer or 0) == 1
+            or (parent.layer or 0) == 1
+            or (node.walkingHeight or 0) ~= (parent.walkingHeight or 0)
+            or (node.accessFlags or 0) ~= (parent.accessFlags or 0)
+            or grid:hasOverpassNear(x, y) then
+            return node
         end
-        -- Stop jumping at elevation transitions so stairs/ramps act as jump points
-        if (node.walkingHeight or 0) ~= (parent.walkingHeight or 0) then return node end
         -- Diagonal search case
         if dx ~= 0 and dy ~= 0 then
             -- Current node is a jump point if one of his leftside/rightside neighbours ahead is forced
-            if (canStep(x, y, x - dx, y + dy) and (not canStep(x, y, x - dx, y))) or
-                (canStep(x, y, x + dx, y - dy) and (not canStep(x, y, x, y - dy))) then
+            if (canStep(grid, x, y, x - dx, y + dy, profile) and (not canStep(grid, x, y, x - dx, y, profile))) or
+                (canStep(grid, x, y, x + dx, y - dy, profile) and (not canStep(grid, x, y, x, y - dy, profile))) then
                 return node
             end
         else
@@ -171,37 +193,37 @@ if (...) then
             if dx ~= 0 then
                 if finder._allowDiagonal then
                     -- Current node is a jump point if one of his upside/downside neighbours is forced
-                    if (canStep(x, y, x + dx, y + 1) and (not canStep(x, y, x, y + 1))) or
-                        (canStep(x, y, x + dx, y - 1) and (not canStep(x, y, x, y - 1))) then
+                    if (canStep(grid, x, y, x + dx, y + 1, profile) and (not canStep(grid, x, y, x, y + 1, profile))) or
+                        (canStep(grid, x, y, x + dx, y - 1, profile) and (not canStep(grid, x, y, x, y - 1, profile))) then
                         return node
                     end
                 else
                     -- : in case diagonal moves are forbidden
-                    if canStep(x, y, x + 1, y) or canStep(x, y, x - 1, y) then return node end
+                    if canStep(grid, x, y, x + 1, y, profile) or canStep(grid, x, y, x - 1, y, profile) then return node end
                 end
             else
                 -- Search along Y-axis case
                 -- Current node is a jump point if one of his leftside/rightside neighbours is forced
                 if finder._allowDiagonal then
-                    if (canStep(x, y, x + 1, y + dy) and (not canStep(x, y, x + 1, y))) or
-                        (canStep(x, y, x - 1, y + dy) and (not canStep(x, y, x - 1, y))) then
+                    if (canStep(grid, x, y, x + 1, y + dy, profile) and (not canStep(grid, x, y, x + 1, y, profile))) or
+                        (canStep(grid, x, y, x - 1, y + dy, profile) and (not canStep(grid, x, y, x - 1, y, profile))) then
                         return node
                     end
                 else
                     -- : in case diagonal moves are forbidden
-                    if canStep(x, y, x, y + 1) or canStep(x, y, x, y - 1) then return node end
+                    if canStep(grid, x, y, x, y + 1, profile) or canStep(grid, x, y, x, y - 1, profile) then return node end
                 end
             end
         end
         -- Recursive horizontal/vertical search
         if dx ~= 0 and dy ~= 0 then
-            if jump(finder, finder._grid:getNodeAt(x + dx, y), node, endNodes, clearance, multipleEndNodes) then return node end
-            if jump(finder, finder._grid:getNodeAt(x, y + dy), node, endNodes, clearance, multipleEndNodes) then return node end
+            if jump(finder, grid:getNodeAt(x + dx, y), node, endNodes, clearance, multipleEndNodes) then return node end
+            if jump(finder, grid:getNodeAt(x, y + dy), node, endNodes, clearance, multipleEndNodes) then return node end
         end
         -- Recursive diagonal search
         if finder._allowDiagonal then
-            if canStep(x, y, x + dx, y) or canStep(x, y, x, y + dy) then
-                return jump(finder, finder._grid:getNodeAt(x + dx, y + dy), node, endNodes, clearance, multipleEndNodes)
+            if canStep(grid, x, y, x + dx, y, profile) or canStep(grid, x, y, x, y + dy, profile) then
+                return jump(finder, grid:getNodeAt(x + dx, y + dy), node, endNodes, clearance, multipleEndNodes)
             end
         end
     end
@@ -276,17 +298,9 @@ if (...) then
             -- Pops the lowest F-cost node, moves it in the closed list
             node = openList:pop()
             node._closed = true
-            -- If the popped node is the endNode, return it
-            if multipleEndNodes then
-                for _, v in ipairs(endNode) do
-                    if node._x == v._x and node._y == v._y then
-                        return node
-                    end
-                end
-            else
-                if node._x == endNode._x and node._y == endNode._y then
-                    return node
-                end
+            -- If the popped node is the endNode (matching layer too), return it
+            if matchesGoal(node, endNode, multipleEndNodes) then
+                return node
             end
             -- otherwise, identify successors of the popped node
             identifySuccessors(finder, openList, node, endNode, clearance, toClear, multipleEndNodes)

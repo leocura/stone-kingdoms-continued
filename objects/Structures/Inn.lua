@@ -7,8 +7,19 @@ local Drunkard = require("objects.Units.Drunkard")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
 local tileQuads = require("objects.object_quads")
-local tiles, quadArray = _G.indexBuildingQuads("inn_inside", true)
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("inn", true)
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuadList({ "inn", "inn_interior" }) ~= nil
+local tiles, quadArray, tilesExt, quadArrayExt
+local structOffY = -90
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("inn_interior", true, 2, qReg)
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("inn", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("inn", 5)
+else
+    tiles, quadArray = _G.indexBuildingQuads("inn_inside", true)
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("inn", true)
+end
 
 local ANIM_INN_PARTY = "Inn_Party"
 local ANIM_INN_DOG_SITTING_DOWN = "Inn_Dog_Sitting_Down"
@@ -73,6 +84,9 @@ function InnAnimation:animationEnd()
 end
 
 function InnAnimation:animate()
+    if useQuaternius then
+        return
+    end
     Structure.animate(self, _G.dt, true)
 end
 
@@ -277,6 +291,14 @@ function InnAlias.static:deserialize(data)
             obj.tile = quadArrayExt[data.tileKey]
         end
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -300,7 +322,7 @@ function Inn:initialize(gx, gy)
     self.tile = quadArray[tiles + 1]
     self.tileIsInterior = true
     self.offsetX = 0
-    self.offsetY = -90
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.hover = false
@@ -514,6 +536,9 @@ end
 function Inn:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     if self.tileIsInterior then
         self.tile = quadArray[tiles + 1]
     else

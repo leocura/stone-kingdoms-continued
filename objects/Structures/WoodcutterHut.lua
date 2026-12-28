@@ -3,7 +3,16 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("woodcutter_hut", true)
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("woodcutter_hut") ~= nil
+local tiles, quadArray
+local structOffY = -32
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("woodcutter_hut", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("woodcutter_hut", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("woodcutter_hut", true)
+end
 
 local sawpullFx = { _G.fx["sawpull1 22k"], _G.fx["sawpull2 22k"], _G.fx["sawpull3 22k"] }
 
@@ -101,6 +110,9 @@ function WoodcutterHutLogStack:stack()
 end
 
 function WoodcutterHutLogStack:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -190,6 +202,9 @@ function WoodcutterHutPlankStack:stack()
 end
 
 function WoodcutterHutPlankStack:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -239,6 +254,9 @@ function WoodcutterHutSawing:initialize(gx, gy, parent)
 end
 
 function WoodcutterHutSawing:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
@@ -367,6 +385,14 @@ function WoodcutterHutAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -391,7 +417,7 @@ function WoodcutterHut:initialize(gx, gy, type)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -32
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
 
@@ -600,7 +626,7 @@ function WoodcutterHut:load(data)
     end
     self.health = data.health
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
     self.tile = quadArray[tiles + 1]
     self.getNextTree = coroutine.wrap(function()
         local trees = self:findNearestTreesViaFloodfill()

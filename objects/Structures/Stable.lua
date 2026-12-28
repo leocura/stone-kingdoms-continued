@@ -2,7 +2,16 @@ local tileQuads = require("objects.object_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 
-local tiles, quadArray = _G.indexBuildingQuads("stable", true)
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("stable") ~= nil
+local tiles, quadArray
+local structOffY = -60
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("stable", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("stable", 6)
+else
+    tiles, quadArray = _G.indexBuildingQuads("stable", true)
+end
 local StableAlias = _G.class("StableAlias", Structure)
 StableAlias.static.IS_ALIAS = true
 function StableAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -43,6 +52,14 @@ function StableAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -67,7 +84,7 @@ function Stable:initialize(gx, gy)
     self.breedTimer = 0
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -60
+    self.offsetY = structOffY
 
     for tile = 1, tiles do
         local hsl = StableAlias:new(quadArray[tile], self.gx, self.gy + (tiles - tile + 1), self,
@@ -189,6 +206,9 @@ function Stable:load(data)
     self.maxHorses = data.maxHorses or Stable.static.MAX_HORSES
     self.horses = data.horses or 0
     self.breedTimer = data.breedTimer or 0
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end

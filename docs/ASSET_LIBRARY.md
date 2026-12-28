@@ -6,22 +6,26 @@
 
 | Asset Domain | Total | Wired / Active | Partial | Unused / Unwired | Notes |
 |---|---:|---:|---:|---:|---|
-| **Atlas Quads (Unique)** | 38,181 | 26,809 | — | 11,372 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 70.2% wired |
-| **Sprite Families (Grouped)** | 1,036 | 651 | 5 | 380 | 63.3% wired/partial, 36.7% unused |
+| **Atlas Quads (Unique)** | 38,181 | 25,978 | — | 12,203 | 38,466 assignments in `objects/object_quads.lua` (285 duplicate keys); 68.0% wired |
+| **Sprite Families (Grouped)** | 1,036 | 647 | 3 | 386 | 62.7% wired/partial, 37.3% unused |
 | **Unit Animation Tables** | 20 | 20 valid | 0 w/ broken refs | 0 | `objects/Animations/*.lua` |
-| **UI Images (`assets/ui/`)** | 481 | 462 | — | 19 | 96.0% wired |
-| **All Standalone Images** | 652 | 627 | — | 25 | UI (481) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
+| **UI Images (`assets/ui/`)** | 481 | 463 | — | 18 | 96.3% wired |
+| **All Standalone Images** | 678 | 647 | — | 31 | UI (481) + arrows (144) + tiles (3) + other (8) + bitmap fonts (8) |
 | **Fonts (`assets/fonts/*.ttf`)** | 25 | 5 | — | 20 | TrueType fonts |
 | **SFX (`sounds/fx.lua`)** | 761 keys (701 disk) | 375 | — | 386 reg + 0 disk | 49.3% wired in gameplay (`fx_volume.lua` excluded); includes 60 unit voice keys |
 | **Speech (`sounds/speech.lua`)** | 84 keys (137 clips × 7 langs) | 71 | — | 13 reg + 0 disk | 959 total `.ogg` files across `deu, eng, fra, ita, pol, por, rus` |
 | **Music (`sounds/music.lua`)** | 31 tracks (35 disk) | 31 | — | 5 disk | Played via `sounds/music_playlist.lua` |
+| **Quaternius Secondary Atlas** | 649 sprites (1024×4096) | 629 | — | 20 | 82.2% fill, 2.51 MB PNG (`assets/tiles/quaternius_atlas.png`) |
+| **Structure Modules (Legacy vs Quaternius)** | 97 | 46 Quaternius | — | 51 Legacy | 47.4% migrated; see `docs/QUATERNIUS_GAP_LEDGER.md` |
+| **Environment Modules (Legacy vs Quaternius)** | 13 | 12 Quaternius | — | 1 Legacy | 92.3% migrated (`OrchardTree` remaining) |
+| **Quaternius 3D Prefab Blueprints / GLBs** | 155 blueprints | 155/155 GLBs valid | — | 0 invalid | 3747.6 MB embedded (116.2 MB unique PNGs) |
 
 ### Atlas Sprite Families by Category
 
 | Category | Families | Total Quads | Wired | Partial | Unused |
 |---|---:|---:|---:|---:|---:|
-| **Units & Characters** | 284 | 22,507 | 163 | 5 | 116 |
-| **Buildings & Economy** | 173 | 2,772 | 129 | 0 | 44 |
+| **Units & Characters** | 284 | 22,507 | 158 | 3 | 123 |
+| **Buildings & Economy** | 173 | 2,772 | 130 | 0 | 43 |
 | **Fortifications** | 98 | 682 | 37 | 0 | 61 |
 | **Siege & Military Props** | 50 | 2,800 | 42 | 0 | 8 |
 | **Environment & Terrain** | 329 | 8,362 | 209 | 0 | 120 |
@@ -67,7 +71,7 @@
 | `body_brewer` | 6 | 448 | Partial | 4/6 | `body_brewer_die_arrow`, `body_brewer_die_sword` |
 | `body_crossbowman` | 10 | 680 | Partial | 5/10 | `body_crossbowman_die_spear`, `body_crossbowman_die_sword`, `body_crossbowman_idle_2` (+2) |
 | `body_drunkard` | 3 | 272 | Wired | 3/3 | — |
-| `body_farmer` | 15 | 1,440 | Partial | 12/15 | `body_farmer_die_arrow`, `body_farmer_die_sword`, `body_farmer_pick_apple` |
+| `body_farmer` | 15 | 1,440 | Partial | 5/15 | `body_farmer_die_arrow`, `body_farmer_die_sword`, `body_farmer_earth` (+7) |
 | `body_fighting_monk` | 8 | 488 | Partial | 6/8 | `body_fighting_monk_die_arrow`, `body_fighting_monk_die_spear` |
 | `body_fletcher` | 7 | 576 | Partial | 5/7 | `body_fletcher_die_arrow`, `body_fletcher_die_sword` |
 | `body_girl` | 4 | 656 | Partial | 1/4 | `body_girl_run`, `body_girl_throw_rocks`, `body_girl_walk` |
@@ -258,7 +262,7 @@
 
 ### 3.4 Buildings & Economy
 
-Total: **173 families** (129 wired/partial, 44 unused).
+Total: **173 families** (130 wired/partial, 43 unused).
 
 #### Unused Buildings & Economy Families
 
@@ -285,7 +289,6 @@ Total: **173 families** (129 wired/partial, 44 unused).
 | `iron_mine_inferior` | 1 | 126×108 | No | Unused |
 | `manor` | 3 | 126×238 | No | Unused |
 | `market_empty` | 1 | 158×176 | No | Unused |
-| `mine` | 1 | 126×64 | No | Unused |
 | `mine_anim` | 5 | 42×33 | No | Unused |
 | `pitch_animation` | 128 | 30×16 | No | Unused |
 | `single_stone_piece_tile` | 1 | 30×20 | No | Unused |
@@ -309,7 +312,7 @@ Total: **173 families** (129 wired/partial, 44 unused).
 | `wood_logs` | 3 | 34×26 | No | Unused |
 | `wood_planks` | 3 | 31×23 | No | Unused |
 
-<details><summary>Wired / Partial Buildings & Economy Families (129 families)</summary>
+<details><summary>Wired / Partial Buildings & Economy Families (130 families)</summary>
 
 | Sprite Family | Frames / Dirs | Dimensions (px) | Status |
 |---|---|---|---|
@@ -408,6 +411,7 @@ Total: **173 families** (129 wired/partial, 44 unused).
 | `mace_goods` | 16 | 65×67 | Wired |
 | `market` | 1 | 158×176 | Wired |
 | `meat_goods` | 16 | 19–33×58–62 | Wired |
+| `mine` | 1 | 126×64 | Wired |
 | `pike_goods` | 16 | 55–58×79 | Wired |
 | `pitch` | 1 | 126×75 | Wired |
 | `pitch_stockpile` | 16 | 62×42–59 | Wired |
@@ -579,10 +583,29 @@ Total: **20 families** (1 wired/partial, 19 unused).
 | `.` | 2 | 2 | 0 | — |
 | `fonts` | 33 | 13 | 20 | `Geologica-Black.ttf`, `Geologica-ExtraBold.ttf`, `Geologica-ExtraLight.ttf`, `Geologica-Light.ttf` (+16) |
 | `other` | 9 | 4 | 5 | `generated_missing_sprites_sheet.png`, `icon.png`, `screenshot_1.jpg`, `screenshot_2.png` (+1) |
+| `prefabs` | 1 | 0 | 1 | `schema.json` |
+| `prefabs/buildings/agriculture` | 12 | 0 | 12 | `dairy_farm.json`, `hops_farm.json`, `orchard.json`, `wheat_farm.json` (+8) |
+| `prefabs/buildings/amenities` | 8 | 0 | 8 | `banner_1.json`, `banner_2.json`, `campfire.json`, `campfire_lit.json` (+4) |
+| `prefabs/buildings/civic` | 4 | 0 | 4 | `apothecary.json`, `granary.json`, `inn.json`, `market.json` |
+| `prefabs/buildings/extraction` | 6 | 0 | 6 | `hunter_hut.json`, `mine.json`, `ox_tether.json`, `pitch_rig.json` (+2) |
+| `prefabs/buildings/housing` | 6 | 0 | 6 | `big_residence.json`, `flat.json`, `house_1.json`, `house_2.json` (+2) |
+| `prefabs/buildings/military` | 7 | 0 | 7 | `archery_target.json`, `barracks.json`, `engineers_guild.json`, `melee_target.json` (+3) |
+| `prefabs/buildings/religion` | 3 | 0 | 3 | `cathedral.json`, `chapel.json`, `church.json` |
+| `prefabs/buildings/stockpile` | 1 | 0 | 1 | `stockpile.json` |
+| `prefabs/buildings/workshops` | 8 | 0 | 8 | `armorer.json`, `armoury.json`, `bakery.json`, `blacksmith.json` (+4) |
+| `prefabs/calibration` | 3 | 0 | 3 | `house_cottage_4x4.json`, `pine_1.json`, `rockpath_square_wide.json` |
+| `prefabs/environment/flora` | 6 | 0 | 6 | `env_shrub_short_1.json`, `env_shrub_short_2.json`, `env_shrub_short_3.json`, `env_shrub_tall_1.json` (+2) |
+| `prefabs/environment/gardens` | 12 | 0 | 12 | `env_large_garden_1.json`, `env_large_garden_2.json`, `env_large_garden_3.json`, `env_medium_garden_1.json` (+8) |
+| `prefabs/environment/rocks` | 17 | 0 | 17 | `env_iron_1.json`, `env_iron_2.json`, `env_iron_3.json`, `env_iron_4.json` (+13) |
+| `prefabs/environment/trees` | 32 | 0 | 32 | `env_birch_1.json`, `env_birch_1_autumn.json`, `env_birch_2.json`, `env_birch_3.json` (+28) |
+| `prefabs/roads` | 10 | 0 | 10 | `road_rockpath_round_small_1.json`, `road_rockpath_round_small_2.json`, `road_rockpath_round_small_3.json`, `road_rockpath_round_thin.json` (+6) |
+| `prefabs/stockpile` | 20 | 0 | 20 | `apple_goods.json`, `bow_goods.json`, `bread_goods.json`, `cheese_goods.json` (+16) |
 | `projectiles/arrows` | 144 | 144 | 0 | — |
-| `tiles` | 4 | 2 | 2 | `LICENSE`, `image_strip.png` |
+| `tiles` | 19 | 13 | 6 | `LICENSE`, `image_strip.png`, `sdf_atlas_manifest.lua`, `sdf_atlas_rg16.bin` (+2) |
 | `tiles/generated` | 5 | 5 | 0 | — |
-| `ui` | 143 | 134 | 9 | `action_bar_background.png`, `action_bar_house.pdn`, `action_bar_stockpile.png`, `action_topbar_end.png` (+5) |
+| `tiles/terrain_array` | 8 | 8 | 0 | — |
+| `tiles/terrain_v2_sources` | 7 | 0 | 7 | `basin_ice_floor.jpg`, `ore_iron_cluster.png`, `slate_cliff_rock.jpg`, `snow_wind_ripples.jpg` (+3) |
+| `ui` | 143 | 135 | 8 | `action_bar_background.png`, `action_bar_house.pdn`, `action_topbar_end.png`, `armoury_ab.png` (+4) |
 | `ui/armoury` | 16 | 16 | 0 | — |
 | `ui/banners` | 2 | 2 | 0 | — |
 | `ui/barracks` | 34 | 34 | 0 | — |
@@ -665,3 +688,44 @@ These assets **already exist in the atlas or on disk** (often with full 8-direct
 - [ ] **Victory / Defeat & Campaign Screens**: No dedicated victory/defeat banners, heraldic summary screens, or campaign map artwork exist in `assets/ui/` or `assets/other/`.
 - [ ] **Weather & Biome Ambience**: No rain/snow particle overlays or day/night lighting LUTs; wire the unused ambient SFX loops already in `sounds/fx/`.
 - [ ] **Extra Decorations & Fear/Good UI Icons**: Atlas includes `anim_dungeon`, `anim_rack`, `anim_stake`, `anim_stocks`, `anim_ducking_stool`, `chopping_block_anim`, `graveyard`, `statues`, `shrines`, and `well`, all of which need dedicated `assets/ui/*_ab.png` construction icons.
+
+## 9. Quaternius 3D-to-2D Adaptation, Secondary Atlas & GLB Prefab Validation
+
+Tracks the non-destructive secondary atlas (`assets/tiles/quaternius_atlas.png` + `objects/quaternius_quads.lua`), source provenance across the 3 CC0 Quaternius MegaKits, legacy-vs-Quaternius module coverage, and exported `.glb` readiness. Remaining unadapted domains are cataloged in `docs/QUATERNIUS_GAP_LEDGER.md`.
+
+### 9.1 Atlas Comparison & Utilization
+
+| Atlas | Dimensions | Total Pixels | File Size | Contents | Utilization |
+|---|---|---:|---:|---|---|
+| **Legacy (`stronghold_assets_packed_v12-hd.png`)** | 8192×16384 | 134,217,728 | 52.32 MB | 38,181 quads (25,978 wired) | Untouched (non-destructive) |
+| **Quaternius (`quaternius_atlas.png`)** | 1024×4096 | 4,194,304 | 2.51 MB | 649 sprites (629 wired) | 82.2% fill (32.0× fewer px, 20.8× smaller PNG) |
+
+- **Atlas dimensions match PNG**: `True` | **Unique prefab IDs packed**: `199` (`14` interior cutaways, `19` team-mask sprites, `0` restyled)
+- **Sprites by category**: `agriculture`: 12, `calibration`: 4, `civic`: 10, `environment`: 111, `extraction`: 6, `housing`: 6, `military`: 7, `prop`: 4, `religion`: 6, `road`: 10, `stockpile`: 457, `workshop`: 16
+
+### 9.2 Prefab Provenance (3 CC0 Quaternius MegaKits)
+
+| Source Pack (CC0 1.0) | Total `.gltf` Models | Direct in Blueprints | Unused Native Models |
+|---|---:|---:|---:|
+| `medieval_village` | 176 | 73 | 103 |
+| `fantasy_props` | 94 | 54 | 40 |
+| `stylized_nature` | 68 | 61 | 7 |
+
+- **Tracked blueprints (`assets/prefabs/**/*.json`)**: `155` (`20` generator-based stockpile fill specs, `25` derived Blender kitbash `.glb` sub-assemblies, `0` `.glb` files tracked in `assets/prefabs/`)
+- **Blueprints by directory**: `buildings/agriculture`: 12, `buildings/amenities`: 8, `buildings/civic`: 4, `buildings/extraction`: 6, `buildings/housing`: 6, `buildings/military`: 7, `buildings/religion`: 3, `buildings/stockpile`: 1, `buildings/workshops`: 8, `calibration`: 3, `environment/flora`: 6, `environment/gardens`: 12, `environment/rocks`: 17, `environment/trees`: 32, `roads`: 10, `stockpile`: 20
+
+### 9.3 Exported `.glb` Validation (Gitignored `oc_assets/quaternius/`)
+
+- **Structural validity (`numpy_deep_check=True`)**: `155/155` prefab `.glb`s valid (`0` missing for blueprints), `33/33` derived kitbash/stump `.glb`s valid.
+- **Disk footprint & texture deduplication**: `3747.6 MB` prefabs + `377.1 MB` derived = `4124.7 MB` total. Embedded PNGs total `3664.7 MB` vs `116.2 MB` unique (**54** PNGs, **31.5×** duplication) + `66.0 MB` geometry.
+- **3D-engine & backface-cull checks**: `neg_scale=0`, `bark_normaltree_mask=0`, `missing_normals=0`, `4K_textures=0`, `elevated_min_y=0`, `footprint_overhang=0`, `winding_gt5pct=32` (solid non-foliage: `0`).
+- **Known export optimization items (for future 3D git-tracking pass)**: `151` prefab `.glb`s (`925` solid opaque materials) export Blender's default `doubleSided: true`; `66` `.glb`s contain Blender `.001`-suffixed material names; `68` `.glb`s include uniform procedural PBR materials (`SK_Pile*`, `MI_WindowGlass`, `SK_ForgeCoal`).
+
+### 9.4 Legacy-vs-Quaternius Module Coverage
+
+| Entity Group | Total Modules | Quaternius-Wired | Legacy-Only | Coverage |
+|---|---:|---:|---:|---:|
+| `objects/Structures/*.lua` | 97 | 46 | 51 | 47.4% |
+| `objects/Environment/*.lua` | 13 | 12 | 1 | 92.3% |
+
+- **Packed Quaternius prefabs not yet referenced in active Lua modules (19/199)**: `banner_1`, `banner_2`, `env_dead_1`, `env_dead_5`, `env_pine_1_winter`, `env_rock_desert_1`, `house_cottage_4x4`, `pine_1`, `road_rockpath_round_small_1`, `road_rockpath_round_small_2`, `road_rockpath_round_small_3`, `road_rockpath_round_thin`, `road_rockpath_round_wide`, `road_rockpath_square_small_1`, `road_rockpath_square_small_2`, `road_rockpath_square_small_3`, `road_rockpath_square_thin`, `road_rockpath_square_wide`, `rockpath_square_wide`

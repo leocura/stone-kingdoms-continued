@@ -4,8 +4,19 @@ local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("tanner_workshop (18)")
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("tanner_workshop (9)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuadList({ "tanner", "tanner_interior" }) ~= nil
+local tiles, quadArray, tilesExt, quadArrayExt
+local structOffY = -52
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tiles, quadArray = _G.indexBuildingQuads("tanner_interior", true, 2, qReg)
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("tanner", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("tanner", 4)
+else
+    tiles, quadArray = _G.indexBuildingQuads("tanner_workshop (18)")
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("tanner_workshop (9)")
+end
 
 local ANIM_TANNING_1 = "Tanning_1"
 local ANIM_TANNING_2 = "Tanning_2"
@@ -128,6 +139,9 @@ function LeatherCrafting:findWorkerExitPointAndSendToArmoury()
 end
 
 function LeatherCrafting:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
@@ -206,6 +220,14 @@ function TannerWorkshopAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -228,7 +250,7 @@ function TannerWorkshop:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -52
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.leatherCrafting = LeatherCrafting:new(self.gx + 3, self.gy + 2, self)
@@ -271,6 +293,9 @@ function TannerWorkshop:load(data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

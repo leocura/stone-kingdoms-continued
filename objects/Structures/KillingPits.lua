@@ -96,8 +96,14 @@ function KillingPits:update(_)
             local dx = (unit.gx or 0) - self.gx
             local dy = (unit.gy or 0) - self.gy
             if dx * dx + dy * dy <= r2 then
+                local tx, ty
+                if unit.getTileCoords then
+                    tx, ty = unit:getTileCoords()
+                else
+                    tx, ty = math.floor(unit.gx), math.floor(unit.gy)
+                end
                 local wh = (map and map.getWalkingHeight)
-                    and map:getWalkingHeight(math.floor(unit.gx + 0.5), math.floor(unit.gy + 0.5)) or 0
+                    and map:getWalkingHeight(tx, ty) or 0
                 if wh <= 0 then
                     self:trigger(unit)
                     return

@@ -32,6 +32,9 @@ local EVENTS = {
     OnDiplomacyMessage = 30,
     OnSeasonChanged = 31,
     OnWeatherShock = 32,
+    OnWaveApproaching = 33,
+    OnGateCaptured = 34,
+    OnGateReclaimed = 35,
     season_changed = 31,
     weather_shock = 32,
 }

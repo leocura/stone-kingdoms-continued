@@ -30,6 +30,16 @@ local BREACH_CLASS_NAMES = {
 local DEFAULT_DISPLAY_DURATION = 6.0
 local BREACH_COOLDOWN = 8.0
 
+local function getFortificationAlertText(key, fallback)
+    local lc = package.loaded["objects.Controllers.LanguageController"]
+    local alerts = lc and lc.lines and lc.lines.fortifications and lc.lines.fortifications.alerts
+    local val = alerts and alerts[key]
+    if type(val) == "string" and val ~= "" then
+        return val
+    end
+    return fallback
+end
+
 local cachedPortraits = {}
 local function getPortraitImage(path)
     if not path then
@@ -150,6 +160,13 @@ function DiplomacyController:subscribe()
         local line = selfRef:nextLine(profile.id, "raid") or message
         selfRef:showMessage(profile.id, "raid", line)
     end)
+    local onWaveApproaching = _G.bus.on(Events.OnWaveApproaching, function(_wave, info)
+        local profile = info and info.lordId and AILordProfiles.getProfile(info.lordId)
+        if profile then
+            selfRef:setActiveLord(profile.id)
+            selfRef:showMessage(profile.id, "taunt", nil, 5.5, false)
+        end
+    end)
     local onBreach = _G.bus.on(Events.OnWallBreached, function(structure)
         local now = (_G.state and _G.state.gameTime) or 0
         if now - (selfRef.lastBreachTime or -math.huge) < BREACH_COOLDOWN then
@@ -178,12 +195,25 @@ function DiplomacyController:subscribe()
             selfRef:showMessage(lid, "defeat", nil, 8.0, true)
         end
     end)
+    local onGateCaptured = _G.bus.on(Events.OnGateCaptured, function()
+        local profile = selfRef:getActiveLord()
+        local text = getFortificationAlertText("gateCaptured", "A gatehouse has fallen to the enemy!")
+        selfRef:showMessage(profile.id, "gate_captured", text, 6.5, true)
+    end)
+    local onGateReclaimed = _G.bus.on(Events.OnGateReclaimed, function()
+        local profile = selfRef:getActiveLord()
+        local text = getFortificationAlertText("gateReclaimed", "Your garrison has reclaimed the gatehouse!")
+        selfRef:showMessage(profile.id, "gate_reclaimed", text, 5.5, true)
+    end)
     self.eventHandles = {
         { Events.OnWaveSpawned, onWave },
+        { Events.OnWaveApproaching, onWaveApproaching },
         { Events.OnWallBreached, onBreach },
         { Events.OnMissionCompleted, onVictory },
         { Events.OnMissionFailed, onDefeat },
         { Events.OnLordDied, onLordDied },
+        { Events.OnGateCaptured, onGateCaptured },
+        { Events.OnGateReclaimed, onGateReclaimed },
     }
     self.subscribed = true
 end

@@ -4,7 +4,16 @@ local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("hunter_hut", true)
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("hunter_hut") ~= nil
+local tiles, quadArray
+local structOffY = -37
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("hunter_hut", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("hunter_hut", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("hunter_hut", true)
+end
 
 local ANIM_HUNTER_STAB = "Hunter_Stab"
 local ANIM_HUNTER_CUT = "Hunter_Cut"
@@ -41,6 +50,9 @@ function HunterHutCrafting:initialize(gx, gy, parent)
 end
 
 function HunterHutCrafting:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     Structure.animateProduction(self, _G.dt, true)
 end
 
@@ -140,6 +152,9 @@ function HunterHutMeatStack:initialize(gx, gy, parent)
 end
 
 function HunterHutMeatStack:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, false)
+    end
     Structure.animate(self, _G.dt, true)
 end
 
@@ -229,6 +244,14 @@ function HunterHutAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -252,7 +275,7 @@ function HunterHut:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -37
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
 
@@ -396,7 +419,7 @@ function HunterHut:load(data)
     end
     self.health = data.health
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end

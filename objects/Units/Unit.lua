@@ -1,5 +1,6 @@
 local Object = require('objects.Object')
 local TerrainGrounding = require("terrain.TerrainGrounding")
+local Factions = require("objects.Enums.Factions")
 
 local footstepFx = { _G.fx["footstep_grass_1"], _G.fx["footstep_grass_2"], _G.fx["footstep_grass_3"],
     _G.fx["footstep_grass_4"], _G.fx["footstep_grass_5"] }
@@ -20,6 +21,10 @@ function Unit:initialize(gx, gy, type)
     self.hasMoveDir = false
     self.waypointX = nil
     self.waypointY = nil
+    self.elevationLayer = 0
+    self.waypointLayer = 0
+    self.startLayer = 0
+    self.endLayer = 0
     self.straightWalkSpeed = 2400 * 1
     self.diagonalWalkSpeed = 1500 * 1
     self.unitOffsetX = 30
@@ -67,10 +72,60 @@ function Unit:die()
     _G.removeObjectAt(self.cx, self.cy, self.i, self.o, self)
 end
 
+function Unit:getTileCoords()
+    return math.floor(self.gx), math.floor(self.gy)
+end
+
+function Unit:canClimb()
+    return false
+end
+
+function Unit:getPathProfile(endLayer)
+    local faction = self.faction
+    if faction == nil then
+        faction = Factions.NEUTRAL
+    end
+    return {
+        faction = faction,
+        canClimb = self.canClimb and self:canClimb() or false,
+        startLayer = self.elevationLayer or 0,
+        endLayer = endLayer or 0,
+    }
+end
+
+function Unit:getWalkingHeight()
+    if self.canClimb and not self:canClimb() then
+        return 0
+    end
+    local map = _G.state and _G.state.map
+    if not map then
+        return 0
+    end
+    local tx, ty = math.floor(self.gx), math.floor(self.gy)
+    if map.getEffectiveWalkingHeight then
+        return map:getEffectiveWalkingHeight(tx, ty, self.elevationLayer or 0)
+    end
+    if map.getWalkingHeight then
+        return map:getWalkingHeight(tx, ty)
+    end
+    return 0
+end
+
+local function isMapLayerWalkable(map, gx, gy, layer)
+    if not map then
+        return false
+    end
+    if map.isLayerWalkable then
+        return map:isLayerWalkable(gx, gy, layer)
+    end
+    return map:getWalkable(gx, gy) == 0
+end
+
 function Unit:setNextWaypoint()
     if not self.path then return end
     self.waypointX = self.nd[self.count][1] + 0.5
     self.waypointY = self.nd[self.count][2] + 0.5
+    self.waypointLayer = self.nd[self.count][3] or 0
     self.moveDir = "none"
 end
 
@@ -157,9 +212,7 @@ function Unit:animate()
     local movedFxFy = (self.previousFx ~= self.fx or self.previousFy ~= self.fy)
     self.previousFx, self.previousFy = self.fx, self.fy
     updated = updated or (movedFxFy and Object.isVisibleOnScreen(self))
-    local walkMap = _G.state.map and _G.state.map.walkingHeightmap
-    local walkRow = walkMap and walkMap[math.round(self.gx)]
-    local walkHeight = (walkRow and walkRow[math.round(self.gy)]) or 0
+    local walkHeight = Unit.getWalkingHeight(self)
     if self.instancemesh and self.animation and updated and self.vertId then
         self.lastUpdated = 0
         local offsetX, offsetY = 0, 0
@@ -233,32 +286,38 @@ function Unit:animate()
     end
 end
 
-function Unit:requestPath(xx, yy, noPathCallback)
+function Unit:requestPath(xx, yy, noPathCallback, targetLayer)
     if type(xx) ~= "number" then
         error("Wrong type for request path xx: " .. tostring(xx))
     end
     if type(yy) ~= "number" then
         error("Wrong type for request path yy: " .. tostring(yy))
     end
+    local map = _G.state and _G.state.map
+    local startLayer = self.elevationLayer or 0
+    local endLayer = targetLayer or 0
     self.noPathCallback = noPathCallback
     self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
-    if self.startx == xx and self.starty == yy then
+    self.startLayer = startLayer
+    self.endLayer = endLayer
+    if self.startx == xx and self.starty == yy and startLayer == endLayer then
         self.pathState = "Found"
         self.endx = xx
         self.endy = yy
         self.waypointX = self.startx
         self.waypointY = self.starty
+        self.waypointLayer = endLayer
         self.fx = self.waypointX * 1000
         self.fy = self.waypointY * 1000
         self.moveDir = "north"
         return true
     end
-    if _G.state.map:getWalkable(self.startx, self.starty) ~= 0 then
+    if not isMapLayerWalkable(map, self.startx, self.starty, startLayer) then
         for x = -1, 1 do
             for y = -1, 1 do
                 if x ~= 0 or y ~= 0 then
                     local newgx, newgy = self.startx + x, self.starty + y
-                    if _G.state.map:getWalkable(newgx, newgy) == 0 then
+                    if isMapLayerWalkable(map, newgx, newgy, startLayer) then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
                         self:updatePosition()
                         self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
@@ -272,12 +331,18 @@ function Unit:requestPath(xx, yy, noPathCallback)
     self.hasMoveDir = false
     self.endx = xx
     self.endy = yy
-    if _G.state.map:getWalkable(xx, yy) == 1 then
+    local profile = self.getPathProfile and self:getPathProfile(endLayer) or nil
+    if profile then
+        profile.startLayer = startLayer
+        profile.endLayer = endLayer
+    end
+    self.pathProfile = profile
+    if not isMapLayerWalkable(map, xx, yy, endLayer) then
         self.setNoPathOnNextUpdate = true
         self.pathState = "Waiting for path"
         return false
     else
-        _G.finder:requestPath(self.startx, self.starty, xx, yy)
+        _G.finder:requestPath(self.startx, self.starty, xx, yy, profile)
         self.pathState = "Waiting for path"
         return true
     end
@@ -296,13 +361,17 @@ function Unit:requestPathToMultipleGoals(goals, noPathCallback)
         self.pathState = "Waiting for path"
         return false
     end
+    local map = _G.state and _G.state.map
+    local startLayer = self.elevationLayer or 0
     self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
-    if _G.state.map:getWalkable(self.startx, self.starty) ~= 0 then
+    self.startLayer = startLayer
+    self.endLayer = 0
+    if not isMapLayerWalkable(map, self.startx, self.starty, startLayer) then
         for x = -1, 1 do
             for y = -1, 1 do
                 if x ~= 0 or y ~= 0 then
                     local newgx, newgy = self.startx + x, self.starty + y
-                    if _G.state.map:getWalkable(newgx, newgy) == 0 then
+                    if isMapLayerWalkable(map, newgx, newgy, startLayer) then
                         self.fx, self.fy = newgx * 1000, newgy * 1000
                         self:updatePosition()
                         self.startx, self.starty = math.floor(self.gx), math.floor(self.gy)
@@ -316,7 +385,13 @@ function Unit:requestPathToMultipleGoals(goals, noPathCallback)
     self.hasMoveDir = false
     self.endx = goals[1].x
     self.endy = goals[1].y
-    _G.finder:requestPathToMultipleGoals(self.startx, self.starty, goals)
+    local profile = self.getPathProfile and self:getPathProfile(0) or nil
+    if profile then
+        profile.startLayer = startLayer
+        profile.endLayer = 0
+    end
+    self.pathProfile = profile
+    _G.finder:requestPathToMultipleGoals(self.startx, self.starty, goals, profile)
     self.pathState = "Waiting for path"
     return true
 end
@@ -326,7 +401,9 @@ function Unit:reachedWaypoint()
 end
 
 function Unit:reachedPathEnd()
-    if self.startx == self.endx and self.starty == self.endy then return true end
+    if self.startx == self.endx and self.starty == self.endy and (self.startLayer or 0) == (self.endLayer or 0) then
+        return true
+    end
     if not self.path then
         self.pathState = "none"
         self.waitingForPathTimer = 0
@@ -377,7 +454,13 @@ function Unit:pathfind()
         end
         return
     end
-    self.path = _G.finder:getPath(self.startx, self.starty, self.endx, self.endy)
+    local profile = self.pathProfile
+    if not profile and self.getPathProfile then
+        profile = self:getPathProfile(self.endLayer or 0)
+        profile.startLayer = self.startLayer or self.elevationLayer or 0
+        self.pathProfile = profile
+    end
+    self.path = _G.finder:getPath(self.startx, self.starty, self.endx, self.endy, profile)
     if self.path then
         if type(self.path) == "table" then
             self.nd = {}
@@ -403,6 +486,13 @@ function Unit:pathfind()
             end
             self.waypointX = self.nd[0][1] + 0.5
             self.waypointY = self.nd[0][2] + 0.5
+            self.waypointLayer = self.nd[0][3] or 0
+            local map = _G.state and _G.state.map
+            if self.waypointLayer == 1 and map and map.getOverpassHeight
+                and math.floor(self.gx) == self.nd[0][1] and math.floor(self.gy) == self.nd[0][2]
+                and map:getOverpassHeight(self.nd[0][1], self.nd[0][2]) > 0 then
+                self.elevationLayer = 1
+            end
             self.moveDir = "none"
             self.pathState = "Found"
             return true
@@ -413,7 +503,7 @@ function Unit:pathfind()
             if self.startx ~= math.floor(self.gx) and self.starty ~= math.floor(self.gy) then
                 self.startx = math.floor(self.gx)
                 self.starty = math.floor(self.gy)
-                self:requestPath(self.endx, self.endy, self.noPathCallback)
+                self:requestPath(self.endx, self.endy, self.noPathCallback, self.endLayer)
                 return
             end
             self.pathState = "No path"
@@ -536,6 +626,19 @@ end
 function Unit:updatePosition()
     self.previousCx, self.previousCy = self.cx, self.cy
     self.gx, self.gy = self.fx * 0.001, self.fy * 0.001
+    local map = _G.state and _G.state.map
+    if map and map.getOverpassHeight then
+        local tx, ty = math.floor(self.gx), math.floor(self.gy)
+        if map:getOverpassHeight(tx, ty) > 0 then
+            if self.pathState == "Found" and self.waypointX and self.waypointY
+                and math.floor(self.waypointX) == tx and math.floor(self.waypointY) == ty
+                and (self.waypointLayer or 0) == 1 then
+                self.elevationLayer = 1
+            end
+        elseif (self.elevationLayer or 0) ~= 0 then
+            self.elevationLayer = 0
+        end
+    end
     self.cx, self.cy = math.floor(math.floor(self.gx) / _G.chunkWidth), math.floor(math.floor(self.gy) / _G.chunkHeight)
     local xx, yy = math.floor((self.gx) % (_G.chunkWidth)), math.floor((self.gy) % (_G.chunkHeight))
     self.lastI, self.lastO = self.i, self.o
@@ -553,9 +656,7 @@ function Unit:updatePosition()
         self.vertId = nil
         self.instancemesh = nil
         if self.animation then
-            local walkMap = _G.state.map and _G.state.map.walkingHeightmap
-            local walkRow = walkMap and walkMap[math.floor(self.gx)]
-            local walkHeight = (walkRow and walkRow[math.floor(self.gy)]) or 0
+            local walkHeight = Unit.getWalkingHeight(self)
             local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(
                 self.x + (self.offsetX or 0) + _G.offsetX, self.y + (self.offsetY or 0) + _G.offsetY - walkHeight)
             local qx, qy, qw, qh = quad:getViewport()
@@ -718,6 +819,10 @@ function Unit:serialize()
     data.hasMoveDir = self.hasMoveDir
     data.waypointX = self.waypointX
     data.waypointY = self.waypointY
+    data.elevationLayer = self.elevationLayer or 0
+    data.waypointLayer = self.waypointLayer or 0
+    data.startLayer = self.startLayer or 0
+    data.endLayer = self.endLayer or 0
     data.straightWalkSpeed = self.straightWalkSpeed
     data.diagonalWalkSpeed = self.diagonalWalkSpeed
     data.unitOffsetX = self.unitOffsetX
@@ -757,12 +862,17 @@ end
 function Unit:clearPath()
     self.nd = {}
     self.waypointX, self.waypointY = nil, nil
+    self.waypointLayer = 0
     self.previousDir = "none"
     self.moveDir = "none"
     self.count = 1
 end
 
-function Unit:load(_)
+function Unit:load(data)
+    self.elevationLayer = (data and data.elevationLayer) or 0
+    self.waypointLayer = (data and data.waypointLayer) or 0
+    self.startLayer = (data and data.startLayer) or self.elevationLayer
+    self.endLayer = (data and data.endLayer) or 0
     table.insert(self.locationsCx, self.cx)
     table.insert(self.locationsCy, self.cy)
     table.insert(self.locationsI, self.i)

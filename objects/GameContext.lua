@@ -96,6 +96,31 @@ GameContext.static.CONTROLLER_MANIFEST = {
         load = requireModule("states.ui.ledger.ledger_overlay"),
     },
     {
+        key = "SiegeHudOverlay",
+        globalKey = "SiegeHudOverlay",
+        mode = "game",
+        load = requireModule("states.ui.siege.siege_hud_overlay"),
+        postInit = function(instance)
+            if instance and instance.reset then
+                instance.reset()
+            end
+        end,
+    },
+    {
+        key = "BattleSummaryOverlay",
+        globalKey = "BattleSummaryOverlay",
+        mode = "game",
+        load = requireModule("states.ui.siege.battle_summary_overlay"),
+        postInit = function(instance)
+            if instance and instance.reset then
+                instance.reset()
+            end
+            if instance and instance.subscribe then
+                instance.subscribe()
+            end
+        end,
+    },
+    {
         key = "ReligionController",
         globalKey = "ReligionController",
         mode = "both",

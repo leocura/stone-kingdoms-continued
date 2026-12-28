@@ -4,12 +4,32 @@ local lume = require("lume")
 local PathController = _G.class('PathController')
 PathController.static.MAX_CACHED_PATHS = 512
 
-local function pathKey(sx, sy, ex, ey)
-    return tostring(sx) .. ":" .. tostring(sy) .. ":" .. tostring(ex) .. ":" .. tostring(ey)
+local DEFAULT_PROFILE_KEY = "1:1:0:0"
+
+local function makeProfileKey(profile)
+    if not profile then
+        return DEFAULT_PROFILE_KEY
+    end
+    local faction = profile.faction
+    if faction == nil then
+        faction = 1
+    end
+    local climb = (profile.canClimb == false) and 0 or 1
+    local startLayer = profile.startLayer or 0
+    local endLayer = profile.endLayer or 0
+    return tostring(faction) .. ":" .. tostring(climb) .. ":" .. tostring(startLayer) .. ":" .. tostring(endLayer)
+end
+
+PathController.static.makeProfileKey = makeProfileKey
+
+local function pathKey(sx, sy, ex, ey, profileKey)
+    return (profileKey or DEFAULT_PROFILE_KEY) .. "|"
+        .. tostring(sx) .. ":" .. tostring(sy) .. ":" .. tostring(ex) .. ":" .. tostring(ey)
 end
 
 function PathController:initialize()
     self.paths = newAutotable(4)
+    self.profilePaths = {}
     self.onPathFoundCallbacks = {}
     self.rememberedPaths = {}
     self.rememberedKeys = {}
@@ -20,14 +40,30 @@ function PathController:initialize()
     self.cacheGeneration = 0
 end
 
+function PathController:_getBucket(pKey, create)
+    local key = pKey or DEFAULT_PROFILE_KEY
+    if key == DEFAULT_PROFILE_KEY then
+        return self.paths
+    end
+    self.profilePaths = self.profilePaths or {}
+    local bucket = self.profilePaths[key]
+    if not bucket and create then
+        bucket = newAutotable(4)
+        self.profilePaths[key] = bucket
+    end
+    return bucket
+end
+
 function PathController:invalidateCache()
     self.cacheGeneration = (self.cacheGeneration or 0) + 1
     self.onPathFoundCallbacks = {}
-    if self.rememberedCount == 0 and next(self.paths) == nil then
+    if self.rememberedCount == 0 and next(self.paths) == nil
+        and (not self.profilePaths or next(self.profilePaths) == nil) then
         self.framesPassed = 0
         return
     end
     self.paths = newAutotable(4)
+    self.profilePaths = {}
     self.rememberedPaths = {}
     self.rememberedKeys = {}
     self.rememberedHead = 1
@@ -43,9 +79,11 @@ function PathController:_evictOldest()
         self.rememberedHead = self.rememberedHead + 1
         if entry then
             local key = entry[5]
+            local pKey = entry[6] or DEFAULT_PROFILE_KEY
             self.rememberedKeys[key] = nil
             self.rememberedCount = math.max(0, self.rememberedCount - 1)
-            local t1 = rawget(self.paths, entry[1])
+            local bucket = self:_getBucket(pKey, false)
+            local t1 = bucket and rawget(bucket, entry[1])
             local t2 = t1 and rawget(t1, entry[2])
             local t3 = t2 and rawget(t2, entry[3])
             if t3 then
@@ -64,8 +102,9 @@ function PathController:_evictOldest()
     return false
 end
 
-function PathController:_rememberPath(sx, sy, ex, ey)
-    local key = pathKey(sx, sy, ex, ey)
+function PathController:_rememberPath(sx, sy, ex, ey, pKey)
+    local profileKey = pKey or DEFAULT_PROFILE_KEY
+    local key = pathKey(sx, sy, ex, ey, profileKey)
     if self.rememberedKeys[key] then
         return
     end
@@ -76,28 +115,38 @@ function PathController:_rememberPath(sx, sy, ex, ey)
         end
     end
     self.rememberedTail = self.rememberedTail + 1
-    self.rememberedPaths[self.rememberedTail] = { sx, sy, ex, ey, key }
+    self.rememberedPaths[self.rememberedTail] = { sx, sy, ex, ey, key, profileKey }
     self.rememberedKeys[key] = true
     self.rememberedCount = self.rememberedCount + 1
 end
 
-function PathController:requestPath(startx, starty, endx, endy)
-    _G.channel.request:push({
+function PathController:requestPath(startx, starty, endx, endy, profile)
+    local req = {
         sx = startx,
         sy = starty,
         ex = endx,
         ey = endy,
         generation = self.cacheGeneration or 0
-    })
+    }
+    if profile ~= nil then
+        req.profile = profile
+        req.profileKey = makeProfileKey(profile)
+    end
+    _G.channel.request:push(req)
 end
 
-function PathController:requestPathToMultipleGoals(startx, starty, endNodes)
-    _G.channel.request:push({
+function PathController:requestPathToMultipleGoals(startx, starty, endNodes, profile)
+    local req = {
         sx = startx,
         sy = starty,
         endNodes = endNodes,
         generation = self.cacheGeneration or 0
-    })
+    }
+    if profile ~= nil then
+        req.profile = profile
+        req.profileKey = makeProfileKey(profile)
+    end
+    _G.channel.request:push(req)
 end
 
 -- Do not use unless you know what you're doing
@@ -143,8 +192,10 @@ function PathController:update()
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
                     if cb then cb(false) end
                 else
-                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
-                    self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
+                    local pKey = pathdata.profileKey or DEFAULT_PROFILE_KEY
+                    local bucket = self:_getBucket(pKey, true)
+                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey, pKey)
+                    bucket[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = 1
                 end
             else
                 if pathdata.uuid then
@@ -152,8 +203,10 @@ function PathController:update()
                     self.onPathFoundCallbacks[pathdata.uuid] = nil
                     if cb then cb(pathdata.nodes) end
                 else
-                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey)
-                    self.paths[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
+                    local pKey = pathdata.profileKey or DEFAULT_PROFILE_KEY
+                    local bucket = self:_getBucket(pKey, true)
+                    self:_rememberPath(pathdata.sx, pathdata.sy, pathdata.ex, pathdata.ey, pKey)
+                    bucket[pathdata.sx][pathdata.sy][pathdata.ex][pathdata.ey] = pathdata.nodes
                 end
             end
         else
@@ -162,8 +215,10 @@ function PathController:update()
     until (not pathdata)
 end
 
-function PathController:getPath(startx, starty, endx, endy)
-    local t1 = rawget(self.paths, startx)
+function PathController:getPath(startx, starty, endx, endy, profile)
+    local pKey = makeProfileKey(profile)
+    local bucket = self:_getBucket(pKey, false)
+    local t1 = bucket and rawget(bucket, startx)
     local t2 = t1 and rawget(t1, starty)
     local t3 = t2 and rawget(t2, endx)
     local cached = t3 and rawget(t3, endy)
@@ -171,7 +226,7 @@ function PathController:getPath(startx, starty, endx, endy)
         if cached == 1 then
             return 2
         elseif type(cached) == 'table' then
-            self:_rememberPath(startx, starty, endx, endy)
+            self:_rememberPath(startx, starty, endx, endy, pKey)
             local copy = {}
             for idx = 1, #cached do
                 copy[idx] = cached[idx]

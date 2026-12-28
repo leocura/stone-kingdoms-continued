@@ -3,8 +3,18 @@ local Structure = require("objects.Structure")
 local VariantRegistry = require("objects.Economy.VariantRegistry")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
+local LanguageController = require("objects.Controllers.LanguageController")
 
-local tiles, quadArray = _G.indexBuildingQuads("farm (1)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("wheat_farm") ~= nil
+local tiles, quadArray
+local structOffY = -40 - 6 - 8
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("wheat_farm", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("wheat_farm", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("farm (1)")
+end
 local farmlandTilesStage0 = { tileQuads["tile_farmland_stage_0 (1)"], tileQuads["tile_farmland_stage_0 (2)"],
     tileQuads["tile_farmland_stage_0 (3)"], tileQuads["tile_farmland_stage_0 (4)"] }
 local farmlandTilesStage1 = { tileQuads["tile_farmland_stage_1 (1)"], tileQuads["tile_farmland_stage_1 (2)"],
@@ -54,6 +64,15 @@ function WheatFarmAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+                obj.offsetX = 16
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     obj.parent = _G.state:dereferenceObject(data.parent)
@@ -205,6 +224,22 @@ end
 
 local WheatFarm = _G.class("WheatFarm", Structure)
 
+local function isPlantableGrain(variantId)
+    if type(variantId) ~= "string" then
+        return false
+    end
+    local def = VariantRegistry.getVariant(variantId)
+    return def ~= nil and def.category == "grain" and def.plantable == true
+end
+
+local function getDefaultPlantableGrain()
+    local plantable = VariantRegistry.getPlantableGrainVariants()
+    if plantable[1] then
+        return plantable[1].id
+    end
+    return VariantRegistry.getDefaultVariant("grain") or "rye"
+end
+
 WheatFarm.static.WIDTH = 3
 WheatFarm.static.LENGTH = 3
 WheatFarm.static.EFFECTIVE_WIDTH = 12
@@ -212,18 +247,24 @@ WheatFarm.static.EFFECTIVE_LENGTH = 12
 WheatFarm.static.HEIGHT = 14
 WheatFarm.static.ALIAS_NAME = "WheatFarmAlias"
 WheatFarm.static.DESTRUCTIBLE = true
+WheatFarm.static.HOVERTEXT = (LanguageController.lines and LanguageController.lines.objects
+    and LanguageController.lines.objects.hoverText and LanguageController.lines.objects.hoverText.wheatFarm)
+    or "Click to manage crops & fallow"
 
 function WheatFarm:initialize(gx, gy, type)
     _G.JobController:add("WheatFarmer", self)
     type = type or "Static structure"
     Structure.initialize(self, gx, gy, type)
     self.health = 400
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -40 - 6 - 8
+    self.offsetY = structOffY
 
     self.state = 0
-    self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
+    self.cropVariant = getDefaultPlantableGrain()
     self.isFallow = false
 
     for xx = -1, 12 do
@@ -246,7 +287,7 @@ function WheatFarm:initialize(gx, gy, type)
 
     for tile = 1, tiles do
         local whf = WheatFarmAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile, 14)
+            -self.offsetY + 8 * tile, useQuaternius and 16 or 14)
         whf.tileKey = tiles + 1 + tile
     end
     self.availablePlantTiles = 0
@@ -346,6 +387,9 @@ end
 function WheatFarm:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.landTiles = {}
     for idx, ltiles in ipairs(data.landTilesRaw) do
@@ -360,10 +404,10 @@ function WheatFarm:load(data)
             end
         end
     end
-    if data.cropVariant and VariantRegistry.getCategory(data.cropVariant) == "grain" then
+    if data.cropVariant and isPlantableGrain(data.cropVariant) then
         self.cropVariant = data.cropVariant
     else
-        self.cropVariant = VariantRegistry.getDefaultVariant("grain") or "rye"
+        self.cropVariant = getDefaultPlantableGrain()
     end
     self.isFallow = data.isFallow == true
     if data.wheatWorker then
@@ -374,7 +418,7 @@ function WheatFarm:load(data)
 end
 
 function WheatFarm:setCropVariant(variantId)
-    if VariantRegistry.getCategory(variantId) ~= "grain" then
+    if not isPlantableGrain(variantId) then
         return false
     end
     self.cropVariant = variantId
@@ -382,7 +426,7 @@ function WheatFarm:setCropVariant(variantId)
 end
 
 function WheatFarm:getCropVariant()
-    return self.cropVariant or VariantRegistry.getDefaultVariant("grain") or "rye"
+    return self.cropVariant or getDefaultPlantableGrain()
 end
 
 function WheatFarm:getPlotId()
@@ -399,7 +443,7 @@ function WheatFarm:isFallowPlot()
 end
 
 function WheatFarm:cycleCropVariant()
-    local variants = VariantRegistry.getVariantsByCategory("grain")
+    local variants = VariantRegistry.getPlantableGrainVariants()
     if #variants == 0 then
         return nil
     end
@@ -438,12 +482,11 @@ function WheatFarm:getStatusSummary()
 end
 
 function WheatFarm:onClick()
-    local result = self:cycleCropVariant()
-    local okOverlay, LedgerOverlay = pcall(require, "states.ui.ledger.ledger_overlay")
-    if okOverlay and type(LedgerOverlay) == "table" then
-        LedgerOverlay.statusMessage = self:getStatusSummary()
+    local ActionBar = require("states.ui.ActionBar")
+    if ActionBar.setChosenWheatFarm then
+        ActionBar:setChosenWheatFarm(self)
     end
-    return result
+    ActionBar:switchMode("wheat_farm")
 end
 
 function WheatFarm:serialize()

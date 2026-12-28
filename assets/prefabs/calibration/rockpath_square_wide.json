@@ -1,0 +1,50 @@
+{
+  "id": "rockpath_square_wide",
+  "version": 1,
+  "display_name": "Cobblestone Path Tile (Calibration 1x1)",
+  "description": "1x1 tile calibration prefab verifying exact 32x16 dimetric ground diamond projection (trimmed to 30 px wide matching legacy Cobble_road).",
+  "category": "calibration",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "tile",
+    "trim_px": 2
+  },
+  "layers": ["exterior"],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 32,
+    "padding_px": { "top": 2, "bottom": 0, "left": 0, "right": 0 },
+    "shadow_catcher": false,
+    "icon_size_px": 64,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 46.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "saturation": 1.0,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "cobble_tile",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [0.0, 0.0, 0.0],
+      "rotation_deg": [0.0, 0.0, 0.0],
+      "scale": 1.0,
+      "layers": ["exterior"],
+      "sub_assembly": "road",
+      "cast_shadow": false
+    }
+  ]
+}

@@ -338,22 +338,43 @@ if (...) then
     -- @tparam int clearance the amount of clearance (i.e the pathing agent size) to consider
     -- @treturn path a path (array of nodes) when found, otherwise nil
     -- @usage local path = myFinder:getPath(1,1,5,5)
-    function Pathfinder:getPath(startX, startY, endXorEndNodes, endY, clearance, multipleEndNodes)
+    function Pathfinder:getPath(startX, startY, endXorEndNodes, endY, clearance, multipleEndNodes, profile)
         self:reset()
-        local startNode = self._grid:getNodeAt(startX, startY)
+        self._profile = profile
+        local startLayer = (profile and profile.startLayer) or 0
+        local endLayer = (profile and profile.endLayer) or 0
+        local startNode
+        if self._grid.getNodeAtLayer then
+            startNode = self._grid:getNodeAtLayer(startX, startY, startLayer)
+        else
+            startNode = self._grid:getNodeAt(startX, startY)
+        end
         local endNode = endXorEndNodes
         if not multipleEndNodes then
-            endNode = self._grid:getNodeAt(endXorEndNodes, endY)
+            if self._grid.getNodeAtLayer then
+                endNode = self._grid:getNodeAtLayer(endXorEndNodes, endY, endLayer)
+            else
+                endNode = self._grid:getNodeAt(endXorEndNodes, endY)
+            end
         else
             local newEndNodes = {}
             for _, v in ipairs(endXorEndNodes) do
-                newEndNodes[#newEndNodes + 1] = self._grid:getNodeAt(v.x, v.y)
+                local n
+                if self._grid.getNodeAtLayer then
+                    n = self._grid:getNodeAtLayer(v.x, v.y, v.layer or endLayer)
+                else
+                    n = self._grid:getNodeAt(v.x, v.y)
+                end
+                if n then
+                    newEndNodes[#newEndNodes + 1] = n
+                end
             end
             endNode = newEndNodes
         end
-        --assert(startNode, ('Invalid location [%d, %d]'):format(startX, startY))
-        --assert(endNode and self._grid:isWalkableAt(endX, endY),
-        --('Invalid or unreachable location [%d, %d]'):format(endX, endY))
+        if not startNode or (not multipleEndNodes and not endNode) or (multipleEndNodes and #endNode == 0) then
+            self:reset()
+            return nil
+        end
         local toClear = self._toClear
         if not toClear then
             toClear = {}
@@ -383,6 +404,7 @@ if (...) then
             end
         end
         self._toClear = {}
+        self._profile = nil
         return self
     end
 

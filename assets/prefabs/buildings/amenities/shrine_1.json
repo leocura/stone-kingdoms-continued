@@ -1,0 +1,191 @@
+{
+  "id": "shrine_1",
+  "version": 1,
+  "display_name": "Wayside Shrine (Tabernacle)",
+  "description": "2x2 arched stone wayside shrine with gable cap, chalice, and candles.",
+  "category": "religion",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "sh1_path",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        0.0,
+        -0.01,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "base",
+      "scale": 1.35,
+      "cast_shadow": false
+    },
+    {
+      "id": "sh1_core",
+      "pack": "medieval_village",
+      "asset": "Shrine_Tabernacle.glb",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "monument"
+    },
+    {
+      "id": "sh1_chal",
+      "pack": "fantasy_props",
+      "asset": "Chalice.gltf",
+      "position": [
+        0.0,
+        1.62,
+        0.16
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 1.35
+    },
+    {
+      "id": "sh1_cnd",
+      "pack": "fantasy_props",
+      "asset": "CandleStick_Triple.gltf",
+      "position": [
+        -0.28,
+        1.62,
+        0.22
+      ],
+      "rotation_deg": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props"
+    },
+    {
+      "id": "sh1_cs1",
+      "pack": "fantasy_props",
+      "asset": "CandleStick_Stand.gltf",
+      "position": [
+        1.28,
+        0.0,
+        0.55
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 0.9
+    },
+    {
+      "id": "sh1_vase",
+      "pack": "fantasy_props",
+      "asset": "Vase_4.gltf",
+      "position": [
+        -1.18,
+        0.0,
+        0.72
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "props",
+      "scale": 1.05
+    },
+    {
+      "id": "sh1_flw",
+      "pack": "stylized_nature",
+      "asset": "Flower_3_Group.gltf",
+      "position": [
+        0.85,
+        0.0,
+        1.25
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "scale": 0.44,
+      "cast_shadow": false
+    }
+  ]
+}

@@ -1,10 +1,15 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local anim = require("libraries.anim8")
 local Structure = require("objects.Structure")
 local Peasant = require("objects.Units.Peasant")
 local Object = require("objects.Object")
 local Events = require "objects.Enums.Events"
 local ActionBar = require("states.ui.ActionBar")
+
+local qCampfire = envQuads.getQuad("campfire")
+local qCampfireLit = envQuads.getQuad("campfire_lit")
+local useQuaternius = qCampfire ~= nil and qCampfireLit ~= nil
 
 local ANIM_CAMPFIRE_BURNING = "Campfire burning"
 local ANIM_FLOAT_CIRCLE_GREEN = "Peasants coming float"
@@ -239,7 +244,11 @@ function CampfireAlias.static:deserialize(data)
         obj.parent = _G.state:dereferenceObject(data.parent)
     end
     if data.tileKey then
-        obj.tile = tileQuads[data.tileKey]
+        if useQuaternius and data.animatedAlias then
+            obj.tile = obj.animated and qCampfireLit or qCampfire
+        else
+            obj.tile = tileQuads[data.tileKey]
+        end
         obj.tileKey = data.tileKey
         obj:render()
     end
@@ -288,8 +297,12 @@ function Campfire:initialize(gx, gy, type)
     CampfireAlias:new(self.gx + 1, self.gy, self)
     CampfireAlias:new(self.gx + 1, self.gy - 1, self)
     self.animatedAlias = CampfireAlias:new(self.gx + 1, self.gy + 1, self, true)
-    self.animatedAlias.tileKey = "campfire (1)"
-    self.animatedAlias.tile = tileQuads[self.animatedAlias.tileKey]
+    self.animatedAlias.tileKey = useQuaternius and "campfire" or "campfire (1)"
+    self.animatedAlias.tile = useQuaternius and qCampfire or tileQuads[self.animatedAlias.tileKey]
+    if useQuaternius then
+        self.animatedAlias.offsetX = 0
+        self.animatedAlias.offsetY = 0
+    end
     CampfireAlias:new(self.gx + 2, self.gy, self)
     CampfireAlias:new(self.gx + 2, self.gy + 1, self)
     CampfireAlias:new(self.gx + 2, self.gy - 1, self)
@@ -318,9 +331,18 @@ end
 
 function Campfire:getNextFreeSpot(peasant)
     if not self.animated then
-        self.animatedAlias.animated = true
-        self.animatedAlias.offsetY = -22 - 16
-        self.animatedAlias.animation = _G.anim.newAnimation(an[ANIM_CAMPFIRE_BURNING], 0.1, nil, ANIM_CAMPFIRE_BURNING)
+        if useQuaternius then
+            self.animatedAlias.animated = false
+            self.animatedAlias.offsetX = 0
+            self.animatedAlias.offsetY = 0
+            self.animatedAlias.tileKey = "campfire_lit"
+            self.animatedAlias.tile = qCampfireLit
+            Structure.render(self.animatedAlias)
+        else
+            self.animatedAlias.animated = true
+            self.animatedAlias.offsetY = -22 - 16
+            self.animatedAlias.animation = _G.anim.newAnimation(an[ANIM_CAMPFIRE_BURNING], 0.1, nil, ANIM_CAMPFIRE_BURNING)
+        end
     end
     for xx = -1, 3 do
         for yy = -2, 3 do
@@ -346,7 +368,14 @@ function Campfire:getFreePeasant()
                 self.peasants = self.peasants - 1
                 if self.peasants == 0 then
                     self.animatedAlias.animated = false
-                    self.animatedAlias.offsetY = -16
+                    if useQuaternius then
+                        self.animatedAlias.offsetX = 0
+                        self.animatedAlias.offsetY = 0
+                        self.animatedAlias.tileKey = "campfire"
+                        self.animatedAlias.tile = qCampfire
+                    else
+                        self.animatedAlias.offsetY = -16
+                    end
                     Structure.render(self.animatedAlias)
                 end
                 peasant.state = "Waiting"
@@ -467,6 +496,13 @@ function Campfire:load(data)
     end
     self.animatedAlias = _G.state:dereferenceObject(data.animatedAlias)
     self.animatedAlias.parent = self
+    if useQuaternius then
+        self.animatedAlias.animated = false
+        self.animatedAlias.offsetX = 0
+        self.animatedAlias.offsetY = 0
+        self.animatedAlias.tileKey = (self.peasants or 0) > 0 and "campfire_lit" or "campfire"
+        self.animatedAlias.tile = (self.peasants or 0) > 0 and qCampfireLit or qCampfire
+    end
     _G.campfire = self
     if _G.state.chunkObjects[self.animatedAlias.cx][self.animatedAlias.cy] == nil then
         _G.state.chunkObjects[self.animatedAlias.cx][self.animatedAlias.cy] = {}

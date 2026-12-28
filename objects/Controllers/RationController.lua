@@ -5,7 +5,9 @@ local colorRed = {200 / 255, 90 / 255, 90 / 255, 1}
 local colorWhite = {1, 1, 1, 1}
 local colorGreen = {130 / 255, 220 / 255, 123 / 255, 1}
 
-local moodImage, moodText = unpack(require("states.ui.granary.food_rations"))
+local foodRations = require("states.ui.granary.food_rations")
+local moodImage, moodText = unpack(foodRations)
+local syncTierUI = type(foodRations) == "table" and foodRations.syncTierUI or nil
 local RationController = _G.class("RationController")
 
 local counter = 100
@@ -212,8 +214,11 @@ function RationController:setTierRationLevel(tier, level)
     self.tiers[tier] = level
     if tier == "commoners" then
         self:setRationLevel(level)
-    elseif tier == "elite" then
+    else
         self:updateUI()
+    end
+    if type(syncTierUI) == "function" then
+        syncTierUI(self)
     end
     return true
 end
@@ -419,6 +424,9 @@ function RationController:getRationProgress()
 end
 
 function RationController:updateUI(force)
+    if type(syncTierUI) == "function" then
+        syncTierUI(self)
+    end
     local moodLevel = self:getMoodLevel()
     if not force and self._lastMoodLevel == moodLevel then
         return

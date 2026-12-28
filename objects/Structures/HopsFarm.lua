@@ -3,7 +3,16 @@ local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("farm (2)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("hops_farm") ~= nil
+local tiles, quadArray
+local structOffY = -64 - 6 - 8
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("hops_farm", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("hops_farm", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("farm (2)")
+end
 local farmlandTilesStage0 = { tileQuads["tile_farmland_hops_1 (1)"], tileQuads["tile_farmland_hops_2 (1)"] }
 local farmlandTilesStage1 = { tileQuads["tile_farmland_hops_1 (2)"], tileQuads["tile_farmland_hops_2 (2)"] }
 local farmlandTilesStage2 = { tileQuads["tile_farmland_hops_1 (3)"], tileQuads["tile_farmland_hops_2 (3)"] }
@@ -51,6 +60,15 @@ function HopsFarmAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+                obj.offsetX = 16
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     obj.parent = _G.state:dereferenceObject(data.parent)
@@ -227,9 +245,12 @@ function HopsFarm:initialize(gx, gy, type)
     type = type or "Static structure"
     Structure.initialize(self, gx, gy, type)
     self.health = 400
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -64 - 6 - 8
+    self.offsetY = structOffY
 
     self.state = 0
 
@@ -253,7 +274,7 @@ function HopsFarm:initialize(gx, gy, type)
 
     for tile = 1, tiles do
         local whf = HopsFarmAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile, 14)
+            -self.offsetY + 8 * tile, useQuaternius and 16 or 14)
         whf.tileKey = tiles + 1 + tile
     end
     self.availablePlantTiles = 0
@@ -386,6 +407,9 @@ end
 function HopsFarm:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.landTiles = {}
     for idx, ltiles in ipairs(data.landTilesRaw) do

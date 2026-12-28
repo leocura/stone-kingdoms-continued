@@ -23,6 +23,8 @@ function Map:initialize()
     self.walkingHeightmap = ffi.new(
         "unsigned short[" .. self.mapWidthInTiles .. "][" .. self.mapHeightInTiles .. "]", {}
     )
+    self.overpassHeightmap = {}
+    self.tileAccessMap = {}
     self.terrainGrid = TerrainGrid:new(self.mapWidthInTiles, self.mapHeightInTiles)
     self.terrainGridSynced = false
 end
@@ -43,10 +45,38 @@ function Map:resize(widthInTiles, heightInTiles)
             newWalkingHeight[x][y] = self.walkingHeightmap[x][y]
         end
     end
+    local newOverpass = {}
+    if self.overpassHeightmap then
+        for x, col in pairs(self.overpassHeightmap) do
+            if x >= 0 and x < newW then
+                for y, h in pairs(col) do
+                    if y >= 0 and y < newH and h and h ~= 0 then
+                        if not newOverpass[x] then newOverpass[x] = {} end
+                        newOverpass[x][y] = h
+                    end
+                end
+            end
+        end
+    end
+    local newAccess = {}
+    if self.tileAccessMap then
+        for x, col in pairs(self.tileAccessMap) do
+            if x >= 0 and x < newW then
+                for y, flags in pairs(col) do
+                    if y >= 0 and y < newH and flags and flags ~= 0 then
+                        if not newAccess[x] then newAccess[x] = {} end
+                        newAccess[x][y] = flags
+                    end
+                end
+            end
+        end
+    end
     self.mapWidthInTiles = newW
     self.mapHeightInTiles = newH
     self.collisionMap = newCollision
     self.walkingHeightmap = newWalkingHeight
+    self.overpassHeightmap = newOverpass
+    self.tileAccessMap = newAccess
     if self.terrainGrid then
         self.terrainGrid:allocate(newW, newH)
         self.terrainGridSynced = false
@@ -156,6 +186,117 @@ end
 
 function Map:setHeight(gx, gy, height)
     self:setWalkingHeight(gx, gy, height)
+end
+
+---@param gx number
+---@param gy number
+---@param height number
+---@return nil
+function Map:setOverpassHeight(gx, gy, height)
+    height = height or 0
+    if gx < 0 or gx >= self:getMapWidthInTiles() or gy < 0 or gy >= self:getMapHeightInTiles() then
+        return
+    end
+    if height == self:getOverpassHeight(gx, gy) then return end
+    self.overpassHeightmap = self.overpassHeightmap or {}
+    if height == 0 then
+        local col = self.overpassHeightmap[gx]
+        if col then
+            col[gy] = nil
+            if next(col) == nil then
+                self.overpassHeightmap[gx] = nil
+            end
+        end
+    else
+        if not self.overpassHeightmap[gx] then
+            self.overpassHeightmap[gx] = {}
+        end
+        self.overpassHeightmap[gx][gy] = height
+    end
+    _G.channel.mapUpdate:push({ "overpass", gx, gy, height })
+    _G.channel2.mapUpdate:push({ "overpass", gx, gy, height })
+    if _G.finder and _G.finder.invalidateCache then
+        _G.finder:invalidateCache()
+    end
+end
+
+---@param gx number
+---@param gy number
+---@return number
+function Map:getOverpassHeight(gx, gy)
+    if gx >= 0 and gx < self:getMapWidthInTiles() and gy >= 0 and gy < self:getMapHeightInTiles() then
+        local col = self.overpassHeightmap and self.overpassHeightmap[gx]
+        return (col and col[gy]) or 0
+    end
+    return 0
+end
+
+---@param gx number
+---@param gy number
+---@param flags number
+---@return nil
+function Map:setTileAccess(gx, gy, flags)
+    flags = flags or 0
+    if gx < 0 or gx >= self:getMapWidthInTiles() or gy < 0 or gy >= self:getMapHeightInTiles() then
+        return
+    end
+    if flags == self:getTileAccess(gx, gy) then return end
+    self.tileAccessMap = self.tileAccessMap or {}
+    if flags == 0 then
+        local col = self.tileAccessMap[gx]
+        if col then
+            col[gy] = nil
+            if next(col) == nil then
+                self.tileAccessMap[gx] = nil
+            end
+        end
+    else
+        if not self.tileAccessMap[gx] then
+            self.tileAccessMap[gx] = {}
+        end
+        self.tileAccessMap[gx][gy] = flags
+    end
+    _G.channel.mapUpdate:push({ "access", gx, gy, flags })
+    _G.channel2.mapUpdate:push({ "access", gx, gy, flags })
+    if _G.finder and _G.finder.invalidateCache then
+        _G.finder:invalidateCache()
+    end
+end
+
+---@param gx number
+---@param gy number
+---@return number
+function Map:getTileAccess(gx, gy)
+    if gx >= 0 and gx < self:getMapWidthInTiles() and gy >= 0 and gy < self:getMapHeightInTiles() then
+        local col = self.tileAccessMap and self.tileAccessMap[gx]
+        return (col and col[gy]) or 0
+    end
+    return 0
+end
+
+---@param gx number
+---@param gy number
+---@param layer number|nil
+---@return boolean
+function Map:isLayerWalkable(gx, gy, layer)
+    if gx < 0 or gx >= self:getMapWidthInTiles() or gy < 0 or gy >= self:getMapHeightInTiles() then
+        return false
+    end
+    if layer == 1 then
+        return self:getOverpassHeight(gx, gy) > 0
+    end
+    return self:getWalkable(gx, gy) == 0
+end
+
+---@param gx number
+---@param gy number
+---@param layer number|nil
+---@return number
+function Map:getEffectiveWalkingHeight(gx, gy, layer)
+    if layer == 1 then
+        return self:getOverpassHeight(gx, gy)
+    end
+    return self:getWalkingHeight(gx, gy)
 end
 
 function Map:setWater(gx, gy)
@@ -484,12 +625,98 @@ function Map:deserializeWater(data)
     return data
 end
 
+function Map:serializeOverpassHeightmap()
+    local data = {}
+    if self.overpassHeightmap then
+        for x, col in pairs(self.overpassHeightmap) do
+            for y, h in pairs(col) do
+                if h and h ~= 0 then
+                    data[#data + 1] = { x, y, h }
+                end
+            end
+        end
+    end
+    return data
+end
+
+function Map:deserializeOverpassHeightmap(data)
+    local target = {}
+    if data then
+        for _, entry in ipairs(data) do
+            local x, y, h = entry[1], entry[2], entry[3]
+            if x and y and h then
+                if not target[x] then target[x] = {} end
+                target[x][y] = h
+                self:setOverpassHeight(x, y, h)
+            end
+        end
+    end
+    if self.overpassHeightmap then
+        local toClear = {}
+        for x, col in pairs(self.overpassHeightmap) do
+            for y, h in pairs(col) do
+                if h ~= 0 and not (target[x] and target[x][y]) then
+                    toClear[#toClear + 1] = { x, y }
+                end
+            end
+        end
+        for _, coords in ipairs(toClear) do
+            self:setOverpassHeight(coords[1], coords[2], 0)
+        end
+    end
+    return data
+end
+
+function Map:serializeTileAccessMap()
+    local data = {}
+    if self.tileAccessMap then
+        for x, col in pairs(self.tileAccessMap) do
+            for y, flags in pairs(col) do
+                if flags and flags ~= 0 then
+                    data[#data + 1] = { x, y, flags }
+                end
+            end
+        end
+    end
+    return data
+end
+
+function Map:deserializeTileAccessMap(data)
+    local target = {}
+    if data then
+        for _, entry in ipairs(data) do
+            local x, y, flags = entry[1], entry[2], entry[3]
+            if x and y and flags then
+                if not target[x] then target[x] = {} end
+                target[x][y] = flags
+                self:setTileAccess(x, y, flags)
+            end
+        end
+    end
+    if self.tileAccessMap then
+        local toClear = {}
+        for x, col in pairs(self.tileAccessMap) do
+            for y, flags in pairs(col) do
+                if flags ~= 0 and not (target[x] and target[x][y]) then
+                    toClear[#toClear + 1] = { x, y }
+                end
+            end
+        end
+        for _, coords in ipairs(toClear) do
+            self:setTileAccess(coords[1], coords[2], 0)
+        end
+    end
+    return data
+end
+
 function Map:serialize()
     local data = {}
     data.terrain = self:serializeTerrain()
     data.heightmap = self:serializeHeightmap()
     data.collision = self:serializeCollisionMap()
     data.walkingHeightmap = self:serializeWalkingHeightmap()
+    data.overpassHeightmap = self:serializeOverpassHeightmap()
+    data.tileAccessMap = self:serializeTileAccessMap()
     data.buildingheightmap = self:serializeBuildingHeightmap()
     data.water = self:serializeWater()
     data.shadowmap = self:serializeShadowmap()
@@ -503,6 +730,8 @@ function Map:deserialize(data)
     if data.walkingHeightmap then
         self:deserializeWalkingHeightmap(data.walkingHeightmap)
     end
+    self:deserializeOverpassHeightmap(data.overpassHeightmap)
+    self:deserializeTileAccessMap(data.tileAccessMap)
     self:deserializeBuildingHeightmap(data.buildingheightmap)
     self:deserializeWater(data.water)
     if data.shadowmap then

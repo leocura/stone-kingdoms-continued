@@ -1,0 +1,415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stone-kingdoms.local/schemas/prefab-blueprint.schema.json",
+  "title": "Stone Kingdoms 3D Prefab Blueprint",
+  "description": "Declarative 3D modular prefab blueprint driving both .glb export (future 3D engine) and deterministic 2:1 dimetric multi-pass sprite rendering (current LÖVE 11.4 engine). All author coordinates use Quaternius glTF right-handed Y-up meters (2.0 m horizontal grid cell, 3.0 m vertical story pitch, wall exterior at +Z).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "category", "footprint", "parts"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "Unique snake_case prefab identifier (used for .glb, sprite, and atlas keys)."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "calibration",
+        "environment",
+        "road",
+        "housing",
+        "civic",
+        "religion",
+        "workshop",
+        "extraction",
+        "agriculture",
+        "military",
+        "stockpile",
+        "prop"
+      ]
+    },
+    "footprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "length"],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Game-tile span along +gx (glTF +X, screen down-right)."
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Game-tile span along +gy (glTF +Z, screen down-left)."
+        },
+        "tile_size_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 2.0,
+          "description": "Meters per Stone Kingdoms game tile (default 2.0 m matching Quaternius 2m cell grid)."
+        },
+        "sprite_mode": {
+          "type": "string",
+          "enum": ["building", "tile", "prop"],
+          "default": "building",
+          "description": "'building': locked width 32*N - trim_px for indexBuildingQuads strip slicing. 'tile': locked 1x1 ground tile (30x16 trimmed). 'prop': free canvas centered on footprint diamond at exact px_per_meter."
+        },
+        "trim_px": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "default": 2,
+          "description": "Horizontal pixel trim subtracted from 32*N (2 px gives 30, 62, 94, 126, ...)."
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_-]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "default": ["exterior"],
+      "description": "Visibility layers to render (e.g. ['exterior', 'interior'] for roof-hidden cutaway)."
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "elevation_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90,
+          "default": 30.0,
+          "description": "Orthographic camera elevation above horizontal (30.0 deg = exact 2:1 dimetric diamond)."
+        },
+        "yaw_deg": {
+          "type": "number",
+          "default": 45.0,
+          "description": "Camera azimuth in glTF Y-up XZ plane (45.0 deg places camera in +X/+Z quadrant)."
+        },
+        "supersample": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 4,
+          "description": "Render supersampling multiplier before premultiplied-alpha downsampling."
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 32,
+          "description": "Cycles CPU path-tracing samples for beauty pass."
+        },
+        "padding_px": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "top": { "type": "integer", "minimum": 0, "default": 4 },
+            "bottom": { "type": "integer", "minimum": 0, "default": 2 },
+            "left": { "type": "integer", "minimum": 0, "default": 4 },
+            "right": { "type": "integer", "minimum": 0, "default": 4 }
+          }
+        },
+        "canvas_width_px": {
+          "type": "integer",
+          "minimum": 16,
+          "description": "Optional explicit target sprite width in 1x game pixels (overrides auto framing)."
+        },
+        "canvas_height_px": {
+          "type": "integer",
+          "minimum": 16,
+          "description": "Optional explicit target sprite height in 1x game pixels (overrides auto framing)."
+        },
+        "anchor_from_bottom_px": {
+          "type": "number",
+          "description": "Optional vertical distance from image bottom edge to ground footprint diamond bottom vertex (default 0 for buildings/tiles)."
+        },
+        "shadow_catcher": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable transparent Cycles ground-contact shadow catcher plane at Y=0."
+        },
+        "auto_shadow_padding": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expand prop-mode orthographic frame to include projected cast shadow on Y=0 so soft shadows never clip."
+        },
+        "shadow_opacity": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.45
+        },
+        "icon_size_px": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 256,
+          "default": 128,
+          "description": "Square output size for UI action-bar icon (*_ab.png)."
+        },
+        "render_icon": {
+          "type": "boolean",
+          "default": true
+        },
+        "sun_azimuth_deg": {
+          "type": "number",
+          "default": 62.0,
+          "description": "Key sun azimuth matching Stone Kingdoms upper-right directional sun."
+        },
+        "sun_elevation_deg": {
+          "type": "number",
+          "default": 48.0
+        },
+        "sun_energy": {
+          "type": "number",
+          "minimum": 0,
+          "default": 3.4
+        },
+        "ao_distance_m": {
+          "type": "number",
+          "minimum": 0.1,
+          "default": 1.8
+        },
+        "color_management": {
+          "type": "string",
+          "enum": ["Standard", "AgX"],
+          "default": "Standard"
+        },
+        "exposure": {
+          "type": "number",
+          "default": -0.25
+        }
+      }
+    },
+    "postprocess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alpha_cutout": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.35,
+          "description": "Hard silhouette cutoff threshold applied to solid geometry alpha mask."
+        },
+        "preserve_shadow_alpha": {
+          "type": "boolean",
+          "default": true,
+          "description": "Retain soft ground-contact shadow alpha outside the hard geometry mask."
+        },
+        "shadow_alpha_scale": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.85
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 2.0,
+          "default": 1.0
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 2.0,
+          "default": 1.0
+        },
+        "brightness": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 2.0,
+          "default": 1.0
+        },
+        "restyle_hook": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Optional Python hook 'module_path:callable_name' for geometry-locked conditioned restyling."
+        }
+      }
+    },
+    "material_overrides": {
+      "type": "object",
+      "description": "Seasonal, biome, or faction material overrides keyed by material name.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base_color_texture": {
+            "type": "string",
+            "description": "Optional alternate texture filename resolved inside the material's pack Textures/ or glTF/ folder."
+          },
+          "tint_rgb": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0.0, "maximum": 2.0 },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Linear RGB multiplicative tint applied to BaseColor."
+          },
+          "roughness": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "roughness_map": {
+            "type": "string",
+            "description": "Optional grayscale roughness texture filename resolved inside the pack or _derived/textures."
+          },
+          "metallic": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "metallic_map": {
+            "type": "string",
+            "description": "Optional grayscale metallic texture filename resolved inside the pack or _derived/textures."
+          },
+          "alpha_mode": {
+            "type": "string",
+            "enum": ["OPAQUE", "MASK", "BLEND"]
+          },
+          "team_color": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "team_color_materials": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["MI_Banner"],
+      "description": "Material names emitted as pure white (255) in team_mask.png."
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/part" }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pack", "asset"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
+        "pack": {
+          "type": "string",
+          "enum": ["medieval_village", "fantasy_props", "stylized_nature"]
+        },
+        "asset": {
+          "type": "string",
+          "pattern": "\\.(gltf|glb)$",
+          "description": "Filename inside the pack's glTF directory."
+        },
+        "grid": {
+          "$ref": "#/$defs/vec3",
+          "description": "Optional [cell_x, story_y, cell_z] grid coordinate multiplied by [2.0, 3.0, 2.0] m and added to position."
+        },
+        "position": {
+          "$ref": "#/$defs/vec3",
+          "default": [0.0, 0.0, 0.0],
+          "description": "Translation in Quaternius Y-up meters."
+        },
+        "rotation_deg": {
+          "$ref": "#/$defs/vec3",
+          "default": [0.0, 0.0, 0.0],
+          "description": "XYZ Euler rotation in degrees in Quaternius Y-up space (rotation_deg[1] is yaw around vertical +Y)."
+        },
+        "scale": {
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "$ref": "#/$defs/vec3" }
+          ],
+          "default": 1.0
+        },
+        "layers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "default": ["exterior"],
+          "description": "Visibility layers containing this part (omit 'interior' on roofs/gables for cutaway views)."
+        },
+        "sub_assembly": {
+          "type": "string",
+          "description": "Optional logical parent group name exported into .glb hierarchy (e.g. 'roof', 'ground_walls', 'courtyard', 'furnishings')."
+        },
+        "auto_compensate_pivot": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apply audited pivot fixes (Roof_RoundTiles_6x4, Roof_RoundTile_2x1*, Door_* -0.55m hinge, Plant_7* ground nudge)."
+        },
+        "door_open_deg": {
+          "type": "number",
+          "default": 0.0,
+          "description": "Optional swing angle around the Door_* left-hinge axis."
+        },
+        "clip_below_ground": {
+          "type": ["boolean", "null"],
+          "default": null,
+          "description": "Clip geometry below Y=0 (null = auto-enable for audited root-skirt models)."
+        },
+        "apply_default_flora_scale": {
+          "type": "boolean",
+          "default": false,
+          "description": "If true and scale is 1.0, apply audited RTS downscale (0.25x-0.45x) for Grass/Clover/Flower/Fern."
+        },
+        "armature_pose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action"],
+          "properties": {
+            "action": {
+              "type": "string",
+              "description": "glTF animation action name (prefix or exact match, e.g. 'Chest_Closed' or 'Chest_Closed_Chest_Armature')."
+            },
+            "frame": {
+              "type": "number",
+              "default": 1.0
+            }
+          }
+        },
+        "material_overrides": {
+          "type": "object",
+          "description": "Per-part material override map (merges over blueprint-level material_overrides).",
+          "additionalProperties": { "type": "object" }
+        },
+        "cast_shadow": {
+          "type": "boolean",
+          "default": true
+        },
+        "include_in_icon": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,93 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
+
+local function gardenSpritesOrLegacy(keys, nTiles, legacySprites)
+    local quads = envQuads.getQuadList(keys)
+    if not quads then
+        return legacySprites
+    end
+    local out = {}
+    for i = 1, #keys do
+        local _, px, py = envQuads.getBuildingOffsets(keys[i], nTiles)
+        out[i] = {
+            quad = quads[i],
+            offsetX = px,
+            offsetY = py,
+        }
+    end
+    return out
+end
+
+local function buildingPreviewOrLegacy(key, nTiles, legacyQuad, legacyX, legacyY)
+    local q = envQuads.getQuad(key)
+    if not q then
+        return legacyQuad, legacyX, legacyY
+    end
+    local _, px, py = envQuads.getBuildingOffsets(key, nTiles)
+    return q, px, py
+end
+
+local function propPreviewOrLegacy(key, nTiles, legacyQuad, legacyX, legacyY)
+    local q = envQuads.getQuad(key)
+    if not q then
+        return legacyQuad, legacyX, legacyY
+    end
+    local px, py = envQuads.getPropOffsets(key, nTiles)
+    return q, px, py
+end
+
+local function pv(key, nTiles, legacyQuad, legacyX, legacyY, isProp)
+    local q, px, py
+    if isProp then
+        q, px, py = propPreviewOrLegacy(key, nTiles, legacyQuad, legacyX, legacyY)
+    else
+        q, px, py = buildingPreviewOrLegacy(key, nTiles, legacyQuad, legacyX, legacyY)
+    end
+    return { quad = q, offsetX = px, offsetY = py }
+end
+
+local preview = {
+    saxon = pv("saxon_hall", 7, tileQuads["small_wooden_castle (1)"], 6 * 15 + 6, 93),
+    granary = pv("granary", 4, tileQuads["granary (1)"], 3 * 15 + 3, 62 + 16),
+    chapel = pv("chapel", 6, tileQuads["church_small"], 70 + 10, 95 - 10),
+    church = pv("church", 9, tileQuads["church_medium"], 128, 148),
+    cathedral = pv("cathedral", 13, tileQuads["church_large"], 190, 194),
+    apothecary = pv("apothecary", 6, tileQuads["apothecary"], 78, 88),
+    house = pv("house_1", 4, tileQuads["housing (1)"], 48, 135 - 32 - 64),
+    flat = pv("flat", 4, tileQuads["housing (2)"], 48, 52),
+    residence = pv("residence", 4, tileQuads["housing (5)"], 48, 52),
+    bigResidence = pv("big_residence", 4, tileQuads["house_big (1)"], 48, 80),
+    market = pv("market", 5, tileQuads["market"], 69 - 5, 194 - 105 + 6),
+    inn = pv("inn", 5, tileQuads["inn"], 64, 90),
+    maypole = pv("maypole", 3, tileQuads["anim_maypole_full (1)"], 32, 50, true),
+    shrine = pv("shrine_1", 2, tileQuads["shrines (1)"], 0, 28, true),
+    well = pv("well", 2, tileQuads["well"], 16, 44, true),
+    stockpile = pv("stockpile", 5, tileQuads["stockpile"], 64, 12),
+    quarry = pv("quarry", 6, tileQuads["stone_quarry"], 64 + 16, 7 * 16 + 6),
+    mine = pv("mine", 4, tileQuads["iron_mine"], 48, 64 - 16 - 4),
+    orchard = pv("orchard", 3, tileQuads["farm (3)"], 32, 48 + 6),
+    armoury = pv("armoury", 4, tileQuads["armory (2)"], 48, 84),
+    wheatFarm = pv("wheat_farm", 3, tileQuads["farm (1)"], 32, 40 + 6 + 8),
+    hopsFarm = pv("hops_farm", 3, tileQuads["farm (2)"], 32, 64 + 6 + 8),
+    dairyFarm = pv("dairy_farm", 3, tileQuads["farm (4)"], 32, 48 + 6),
+    woodcutter = pv("woodcutter_hut", 3, tileQuads["woodcutter_hut"], 32, 32),
+    hunter = pv("hunter_hut", 3, tileQuads["hunter_hut"], 32, 32 + 5),
+    windmill = pv("windmill_1", 3, tileQuads["windmill_whole"], 32, 243 - 48),
+    bakery = pv("bakery", 4, tileQuads["bakery_workshop (18)"], 48, 131 - 64),
+    barracks = pv("barracks", 5, tileQuads["barracks (1)"], 64, 69),
+    stoneBarracks = pv("stone_barracks", 5, tileQuads["barracks (2)"], 64, 80),
+    engineers = pv("engineers_guild", 5, tileQuads["siege_building (1)"], 64, 59),
+    tunnelers = pv("tunnelers_guild", 5, tileQuads["siege_building (2)"], 64, 59),
+    armorer = pv("armorer", 4, tileQuads["armourer_workshop (18)"], 48, 52),
+    tanner = pv("tanner", 4, tileQuads["tanner_workshop (9)"], 48, 52),
+    fletcher = pv("fletcher", 4, tileQuads["fletcher_workshop (18)"], 49 - 1, 53 - 5),
+    poleturner = pv("poleturner", 4, tileQuads["poleturner_workshop (18)"], 48, 44),
+    blacksmith = pv("blacksmith", 4, tileQuads["blacksmith_workshop (9)"], 48, 64),
+    brewery = pv("brewery", 4, tileQuads["beer_workshop (18)"], 48, 131 - 64),
+    stable = pv("stable", 6, tileQuads["stable"], 79, 58),
+    oxTether = pv("ox_tether", 2, tileQuads["stone_oax_base (1)"], 16, 26),
+    pitchRig = pv("pitch_rig", 4, tileQuads["pitch"], 49, 11),
+}
 
 local WoodenWall = require("objects.Structures.WoodenWall")
 local WalkableWoodenWall = require("objects.Structures.WalkableWoodenWall")
@@ -103,9 +192,9 @@ local chunkWidth = _G.chunkWidth
 
 local buildings = {
     [SaxonHall.name] = {
-        quad = tileQuads["small_wooden_castle (1)"],
-        offsetY = 93,
-        offsetX = 6 * 15 + 6,
+        quad = preview.saxon.quad,
+        offsetY = preview.saxon.offsetY,
+        offsetX = preview.saxon.offsetX,
         w = 7,
         h = 15,
         cost = {
@@ -145,9 +234,9 @@ local buildings = {
         },
     },
     [Stockpile.name] = {
-        quad = tileQuads["stockpile"],
-        offsetX = 64,
-        offsetY = 12,
+        quad = preview.stockpile.quad,
+        offsetX = preview.stockpile.offsetX,
+        offsetY = preview.stockpile.offsetY,
         w = 5,
         h = 5,
         cost = {
@@ -180,9 +269,9 @@ local buildings = {
         end
     },
     [Granary.name] = {
-        quad = tileQuads["granary (1)"],
-        offsetX = 3 * 15 + 3,
-        offsetY = 62 + 16,
+        quad = preview.granary.quad,
+        offsetX = preview.granary.offsetX,
+        offsetY = preview.granary.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -214,9 +303,9 @@ local buildings = {
         end
     },
     [Quarry.name] = {
-        quad = tileQuads["stone_quarry"],
-        offsetX = 64 + 16,
-        offsetY = 7 * 16 + 6,
+        quad = preview.quarry.quad,
+        offsetX = preview.quarry.offsetX,
+        offsetY = preview.quarry.offsetY,
         w = 6,
         h = 6,
         skipObstacleCheck = true,
@@ -254,9 +343,9 @@ local buildings = {
         end
     },
     [Mine.name] = {
-        quad = tileQuads["iron_mine"],
-        offsetX = 48,
-        offsetY = 64 - 16 - 4,
+        quad = preview.mine.quad,
+        offsetX = preview.mine.offsetX,
+        offsetY = preview.mine.offsetY,
         w = 4,
         h = 4,
         skipObstacleCheck = true,
@@ -290,9 +379,9 @@ local buildings = {
         end
     },
     [Chapel.name] = {
-        quad = tileQuads["church_small"],
-        offsetX = 70 + 10,
-        offsetY = 95 - 10,
+        quad = preview.chapel.quad,
+        offsetX = preview.chapel.offsetX,
+        offsetY = preview.chapel.offsetY,
         w = 6,
         h = 6,
         cost = {
@@ -307,9 +396,9 @@ local buildings = {
         end
     },
     [Church.name] = {
-        quad = tileQuads["church_medium"],
-        offsetX = 128,
-        offsetY = 148,
+        quad = preview.church.quad,
+        offsetX = preview.church.offsetX,
+        offsetY = preview.church.offsetY,
         w = 9,
         h = 9,
         cost = {
@@ -324,9 +413,9 @@ local buildings = {
         end
     },
     [Cathedral.name] = {
-        quad = tileQuads["church_large"],
-        offsetX = 190,
-        offsetY = 194,
+        quad = preview.cathedral.quad,
+        offsetX = preview.cathedral.offsetX,
+        offsetY = preview.cathedral.offsetY,
         w = 13,
         h = 13,
         cost = {
@@ -341,9 +430,9 @@ local buildings = {
         end
     },
     [Apothecary.name] = {
-        quad = tileQuads["apothecary"],
-        offsetX = 78,
-        offsetY = 88,
+        quad = preview.apothecary.quad,
+        offsetX = preview.apothecary.offsetX,
+        offsetY = preview.apothecary.offsetY,
         w = 6,
         h = 6,
         cost = {
@@ -357,9 +446,9 @@ local buildings = {
         end
     },
     [Orchard.name] = {
-        quad = tileQuads["farm (3)"],
-        offsetX = 32,
-        offsetY = 48 + 6,
+        quad = preview.orchard.quad,
+        offsetX = preview.orchard.offsetX,
+        offsetY = preview.orchard.offsetY,
         w = 12,
         h = 12,
         cost = {
@@ -590,9 +679,9 @@ local buildings = {
         end
     },
     [Armoury.name] = {
-        quad = tileQuads["armory (2)"],
-        offsetX = 48,
-        offsetY = 84,
+        quad = preview.armoury.quad,
+        offsetX = preview.armoury.offsetX,
+        offsetY = preview.armoury.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -678,8 +767,8 @@ local buildings = {
             ["wood"] = 20
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -700,8 +789,8 @@ local buildings = {
             ["wood"] = 20
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -722,8 +811,8 @@ local buildings = {
             ["stone"] = 10
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -744,8 +833,8 @@ local buildings = {
             ["stone"] = 10
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -766,8 +855,8 @@ local buildings = {
             ["stone"] = 30
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -788,8 +877,8 @@ local buildings = {
             ["stone"] = 30
         },
         build = function(self, gx, gy)
-            for x = 0, 2 do
-                for y = 0, 2 do
+            for x = 0, self.w - 1 do
+                for y = 0, self.h - 1 do
                     _G.DestructionController:destroyAtLocation(gx + x, gy + y)
                 end
             end
@@ -801,9 +890,9 @@ local buildings = {
         allowedObstacleClasses = { "StoneWall", "StoneStairs" }
     },
     [WheatFarm.name] = {
-        quad = tileQuads["farm (1)"],
-        offsetX = 32,
-        offsetY = 40 + 6 + 8,
+        quad = preview.wheatFarm.quad,
+        offsetX = preview.wheatFarm.offsetX,
+        offsetY = preview.wheatFarm.offsetY,
         w = 12,
         h = 12,
         cost = {
@@ -817,9 +906,9 @@ local buildings = {
         end
     },
     [HopsFarm.name] = {
-        quad = tileQuads["farm (2)"],
-        offsetX = 32,
-        offsetY = 64 + 6 + 8,
+        quad = preview.hopsFarm.quad,
+        offsetX = preview.hopsFarm.offsetX,
+        offsetY = preview.hopsFarm.offsetY,
         w = 12,
         h = 12,
         cost = {
@@ -833,9 +922,9 @@ local buildings = {
         end
     },
     [DairyFarm.name] = {
-        quad = tileQuads["farm (4)"],
-        offsetX = 32,
-        offsetY = 48 + 6,
+        quad = preview.dairyFarm.quad,
+        offsetX = preview.dairyFarm.offsetX,
+        offsetY = preview.dairyFarm.offsetY,
         w = 10,
         h = 10,
         cost = {
@@ -849,9 +938,9 @@ local buildings = {
         end
     },
     [WoodcutterHut.name] = {
-        quad = tileQuads["woodcutter_hut"],
-        offsetX = 32,
-        offsetY = 32,
+        quad = preview.woodcutter.quad,
+        offsetX = preview.woodcutter.offsetX,
+        offsetY = preview.woodcutter.offsetY,
         w = 3,
         h = 3,
         cost = {
@@ -866,9 +955,9 @@ local buildings = {
         end
     },
     [HunterHut.name] = {
-        quad = tileQuads["hunter_hut"],
-        offsetX = 32,
-        offsetY = 32 + 5,
+        quad = preview.hunter.quad,
+        offsetX = preview.hunter.offsetX,
+        offsetY = preview.hunter.offsetY,
         w = 3,
         h = 3,
         cost = {
@@ -882,9 +971,9 @@ local buildings = {
         end
     },
     [Windmill.name] = {
-        quad = tileQuads["windmill_whole"],
-        offsetX = 32,
-        offsetY = 243 - 48,
+        quad = preview.windmill.quad,
+        offsetX = preview.windmill.offsetX,
+        offsetY = preview.windmill.offsetY,
         w = 3,
         h = 3,
         cost = {
@@ -898,9 +987,9 @@ local buildings = {
         end
     },
     [Bakery.name] = {
-        quad = tileQuads["bakery_workshop (18)"],
-        offsetX = 48,
-        offsetY = 131 - 64,
+        quad = preview.bakery.quad,
+        offsetX = preview.bakery.offsetX,
+        offsetY = preview.bakery.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -914,9 +1003,9 @@ local buildings = {
         end
     },
     [House.name] = {
-        quad = tileQuads["housing (1)"],
-        offsetX = 48,
-        offsetY = 135 - 32 - 64,
+        quad = preview.house.quad,
+        offsetX = preview.house.offsetX,
+        offsetY = preview.house.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -930,9 +1019,9 @@ local buildings = {
         end
     },
     [Flat.name] = {
-        quad = tileQuads["housing (2)"],
-        offsetX = 48,
-        offsetY = 52,
+        quad = preview.flat.quad,
+        offsetX = preview.flat.offsetX,
+        offsetY = preview.flat.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -946,9 +1035,9 @@ local buildings = {
         end
     },
     [Residence.name] = {
-        quad = tileQuads["housing (5)"],
-        offsetX = 48,
-        offsetY = 52,
+        quad = preview.residence.quad,
+        offsetX = preview.residence.offsetX,
+        offsetY = preview.residence.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -962,9 +1051,9 @@ local buildings = {
         end
     },
     [BigResidence.name] = {
-        quad = tileQuads["house_big (1)"],
-        offsetX = 48,
-        offsetY = 80,
+        quad = preview.bigResidence.quad,
+        offsetX = preview.bigResidence.offsetX,
+        offsetY = preview.bigResidence.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -978,9 +1067,9 @@ local buildings = {
         end
     },
     [Market.name] = {
-        quad = tileQuads["market"],
-        offsetX = 69 - 5,
-        offsetY = 194 - 105 + 6,
+        quad = preview.market.quad,
+        offsetX = preview.market.offsetX,
+        offsetY = preview.market.offsetY,
         w = 5,
         h = 5,
         cost = {
@@ -994,9 +1083,9 @@ local buildings = {
         end
     },
     [Inn.name] = {
-        quad = tileQuads["inn"],
-        offsetX = 64,
-        offsetY = 90,
+        quad = preview.inn.quad,
+        offsetX = preview.inn.offsetX,
+        offsetY = preview.inn.offsetY,
         w = 5,
         h = 5,
         cost = {
@@ -1011,9 +1100,9 @@ local buildings = {
         end
     },
     [Barracks.name] = {
-        quad = tileQuads["barracks (1)"],
-        offsetX = 64,
-        offsetY = 69,
+        quad = preview.barracks.quad,
+        offsetX = preview.barracks.offsetX,
+        offsetY = preview.barracks.offsetY,
         w = 10,
         h = 10,
         cost = {
@@ -1033,9 +1122,9 @@ local buildings = {
         end
     },
     [StoneBarracks.name] = {
-        quad = tileQuads["barracks (2)"],
-        offsetX = 64,
-        offsetY = 80,
+        quad = preview.stoneBarracks.quad,
+        offsetX = preview.stoneBarracks.offsetX,
+        offsetY = preview.stoneBarracks.offsetY,
         w = 10,
         h = 10,
         cost = {
@@ -1055,9 +1144,9 @@ local buildings = {
         end
     },
     [EngineersGuild.name] = {
-        quad = tileQuads["siege_building (1)"],
-        offsetX = 64,
-        offsetY = 59,
+        quad = preview.engineers.quad,
+        offsetX = preview.engineers.offsetX,
+        offsetY = preview.engineers.offsetY,
         w = 5,
         h = 10,
         cost = {
@@ -1072,9 +1161,9 @@ local buildings = {
         end
     },
     [TunnelersGuild.name] = {
-        quad = tileQuads["siege_building (2)"],
-        offsetX = 64,
-        offsetY = 59,
+        quad = preview.tunnelers.quad,
+        offsetX = preview.tunnelers.offsetX,
+        offsetY = preview.tunnelers.offsetY,
         w = 5,
         h = 10,
         cost = {
@@ -1089,9 +1178,9 @@ local buildings = {
         end
     },
     [Armorer.name] = {
-        quad = tileQuads["armourer_workshop (18)"],
-        offsetX = 48,
-        offsetY = 52,
+        quad = preview.armorer.quad,
+        offsetX = preview.armorer.offsetX,
+        offsetY = preview.armorer.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1110,9 +1199,9 @@ local buildings = {
         end
     },
     [TannerWorkshop.name] = {
-        quad = tileQuads["tanner_workshop (9)"],
-        offsetX = 48,
-        offsetY = 52,
+        quad = preview.tanner.quad,
+        offsetX = preview.tanner.offsetX,
+        offsetY = preview.tanner.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1131,9 +1220,9 @@ local buildings = {
         end
     },
     [FletcherWorkshop.name] = {
-        quad = tileQuads["fletcher_workshop (18)"],
-        offsetX = 49 - 1,
-        offsetY = 53 - 5,
+        quad = preview.fletcher.quad,
+        offsetX = preview.fletcher.offsetX,
+        offsetY = preview.fletcher.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1152,9 +1241,9 @@ local buildings = {
         end
     },
     [PoleturnerWorkshop.name] = {
-        quad = tileQuads["poleturner_workshop (18)"],
-        offsetX = 48,
-        offsetY = 44,
+        quad = preview.poleturner.quad,
+        offsetX = preview.poleturner.offsetX,
+        offsetY = preview.poleturner.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1173,9 +1262,9 @@ local buildings = {
         end
     },
     [BlacksmithWorkshop.name] = {
-        quad = tileQuads["blacksmith_workshop (9)"],
-        offsetX = 48,
-        offsetY = 64,
+        quad = preview.blacksmith.quad,
+        offsetX = preview.blacksmith.offsetX,
+        offsetY = preview.blacksmith.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1194,9 +1283,9 @@ local buildings = {
         end
     },
     [Brewery.name] = {
-        quad = tileQuads["beer_workshop (18)"],
-        offsetX = 48,
-        offsetY = 131 - 64,
+        quad = preview.brewery.quad,
+        offsetX = preview.brewery.offsetX,
+        offsetY = preview.brewery.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1210,9 +1299,9 @@ local buildings = {
         end
     },
     [Stable.name] = {
-        quad = tileQuads["stable"],
-        offsetX = 79,
-        offsetY = 58,
+        quad = preview.stable.quad,
+        offsetX = preview.stable.offsetX,
+        offsetY = preview.stable.offsetY,
         w = 6,
         h = 6,
         cost = {
@@ -1226,9 +1315,9 @@ local buildings = {
         end
     },
     [OxTether.name] = {
-        quad = tileQuads["stone_oax_base (1)"],
-        offsetY = 26,
-        offsetX = 16,
+        quad = preview.oxTether.quad,
+        offsetX = preview.oxTether.offsetX,
+        offsetY = preview.oxTether.offsetY,
         w = 2,
         h = 2,
         cost = {
@@ -1250,11 +1339,11 @@ local buildings = {
         end
     },
     ["Maypole"] = {
-        quad = tileQuads["anim_maypole_full (1)"],
+        quad = preview.maypole.quad,
         w = 3,
         h = 3,
-        offsetX = 32,
-        offsetY = 50,
+        offsetX = preview.maypole.offsetX,
+        offsetY = preview.maypole.offsetY,
         cost = {
             ["wood"] = 2,
             ["gold"] = 30
@@ -1317,7 +1406,10 @@ local buildings = {
         end
     },
     ["SmallGarden"] = {
-        sprites = {
+        sprites = gardenSpritesOrLegacy({
+            "env_small_garden_1", "env_small_garden_2", "env_small_garden_3",
+            "env_small_garden_4", "env_small_garden_5", "env_small_garden_6",
+        }, 2, {
             {
                 quad = tileQuads["tile_buildings_gardens (1)"],
                 offsetX = 16,
@@ -1348,7 +1440,7 @@ local buildings = {
                 offsetX = 16,
                 offsetY = 2
             }
-        },
+        }),
         w = 2,
         h = 2,
         cost = {
@@ -1362,7 +1454,9 @@ local buildings = {
         end
     },
     ["MediumGarden"] = {
-        sprites = {
+        sprites = gardenSpritesOrLegacy({
+            "env_medium_garden_1", "env_medium_garden_2", "env_medium_garden_3",
+        }, 3, {
             {
                 quad = tileQuads["tile_buildings_gardens (7)"],
                 offsetX = 32,
@@ -1378,7 +1472,7 @@ local buildings = {
                 offsetX = 32,
                 offsetY = 4
             }
-        },
+        }),
         w = 3,
         h = 3,
         cost = {
@@ -1392,9 +1486,9 @@ local buildings = {
         end
     },
     [PitchRig.name] = {
-        quad = tileQuads["pitch"],
-        offsetX = 49,
-        offsetY = 11,
+        quad = preview.pitchRig.quad,
+        offsetX = preview.pitchRig.offsetX,
+        offsetY = preview.pitchRig.offsetY,
         w = 4,
         h = 4,
         cost = {
@@ -1408,7 +1502,9 @@ local buildings = {
         end
     },
     ["LargeGarden"] = {
-        sprites = {
+        sprites = gardenSpritesOrLegacy({
+            "env_large_garden_1", "env_large_garden_2", "env_large_garden_3",
+        }, 4, {
             {
                 quad = tileQuads["tile_buildings_gardens (10)"],
                 offsetX = 48,
@@ -1424,7 +1520,7 @@ local buildings = {
                 offsetX = 48,
                 offsetY = 8
             }
-        },
+        }),
         w = 4,
         h = 4,
         cost = {
@@ -1658,11 +1754,11 @@ local buildings = {
         end
     },
     ["Shrine"] = {
-        quad = tileQuads["shrines (1)"],
+        quad = preview.shrine.quad,
         w = 2,
         h = 2,
-        offsetX = 0,
-        offsetY = 28,
+        offsetX = preview.shrine.offsetX,
+        offsetY = preview.shrine.offsetY,
         cost = {
             ["stone"] = 4,
             ["gold"] = 35
@@ -1675,11 +1771,11 @@ local buildings = {
         end
     },
     ["Well"] = {
-        quad = tileQuads["well"],
+        quad = preview.well.quad,
         w = 2,
         h = 2,
-        offsetX = 16,
-        offsetY = 44,
+        offsetX = preview.well.offsetX,
+        offsetY = preview.well.offsetY,
         cost = {
             ["stone"] = 5,
             ["gold"] = 30
@@ -1717,15 +1813,18 @@ local buildings = {
             ["wood"] = 10
         },
         build = function(self, gx, gy)
+            local underlyingMoatCoords = {}
             for x = 0, 2 do
                 for y = 0, 2 do
-                    local existingMoat = _G.objectFromClassAtGlobal(gx + x, gy + y, "Moat")
+                    local tx, ty = gx + x, gy + y
+                    local existingMoat = _G.objectFromClassAtGlobal(tx, ty, "Moat")
                     if existingMoat then
-                        _G.DestructionController:destroyAtLocation(gx + x, gy + y, true, false, true)
+                        underlyingMoatCoords[#underlyingMoatCoords + 1] = { tx, ty }
+                        _G.DestructionController:destroyAtLocation(tx, ty, true, false, true)
                     end
                 end
             end
-            DrawbridgeEast:new(gx, gy)
+            DrawbridgeEast:new(gx, gy, underlyingMoatCoords)
         end,
         specialRequirements = function(self, _, _)
             return true
@@ -1742,15 +1841,18 @@ local buildings = {
             ["wood"] = 10
         },
         build = function(self, gx, gy)
+            local underlyingMoatCoords = {}
             for x = 0, 2 do
                 for y = 0, 2 do
-                    local existingMoat = _G.objectFromClassAtGlobal(gx + x, gy + y, "Moat")
+                    local tx, ty = gx + x, gy + y
+                    local existingMoat = _G.objectFromClassAtGlobal(tx, ty, "Moat")
                     if existingMoat then
-                        _G.DestructionController:destroyAtLocation(gx + x, gy + y, true, false, true)
+                        underlyingMoatCoords[#underlyingMoatCoords + 1] = { tx, ty }
+                        _G.DestructionController:destroyAtLocation(tx, ty, true, false, true)
                     end
                 end
             end
-            DrawbridgeSouth:new(gx, gy)
+            DrawbridgeSouth:new(gx, gy, underlyingMoatCoords)
         end,
         specialRequirements = function(self, _, _)
             return true
@@ -1779,6 +1881,7 @@ local buildings = {
         h = 1,
         offsetX = 12,
         offsetY = 36,
+        isWallAttachment = true,
         cost = {
             ["tar"] = 2,
             ["gold"] = 50
@@ -1786,12 +1889,34 @@ local buildings = {
         build = function(self, gx, gy)
             BoilingOilPot:new(gx, gy)
         end,
-        specialRequirements = function(self, _, _)
+        specialRequirements = function(self, gx, gy)
+            local map = _G.state and _G.state.map
+            if not map then
+                return false
+            end
+            local wh = map.getWalkingHeight and (map:getWalkingHeight(gx, gy) or 0) or 0
+            local oh = map.getOverpassHeight and (map:getOverpassHeight(gx, gy) or 0) or 0
+            if math.max(wh, oh) < 36 then
+                return false
+            end
+            if _G.objectFromClassAtGlobal and _G.objectFromClassAtGlobal(gx, gy, "BoilingOilPot") then
+                return false
+            end
             return true
         end,
         allowedObstacleClasses = {
-            "StoneWall", "DefenseTower", "PerimeterTower", "SquareTower", "RoundTower",
-            "StoneGate", "StoneGateEast", "StoneGateSouth", "StoneGateBig", "StoneGateEastBig", "StoneGateSouthBig"
+            "StoneWall", "WalkableWoodenWall",
+            "DefenseTower", "DefenseTowerAlias",
+            "PerimeterTower", "PerimeterTowerAlias",
+            "SquareTower", "SquareTowerAlias",
+            "RoundTower", "RoundTowerAlias",
+            "WoodenTower", "WoodenTowerAlias",
+            "WoodenPerimeterTower", "WoodenPerimeterTowerAlias",
+            "WoodenDefenseTower", "WoodenDefenseTowerAlias",
+            "StoneGate", "StoneGateEast", "StoneGateSouth", "StoneGateAlias",
+            "StoneGateBig", "StoneGateBigEast", "StoneGateBigSouth", "StoneGateEastBig", "StoneGateSouthBig", "StoneGateBigAlias",
+            "WoodenGate", "WoodenGateEast", "WoodenGateSouth", "WoodenGateAlias",
+            "WoodenGateBig", "WoodenGateEastBig", "WoodenGateSouthBig", "WoodenGateBigAlias",
         }
     },
     [KillingPits.name] = {

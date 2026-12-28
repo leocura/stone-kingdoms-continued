@@ -42,6 +42,7 @@ BoilingOilPot.static.WIDTH = 1
 BoilingOilPot.static.LENGTH = 1
 BoilingOilPot.static.HEIGHT = 8
 BoilingOilPot.static.DESTRUCTIBLE = true
+BoilingOilPot.static.IS_WALL_ATTACHMENT = true
 BoilingOilPot.static.ANIMATIONS = an
 BoilingOilPot.static.TANK_QUAD = OIL_TANK_QUAD
 BoilingOilPot.static.DEFAULT_COOLDOWN = 6.0
@@ -110,10 +111,48 @@ function BoilingOilPot:assignEngineer(engineer)
     return true
 end
 
+function BoilingOilPot:getMountedElevation()
+    local map = _G.state and _G.state.map
+    if not map then
+        return 0
+    end
+    local wh = map.getWalkingHeight and (map:getWalkingHeight(self.gx, self.gy) or 0) or 0
+    local oh = map.getOverpassHeight and (map:getOverpassHeight(self.gx, self.gy) or 0) or 0
+    return math.max(wh, oh)
+end
+
+function BoilingOilPot:canHitUnit(unit)
+    if not unit then
+        return false
+    end
+    local unitH = 0
+    if unit.getWalkingHeight then
+        unitH = unit:getWalkingHeight() or 0
+    else
+        local map = _G.state and _G.state.map
+        if map and map.getWalkingHeight then
+            unitH = map:getWalkingHeight(math.floor(unit.gx or 0), math.floor(unit.gy or 0)) or 0
+        end
+    end
+    local potH = self:getMountedElevation()
+    local maxHitH = math.max(0, potH - 12)
+    return unitH <= maxHitH and unitH < 36
+end
+
 function BoilingOilPot:releaseEngineer()
     local eng = self.assignedEngineer
     if eng then
         eng.assignedOilPot = nil
+        if eng.targetOilPot == self then
+            eng.targetOilPot = nil
+        end
+        if eng.state == "Operating oil" then
+            eng.targetOilPotCoords = nil
+            eng.state = "Idle"
+            if eng.setIdleAnimation then
+                eng:setIdleAnimation()
+            end
+        end
     end
     self.assignedEngineer = nil
 end
@@ -130,20 +169,15 @@ function BoilingOilPot:findNearestHostileInRange()
     end
     local r = self.pourRange or BoilingOilPot.static.DEFAULT_POUR_RANGE
     local r2 = r * r
-    local map = _G.state and _G.state.map
     local best, bestD2 = nil, r2 + 0.001
     for _, unit in ipairs(combatants) do
         if unit and not unit.toBeDeleted and not unit.isDead and Factions.isHostile(self, unit) then
             local dx = (unit.gx or 0) - self.gx
             local dy = (unit.gy or 0) - self.gy
             local d2 = dx * dx + dy * dy
-            if d2 <= r2 then
-                local wh = (map and map.getWalkingHeight)
-                    and map:getWalkingHeight(math.floor(unit.gx + 0.5), math.floor(unit.gy + 0.5)) or 0
-                if wh <= 0 and d2 < bestD2 then
-                    best = unit
-                    bestD2 = d2
-                end
+            if d2 <= r2 and self:canHitUnit(unit) and d2 < bestD2 then
+                best = unit
+                bestD2 = d2
             end
         end
     end
@@ -174,7 +208,6 @@ function BoilingOilPot:pour(targetGX, targetGY, options)
     local r = self.aoeRadius or BoilingOilPot.static.DEFAULT_AOE_RADIUS
     local r2 = r * r
     local baseDmg = self.damage or BoilingOilPot.static.DEFAULT_DAMAGE
-    local map = _G.state and _G.state.map
     local hits = 0
 
     local combatants = _G.state and _G.state.combatants
@@ -185,16 +218,12 @@ function BoilingOilPot:pour(targetGX, targetGY, options)
                 local udx = (unit.gx or 0) - targetGX
                 local udy = (unit.gy or 0) - targetGY
                 local d2 = udx * udx + udy * udy
-                if d2 <= r2 then
-                    local wh = (map and map.getWalkingHeight)
-                        and map:getWalkingHeight(math.floor(unit.gx + 0.5), math.floor(unit.gy + 0.5)) or 0
-                    if wh <= 0 then
-                        local dist = math.sqrt(d2)
-                        local falloff = 1 - 0.5 * (dist / math.max(r, 0.001))
-                        local dmg = math.max(1, math.floor(baseDmg * falloff + 0.5))
-                        unit:takeDamage(dmg, self)
-                        hits = hits + 1
-                    end
+                if d2 <= r2 and self:canHitUnit(unit) then
+                    local dist = math.sqrt(d2)
+                    local falloff = 1 - 0.5 * (dist / math.max(r, 0.001))
+                    local dmg = math.max(1, math.floor(baseDmg * falloff + 0.5))
+                    unit:takeDamage(dmg, self)
+                    hits = hits + 1
                 end
             end
         end
@@ -295,6 +324,10 @@ end
 function BoilingOilPot:load(data)
     Object.deserialize(self, data)
     Structure.load(self, data)
+    if _G.state and _G.state.object and _G.isObjectAt and _G.addObjectAt
+        and not _G.isObjectAt(self.cx, self.cy, self.i, self.o, self) then
+        _G.addObjectAt(self.cx, self.cy, self.i, self.o, self)
+    end
     self.faction = data.faction ~= nil and data.faction or (self.faction ~= nil and self.faction or Factions.PLAYER)
     self.maxHealth = data.maxHealth or StructureStats.getHealth("BoilingOilPot", 120)
     self.tile = an[ANIM_POT][1] or OIL_TANK_QUAD
@@ -309,6 +342,10 @@ function BoilingOilPot:load(data)
             and (not eng.faction or not self.faction or eng.faction == self.faction) then
             self.assignedEngineer = eng
             eng.assignedOilPot = self
+            if eng.state == "Going to oil pot" then
+                eng.state = "Operating oil"
+                eng.targetOilPot = nil
+            end
         end
     end
     self.cooldown = data.cooldown or BoilingOilPot.static.DEFAULT_COOLDOWN

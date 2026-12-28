@@ -1,0 +1,223 @@
+{
+  "id": "mine",
+  "version": 1,
+  "display_name": "Iron Mine",
+  "description": "4x4 iron mine with timber pit headframe, glowing smelter hearth, rails, and iron ore outcrops.",
+  "category": "extraction",
+  "footprint": {
+    "width": 4,
+    "length": 4,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": false,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 48.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": false,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.06,
+    "contrast": 1.03,
+    "brightness": 1.0
+  },
+  "team_color_materials": [
+    "MI_Banner"
+  ],
+  "parts": [
+    {
+      "id": "mn_fl1",
+      "pack": "medieval_village",
+      "asset": "Floor_Brick.gltf",
+      "position": [
+        -1.0,
+        -0.02,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "foundation",
+      "scale": 1.8,
+      "cast_shadow": false
+    },
+    {
+      "id": "mn_head",
+      "pack": "medieval_village",
+      "asset": "Mine_ShaftHeadframe.glb",
+      "position": [
+        -0.4,
+        0.0,
+        -0.4
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "structure"
+    },
+    {
+      "id": "mn_ore1",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_1.gltf",
+      "position": [
+        -2.7,
+        0.0,
+        1.2
+      ],
+      "rotation_deg": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rocks",
+      "scale": 0.82,
+      "clip_below_ground": true,
+      "material_overrides": {
+        "Rocks": {
+          "base_color_map": "Rocks_Iron_Diffuse.png",
+          "roughness_map": "Rocks_Iron_Roughness.png",
+          "metallic_map": "Rocks_Iron_Metallic.png"
+        }
+      }
+    },
+    {
+      "id": "mn_ore2",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_2.gltf",
+      "position": [
+        2.5,
+        0.0,
+        2.1
+      ],
+      "rotation_deg": [
+        0.0,
+        -35.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rocks",
+      "scale": 0.68,
+      "clip_below_ground": true,
+      "material_overrides": {
+        "Rocks": {
+          "base_color_map": "Rocks_Iron_Diffuse.png",
+          "roughness_map": "Rocks_Iron_Roughness.png",
+          "metallic_map": "Rocks_Iron_Metallic.png"
+        }
+      }
+    },
+    {
+      "id": "mn_pick",
+      "pack": "fantasy_props",
+      "asset": "Pickaxe_Bronze.gltf",
+      "position": [
+        -1.6,
+        0.4,
+        2.2
+      ],
+      "rotation_deg": [
+        0.0,
+        25.0,
+        70.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "mn_cr",
+      "pack": "fantasy_props",
+      "asset": "Crate_Metal.gltf",
+      "position": [
+        1.6,
+        0.0,
+        2.5
+      ],
+      "rotation_deg": [
+        0.0,
+        14.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "mn_bkt",
+      "pack": "fantasy_props",
+      "asset": "Bucket_Metal.gltf",
+      "position": [
+        -0.8,
+        0.0,
+        2.6
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    },
+    {
+      "id": "mn_rp",
+      "pack": "fantasy_props",
+      "asset": "Rope_2.gltf",
+      "position": [
+        0.7,
+        0.0,
+        2.2
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "yard"
+    }
+  ]
+}

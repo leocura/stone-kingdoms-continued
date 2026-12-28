@@ -67,6 +67,31 @@ local frList = {
 }
 frames["frList"] = frList
 
+local frTabEconomic = {
+    x = frWindow.x + 19 * scale,
+    y = frWindow.y + 34 * scale,
+    width = 122 * scale,
+    height = 40 * scale
+}
+frames["frTabEconomic"] = frTabEconomic
+
+local frTabMilitary = {
+    x = frWindow.x + 149 * scale,
+    y = frWindow.y + 34 * scale,
+    width = 122 * scale,
+    height = 40 * scale
+}
+frames["frTabMilitary"] = frTabMilitary
+
+local dossierY = frDescription.y + frDescription.height + 24 * scale
+local frDossier = {
+    x = frDescription.x,
+    y = dossierY,
+    width = frDescription.width,
+    height = (frStart.y - 20 * scale) - dossierY
+}
+frames["frDossier"] = frDossier
+
 local LIST_ITEM_HEIGHT = 58
 local LIST_PADDING = -14
 local LIST_ITEM_COUNT = 12

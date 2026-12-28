@@ -68,6 +68,22 @@ local frMapPreview = {
 }
 frames["frMapPreview"] = frMapPreview
 
+local frRaidLord = {
+    x = frWindow.x + 286 * scale,
+    y = frWindow.y + 480 * scale,
+    width = 390 * scale,
+    height = 44 * scale
+}
+frames["frRaidLord"] = frRaidLord
+
+local frRaidIntensity = {
+    x = frWindow.x + 688 * scale,
+    y = frWindow.y + 480 * scale,
+    width = 282 * scale,
+    height = 44 * scale
+}
+frames["frRaidIntensity"] = frRaidIntensity
+
 local frList = {
     x = frWindow.x + 19 * scale,
     y = frWindow.y + 86 * scale,

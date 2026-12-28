@@ -1,8 +1,13 @@
 local CompactArray = {}
 CompactArray.__index = CompactArray
+local function getMesh(self)
+    local meshTable = _G.state and _G.state[self.meshKey or "objectMesh"]
+    return meshTable and meshTable[self.cx] and meshTable[self.cx][self.cy]
+end
+
 -- Create a new Compact Array
-function CompactArray:new(cx, cy)
-    return setmetatable({ data = {}, freeList = {}, cx = cx, cy = cy }, CompactArray)
+function CompactArray:new(cx, cy, meshKey)
+    return setmetatable({ data = {}, freeList = {}, cx = cx, cy = cy, meshKey = meshKey or "objectMesh" }, CompactArray)
 end
 
 -- Allocate a vertId for an object
@@ -17,7 +22,10 @@ function CompactArray:allocate(object)
         pos = #self.data + 1
         self.data[pos] = object
     end
-    _G.state.objectMesh[self.cx][self.cy]:setVertex(pos)
+    local mesh = getMesh(self)
+    if mesh then
+        mesh:setVertex(pos)
+    end
     return pos
 end
 
@@ -25,7 +33,10 @@ end
 function CompactArray:free(vertId)
     if self.data[vertId] and self.data[vertId] ~= -1 then
         self.data[vertId] = -1
-        _G.state.objectMesh[self.cx][self.cy]:setVertex(vertId)
+        local mesh = getMesh(self)
+        if mesh then
+            mesh:setVertex(vertId)
+        end
         table.insert(self.freeList, vertId)
     end
     if #self.freeList >= 500 then

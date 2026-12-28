@@ -92,10 +92,6 @@ function RoundTower:applyWalkableDeck()
             _G.state.map:setWalkingHeight(self.gx + xx, self.gy + yy, RoundTower.static.WALKABLE_HEIGHT)
         end
     end
-    local entryX = self.gx + math.floor(RoundTower.static.WIDTH / 2)
-    local entryY = self.gy + RoundTower.static.LENGTH - 1
-    _G.state.map:setWalkable(entryX, entryY, 0)
-    _G.state.map:setWalkingHeight(entryX, entryY, RoundTower.static.ENTRY_HEIGHT)
 end
 
 function RoundTower:load(data)

@@ -1,0 +1,34 @@
+{
+  "id": "kegs_stockpile",
+  "version": 1,
+  "display_name": "Kegs Stockpile",
+  "category": "stockpile",
+  "generator": "scripts/quaternius/generate_phase6_stockpiles.py",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "fill_levels": 16,
+  "layers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+  ],
+  "glb_relative_path": "oc_assets/quaternius/renders/phase6_piles/kegs_stockpile/kegs_stockpile.glb"
+}

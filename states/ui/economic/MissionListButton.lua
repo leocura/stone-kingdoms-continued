@@ -1,14 +1,13 @@
 local loveframes = require("libraries.loveframes")
-local freebuildFrames = require("states.ui.freebuild.frames")
-local frames, scale = freebuildFrames[1], freebuildFrames[2]
-local Events = require("objects.Enums.Events")
+local economicFrames = require("states.ui.economic.frames")
+local scale = economicFrames[2]
 
 local listImageHover = love.graphics.newImage("assets/ui/freebuild/hover.png")
 local listImageSelected = love.graphics.newImage("assets/ui/freebuild/selected.png")
 
-local MapListItem = _G.class("MapListItem")
-function MapListItem:initialize(position, missionNumber, onSelectCallback, state, frListItem, missionData, startButton,
-                                titleText, descriptionText, unlocked, mapPreview)
+local MissionListButton = _G.class("MissionListButton")
+function MissionListButton:initialize(position, missionNumber, onSelectCallback, state, frListItem, missionData,
+                                      startButton, titleText, descriptionText, unlocked, mapPreview)
     if position < 1 or position > 12 then
         error("received invalid position argument for action bar: " .. tostring(position))
     end
@@ -40,7 +39,7 @@ function MapListItem:initialize(position, missionNumber, onSelectCallback, state
     self.descriptionText = descriptionText
     self.mapPreview = mapPreview
     self.onSelectCallback = onSelectCallback
-    self.unlocked = unlocked
+    self.unlocked = unlocked == true
 
     local list = loveframes.Create("image")
     list:SetState(state)
@@ -49,26 +48,24 @@ function MapListItem:initialize(position, missionNumber, onSelectCallback, state
     list:SetScaleY(list:GetScaleX())
     list:SetImage()
     list:SetPos(frListItem.x, frListItem.y)
-    list.OnMouseEnter = function(this)
+    list.OnMouseEnter = function()
         if not self.selected and self.unlocked == true then
             list:SetImage(listImageHover)
             self.nameText:SetX(self.nameTextOriginalX + 10)
-            self.nameText:SetText({ { color = { 0.35 + 0.5, 0.3 + 0.5, 0.2 + 0.5 } }, self.nameText:GetText() })
+            self.nameText:SetText({ { color = { 0.35 + 0.5, 0.3 + 0.5, 0.2 + 0.5 } }, self.missionData.name })
         end
     end
-    list.OnClick = function(this)
+    list.OnClick = function()
         if self.unlocked == true then
             self:onClick()
         end
     end
-    _G.bus.on(Events.OnMissionCompleted, list.OnClick)
-    list.OnMouseExit = function(this)
+    list.OnMouseExit = function()
         if not self.selected then
             self:unselect()
         end
     end
     self.background = list
-
 
     local nameText = loveframes.Create("text")
     nameText:SetState(state)
@@ -85,19 +82,37 @@ function MapListItem:initialize(position, missionNumber, onSelectCallback, state
     end
 end
 
-function MapListItem:unselect()
+function MissionListButton:setUnlocked(unlocked)
+    self.unlocked = unlocked == true
+    if self.unlocked then
+        self.nameText:SetX(self.nameTextOriginalX)
+        self.nameText:SetText(self.missionData.name)
+    else
+        self.selected = false
+        self.background:SetImage()
+        self.nameText:SetX(self.nameTextOriginalX)
+        self.nameText:SetText({ { color = { 0.41, 0.41, 0.41 } }, self.missionData.name })
+    end
+    return self.unlocked
+end
+
+function MissionListButton:unselect()
     self.selected = false
     self.background:SetImage()
     self.nameText:SetX(self.nameTextOriginalX)
     if self.unlocked == true then
-        self.nameText:SetText(self.nameText:GetText()) -- gets rid of color
+        self.nameText:SetText(self.missionData.name)
+    else
+        self.nameText:SetText({ { color = { 0.41, 0.41, 0.41 } }, self.missionData.name })
     end
 end
 
-function MapListItem:onClick()
+function MissionListButton:onClick()
     self.selected = true
     if self.onSelectCallback then self.onSelectCallback(self) end
     self.background:SetImage(listImageSelected)
+    self.nameText:SetX(self.nameTextOriginalX)
+    self.nameText:SetText(self.missionData.name)
     self.startButton:SetVisible(true)
     self.startButton.missionNumber = self.missionNumber
     self.startButton.mapId = self.missionData.map or "map_Fernhaven"
@@ -107,14 +122,14 @@ function MapListItem:onClick()
     self.descriptionText:SetText(self.missionData.description)
 end
 
-function MapListItem:hide()
-    self.background.visible = false
-    self.nameText.visible = false
+function MissionListButton:hide()
+    self.background:SetVisible(false)
+    self.nameText:SetVisible(false)
 end
 
-function MapListItem:show()
-    self.background.visible = true
-    self.nameText.visible = true
+function MissionListButton:show()
+    self.background:SetVisible(true)
+    self.nameText:SetVisible(true)
 end
 
-return MapListItem
+return MissionListButton

@@ -4,9 +4,21 @@ local Object = require("objects.Object")
 local anim = require("libraries.anim8")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 local SmokeLoop = require("objects.Floats.SmokeLoop")
+local LanguageController = require("objects.Controllers.LanguageController")
 
-local tilesExt, quadArrayExt = _G.indexBuildingQuads("bakery_workshop (9)")
-local tiles, quadArray = _G.indexBuildingQuads("bakery_workshop (18)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuadList({ "bakery", "bakery_interior" }) ~= nil
+local tilesExt, quadArrayExt, tiles, quadArray
+local structOffY = 64 - 131
+if useQuaternius then
+    local qReg = envQuads.getRegistry()
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("bakery", true, 2, qReg)
+    tiles, quadArray = _G.indexBuildingQuads("bakery_interior", true, 2, qReg)
+    structOffY = envQuads.getStructureOffsetY("bakery", 4)
+else
+    tilesExt, quadArrayExt = _G.indexBuildingQuads("bakery_workshop (9)")
+    tiles, quadArray = _G.indexBuildingQuads("bakery_workshop (18)")
+end
 
 local ANIM_BAKING_BREAD = "Baking_Bread"
 local ANIM_BAKING_BREAD_PART2 = "Baking_Bread_Part2"
@@ -81,6 +93,9 @@ function BakeryBreadStack:stack()
 end
 
 function BakeryBreadStack:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -199,6 +214,9 @@ function BakeryCooking:findWorkerExitPointAndSendToGranary()
 end
 
 function BakeryCooking:animate()
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, _G.dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, _G.dt, true)
     local newPosition = self.animation.position
@@ -270,6 +288,14 @@ function BakeryAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -283,6 +309,9 @@ Bakery.static.HEIGHT = 17
 Bakery.static.ALIAS_NAME = "BakeryAlias"
 Bakery.static.DESTRUCTIBLE = true
 Bakery.static.VALID_PRESERVE_MODES = { bread = true, hardtack = true }
+Bakery.static.HOVERTEXT = (LanguageController.lines and LanguageController.lines.objects
+    and LanguageController.lines.objects.hoverText and LanguageController.lines.objects.hoverText.bakery)
+    or "Click to choose bread or hardtack"
 
 function Bakery:initialize(gx, gy)
     _G.JobController:add("Baker", self)
@@ -293,7 +322,7 @@ function Bakery:initialize(gx, gy)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = 64 - 131
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.preserveMode = "bread"
@@ -363,6 +392,9 @@ function Bakery:load(data)
         self.smoke = _G.state:dereferenceObject(data.smoke)
     end
     self.preserveMode = (data.preserveMode == "hardtack") and "hardtack" or "bread"
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end
@@ -500,7 +532,11 @@ function Bakery:join(worker)
 end
 
 function Bakery:onClick()
-
+    local ActionBar = require("states.ui.ActionBar")
+    if ActionBar.setChosenPreserveWorkshop then
+        ActionBar:setChosenPreserveWorkshop(self)
+    end
+    ActionBar:switchMode("preserve_workshop")
 end
 
 function Bakery:work(worker)

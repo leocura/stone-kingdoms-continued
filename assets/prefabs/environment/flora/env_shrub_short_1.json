@@ -1,0 +1,111 @@
+{
+  "id": "env_shrub_short_1",
+  "version": 1,
+  "display_name": "Short Shrub 1 (Meadow Grass & Flowers)",
+  "description": "RTS-calibrated undergrowth cluster (Short Shrub 1 (Meadow Grass & Flowers)).",
+  "category": "environment",
+  "footprint": {
+    "width": 1,
+    "length": 1,
+    "tile_size_m": 2.0,
+    "sprite_mode": "prop",
+    "trim_px": 0
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 4,
+      "bottom": 4,
+      "left": 4,
+      "right": 4
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": true,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 54.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "g1",
+      "pack": "stylized_nature",
+      "asset": "Grass_Common_Tall.gltf",
+      "position": [
+        -0.28,
+        0.0,
+        -0.18
+      ],
+      "rotation_deg": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "g2",
+      "pack": "stylized_nature",
+      "asset": "Grass_Wispy_Short.gltf",
+      "position": [
+        0.35,
+        0.0,
+        0.22
+      ],
+      "rotation_deg": [
+        0.0,
+        -55.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "f1",
+      "pack": "stylized_nature",
+      "asset": "Flower_3_Group.gltf",
+      "position": [
+        0.05,
+        0.0,
+        0.12
+      ],
+      "rotation_deg": [
+        0.0,
+        32.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    }
+  ]
+}

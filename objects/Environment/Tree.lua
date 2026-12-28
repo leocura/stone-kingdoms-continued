@@ -5,6 +5,22 @@ local tileQuads = require("objects.object_quads")
 local fallFx = { _G.fx["liltreefall"], _G.fx["bigtreefall1"], _G.fx["bigtreefall2"] }
 
 local quadOffset = require("objects.quad_offset")
+local function getQuadOffset(quad)
+    return quadOffset[quad] or (_G.quadOffset and _G.quadOffset[quad])
+end
+local function getAnchoredTreeOffsets(quad, spriteScale)
+    local offsetX, offsetY = 0, 0
+    local qOff = getQuadOffset(quad)
+    if qOff then
+        offsetX, offsetY = qOff[1] or 0, qOff[2] or 0
+    end
+    local s = spriteScale or 1
+    if s ~= 1 then
+        offsetX = 16 - s * (16 - offsetX)
+        offsetY = 8 - s * (8 - offsetY)
+    end
+    return offsetX, offsetY, s
+end
 local STATIC_TRUNK = "Static Trunk"
 local Tree = _G.class("Tree", Object)
 function Tree:initialize(gx, gy, type)
@@ -57,6 +73,7 @@ function Tree:finish()
     self.stump = true
     self.animated = false -- mark for removal from list
     self.type = "Stump"
+    self.spriteScale = 1
     _G.state.map:setWalkable(self.gx, self.gy, 0)
     self.tile = self.trunkTile
     if self.trunkOffsetY and self.trunkOffsetX then
@@ -101,14 +118,37 @@ function Tree:render()
     if not self.instancemesh then
         self:animate()
     end
-    if _G.state.objectMesh then
-        local offsetX, offsetY = 0, 0
-        if quadOffset[self.tile] then
-            offsetX, offsetY = quadOffset[self.tile][1] or 0, quadOffset[self.tile][2] or 0
+    if _G.state and self.tile then
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(self.tile) or "legacy"
+        local prevAtlas = self.vertAtlas or "legacy"
+        local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(cx, cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[cx] and _G.state.objectMesh[cx][cy])
+        if not targetMesh then
+            return
         end
+        if (not self.instancemesh) or (not self.vertId) or prevAtlas ~= atlasTag then
+            if self.vertId then
+                _G.freeVertexFromTile(cx, cy, self.vertId, prevAtlas)
+            end
+            local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self, atlasTag)
+            if not newVert then
+                self.vertId = nil
+                self.vertAtlas = nil
+                self.instancemesh = nil
+                return
+            end
+            self.vertId = newVert
+            self.vertCx, self.vertCy = self.cx, self.cy
+            self.vertAtlas = atlasTag
+            self.instancemesh = targetMesh
+        end
+        local s = (atlasTag == "quaternius") and (self.spriteScale or 1) or 1
+        local offsetX, offsetY = getAnchoredTreeOffsets(self.tile, s)
+        local pallete = (atlasTag == "quaternius") and 0 or self.pallete
         local x, y = self.x + (self.offsetX or 0) + offsetX, self.y + (self.offsetY or 0) + offsetY
         local qx, qy, qw, qh = self.tile:getViewport()
-        self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, 1, 1, 1, self.pallete)
+        self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, 1, s, s, pallete)
     end
 end
 
@@ -169,14 +209,36 @@ function Tree:animate(dt, forceUpdate)
     self.previousOffsetX = self.offsetX
     if self.instancemesh and (updated or forceUpdate) then
         self.lastUpdated = 0
-        local offsetX, offsetY = 0, 0
-        if quadOffset[self.animation:getQuad()] then
-            offsetX, offsetY = quadOffset[self.animation:getQuad()][1] or 0,
-                quadOffset[self.animation:getQuad()][2] or 0
-        end
+        local currentQuad = self.animation:getQuad()
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(currentQuad) or "legacy"
+        local s = (atlasTag == "quaternius") and (self.spriteScale or 1) or 1
+        local offsetX, offsetY = getAnchoredTreeOffsets(currentQuad, s)
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(
             self.x + (self.offsetX or 0) + offsetX,
             self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
+        if not quad then
+            return
+        end
+        local prevAtlas = self.vertAtlas or "legacy"
+        if prevAtlas ~= atlasTag then
+            local cx, cy = self.vertCx or self.cx, self.vertCy or self.cy
+            local targetMesh = _G.getChunkMesh and _G.getChunkMesh(cx, cy, atlasTag)
+            if not targetMesh then
+                return
+            end
+            _G.freeVertexFromTile(cx, cy, self.vertId, prevAtlas)
+            local newVert = _G.getFreeVertexFromTile(cx, cy, self, atlasTag)
+            if not newVert then
+                self.vertId = nil
+                self.vertAtlas = nil
+                self.instancemesh = nil
+                return
+            end
+            self.vertId = newVert
+            self.vertCx, self.vertCy = cx, cy
+            self.vertAtlas = atlasTag
+            self.instancemesh = targetMesh
+        end
 
         local elevationOffsetY = 0
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
@@ -184,29 +246,40 @@ function Tree:animate(dt, forceUpdate)
         end
         y = y - elevationOffsetY
         local qx, qy, qw, qh = quad:getViewport()
-        self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, 1, 1, self.pallete)
+        local pallete = (atlasTag == "quaternius") and 0 or self.pallete
+        self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, self.shadowValue, s, s, pallete)
         return
     end
-    if not self.instancemesh and _G.state.objectMesh then
-        local offsetX, offsetY = 0, 0
-        if quadOffset[self.animation:getQuad()] then
-            offsetX, offsetY = quadOffset[self.animation:getQuad()][1] or 0,
-                quadOffset[self.animation:getQuad()][2] or 0
-        end
-        local instancemesh = _G.state.objectMesh[self.cx][self.cy]
+    if not self.instancemesh and _G.state then
+        local currentQuad = self.animation:getQuad()
+        local atlasTag = _G.getQuadAtlasTag and _G.getQuadAtlasTag(currentQuad) or "legacy"
+        local s = (atlasTag == "quaternius") and (self.spriteScale or 1) or 1
+        local offsetX, offsetY = getAnchoredTreeOffsets(currentQuad, s)
         local quad, x, y, _, _, _, _, _, _, _ = self.animation:getFrameInfo(
             self.x + (self.offsetX or 0) + offsetX,
             self.y + (self.offsetY or 0) + offsetY - _G.state.map.walkingHeightmap[self.gx][self.gy])
+        if not quad then
+            return
+        end
+        local targetMesh = _G.getChunkMesh and _G.getChunkMesh(self.cx, self.cy, atlasTag)
+            or (_G.state.objectMesh and _G.state.objectMesh[self.cx] and _G.state.objectMesh[self.cx][self.cy])
+        if not targetMesh then
+            return
+        end
         local elevationOffsetY = 0
         if _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] then
             elevationOffsetY = _G.state.map.heightmap[self.cx][self.cy][self.i][self.o] * 2
         end
         y = y - elevationOffsetY
         local qx, qy, qw, qh = quad:getViewport()
-        self.vertId = _G.getFreeVertexFromTile(self.cx, self.cy, self)
-        if self.vertId then
-            self.instancemesh = instancemesh
-            self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, 1, 1, 1, self.pallete)
+        local pallete = (atlasTag == "quaternius") and 0 or self.pallete
+        local newVert = _G.getFreeVertexFromTile(self.cx, self.cy, self, atlasTag)
+        if newVert then
+            self.vertId = newVert
+            self.vertCx, self.vertCy = self.cx, self.cy
+            self.vertAtlas = atlasTag
+            self.instancemesh = targetMesh
+            self.instancemesh:setVertex(self.vertId, x, y, self:inferZ(), qx, qy, qw, qh, 1, s, s, pallete)
         end
     end
 end
@@ -270,6 +343,8 @@ function Tree:serialize()
     data.offsetTimer = self.offsetTimer
     data.updateTimer = self.updateTimer
     data.chunkKey = self.chunkKey
+    data.variant = self.variant
+    data.spriteScale = self.spriteScale
     return data
 end
 

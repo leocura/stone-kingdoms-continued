@@ -1,10 +1,19 @@
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local tileQuads = require("objects.object_quads")
 local RallySpotMixin = require("objects.Mixins.RallySpotMixin")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("church_large", true)
+local useQuaternius = envQuads.getQuad("cathedral") ~= nil
+local tiles, quadArray
+local structOffY = -194
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("cathedral", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("cathedral", 13)
+else
+    tiles, quadArray = _G.indexBuildingQuads("church_large", true)
+end
 local CathedralAlias = _G.class("CathedralAlias", Structure)
 CathedralAlias.static.IS_ALIAS = true
 function CathedralAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -45,6 +54,14 @@ function CathedralAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -75,9 +92,12 @@ function Cathedral:initialize(gx, gy)
     self.animated = false
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 50
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -194
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
 
@@ -192,6 +212,9 @@ function Cathedral:load(data)
         self.worker.workplace = self
     end
     self:loadRallySpots(data.freeArmySpots)
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)
 end

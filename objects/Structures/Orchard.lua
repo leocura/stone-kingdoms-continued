@@ -7,7 +7,16 @@ local SeasonCalendar = require("objects.Economy.SeasonCalendar")
 local class = _G.class
 local OrchardTree = require("objects.Environment.OrchardTree")
 
-local tiles, quadArray = _G.indexBuildingQuads("farm (3)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("orchard") ~= nil
+local tiles, quadArray
+local structOffY = -48 - 6
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("orchard", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("orchard", 3)
+else
+    tiles, quadArray = _G.indexBuildingQuads("farm (3)")
+end
 
 local OrchardAlias = class("OrchardAlias", Structure)
 OrchardAlias.static.IS_ALIAS = true
@@ -50,6 +59,15 @@ function OrchardAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+                obj.offsetX = 16
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     obj.parent = _G.state:dereferenceObject(data.parent)
@@ -71,7 +89,7 @@ function Orchard:initialize(gx, gy, type)
     self.tile = quadArray[tiles + 1]
     self.working = false
     self.offsetX = 0
-    self.offsetY = -48 - 6
+    self.offsetY = structOffY
 
     self.state = 0
     for xx = -1, 13 do
@@ -95,23 +113,25 @@ function Orchard:initialize(gx, gy, type)
 
     for tile = 1, tiles do
         local ora = OrchardAlias:new(quadArray[tiles + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile, 14, true)
+            -self.offsetY + 8 * tile, useQuaternius and 16 or 14, true)
         ora.tileKey = tiles + 1 + tile
     end
 
-    for tile = 1, tiles do
-        if not _G.objectFromClassAtGlobal(self.gx + tile - 1, self.gy + 2, OrchardAlias) then
-            local ora = OrchardAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + 2, self,
-                self.offsetY - 8 - 8 * tile)
-            ora.tileKey = tile
+    if not useQuaternius then
+        for tile = 1, tiles do
+            if not _G.objectFromClassAtGlobal(self.gx + tile - 1, self.gy + 2, OrchardAlias) then
+                local ora = OrchardAlias:new(quadArray[tile], self.gx + tile - 1, self.gy + 2, self,
+                    self.offsetY - 8 - 8 * tile)
+                ora.tileKey = tile
+            end
         end
-    end
 
-    for tile = 1, tiles do
-        if not _G.objectFromClassAtGlobal(self.gx + 2, self.gy - tile + 2, OrchardAlias) then
-            local ora = OrchardAlias:new(quadArray[tiles + 1 + tile], self.gx + 2, self.gy - tile + 2, self,
-                self.offsetY - 8 - 8 * (tiles - tile + 1), 16)
-            ora.tileKey = tiles + 1 + tile
+        for tile = 1, tiles do
+            if not _G.objectFromClassAtGlobal(self.gx + 2, self.gy - tile + 2, OrchardAlias) then
+                local ora = OrchardAlias:new(quadArray[tiles + 1 + tile], self.gx + 2, self.gy - tile + 2, self,
+                    self.offsetY - 8 - 8 * (tiles - tile + 1), 16)
+                ora.tileKey = tiles + 1 + tile
+            end
         end
     end
     local offsetX, offsetY = -64 - 8, 116
@@ -214,6 +234,9 @@ function Orchard.static:deserialize(data)
     local obj = self:allocate()
     Object.deserialize(obj, data)
     Structure.load(obj, data)
+    if useQuaternius then
+        obj.offsetY = structOffY
+    end
     obj.tile = quadArray[tiles + 1]
     if data.appleWorker then
         obj.appleWorker = _G.state:dereferenceObject(data.appleWorker)

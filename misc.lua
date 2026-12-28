@@ -203,7 +203,8 @@ local function draw()
             (love.graphics.getWidth() / 2) -
             60, 10, 0, 1, 1)
     end
-    if _G.MissionController and _G.MissionController.goalsList ~= nil then
+    if _G.MissionController and _G.MissionController.goalsList ~= nil
+        and not (_G.SiegeHudOverlay and _G.SiegeHudOverlay.isActive and _G.SiegeHudOverlay.isActive()) then
         love.graphics.print(
             tostring(_G.MissionController.goalsList), loveframes.font_times_new_normal_large,
             (love.graphics.getWidth() / 2) +

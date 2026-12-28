@@ -1,0 +1,155 @@
+{
+  "id": "env_small_garden_4",
+  "version": 1,
+  "display_name": "Small Garden 4",
+  "description": "Small Garden 4",
+  "category": "environment",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": false,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 58.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "rk",
+      "pack": "stylized_nature",
+      "asset": "Rock_Medium_2.gltf",
+      "position": [
+        -0.55,
+        0.0,
+        -0.55
+      ],
+      "rotation_deg": [
+        0.0,
+        30.0,
+        0.0
+      ],
+      "scale": 0.38,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "rock",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    },
+    {
+      "id": "fn",
+      "pack": "stylized_nature",
+      "asset": "Fern_1.gltf",
+      "position": [
+        0.55,
+        0.0,
+        -0.45
+      ],
+      "rotation_deg": [
+        0.0,
+        -25.0,
+        0.0
+      ],
+      "scale": 0.18,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true,
+      "clip_below_ground": true
+    },
+    {
+      "id": "p1",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Round_Small_1.gltf",
+      "position": [
+        0.25,
+        0.0,
+        0.85
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "p2",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Round_Small_2.gltf",
+      "position": [
+        -0.75,
+        0.0,
+        0.9
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "cl",
+      "pack": "stylized_nature",
+      "asset": "Clover_1.gltf",
+      "position": [
+        1.05,
+        0.0,
+        0.7
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 0.35,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    }
+  ]
+}

@@ -222,7 +222,7 @@ local UnitStats = {
     },
     SiegeTower = {
         maxHealth = 400,
-        meleeDamage = 40,
+        meleeDamage = 0,
         rangedDamage = 0,
         armor = 12,
         attackRange = 2.0,
@@ -233,7 +233,7 @@ local UnitStats = {
         isSiege = true,
         isMobile = true,
         crewRequired = 4,
-        structureDamageMultiplier = 2.5,
+        structureDamageMultiplier = 0,
         goldCost = 200,
         woodCost = 30,
     },

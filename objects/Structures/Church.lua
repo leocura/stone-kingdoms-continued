@@ -1,8 +1,17 @@
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("church_medium", true)
+local useQuaternius = envQuads.getQuad("church") ~= nil
+local tiles, quadArray
+local structOffY = -148
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("church", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("church", 9)
+else
+    tiles, quadArray = _G.indexBuildingQuads("church_medium", true)
+end
 local ChurchAlias = _G.class("ChurchAlias", Structure)
 ChurchAlias.static.IS_ALIAS = true
 function ChurchAlias:initialize(tile, gx, gy, parent, offsetY, offsetX)
@@ -43,6 +52,14 @@ function ChurchAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -65,9 +82,12 @@ function Church:initialize(gx, gy)
     self.animated = false
     _G.state.map:setWalkable(self.gx, self.gy, 1)
     self.health = 50
+    if useQuaternius then
+        self.offsetY = structOffY
+    end
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -148
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
 
@@ -182,6 +202,9 @@ function Church:load(data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

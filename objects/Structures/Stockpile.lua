@@ -1,17 +1,27 @@
 local tileQuads = require("objects.object_quads")
+local envQuads = require("objects.Environment.env_quads")
 local Structure = require("objects.Structure")
 local Object = require("objects.Object")
 local StoragePileMixin = require("objects.Mixins.StoragePileMixin")
-local tiles, quadArray = _G.indexBuildingQuads("stockpile")
 local actionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
 
-local lastQuad = quadArray[#quadArray]
-local vx, vy, vw, vh = lastQuad:getViewport()
+local useQuaternius = envQuads.getQuad("stockpile") ~= nil
+local tiles, quadArray
+local structOffY = -12
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("stockpile", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("stockpile", 5)
+else
+    tiles, quadArray = _G.indexBuildingQuads("stockpile")
+    local lastQuad = quadArray[#quadArray]
+    local vx, vy, vw, vh = lastQuad:getViewport()
+    -- fix rendering issue
+    local newQuad = love.graphics.newQuad(vx, vy, vw - 2, vh, _G.imageW, _G.imageH)
+    quadArray[#quadArray] = newQuad
+end
 
--- fix rendering issue
-local newQuad = love.graphics.newQuad(vx, vy, vw - 2, vh, _G.imageW, _G.imageH)
-quadArray[#quadArray] = newQuad
+local useQuaterniusPiles = envQuads.getQuad("wood_stockpile_1") ~= nil
 local quadMap = {
     ["wood"] = {},
     ["hop"] = {},
@@ -23,24 +33,50 @@ local quadMap = {
     ["wheat"] = {}
 }
 
-for i = 1, 48 do
-    quadMap["wood"][#quadMap["wood"] + 1] = tileQuads["wood_stockpile (" .. tostring(i) .. ")"]
-    quadMap["stone"][#quadMap["stone"] + 1] = tileQuads["stone_stockpile (" .. tostring(i) .. ")"]
-    quadMap["iron"][#quadMap["iron"] + 1] = tileQuads["iron_stockpile (" .. tostring(i) .. ")"]
+if useQuaterniusPiles then
+    for i = 1, 48 do
+        quadMap["wood"][i] = envQuads.getQuad("wood_stockpile_" .. tostring(i))
+        quadMap["stone"][i] = envQuads.getQuad("stone_stockpile_" .. tostring(i))
+        quadMap["iron"][i] = envQuads.getQuad("iron_stockpile_" .. tostring(i))
+    end
+    for i = 1, 32 do
+        quadMap["wheat"][i] = envQuads.getQuad("wheat_stockpile_" .. tostring(i))
+        quadMap["flour"][i] = envQuads.getQuad("flour_stockpile_" .. tostring(i))
+    end
+    for i = 1, 16 do
+        quadMap["tar"][i] = envQuads.getQuad("pitch_stockpile_" .. tostring(i))
+        quadMap["ale"][i] = envQuads.getQuad("kegs_stockpile_" .. tostring(i))
+        quadMap["hop"][i] = envQuads.getQuad("hops_stockpile_" .. tostring(i))
+    end
+else
+    for i = 1, 48 do
+        quadMap["wood"][#quadMap["wood"] + 1] = tileQuads["wood_stockpile (" .. tostring(i) .. ")"]
+        quadMap["stone"][#quadMap["stone"] + 1] = tileQuads["stone_stockpile (" .. tostring(i) .. ")"]
+        quadMap["iron"][#quadMap["iron"] + 1] = tileQuads["iron_stockpile (" .. tostring(i) .. ")"]
+    end
+
+    for i = 1, 32 do
+        quadMap["wheat"][#quadMap["wheat"] + 1] = tileQuads["wheat_stockpile (" .. tostring(i) .. ")"]
+        quadMap["flour"][#quadMap["flour"] + 1] = tileQuads["flour_stockpile (" .. tostring(i) .. ")"]
+    end
+
+    for i = 1, 16 do
+        quadMap["tar"][#quadMap["tar"] + 1] = tileQuads["pitch_stockpile (" .. tostring(i) .. ")"]
+        quadMap["ale"][#quadMap["ale"] + 1] = tileQuads["kegs_stockpile (" .. tostring(i) .. ")"]
+        quadMap["hop"][#quadMap["hop"] + 1] = tileQuads["hops_stockpile (" .. tostring(i) .. ")"]
+    end
 end
 
-for i = 1, 32 do
-    quadMap["wheat"][#quadMap["wheat"] + 1] = tileQuads["wheat_stockpile (" .. tostring(i) .. ")"]
-    quadMap["flour"][#quadMap["flour"] + 1] = tileQuads["flour_stockpile (" .. tostring(i) .. ")"]
-end
-
-for i = 1, 16 do
-    quadMap["tar"][#quadMap["tar"] + 1] = tileQuads["pitch_stockpile (" .. tostring(i) .. ")"]
-    quadMap["ale"][#quadMap["ale"] + 1] = tileQuads["kegs_stockpile (" .. tostring(i) .. ")"]
-    quadMap["hop"][#quadMap["hop"] + 1] = tileQuads["hops_stockpile (" .. tostring(i) .. ")"]
-end
-
-local pileOffsetY = {
+local pileOffsetY = useQuaterniusPiles and {
+    ["wood"] = -10,
+    ["stone"] = -10,
+    ["wheat"] = -10,
+    ["iron"] = -10,
+    ["flour"] = -10,
+    ["tar"] = -10,
+    ["ale"] = -10,
+    ["hop"] = -10,
+} or {
     ["wood"] = { -2, -2, -2, -4, -4,
         -4, -4, -5, -5, -5,
         -5, -7, -7, -7, -7,
@@ -158,6 +194,14 @@ function StockpileAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -216,7 +260,7 @@ function Stockpile:initialize(gx, gy, type)
     self.health = 1000
     self.tile = quadArray[tiles + 1]
     self.offsetX = 0
-    self.offsetY = -12
+    self.offsetY = structOffY
 
     self.aliases = {
         StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4 - 1, self),
@@ -265,14 +309,47 @@ function Stockpile:initialize(gx, gy, type)
     end
 
     self:initStoragePiles(4)
-    self.stockpile[1].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 1, self, 32 - 4, -16)
-    self.stockpile[2].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 4, self, 32 - 4, -16)
-    self.stockpile[3].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 1, self, 32 - 4, -16)
-    self.stockpile[4].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4, self, 32 - 4, -16)
+    if useQuaterniusPiles then
+        self.stockpile[1].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 1, self, 0, 0)
+        self.stockpile[2].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 4, self, 0, 0)
+        self.stockpile[3].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 1, self, 0, 0)
+        self.stockpile[4].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4, self, 0, 0)
+    else
+        self.stockpile[1].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 1, self, 32 - 4, -16)
+        self.stockpile[2].id = StockpileAlias:new(tileQuads["empty"], self.gx + 1, self.gy + 4, self, 32 - 4, -16)
+        self.stockpile[3].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 1, self, 32 - 4, -16)
+        self.stockpile[4].id = StockpileAlias:new(tileQuads["empty"], self.gx + 4, self.gy + 4, self, 32 - 4, -16)
+    end
     self:registerNode()
 
     _G.stockpile.list[(#_G.stockpile.list or 0) + 1] = self
+    if _G.LedgerController and _G.LedgerController.recalculateCapacities then
+        _G.LedgerController:recalculateCapacities()
+    end
     Structure.render(self)
+end
+
+function Stockpile:destroy()
+    if _G.stockpile and type(_G.stockpile.list) == "table" then
+        for i = #_G.stockpile.list, 1, -1 do
+            if _G.stockpile.list[i] == self then
+                table.remove(_G.stockpile.list, i)
+            end
+        end
+    end
+    if _G.stockpile and type(_G.stockpile.nodeList) == "table" then
+        local nodeGX, nodeGY = self.gx + 2, self.gy + 2
+        for i = #_G.stockpile.nodeList, 1, -1 do
+            local node = _G.stockpile.nodeList[i]
+            if node and node.gx == nodeGX and node.gy == nodeGY then
+                table.remove(_G.stockpile.nodeList, i)
+            end
+        end
+    end
+    Structure.destroy(self)
+    if _G.LedgerController and _G.LedgerController.recalculateCapacities then
+        _G.LedgerController:recalculateCapacities()
+    end
 end
 
 function Stockpile:registerNode()
@@ -304,7 +381,7 @@ function Stockpile:load(data)
     self:registerNode()
     self.health = data.health
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
 
     _G.stockpile.list[(#_G.stockpile.list or 0) + 1] = self
 
@@ -320,6 +397,9 @@ function Stockpile:load(data)
     Structure.render(self)
     for idx = 1, #self.stockpile do
         self:updateStockpile(idx)
+    end
+    if _G.LedgerController and _G.LedgerController.recalculateCapacities then
+        _G.LedgerController:recalculateCapacities()
     end
 end
 

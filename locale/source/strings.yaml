@@ -38,6 +38,31 @@ mission5:
       Your objective is to build a cathedral within the next 10 years.\n
       Keep in mind that your success in this mission will depend on your ability to manage a complex construction project and balance your resources effectively.
       You will need to make strategic decisions and manage your time carefully to ensure the completion of your cathedral within the allotted timeframe. Good luck!
+military1:
+    name: Wolf at the Palisade
+    desc: |
+      Baron Rickard, The Iron Wolf, has set his sights upon your frontier settlement. Stone masonry is unavailable in this borderland, leaving only timber walls and wooden towers between his raiding parties and your Keep.\n
+      Establish your woodcutters, fletchers, and barracks swiftly after placing your starter granary. Muster Spearmen and Archers from your starting armoury stores, fortify the northern and western approaches, and repel all three wolf-clan assaults—including Rickard's final Battering Ram push.
+military2:
+    name: Arrows in the Mist
+    desc: |
+      Lady Seraphina, The Viper, refuses the brute frontal charges of lesser warlords. Her disciplined Crossbowmen and Archers advance behind Portable Shields while Laddermen and Diggers threaten your outer ditches and timberworks.\n
+      Build up your economy and field counter-skirmishers to break her shield screens before her bolts whittle down your garrison. Survive all four waves from the north and east and keep your Lord alive to claim victory.
+military3:
+    name: Anvil of the Boar
+    desc: |
+      Duke Aldric, The Boar, marches west and south with heavy Macemen, armored Swordsmen, Battering Rams, and stone-hurling Catapults. Wooden defenses alone will shatter under his iron anvil.\n
+      Quarry stone to upgrade your Wooden Keep into a mighty Stone Keep (Tier 3) and stockpile 40 Bread to sustain your garrison through the siege. Repel all four of Aldric's assaults within 8 years.
+military4:
+    name: Shadow of the Crow
+    desc: |
+      Lord Malcor, The Crow, brings ruthless siegecraft to bear against your stronghold. With a lean starting treasury of 400 Gold, you must tax and trade wisely under relentless pressure from Mangonels, Trebuchets, and Siege Towers.\n
+      Construct an Engineer's Guild (now unlocked at Tier 3) to deploy boiling oil and counter-siege engines, accumulate 1,500 Gold in your treasury, and outlast all five of Malcor's relentless assaults within 10 years.
+military5:
+    name: War of the Four Banners
+    desc: |
+      Your rising Stronghold has united every rival warlord against you. Baron Rickard, Lady Seraphina, Duke Aldric, and Lord Malcor converge from all four corners of Fernhaven in a coordinated coalition siege.\n
+      Raise your Stone Keep into an impregnable Fortress (Tier 4), man every wall and tower with seasoned knights and siege engineers, and defeat all six coalition waves—culminating in a two-pronged northern and southern pincer—within 12 years.
 groups:
     castle:
         name: Castle
@@ -456,6 +481,9 @@ objects:
         stockpile: Click to manage resources
         stoneBarracks: Click to recruit units
         tunnelersGuild: Click to recruit tunnelers
+        bakery: "Click to choose bread or hardtack"
+        brewery: "Click to choose standard or spiced ale"
+        wheatFarm: "Click to manage crops & fallow"
 tips:
     upgradeKeep: You need to upgrade your keep to build this
     notAvailableInMission: Not available in this mission
@@ -502,6 +530,63 @@ ui:
         exit: Exit
     campaign:
         economicMissions: Economic Missions
+        economicTab: Economic
+        militaryTab: Military
+        adversaryLabel: "Adversary:"
+        coalitionTitle: The Four Rival Lords (Coalition Siege)
+        wavesFormat: "%d Waves"
+        noTimeLimit: No Time Limit
+        timeLimitYears: "Time Limit: %d Years"
+        surviveWavesGoal: "Repel all %d enemy waves and protect your Lord"
+    freebuild:
+        raidersPeaceful: "Rival Raiders: Peaceful"
+        raidersFormat: "Raiders: %s"
+        raidersRotating: "All Lords (Rotating)"
+        intensityFormat: "Intensity: %s"
+        intensityLight: Light
+        intensityStandard: Standard
+        intensityRelentless: Relentless
+    siege:
+        defaultTitle: Siege Watch
+        economicTitle: Realm Objectives
+        waveProgress: "Wave %d / %d"
+        allWavesCleared: All Waves Cleared
+        endlessWave: "Raider Wave #%d"
+        nextAssault: "Next assault: %s (%s)"
+        nextAssaultNoDir: "Next assault: %s"
+        activeRaiders: "Raiders active: %d"
+        scoutsWarning: "Scouts: %s from the %s! (%ds)"
+        raidActive: "RAID: %s attacking from the %s!"
+        unknownRaiders: Raiders
+        snapCamera: "Snap Camera (Space)"
+        objectivesHeader: Objectives
+        timeRemaining: "Time Remaining: %d yr"
+        victoryStatus: Victory!
+        defeatStatus: Defeat!
+        defeatLordDied: Defeated — Your Lord has fallen
+        defeatTimeLimit: Defeated — Time limit expired
+    summary:
+        victoryTitle: "VICTORY!"
+        defeatTitle: DEFEAT
+        victoryObjectivesSubtitle: All realm objectives achieved.
+        victoryWavesSubtitle: Every enemy assault has been broken!
+        victoryDefaultSubtitle: Your realm stands triumphant.
+        defeatLordDiedSubtitle: Your Lord has fallen in battle.
+        defeatTimeLimitSubtitle: Time expired before objectives were met.
+        defeatDefaultSubtitle: Your stronghold has fallen.
+        wavesClearedLabel: Waves Cleared
+        raidersSlainLabel: Raiders Slain
+        troopsLostLabel: Troops Lost
+        structuresLostLabel: Structures Lost
+        wallsBreachedLabel: Walls Breached
+        treasuryGoldLabel: Treasury Gold
+        popularityLabel: Popularity
+        timeElapsedLabel: Time Elapsed
+        nextMissionButton: Next Mission
+        keepPlayingButton: Keep Playing
+        retryButton: Retry Mission
+        loadSaveButton: Load Save
+        mainMenuButton: Main Menu
     load:
         title: Load Game
         saveName: Save name
@@ -523,6 +608,192 @@ flour: flour
 hop: hops
 tar: pitch
 ale: ale
+economy:
+    fiefs:
+        vale_do_trigo: "Wheatvale"
+        abadia_dourada: "Golden Abbey"
+        porto_cinza: "Greyport"
+    variants:
+        rye: "Rye"
+        barley: "Barley"
+        fine_wheat: "Fine Wheat"
+        dried_grain: "Dried Grain"
+        rye_flour: "Rye Flour"
+        fine_flour: "Fine Flour"
+        rye_bread: "Rye Bread"
+        white_bread: "White Bread"
+        hardtack: "Hardtack"
+        venison: "Venison"
+        orchard_apples: "Orchard Apples"
+        farm_cheese: "Farm Cheese"
+        small_ale: "Small Ale"
+        strong_ale: "Strong Ale"
+        spiced_ale: "Spiced Ale"
+        pine_timber: "Pine Timber"
+        oak_timber: "Oak Timber"
+        fieldstone: "Fieldstone"
+        ashlar_stone: "Ashlar Stone"
+        flax_fiber: "Flax Fiber"
+        linen_cloth: "Linen Cloth"
+        turnips: "Turnips"
+        carrots: "Carrots"
+        raw_wool: "Raw Wool"
+        wool_cloth: "Wool Cloth"
+        honeycomb: "Honeycomb"
+        honey: "Honey"
+        beeswax: "Beeswax"
+    categories:
+        grain: "Grain"
+        flour: "Flour"
+        bread: "Bread"
+        meat: "Meat"
+        apples: "Apples"
+        cheese: "Cheese"
+        ale: "Ale"
+        timber: "Timber"
+        stone: "Stone"
+        flax: "Flax"
+        cloth: "Cloth"
+        roots: "Roots"
+        sheep: "Sheep"
+        bees: "Bees"
+        wax: "Wax"
+    biomes:
+        grasslands: "Temperate Grasslands"
+        river_valley: "River Valley"
+        highlands: "Rocky Highlands"
+        marshland: "Lowland Marsh"
+    seasons:
+        Spring: "Spring"
+        Summer: "Summer"
+        Autumn: "Autumn"
+        Winter: "Winter"
+    rationShort:
+        NoRations: "None"
+        SmallRations: "Half"
+        NormalRations: "Normal"
+        ExtraRations: "Extra"
+        LargeRations: "Double"
+    ledger:
+        title: "Economic Ledger"
+        buttonTooltip: "Economic Ledger (L)"
+        buttonActiveLeviesTooltip: "Economic Ledger (L) — %d active levy(ies)"
+        tabLedger: "1: Ledger"
+        tabLevies: "2: Levies"
+        productivity: "Productivity: x%.2f"
+        biomeSoil: "Biome: %s | Soil: %d%%"
+        close: "Close"
+    levies:
+        scheduledLabel: "Royal Levy (Year %d)"
+        defaultLabel: "Royal Levy #%d"
+        keepShortcut: "Royal Levies"
+        keepShortcutActive: "Royal Levies (%d)"
+        noneActive: "No active royal levies."
+        overdue: "OVERDUE"
+        monthsLeft: "%dm left"
+        fulfill: "Fulfill"
+        fulfilled: "Levy fulfilled"
+        overduePenalty: "Overdue Penalty: -%d popularity / %s"
+        cadenceMonth: "month"
+        graceWarning: "Grace Warning: Levy due next month"
+        alertOverdue: "Levy Overdue (%d)!"
+        alertDueSoon: "Levy Due Next Month!"
+        alertDue: "Royal Levy Due (%d)"
+    trade:
+        neighboringFiefs: "Neighboring Fiefs"
+        neighboringFiefsTooltip: "Trade regional variants with neighboring fiefs"
+        specialty: "Specialty"
+        demands: "Demands"
+        specialtyDemands: "Specialty: %s | Demands: %s"
+        stockPrices: "F:%d  P:%d | Buy:%dg  Sell:%dg"
+        buy: "Buy"
+        sell: "Sell"
+        quantityLabel: "Qty: %d"
+        pageLabel: "Page %d/%d"
+        boughtStatus: "Bought %d %s (%dg)"
+        soldStatus: "Sold %d %s (%dg)"
+        goldLabel: "Gold: %dg"
+        back: "Back"
+    farm:
+        title: "Grain Farm"
+        soilFertility: "Soil Fertility: %d%%"
+        projectedYield: "Yield: x%.2f"
+        biomeLabel: "Biome: %s"
+        seasonGrowing: "Season: %s (Growing)"
+        seasonDormant: "Season: %s (Dormant)"
+        fallow: "Fallow (Rest Soil)"
+        fallowActive: "Fallow Active"
+        cropSelected: "Crop: %s"
+        ryeTooltip: "Rye: Hardy low-spoilage grain for Rye Bread"
+        barleyTooltip: "Barley: Brewed into Strong Ale at the Brewery"
+        fineWheatTooltip: "Fine Wheat: High-morale grain for White Bread"
+        fallowTooltip: "Rest plot for a cycle to recover soil fertility and reset monoculture penalty"
+    workshop:
+        bakeryTitle: "Bakery"
+        breweryTitle: "Brewery"
+        currentMode: "Mode: %s"
+        freshBread: "Fresh Bread"
+        freshBreadTooltip: "Bakes Rye Bread or White Bread (higher morale, spoils faster)"
+        hardtack: "Hardtack"
+        hardtackTooltip: "Bakes long-lasting Hardtack (-0.25 morale, negligible spoilage)"
+        standardAle: "Standard Ale"
+        standardAleTooltip: "Brews Small Ale or Strong Ale from Barley"
+        spicedAle: "Spiced Ale"
+        spicedAleTooltip: "Brews aged Spiced Ale (+1.6 morale, minimal spoilage)"
+    granary:
+        garrisonLabel: "Garrison"
+        eliteLabel: "Elite"
+        combatBadge: "Combat: %d%%"
+        courtBadge: "Court: %+d"
+        suspendedNotice: "Suspended (Commoners starving)"
+        suspendedTooltip: "Garrison & Elite bonuses are suspended while Commoners receive No Rations."
+    errors:
+        market_required: "Build a Market to trade"
+        insufficient_gold: "Insufficient gold"
+        insufficient_balance: "Insufficient goods"
+        insufficient_fief_stock: "Fief out of stock"
+        capacity_exceeded: "Ledger capacity full"
+        storage_full: "Stockpile or Granary is full"
+        missing_context: "Missing game state"
+        unknown_fief: "Unknown fief"
+        unknown_variant: "Unknown variant"
+        unknown_levy: "Levy not found"
+        already_fulfilled: "Levy already fulfilled"
+        game_paused: "Game is paused"
+fortifications:
+    gatehouse:
+        auto: "Auto"
+        lockOpen: "Lock Open"
+        lockClosed: "Lock Closed"
+        autoTooltip: "Auto: Friendly troops pass freely; slams shut when hostiles approach within 3.5 tiles."
+        lockOpenTooltip: "Lock Open: Keeps passage open to all units."
+        lockClosedTooltip: "Lock Closed: Keeps passage sealed against all ground traffic."
+        statusOpenAuto: "Open (Auto)"
+        statusClosedAuto: "Closed (Auto)"
+        statusLockedOpen: "Locked Open"
+        statusLockedClosed: "Locked Closed"
+        statusContested: "Contested!"
+        statusCaptured: "Captured!"
+        statusLabel: "Status: %s"
+        hpLabel: "HP: %d / %d"
+        linkedDrawbridge: "Linked Drawbridge: %s"
+        linkedGatehouse: "Linked Gatehouse: %s"
+        linkedNone: "None"
+        stateLowered: "Lowered"
+        stateRaised: "Raised"
+        stoneGatehouse: "Stone Gatehouse"
+        largeStoneGatehouse: "Large Stone Gatehouse"
+        woodenGatehouse: "Wooden Gatehouse"
+        largeWoodenGatehouse: "Large Wooden Gatehouse"
+        drawbridge: "Drawbridge"
+    units:
+        digMoatTooltip: "Dig or fill a moat line (click/drag), or click a wall or small tower to undermine it."
+        crewOilPotTooltip: "Order an Engineer to crew a friendly Boiling Oil Pot on a wall, tower, or gatehouse."
+    alerts:
+        gateCaptured: "A gatehouse has fallen to the enemy!"
+        gateReclaimed: "Your garrison has reclaimed the gatehouse!"
+        sapBlockedByMoat: "Moat blocks undermining - fill it first."
+        unsappableTarget: "Cannot undermine this fortification."
 months:
   jan: Jan
   feb: Feb

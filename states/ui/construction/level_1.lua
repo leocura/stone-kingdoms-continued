@@ -3,6 +3,8 @@ local ab = require("states.ui.action_bar_frames")
 local ActionBarButton = require("states.ui.ActionBarButton")
 local ActionBar = require("states.ui.ActionBar")
 local SID = require("objects.Controllers.LanguageController").lines
+local EconomyText = require("objects.Economy.EconomyText")
+local FeudalLevyController = require("objects.Economy.FeudalLevyController")
 
 local castleButton = ActionBarButton:new(love.graphics.newImage("assets/ui/castle_ab.png"),
     states.STATE_INGAME_CONSTRUCTION, 1)
@@ -28,6 +30,38 @@ local sickleButton = ActionBarButton:new(love.graphics.newImage("assets/ui/sickl
     states.STATE_INGAME_CONSTRUCTION, 6)
 sickleButton:setTooltip(SID.groups.sickle.name, SID.groups.sickle.description)
 
+local ledgerButton = ActionBarButton:new(love.graphics.newImage("assets/ui/goods/scalesIcon.png"),
+    states.STATE_INGAME_CONSTRUCTION, 9)
+local function refreshLedgerButtonTooltip()
+    local activeLevies = FeudalLevyController.getActiveLevies()
+    local title = EconomyText.get("ledger.title", "Economic Ledger")
+    local body
+    if #activeLevies > 0 then
+        body = EconomyText.format(
+            "ledger.buttonActiveLeviesTooltip",
+            "Economic Ledger (L) — %d active levy(ies)",
+            #activeLevies
+        )
+    else
+        body = EconomyText.get("ledger.buttonTooltip", "Economic Ledger (L)")
+    end
+    ledgerButton:setTooltip(title, body)
+end
+refreshLedgerButtonTooltip()
+ledgerButton:setOnClick(function()
+    local LedgerOverlay = require("states.ui.ledger.ledger_overlay")
+    LedgerOverlay.toggle()
+    refreshLedgerButtonTooltip()
+end)
+local origLedgerEnter = ledgerButton.background.OnMouseEnter
+ledgerButton.background.OnMouseEnter = function(element)
+    refreshLedgerButtonTooltip()
+    if origLedgerEnter then
+        origLedgerEnter(element)
+    end
+end
+ActionBar.ledgerButton = ledgerButton
+
 local sleepButton = ActionBarButton:new(love.graphics.newImage("assets/ui/sleepButton.png"),
     states.STATE_INGAME_CONSTRUCTION, 10)
 sleepButton:setTooltip("Sleep", "Enter sleep mode. Click on a building to halt production.")
@@ -48,7 +82,7 @@ end)
 
 local createDestroyButton = require("states.ui.construction.destroy_button_factory")
 ActionBar:registerGroup("main",
-    { castleButton, hammerButton, appleButton, houseButton, shieldButton, sickleButton, sleepButton, createDestroyButton() })
+    { castleButton, hammerButton, appleButton, houseButton, shieldButton, sickleButton, ledgerButton, sleepButton, createDestroyButton() })
 
 ActionBar:showGroup("main")
 local elements = {
@@ -58,8 +92,10 @@ local elements = {
         appleButton = appleButton,
         houseButton = houseButton,
         shieldButton = shieldButton,
-        sickleButton = sickleButton
+        sickleButton = sickleButton,
+        ledgerButton = ledgerButton
     },
+    refreshLedgerButtonTooltip = refreshLedgerButtonTooltip,
     parentScale = ab.frFull.scale
 }
 

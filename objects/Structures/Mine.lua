@@ -5,7 +5,16 @@ local anim = require("libraries.anim8")
 local Iron = require("objects.Environment.Iron")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local tiles, quadArray = _G.indexBuildingQuads("iron_mine")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("mine") ~= nil
+local tiles, quadArray
+local structOffY = -64 + 16 + 4
+if useQuaternius then
+    tiles, quadArray = _G.indexBuildingQuads("mine", true, 2, envQuads.getRegistry())
+    structOffY = envQuads.getStructureOffsetY("mine", 4)
+else
+    tiles, quadArray = _G.indexBuildingQuads("iron_mine")
+end
 local frPouring = _G.indexQuads("anim_iron_miner_pour", 20)
 local frBucket = _G.indexQuads("anim_iron_miner_pull", 8)
 local frCastingIron = _G.indexQuads("anim_iron_miner_cast", 24)
@@ -163,6 +172,9 @@ function MineGoingDown:callback_3()
 end
 
 function MineGoingDown:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -239,6 +251,9 @@ function MinePuller:pullCallback()
 end
 
 function MinePuller:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -303,6 +318,9 @@ function MineBucket.static:deserialize(data)
 end
 
 function MineBucket:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -405,6 +423,9 @@ function MinePourer.static:deserialize(data)
 end
 
 function MinePourer:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, true)
+    end
     local prevPosition = self.animation.position
     Structure.animateProduction(self, dt, true)
     local newPosition = self.animation.position
@@ -533,6 +554,9 @@ function MineCasting.static:deserialize(data)
 end
 
 function MineCasting:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -604,6 +628,9 @@ function MineStack:stack()
 end
 
 function MineStack:animate(dt)
+    if useQuaternius then
+        return envQuads.advanceProductionTimer(self, dt, false)
+    end
     Structure.animate(self, dt, true)
 end
 
@@ -674,6 +701,14 @@ function MineAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = quadArray[data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tiles then
+                obj.baseOffsetY = -structOffY + 8 * (tiles - data.tileKey + 1)
+            elseif data.tileKey > tiles + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tiles + 1))
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -696,7 +731,7 @@ function Mine:initialize(gx, gy, irons)
     self.working = false
     self.unloading = false
     self.offsetX = 0
-    self.offsetY = -64 + 16 + 4
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.worker = nil
     self.irons = irons or {}
@@ -841,6 +876,9 @@ function Mine:load(data)
     if data.worker then
         self.worker = _G.state:dereferenceObject(data.worker)
         self.worker.workplace = self
+    end
+    if useQuaternius then
+        self.offsetY = structOffY
     end
     self.tile = quadArray[tiles + 1]
     Structure.render(self)

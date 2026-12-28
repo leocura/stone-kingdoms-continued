@@ -1,0 +1,153 @@
+{
+  "id": "env_small_garden_1",
+  "version": 1,
+  "display_name": "Small Garden 1",
+  "description": "Small Garden 1",
+  "category": "environment",
+  "footprint": {
+    "width": 2,
+    "length": 2,
+    "tile_size_m": 2.0,
+    "sprite_mode": "building",
+    "trim_px": 2
+  },
+  "layers": [
+    "exterior"
+  ],
+  "render": {
+    "elevation_deg": 30.0,
+    "yaw_deg": 45.0,
+    "supersample": 4,
+    "samples": 24,
+    "padding_px": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "shadow_catcher": true,
+    "auto_shadow_padding": false,
+    "icon_size_px": 128,
+    "render_icon": true,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 58.0,
+    "sun_energy": 3.4,
+    "color_management": "Standard",
+    "exposure": -0.2
+  },
+  "postprocess": {
+    "alpha_cutout": 0.35,
+    "preserve_shadow_alpha": true,
+    "shadow_alpha_scale": 0.78,
+    "saturation": 1.08,
+    "contrast": 1.0,
+    "brightness": 1.0
+  },
+  "parts": [
+    {
+      "id": "path_nw",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        -1.0,
+        0.0,
+        -1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "path_se",
+      "pack": "stylized_nature",
+      "asset": "RockPath_Square_Wide.gltf",
+      "position": [
+        1.0,
+        0.0,
+        1.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "path",
+      "cast_shadow": false
+    },
+    {
+      "id": "bush_ne",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        0.95,
+        0.0,
+        -0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        20.0,
+        0.0
+      ],
+      "scale": 0.72,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "bush_sw",
+      "pack": "stylized_nature",
+      "asset": "Bush_Common_Flowers.gltf",
+      "position": [
+        -0.95,
+        0.0,
+        0.95
+      ],
+      "rotation_deg": [
+        0.0,
+        -40.0,
+        0.0
+      ],
+      "scale": 0.72,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "flora",
+      "cast_shadow": true
+    },
+    {
+      "id": "bench",
+      "pack": "fantasy_props",
+      "asset": "Bench.gltf",
+      "position": [
+        -0.95,
+        0.0,
+        -1.15
+      ],
+      "rotation_deg": [
+        0.0,
+        45.0,
+        0.0
+      ],
+      "scale": 0.52,
+      "layers": [
+        "exterior"
+      ],
+      "sub_assembly": "furniture",
+      "cast_shadow": true
+    }
+  ]
+}

@@ -4,15 +4,34 @@ local Structure = require("objects.Structure")
 local OxUnit = require("objects.Units.Ox")
 local NotEnoughWorkersFloat = require("objects.Floats.NotEnoughWorkersFloat")
 
-local _, quadArrayEast1 = _G.indexBuildingQuads("stone_oax_base (1)")
-local _, quadArrayEast2 = _G.indexBuildingQuads("stone_oax_base (2)")
-local _, quadArrayEast3 = _G.indexBuildingQuads("stone_oax_base (3)")
-local _, quadArrayEast4 = _G.indexBuildingQuads("stone_oax_base (4)")
-local _, quadArrayEast5 = _G.indexBuildingQuads("stone_oax_base (5)")
-local _, quadArrayEast6 = _G.indexBuildingQuads("stone_oax_base (6)")
-local _, quadArrayEast7 = _G.indexBuildingQuads("stone_oax_base (7)")
-local _, quadArrayEast8 = _G.indexBuildingQuads("stone_oax_base (8)")
-local tilesEast, quadArrayEast9 = _G.indexBuildingQuads("stone_oax_base (9)")
+local envQuads = require("objects.Environment.env_quads")
+local useQuaternius = envQuads.getQuad("ox_tether") ~= nil
+local tilesEast, quadArrayEast1, quadArrayEast2, quadArrayEast3, quadArrayEast4, quadArrayEast5
+local quadArrayEast6, quadArrayEast7, quadArrayEast8, quadArrayEast9
+local structOffY = -26
+if useQuaternius then
+    tilesEast, quadArrayEast1 = _G.indexBuildingQuads("ox_tether", true, 2, envQuads.getRegistry())
+    quadArrayEast2 = quadArrayEast1
+    quadArrayEast3 = quadArrayEast1
+    quadArrayEast4 = quadArrayEast1
+    quadArrayEast5 = quadArrayEast1
+    quadArrayEast6 = quadArrayEast1
+    quadArrayEast7 = quadArrayEast1
+    quadArrayEast8 = quadArrayEast1
+    quadArrayEast9 = quadArrayEast1
+    structOffY = envQuads.getStructureOffsetY("ox_tether", 2)
+else
+    local _
+    _, quadArrayEast1 = _G.indexBuildingQuads("stone_oax_base (1)")
+    _, quadArrayEast2 = _G.indexBuildingQuads("stone_oax_base (2)")
+    _, quadArrayEast3 = _G.indexBuildingQuads("stone_oax_base (3)")
+    _, quadArrayEast4 = _G.indexBuildingQuads("stone_oax_base (4)")
+    _, quadArrayEast5 = _G.indexBuildingQuads("stone_oax_base (5)")
+    _, quadArrayEast6 = _G.indexBuildingQuads("stone_oax_base (6)")
+    _, quadArrayEast7 = _G.indexBuildingQuads("stone_oax_base (7)")
+    _, quadArrayEast8 = _G.indexBuildingQuads("stone_oax_base (8)")
+    tilesEast, quadArrayEast9 = _G.indexBuildingQuads("stone_oax_base (9)")
+end
 
 
 local buildingQuads = {
@@ -66,6 +85,15 @@ function OxTetherAlias.static:deserialize(data)
     if data.tileKey then
         obj.tile = buildingQuads[1][data.tileKey]
         obj.tileKey = data.tileKey
+        if useQuaternius then
+            if data.tileKey <= tilesEast then
+                obj.baseOffsetY = -structOffY + 8 * (tilesEast - data.tileKey + 1)
+            elseif data.tileKey > tilesEast + 1 then
+                obj.baseOffsetY = -structOffY + 8 * (data.tileKey - (tilesEast + 1))
+                obj.offsetX = 16
+            end
+            obj.offsetY = (obj.additionalOffsetY or 0) - obj.baseOffsetY
+        end
         obj:render()
     end
     return obj
@@ -88,7 +116,7 @@ function OxTether:initialize(gx, gy)
     self.tile = buildingQuads[1][tilesEast + 1]
     self.health = 50
     self.offsetX = 0
-    self.offsetY = -26
+    self.offsetY = structOffY
     self.freeSpots = 1
     self.oxUnit = OxUnit:new(gx + 1, gy + 3, self)
     self.oxWorker = nil
@@ -115,7 +143,7 @@ function OxTether:initialize(gx, gy)
 
     for tile = 1, tilesEast do
         local whf = OxTetherAlias:new(buildingQuads[1][tilesEast + 1 + tile], self.gx + tile, self.gy, self,
-            -self.offsetY + 8 * tile, 14)
+            -self.offsetY + 8 * tile, useQuaternius and 16 or 14)
         whf.tileKey = tilesEast + 1 + tile
     end
 
@@ -247,7 +275,7 @@ function OxTether:load(data)
     Structure.load(self, data)
     self.health = data.health
     self.offsetX = data.offsetX
-    self.offsetY = data.offsetY
+    self.offsetY = useQuaternius and structOffY or data.offsetY
     self.freeSpots = data.freeSpots
     self.oxUnit = _G.state:dereferenceObject(data.oxUnit)
     self.oxUnit.workplace = self

@@ -28,6 +28,17 @@ local VALID_STANCES = {
 local SCAN_INTERVAL = 0.3
 local REPATH_INTERVAL = 0.5
 local AGGRESSIVE_MIN_RANGE = 15
+local UNREACHABLE_TARGET_TTL = 3.0
+local MAX_MELEE_HEIGHT_DIFF = 28
+
+local function getGameTime()
+    return (_G.state and _G.state.gameTime) or 0
+end
+
+local function isStructureTarget(target)
+    return target ~= nil and target.class ~= nil
+        and target.class.WIDTH ~= nil and target.class.LENGTH ~= nil
+end
 
 local function directionFromDelta(dx, dy)
     local angle = math.atan2(dy, dx)
@@ -131,6 +142,10 @@ local function playSoundList(obj, sounds, disallowMultiple)
     _G.playSfx(obj, chosen, disallowMultiple)
 end
 
+function Soldier:canClimb()
+    return true
+end
+
 function Soldier:applyStats(stats, data)
     self.stats = stats
     self.maxHealth = (data and data.maxHealth) or stats.maxHealth
@@ -203,6 +218,7 @@ function Soldier:initialize(gx, gy, type, faction)
     self.chaseRepathTimer = 0
     self.lastChaseTargetGX = nil
     self.lastChaseTargetGY = nil
+    self.unreachableTargets = {}
     self.patrolOrigin = nil
     self.patrolDestination = nil
     self.patrolReturning = false
@@ -346,13 +362,86 @@ function Soldier:isValidTarget(target)
     return Factions.isHostile(self, target)
 end
 
+function Soldier:getElevationRangeBonus(target)
+    if not self.isRanged then
+        return 0
+    end
+    local myH = self.getWalkingHeight and self:getWalkingHeight() or 0
+    if target then
+        local targetH = 0
+        if target.getWalkingHeight then
+            targetH = target:getWalkingHeight() or 0
+        elseif isStructureTarget(target) then
+            local map = _G.state and _G.state.map
+            if map and map.getWalkingHeight then
+                targetH = map:getWalkingHeight(math.floor(target.gx), math.floor(target.gy)) or 0
+            end
+        end
+        local deltaH = myH - targetH
+        return math.max(-2, math.min(6, math.floor(deltaH / 12)))
+    end
+    return math.min(6, math.floor(myH / 12))
+end
+
+function Soldier:getEffectiveAttackRange(target)
+    local base = self.attackRange or 0
+    if not self.isRanged then
+        return base
+    end
+    return math.max(1, base + self:getElevationRangeBonus(target))
+end
+
+function Soldier:getEffectiveAggroRange()
+    local base = self.aggroRange or 0
+    if not self.isRanged then
+        return base
+    end
+    return base + self:getElevationRangeBonus(nil)
+end
+
+function Soldier:canMeleeReach(target)
+    if not target then
+        return false
+    end
+    if isStructureTarget(target) then
+        return true
+    end
+    local myH = self.getWalkingHeight and self:getWalkingHeight() or 0
+    local targetH = target.getWalkingHeight and target:getWalkingHeight() or 0
+    return math.abs(myH - targetH) <= MAX_MELEE_HEIGHT_DIFF
+end
+
+function Soldier:markTargetUnreachable(target, duration)
+    if not target then
+        return
+    end
+    self.unreachableTargets = self.unreachableTargets or {}
+    self.unreachableTargets[target] = getGameTime() + (duration or UNREACHABLE_TARGET_TTL)
+    self.scanTimer = SCAN_INTERVAL
+end
+
+function Soldier:isTargetUnreachable(target)
+    if not target or not self.unreachableTargets then
+        return false
+    end
+    local expiry = self.unreachableTargets[target]
+    if not expiry then
+        return false
+    end
+    if getGameTime() >= expiry then
+        self.unreachableTargets[target] = nil
+        return false
+    end
+    return true
+end
+
 function Soldier:getScanRadius()
     if self.stance == "stand_ground" then
-        return self.attackRange
+        return self:getEffectiveAttackRange(nil)
     elseif self.stance == "aggressive" then
-        return math.max(self.aggroRange, AGGRESSIVE_MIN_RANGE)
+        return math.max(self:getEffectiveAggroRange(), AGGRESSIVE_MIN_RANGE)
     end
-    return self.aggroRange
+    return self:getEffectiveAggroRange()
 end
 
 function Soldier:findNearestHostile(radius)
@@ -361,6 +450,14 @@ function Soldier:findNearestHostile(radius)
     local candidates = combatants or (state and state.activeEntities)
     if not candidates then
         return nil
+    end
+    local now = getGameTime()
+    if self.unreachableTargets and next(self.unreachableTargets) then
+        for t, expiry in pairs(self.unreachableTargets) do
+            if now >= expiry or not Factions.isAlive(t) then
+                self.unreachableTargets[t] = nil
+            end
+        end
     end
     local maxRadius = radius or self:getScanRadius()
     local isStandGround = self.stance == "stand_ground"
@@ -372,7 +469,7 @@ function Soldier:findNearestHostile(radius)
     local searchX, searchY = self.gx, self.gy
     local searchRadius = maxRadius
     if isStandGround then
-        searchRadius = self.attackRange or 0
+        searchRadius = radius or self:getEffectiveAttackRange(nil)
     elseif isDefensiveIdle then
         searchX, searchY = anchorX, anchorY
     end
@@ -380,11 +477,12 @@ function Soldier:findNearestHostile(radius)
     local best = nil
     local bestDist = math.huge
     local function consider(obj)
-        if obj ~= self and Factions.isHostile(self, obj) then
+        if obj ~= self and Factions.isHostile(self, obj)
+            and not (self.unreachableTargets and self.unreachableTargets[obj] and now < self.unreachableTargets[obj]) then
             local distFromSelf = self:distanceTo(obj)
             local withinRange
             if isStandGround then
-                withinRange = distFromSelf <= self.attackRange
+                withinRange = distFromSelf <= self:getEffectiveAttackRange(obj)
             elseif isDefensiveIdle then
                 withinRange = distanceBetween(anchorX, anchorY, obj.gx, obj.gy) <= maxRadius
             else
@@ -425,7 +523,7 @@ function Soldier:setStance(stance)
     end
     self.stance = stance
     if stance == "stand_ground" and self.target and not self.manualTarget then
-        if self:distanceTo(self.target) > self.attackRange then
+        if self:distanceTo(self.target) > self:getEffectiveAttackRange(self.target) then
             self.target = nil
             self:clearPath()
             self.pathState = "none"
@@ -539,31 +637,54 @@ end
 function Soldier:findAdjacentWalkableTile(target)
     local tx = math.floor(target.gx)
     local ty = math.floor(target.gy)
-    local bestX, bestY = nil, nil
+    local map = _G.state and _G.state.map
+    if not map then
+        return nil, nil, nil
+    end
+    local isStruct = isStructureTarget(target)
+    local targetH = (not isStruct and target.getWalkingHeight) and (target:getWalkingHeight() or 0) or nil
+    local canClimb = self.canClimb and self:canClimb() or false
+    local bestX, bestY, bestLayer = nil, nil, 0
     local bestDist = math.huge
     local minX, maxX = tx - 1, tx + 1
     local minY, maxY = ty - 1, ty + 1
-    if target.class and target.class.WIDTH and target.class.LENGTH then
+    if isStruct then
         maxX = tx + target.class.WIDTH
         maxY = ty + target.class.LENGTH
     end
+    local maxLayer = map.getOverpassHeight and 1 or 0
     for nx = minX, maxX do
         for ny = minY, maxY do
-            local insideBuilding = target.class and target.class.WIDTH and target.class.LENGTH and
+            local insideBuilding = isStruct and
                 nx >= tx and nx < tx + target.class.WIDTH and ny >= ty and ny < ty + target.class.LENGTH
-            local sameTile = (not insideBuilding) and nx == tx and ny == ty
+            local sameTile = (not isStruct) and nx == tx and ny == ty
             if not insideBuilding and not sameTile then
-                if _G.state and _G.state.map and _G.state.map:getWalkable(nx, ny) == 0 then
-                    local d = distanceBetween(self.gx, self.gy, nx, ny)
-                    if d < bestDist then
-                        bestDist = d
-                        bestX, bestY = nx, ny
+                for layer = 0, maxLayer do
+                    local walkable = map.isLayerWalkable
+                        and map:isLayerWalkable(nx, ny, layer)
+                        or (layer == 0 and map:getWalkable(nx, ny) == 0)
+                    if walkable then
+                        local candH = map.getEffectiveWalkingHeight
+                            and map:getEffectiveWalkingHeight(nx, ny, layer)
+                            or ((map.getWalkingHeight and map:getWalkingHeight(nx, ny)) or 0)
+                        local climbOk = (candH == 0 and layer == 0) or canClimb
+                        local heightOk = (targetH == nil) or (math.abs(candH - targetH) <= MAX_MELEE_HEIGHT_DIFF)
+                        if climbOk and heightOk then
+                            local d = distanceBetween(self.gx, self.gy, nx, ny)
+                            if d < bestDist then
+                                bestDist = d
+                                bestX, bestY, bestLayer = nx, ny, layer
+                            end
+                        end
                     end
                 end
             end
         end
     end
-    return bestX, bestY
+    if bestX == nil then
+        return nil, nil, nil
+    end
+    return bestX, bestY, bestLayer
 end
 
 function Soldier:getEffectiveDamage(baseDamage)
@@ -598,18 +719,28 @@ function Soldier:performRangedAttack(target)
     local attacker = self
     if _G.ArrowController then
         local tx, ty
-        if target.class and target.class.WIDTH and target.class.LENGTH then
+        if isStructureTarget(target) then
             tx = math.floor(math.max(target.gx, math.min(self.gx, target.gx + target.class.WIDTH - 1)) + 0.5)
             ty = math.floor(math.max(target.gy, math.min(self.gy, target.gy + target.class.LENGTH - 1)) + 0.5)
+        elseif target.getTileCoords then
+            tx, ty = target:getTileCoords()
         else
-            tx = math.floor(target.gx + 0.5)
-            ty = math.floor(target.gy + 0.5)
+            tx = math.floor(target.gx)
+            ty = math.floor(target.gy)
         end
+        local originHeight = self.getWalkingHeight and self:getWalkingHeight() or 0
+        local targetHeight = 0
+        if target.getWalkingHeight then
+            targetHeight = target:getWalkingHeight() or 0
+        elseif isStructureTarget(target) and _G.state and _G.state.map and _G.state.map.getWalkingHeight then
+            targetHeight = _G.state.map:getWalkingHeight(tx, ty) or 0
+        end
+        local targetLayer = target.elevationLayer or 0
         local onHit = function()
             if Factions.isAlive(target) then
                 local finalDamage = damage
                 if _G.ArrowController and _G.ArrowController.modifyDamageForTile then
-                    finalDamage = _G.ArrowController:modifyDamageForTile(damage, tx, ty)
+                    finalDamage = _G.ArrowController:modifyDamageForTile(damage, tx, ty, originHeight, targetHeight)
                 end
                 if target.faction and not target.isSiege then
                     local SiegeEngine = getSiegeEngineClass()
@@ -625,8 +756,13 @@ function Soldier:performRangedAttack(target)
             end
         end
         local projectileType = self.projectileType or (self.class and self.class.PROJECTILE_TYPE) or "arrow"
-        if projectileType ~= "arrow" and _G.ArrowController.shootProjectile then
-            _G.ArrowController:shootProjectile(projectileType, self, tx, ty, onHit)
+        if _G.ArrowController.shootProjectile then
+            _G.ArrowController:shootProjectile(projectileType, self, tx, ty, {
+                originHeight = originHeight,
+                targetHeight = targetHeight,
+                targetLayer = targetLayer,
+                onHit = onHit,
+            })
         elseif _G.ArrowController.shootArrow then
             _G.ArrowController:shootArrow(self, tx, ty, onHit)
         end
@@ -646,15 +782,18 @@ function Soldier:takeDamage(amount, attacker)
         self:die(attacker)
         return damage
     end
-    if attacker and not self.target and self.state == "Idle" and self:isValidTarget(attacker) then
+    if attacker and not self.target and self.state == "Idle" and self:isValidTarget(attacker)
+        and not self:isTargetUnreachable(attacker) then
         local dist = self:distanceTo(attacker)
+        local effRange = self:getEffectiveAttackRange(attacker)
+        local canReach = self:canMeleeReach(attacker)
         if self.stance == "stand_ground" then
-            if dist <= self.attackRange then
+            if dist <= effRange and (self.isRanged or canReach) then
                 self.target = attacker
                 self.manualTarget = false
                 self.state = "Attacking"
             end
-        else
+        elseif self.isRanged or canReach or (self.canClimb and self:canClimb()) then
             self.target = attacker
             self.manualTarget = false
             self.chaseRepathTimer = 0
@@ -725,7 +864,7 @@ function Soldier:die(killer)
     return true
 end
 
-function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
+function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback, targetLayer)
     if self.isDead or self.state == "Dying" or self.toBeDeleted then
         if callback then callback() end
         return
@@ -740,7 +879,7 @@ function Soldier:gotoUserWaypoint(gx, gy, waypointFloat, callback)
     self.attackMoveDestination = nil
     self.homeGX = gx
     self.homeGY = gy
-    local pathfindable = self:requestPath(gx, gy)
+    local pathfindable = self:requestPath(gx, gy, nil, targetLayer)
     if self.animation then
         self.animation:pause()
     end
@@ -810,23 +949,26 @@ function Soldier:updateAttacking(dt)
         return
     end
     local dist = self:distanceTo(self.target)
+    local effRange = self:getEffectiveAttackRange(self.target)
+    local effAggro = self:getEffectiveAggroRange()
+    local meleeReachable = self:canMeleeReach(self.target)
     if self.stance == "defensive" and not self.manualTarget and self.homeGX ~= nil and self.homeGY ~= nil then
         local anchorDist = distanceBetween(self.homeGX, self.homeGY, self.target.gx, self.target.gy)
-        if anchorDist > self.aggroRange * 1.5 and dist > self.attackRange then
+        if anchorDist > effAggro * 1.5 and dist > effRange then
             self:resumeAfterCombat()
             return
         end
     end
 
     if self.isRanged then
-        if dist <= 1.5 then
+        if dist <= 1.5 and meleeReachable then
             self:clearPath()
             self.pathState = "none"
             if self.attackTimer <= 0 then
                 self:performMeleeAttack(self.target)
             end
             return
-        elseif dist <= self.attackRange then
+        elseif dist <= effRange then
             self:clearPath()
             self.pathState = "none"
             self:faceTarget(self.target)
@@ -836,7 +978,7 @@ function Soldier:updateAttacking(dt)
             return
         end
     else
-        if dist <= self.attackRange then
+        if dist <= self.attackRange and meleeReachable then
             self:clearPath()
             self.pathState = "none"
             if self.attackTimer <= 0 then
@@ -855,6 +997,12 @@ function Soldier:updateAttacking(dt)
         return
     end
 
+    if not self.isRanged and not meleeReachable and self.pathState == "No path" then
+        self:markTargetUnreachable(self.target)
+        self:resumeAfterCombat()
+        return
+    end
+
     self.chaseRepathTimer = math.max(0, (self.chaseRepathTimer or 0) - dt)
     if self.pathState == "Waiting for path" then
         self:pathfind()
@@ -866,12 +1014,16 @@ function Soldier:updateAttacking(dt)
             or (self.pathState == "No path" and self.chaseRepathTimer <= 0)
             or (targetMoved and self.chaseRepathTimer <= 0)
         if needsRepath then
-            local tx, ty = self:findAdjacentWalkableTile(self.target)
+            local tx, ty, tLayer = self:findAdjacentWalkableTile(self.target)
             if tx and ty then
                 self.lastChaseTargetGX = targetGX
                 self.lastChaseTargetGY = targetGY
-                self:requestPath(tx, ty)
+                self:requestPath(tx, ty, nil, tLayer)
                 self.chaseRepathTimer = REPATH_INTERVAL
+            elseif not self.isRanged and not meleeReachable then
+                self:markTargetUnreachable(self.target)
+                self:resumeAfterCombat()
+                return
             elseif self.pathState ~= "Found" then
                 self.pathState = "No path"
                 self.chaseRepathTimer = REPATH_INTERVAL
@@ -1076,6 +1228,7 @@ function Soldier:load(data)
     self.chaseRepathTimer = sanitizeNonNegativeNumber(data.chaseRepathTimer)
     self.lastChaseTargetGX = nil
     self.lastChaseTargetGY = nil
+    self.unreachableTargets = {}
     self.waypointFloat = nil
     self.patrolOrigin = copyGridPoint(data.patrolOrigin)
     self.patrolDestination = copyGridPoint(data.patrolDestination)

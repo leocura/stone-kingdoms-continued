@@ -31,6 +31,10 @@ Knight.static.IDLE_ANIM = "body_knight_idle_stand"
 Knight.static.ATTACK_ANIMS = { "body_knight_top_attack", "body_knight_top_attack_2" }
 Knight.static.DIE_ANIM = "body_knight_die"
 
+function Knight:canClimb()
+    return false
+end
+
 function Knight:initialize(gx, gy, faction)
     Soldier.initialize(self, gx, gy, "Knight", faction)
     self.count = 1

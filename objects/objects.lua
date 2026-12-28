@@ -121,6 +121,9 @@ end
 -- local canvas = love.graphics.newCanvas()
 if not _G.testMode then
     objectAtlas:setFilter("nearest", "nearest")
+    if _G.quaterniusAtlas and _G.quaterniusAtlas.setFilter then
+        _G.quaterniusAtlas:setFilter("nearest", "nearest")
+    end
 end
 
 
@@ -147,6 +150,9 @@ function _G.addObjectAt(cx, cy, x, y, objectToAdd)
 end
 
 objectAtlas:setWrap("clampzero")
+if _G.quaterniusAtlas and _G.quaterniusAtlas.setWrap then
+    _G.quaterniusAtlas:setWrap("clampzero")
+end
 
 --- Add an _G.state.object at a location and add it to a table.
 ---@param cx number X position in Chunk.
@@ -577,6 +583,42 @@ local spriteGroundingShader = nil
 local spriteGroundingUniformCache = nil
 local mainShaderUniformCache = nil
 local spriteGroundingInit = false
+local configuredQuaterniusAtlas = nil
+
+local function ensureQuaterniusAtlasConfigured()
+    local qAtlas = _G.quaterniusAtlas
+    if not qAtlas or configuredQuaterniusAtlas == qAtlas then
+        return qAtlas
+    end
+    configuredQuaterniusAtlas = qAtlas
+    if not _G.testMode and qAtlas.setFilter then
+        qAtlas:setFilter("nearest", "nearest")
+    end
+    if qAtlas.setWrap then
+        qAtlas:setWrap("clampzero")
+    end
+    if _G.state and _G.state.bindQuaterniusAtlas then
+        _G.state:bindQuaterniusAtlas(qAtlas)
+    end
+    return qAtlas
+end
+
+local function getActiveQuaterniusBatch(xx, yy, qAtlas)
+    if not qAtlas or not _G.state then
+        return nil, 0
+    end
+    local qBatchCols = _G.state.quaterniusBatch
+    local qKeeperCols = _G.state.quaterniusVertexKeeper
+    local qBatch = qBatchCols and qBatchCols[xx] and qBatchCols[xx][yy]
+    local qKeeper = qKeeperCols and qKeeperCols[xx] and qKeeperCols[xx][yy]
+    if not qBatch or not qKeeper or #qKeeper.data == 0 then
+        return nil, 0
+    end
+    if qBatch.getTexture and qBatch.setTexture and qBatch:getTexture() ~= qAtlas then
+        qBatch:setTexture(qAtlas)
+    end
+    return qBatch, #qKeeper.data
+end
 
 local function ensureSpriteGroundingShader()
     if not spriteGroundingInit then
@@ -618,6 +660,8 @@ local function drawObject()
     local tileW, tileH = TerrainConfig.TILE_WIDTH, TerrainConfig.TILE_HEIGHT
     local shadowDepthMode = depthContract.shadowDepthMode
     local spriteDepthMode = depthContract.spriteDepthMode
+    local qAtlas = ensureQuaterniusAtlasConfigured()
+    local hasAnyQuaternius = false
 
     -- Phase 6: GPU-instanced directional sprite shadows + contact AO + foot shadow lightmap
     local gShader = depthContract.usesSpriteGrounding and ensureSpriteGroundingShader() or nil
@@ -666,15 +710,64 @@ local function drawObject()
         end
     end
 
-    love.graphics.setDepthMode(spriteDepthMode, true)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setShader(shader)
+    if qAtlas then
+        for row = firstRow, lastRow do
+            local shift = bit.band(bit.bxor(row, firstColumn), 1)
+            for column = firstColumn + shift, lastColumn, 2 do
+                local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+                local qBatch, qCount = getActiveQuaterniusBatch(xx, yy, qAtlas)
+                if qBatch and qCount > 0 then
+                    hasAnyQuaternius = true
+                    break
+                end
+            end
+            if hasAnyQuaternius then break end
+        end
+    end
+
     local muc = nil
     if shader and shader.send then
         if not mainShaderUniformCache or mainShaderUniformCache:getShader() ~= shader then
             mainShaderUniformCache = UniformCache.new(shader, "objects.main")
         end
         muc = mainShaderUniformCache
+    end
+
+    -- Soft baked Cycles ground-contact shadow pass for Quaternius sprites (0 < alpha < 1, no depth write)
+    if hasAnyQuaternius and muc then
+        love.graphics.setDepthMode(shadowDepthMode, false)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setShader(shader)
+        muc:sendIfChanged("u_alphaMode", 1)
+        muc:sendIfChanged("u_billboardDepthBias", -TerrainConfig.SHADOW_DEPTH_BIAS)
+        for row = firstRow, lastRow do
+            local shift = bit.band(bit.bxor(row, firstColumn), 1)
+            for column = firstColumn + shift, lastColumn, 2 do
+                local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
+                local qBatch, qCount = getActiveQuaterniusBatch(xx, yy, qAtlas)
+                if qBatch and qCount > 0 then
+                    muc:sendVec2IfChanged(
+                        "u_chunkOrigin",
+                        (xx - yy) * _G.chunkWidth * _G.tileWidth * 0.5,
+                        (xx + yy) * _G.chunkHeight * _G.tileHeight * 0.5
+                    )
+                    local drawX = math.floor(-_G.state.viewXview * _G.state.scaleX +
+                        (xx * _G.state.scaleX - yy * _G.state.scaleX) * _G.chunkWidth *
+                        _G.tileWidth * 0.5 + 0.5)
+                    local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
+                        (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
+                    love.graphics.drawInstanced(qBatch, qCount, drawX, drawY, 0,
+                        _G.state.scaleX, _G.state.scaleX)
+                end
+            end
+        end
+    end
+
+    love.graphics.setDepthMode(spriteDepthMode, true)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setShader(shader)
+    if muc then
+        muc:sendIfChanged("u_alphaMode", 0)
         muc:sendIfChanged("u_snowAmount", snowAmt)
         muc:sendVec3IfChanged(
             "u_groundFootTint",
@@ -700,7 +793,12 @@ local function drawObject()
         local shift = bit.band(bit.bxor(row, firstColumn), 1)
         for column = firstColumn + shift, lastColumn, 2 do
             local xx, yy = bit.rshift(row + column, 1), bit.rshift(row - column, 1)
-            if _G.state.objectBatch[xx][yy] ~= nil then
+            local batch = _G.state.objectBatch[xx][yy]
+            local qBatch, qCount = nil, 0
+            if hasAnyQuaternius then
+                qBatch, qCount = getActiveQuaterniusBatch(xx, yy, qAtlas)
+            end
+            if batch ~= nil or (qBatch ~= nil and qCount > 0) then
                 if muc then
                     muc:sendVec2IfChanged(
                         "u_chunkOrigin",
@@ -713,9 +811,16 @@ local function drawObject()
                     _G.tileWidth * 0.5 + 0.5)
                 local drawY = math.floor(-_G.state.viewYview * _G.state.scaleX +
                     (xx * _G.state.scaleX + yy * _G.state.scaleX) * _G.chunkHeight * _G.tileHeight * 0.5 + 0.5)
-                love.graphics.drawInstanced(_G.state.objectBatch[xx][yy], #_G.state.vertexKeeper[xx][yy].data + 1,
-                    drawX, drawY, 0,
-                    _G.state.scaleX, _G.state.scaleX)
+                if batch ~= nil then
+                    love.graphics.drawInstanced(batch, #_G.state.vertexKeeper[xx][yy].data + 1,
+                        drawX, drawY, 0,
+                        _G.state.scaleX, _G.state.scaleX)
+                end
+                if qBatch ~= nil and qCount > 0 then
+                    love.graphics.drawInstanced(qBatch, qCount,
+                        drawX, drawY, 0,
+                        _G.state.scaleX, _G.state.scaleX)
+                end
             end
         end
     end
@@ -741,11 +846,36 @@ local function mousepressed(x, y, button)
     press.x = (press.gx) % _G.chunkWidth
     press.y = (press.gy) % _G.chunkHeight
     if button == 1 then
-        local Structure = require("objects.Structure")
         if (not _G.isGlobalCoordInsideMap(press.gx, press.gy)) then
-            return
+            return false
         end
-        local structure = _G.objectFromSubclassAtGlobal(press.gx, press.gy, Structure)
+        local buildActive = _G.BuildController and _G.BuildController.active
+        local destroyActive = _G.DestructionController and _G.DestructionController.active
+        local brushActive = _G.BrushController and _G.BrushController.active
+        local commandModeActive = _G.Commander and _G.Commander.commandMode ~= nil
+        if buildActive then
+            _G.BuildController:mousepressed(mx, my)
+            return true
+        end
+        if destroyActive or brushActive or commandModeActive then
+            return false
+        end
+        local Structure = require("objects.Structure")
+        local structures = _G.allObjectsFromSubclassAtGlobal(press.gx, press.gy, Structure)
+        local clickableStructure = nil
+        for _, struct in ipairs(structures) do
+            if struct and not struct.toBeDeleted then
+                local base = struct.parent or struct
+                if base and not base.toBeDeleted and base.onClick then
+                    clickableStructure = base
+                    break
+                end
+            end
+        end
+        if clickableStructure then
+            clickableStructure:onClick()
+            return true
+        end
         local Unit = require("objects.Units.Unit")
         local unit = _G.objectFromSubclassAtGlobal(press.gx, press.gy, Unit)
         local Soldier = require("objects.Units.Soldier")
@@ -753,30 +883,25 @@ local function mousepressed(x, y, button)
         if unit and not unit:isInstanceOf(Soldier) then
             ActionBar:switchMode("unit_details")
             _G.bus.emit(Events.OnUnitDetailsSelected, unit)
-        elseif structure then
-            structure = structure.parent or structure
-            if structure.onClick and not _G.DestructionController.active and not _G.BuildController.start then
-                structure:onClick()
-            else
-                _G.BuildController:mousepressed(mx, my)
-            end
-        elseif unit and unit.onClick then  
+            return true
+        elseif unit and unit.onClick then
             if _G.selectedUnit ~= nil then
                 _G.selectedUnitUI = _G.selectedUnit.type --TEMPORARY SOLUTION IT WOULD BE NICE TO HANDLE IT WITH AN EVENT
                 print(_G.selectedUnitUI)
             end
             ActionBar:switchMode("unitsUI")
-            if not unit.onClick then
-                print("clicked on it, but no onClick")
-            else
-                unit:onClick()
-            end
-        else
-            _G.BuildController:mousepressed(mx, my)
+            unit:onClick()
+            return false
         end
+        return false
     elseif button == 2 then
+        if (_G.BuildController and _G.BuildController.active)
+            or (_G.Commander and (_G.Commander.commandMode ~= nil or (#_G.Commander.selectedUnits > 0))) then
+            return false
+        end
         if _G.selectedUnit then
             _G.selectedUnit:gotoUserWaypoint(press.gx, press.gy)
+            return true
         else
             if _G.debugMode then
                 _G.state.map:setWalkableWater(press.gx, press.gy)
@@ -788,6 +913,7 @@ local function mousepressed(x, y, button)
                 ActionBar:switchMode()
             end
         end
+        return false
     elseif button == 3 then
         -- require("objects.Controllers.Ferdnhoven")
         -- _G.getTerrainTileOnMouse(mx, my)

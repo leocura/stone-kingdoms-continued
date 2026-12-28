@@ -2,6 +2,7 @@ local Structure = require("objects.Structure")
 local ActionBar = require("states.ui.ActionBar")
 local tileQuads = require("objects.object_quads")
 local RenderUtils = require("objects.Controllers.RenderUtils")
+local Events = require("objects.Enums.Events")
 
 local FIRE_LOOP_ASSETS = {
     "assets/tiles/generated/building_fire_loop_1.png",
@@ -358,35 +359,41 @@ end
 ---@param gy number Y coordinate of the structure.
 ---@param force boolean ignores the static class variable DESTRUCTIBLE.
 ---@param targetAlias boolean doesn't destroy the parent structure, but only the alias at that specific spot.
-function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noRefund)
-    local structure = _G.objectFromSubclassAtGlobal(gx, gy, Structure)
-    if structure then
-        -- Get the base Structure
-        if not targetAlias then
-            structure = structure.parent or structure
+---@param noRefund boolean skips demolition refund when destroyed in combat.
+---@param explicitTarget? table optional explicit structure instance (e.g. from Structure:takeDamage).
+function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noRefund, explicitTarget)
+    local structure = nil
+    if explicitTarget and not explicitTarget.toBeDeleted then
+        structure = targetAlias and explicitTarget or (explicitTarget.parent or explicitTarget)
+    else
+        local attachment = nil
+        if not targetAlias and _G.allObjectsFromSubclassAtGlobal then
+            local tileStructs = _G.allObjectsFromSubclassAtGlobal(gx, gy, Structure)
+            for _, s in ipairs(tileStructs) do
+                if s and not s.toBeDeleted and s.class and s.class.IS_WALL_ATTACHMENT then
+                    attachment = s
+                    break
+                end
+            end
         end
-
+        if attachment then
+            structure = attachment
+        else
+            structure = _G.objectFromSubclassAtGlobal(gx, gy, Structure)
+            if structure and not targetAlias then
+                structure = structure.parent or structure
+            end
+        end
+    end
+    if structure then
         -- check if structure is destructible
         if structure.class.DESTRUCTIBLE or force then
             if structure.health then
                 structure.health = -1
             end
-            if targetAlias then
-                local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx, structure.gy, Structure)
-                for _, target in ipairs(targets) do
-                    if target == structure or target.parent == structure then
-                        target:destroy()
-                    end
-                end
-                _G.state.Terrain:terrainSetTileAt(structure.gx, structure.gy, _G.terrainBiome.scarceGrass, nil, true)
-                local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(structure.gx, structure.gy)
-                _G.state.Terrain:scheduleTerrainUpdate(cx, cy, x, y)
-                _G.state.map.buildingheightmap[cx][cy][x][y] = 0
-                _G.state.map.shadowmap[cx][cy][x][y] = 0
-                _G.state.map:setWalkingHeight(structure.gx, structure.gy, 0)
-            else
-                local buildings = require("objects.buildings")
-                local StructureStats = require("objects.Combat.StructureStats")
+            local buildings = require("objects.buildings")
+            local StructureStats = require("objects.Combat.StructureStats")
+            if structure.class.IS_WALL_ATTACHMENT and not targetAlias then
                 local canRefund = (not noRefund) and (not structure.isFreePlacement)
                     and StructureStats.isRefundable(structure.class and structure.class.name)
                 if canRefund then
@@ -408,6 +415,95 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                         end
                     end
                 end
+                structure:destroy()
+                if _G.BuildingManager then
+                    _G.BuildingManager:remove(structure)
+                end
+                self:spawnDestructionVfx(structure)
+                if not force and _G.bus and _G.bus.emit then
+                    _G.bus.emit(Events.OnBuildingDestroyed, structure, noRefund == true)
+                end
+                if _G.playSfx and _G.fx and _G.fx["buildingwreck_01"] then
+                    _G.playSfx(structure, _G.fx["buildingwreck_01"])
+                end
+                return
+            end
+            if targetAlias then
+                local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx, structure.gy, Structure)
+                for _, target in ipairs(targets) do
+                    if target == structure or target.parent == structure then
+                        target:destroy()
+                    end
+                end
+                _G.state.Terrain:terrainSetTileAt(structure.gx, structure.gy, _G.terrainBiome.scarceGrass, nil, true)
+                local cx, cy, x, y = _G.getLocalCoordinatesFromGlobal(structure.gx, structure.gy)
+                _G.state.Terrain:scheduleTerrainUpdate(cx, cy, x, y)
+                _G.state.map.buildingheightmap[cx][cy][x][y] = 0
+                _G.state.map.shadowmap[cx][cy][x][y] = 0
+                _G.state.map:setWalkingHeight(structure.gx, structure.gy, 0)
+            else
+                local canRefund = (not noRefund) and (not structure.isFreePlacement)
+                    and StructureStats.isRefundable(structure.class and structure.class.name)
+                if canRefund then
+                    local buildingDef = structure.class and buildings[structure.class.name]
+                    local cost = buildingDef and buildingDef.cost
+                    if cost then
+                        for t, q in pairs(cost) do
+                            local refund = math.floor((q or 0) / 2)
+                            if refund > 0 then
+                                if t == "gold" then
+                                    _G.state.gold = _G.state.gold + refund
+                                    ActionBar:updateGoldCount()
+                                else
+                                    for _ = 1, refund do
+                                        _G.stockpile:store(t, 1)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                local walkableH = (structure.class and structure.class.WALKABLE_HEIGHT) or 0
+                if walkableH >= 24 and not structure.class.IS_WALL_ATTACHMENT then
+                    local fallenUnits = {}
+                    local cascadeAttachments = {}
+                    for x = 0, structure.class.WIDTH - 1 do
+                        for y = 0, structure.class.LENGTH - 1 do
+                            local tx, ty = structure.gx + x, structure.gy + y
+                            local tileObjs = _G.allObjectsAtGlobal and _G.allObjectsAtGlobal(tx, ty) or {}
+                            for _, obj in ipairs(tileObjs) do
+                                if obj and not obj.toBeDeleted then
+                                    if obj.class and obj.class.IS_WALL_ATTACHMENT and obj ~= structure then
+                                        cascadeAttachments[obj] = true
+                                    elseif not fallenUnits[obj] and obj.takeDamage and obj.getWalkingHeight
+                                        and (obj.maxHealth or 0) > 0 and not obj.isDead then
+                                        if (obj:getWalkingHeight() or 0) >= 24 then
+                                            fallenUnits[obj] = true
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    for unit in pairs(fallenUnits) do
+                        unit.elevationLayer = 0
+                        if unit.clearPath then
+                            unit:clearPath()
+                        end
+                        unit.pathState = "none"
+                        local fallDmg = math.max(25, math.floor((unit.maxHealth or 50) * 0.45) + 15)
+                        unit:takeDamage(fallDmg + (unit.armor or 0), nil)
+                    end
+                    for att in pairs(cascadeAttachments) do
+                        if not att.toBeDeleted then
+                            att.health = -1
+                            att:destroy()
+                            if _G.BuildingManager then
+                                _G.BuildingManager:remove(att)
+                            end
+                        end
+                    end
+                end
                 local destroyedTargets = {}
                 for x = 0, structure.class.WIDTH - 1 do
                     for y = 0, structure.class.LENGTH - 1 do
@@ -417,6 +513,12 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                         _G.state.map.buildingheightmap[cx][cy][xx][yy] = 0
                         _G.state.map.shadowmap[cx][cy][xx][yy] = 0
                         _G.state.map:setWalkingHeight(structure.gx + x, structure.gy + y, 0)
+                        if _G.state.map.setOverpassHeight then
+                            _G.state.map:setOverpassHeight(structure.gx + x, structure.gy + y, 0)
+                        end
+                        if _G.state.map.setTileAccess then
+                            _G.state.map:setTileAccess(structure.gx + x, structure.gy + y, 0)
+                        end
                         -- Destroy all the Aliases of a Structure (deduplicated)
                         local targets = _G.allObjectsFromSubclassAtGlobal(structure.gx + x, structure.gy + y, Structure)
                         for _, target in ipairs(targets) do
@@ -433,12 +535,21 @@ function DestructionController:destroyAtLocation(gx, gy, force, targetAlias, noR
                         self:revertWalkability(structure.gx + x, structure.gy + y)
                     end
                 end
+                if structure.onDestroyedInWorld then
+                    structure:onDestroyedInWorld()
+                end
+                if walkableH >= 24 and _G.DefenseController and _G.DefenseController.handleWallDestroyed then
+                    _G.DefenseController:handleWallDestroyed(structure)
+                end
 
                 self:spawnDestructionVfx(structure)
 
+                if not force and _G.bus and _G.bus.emit then
+                    _G.bus.emit(Events.OnBuildingDestroyed, structure, noRefund == true)
+                end
+
                 if noRefund and _G.bus and _G.bus.emit then
                     local DiplomacyController = require("objects.Controllers.DiplomacyController")
-                    local Events = require("objects.Enums.Events")
                     local className = structure.class and structure.class.name
                     if className and DiplomacyController.class.static.BREACH_CLASS_NAMES[className] then
                         _G.bus.emit(Events.OnWallBreached, structure)

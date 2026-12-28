@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "repository": "stone-kingdoms-continued",
   "summary": {
     "quads": {
@@ -7,20 +7,20 @@
       "total_quad_entries": 38181,
       "duplicate_quad_keys": 285,
       "total_families": 1036,
-      "wired_families": 651,
-      "partial_families": 5,
-      "unused_families": 380,
-      "wired_or_partial_pct": 63.3,
-      "unused_pct": 36.7,
-      "wired_quads": 26809,
-      "unused_quads": 11372,
+      "wired_families": 647,
+      "partial_families": 3,
+      "unused_families": 386,
+      "wired_or_partial_pct": 62.7,
+      "unused_pct": 37.3,
+      "wired_quads": 25978,
+      "unused_quads": 12203,
       "by_category": {
         "Buildings & Economy": {
           "families": 173,
           "quads": 2772,
-          "wired": 129,
+          "wired": 130,
           "partial": 0,
-          "unused": 44
+          "unused": 43
         },
         "Environment & Terrain": {
           "families": 329,
@@ -53,9 +53,9 @@
         "Units & Characters": {
           "families": 284,
           "quads": 22507,
-          "wired": 163,
-          "partial": 5,
-          "unused": 116
+          "wired": 158,
+          "partial": 3,
+          "unused": 123
         },
         "VFX & Projectiles": {
           "families": 82,
@@ -72,13 +72,13 @@
       "tables_with_broken_refs": 0
     },
     "standalone_assets": {
-      "total_files": 679,
-      "total_images": 652,
-      "wired_images": 627,
-      "unused_images": 25,
+      "total_files": 865,
+      "total_images": 678,
+      "wired_images": 647,
+      "unused_images": 31,
       "ui_images_total": 481,
-      "ui_images_wired": 462,
-      "ui_images_unused": 19,
+      "ui_images_wired": 463,
+      "ui_images_unused": 18,
       "fonts_total": 25,
       "fonts_wired": 5
     },
@@ -113,6 +113,15 @@
       "broken_image_refs": 0,
       "broken_audio_refs": 0,
       "placeholder_fallbacks": 0
+    },
+    "quaternius": {
+      "atlas_sprites": 649,
+      "atlas_fill_pct": 82.2,
+      "blueprints_total": 155,
+      "structures_wired": 46,
+      "structures_legacy": 51,
+      "environment_wired": 12,
+      "environment_legacy": 1
     }
   },
   "quad_families": {
@@ -944,6 +953,8 @@
       "offset_quad_count": 16,
       "status": "wired",
       "used_in": [
+        "objects/Controllers/DefenseController.lua",
+        "objects/Controllers/DestructionController.lua",
         "objects/Structures/BoilingOilPot.lua"
       ],
       "referenced_base_names": [
@@ -7972,20 +7983,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 64,
-      "status": "partial",
-      "used_in": [
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_earth_n",
-        "body_farmer_earth_ne",
-        "body_farmer_earth_nw",
-        "body_farmer_earth_s",
-        "body_farmer_earth_se",
-        "body_farmer_earth_sw",
-        "body_farmer_earth_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_hoe": {
       "family": "body_farmer_hoe",
@@ -8022,21 +8022,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "wired",
-      "used_in": [
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_hoe_e",
-        "body_farmer_hoe_n",
-        "body_farmer_hoe_ne",
-        "body_farmer_hoe_nw",
-        "body_farmer_hoe_s",
-        "body_farmer_hoe_se",
-        "body_farmer_hoe_sw",
-        "body_farmer_hoe_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_idle": {
       "family": "body_farmer_idle",
@@ -8059,9 +8047,8 @@
       "offset_quad_count": 16,
       "status": "wired",
       "used_in": [
-        "objects/Units/DairyFarmer.lua",
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
+        "objects/Mixins/CropFarmerMixin.lua",
+        "objects/Units/DairyFarmer.lua"
       ],
       "referenced_base_names": [
         "body_farmer_idle"
@@ -8102,20 +8089,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "wired",
-      "used_in": [
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_mow_scythe_e",
-        "body_farmer_mow_scythe_n",
-        "body_farmer_mow_scythe_ne",
-        "body_farmer_mow_scythe_nw",
-        "body_farmer_mow_scythe_s",
-        "body_farmer_mow_scythe_se",
-        "body_farmer_mow_scythe_sw",
-        "body_farmer_mow_scythe_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_pick_apple": {
       "family": "body_farmer_pick_apple",
@@ -8191,21 +8167,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "wired",
-      "used_in": [
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_seed_e",
-        "body_farmer_seed_n",
-        "body_farmer_seed_ne",
-        "body_farmer_seed_nw",
-        "body_farmer_seed_s",
-        "body_farmer_seed_se",
-        "body_farmer_seed_sw",
-        "body_farmer_seed_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_walk": {
       "family": "body_farmer_walk",
@@ -8245,9 +8209,7 @@
       "status": "wired",
       "used_in": [
         "objects/Units/DairyFarmer.lua",
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/OrchardFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
+        "objects/Units/OrchardFarmer.lua"
       ],
       "referenced_base_names": [
         "body_farmer_walk_e",
@@ -8297,9 +8259,7 @@
       "offset_quad_count": 128,
       "status": "wired",
       "used_in": [
-        "objects/Units/HopsFarmer.lua",
-        "objects/Units/OrchardFarmer.lua",
-        "objects/Units/WheatFarmer.lua"
+        "objects/Units/OrchardFarmer.lua"
       ],
       "referenced_base_names": [
         "body_farmer_walk_apples_e",
@@ -8397,20 +8357,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "wired",
-      "used_in": [
-        "objects/Units/HopsFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_walk_hops_e",
-        "body_farmer_walk_hops_n",
-        "body_farmer_walk_hops_ne",
-        "body_farmer_walk_hops_nw",
-        "body_farmer_walk_hops_s",
-        "body_farmer_walk_hops_se",
-        "body_farmer_walk_hops_sw",
-        "body_farmer_walk_hops_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_walk_scythe": {
       "family": "body_farmer_walk_scythe",
@@ -8447,19 +8396,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "partial",
-      "used_in": [
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_walk_scythe_n",
-        "body_farmer_walk_scythe_ne",
-        "body_farmer_walk_scythe_nw",
-        "body_farmer_walk_scythe_s",
-        "body_farmer_walk_scythe_se",
-        "body_farmer_walk_scythe_sw",
-        "body_farmer_walk_scythe_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_farmer_walk_wheat": {
       "family": "body_farmer_walk_wheat",
@@ -8496,20 +8435,9 @@
       ],
       "has_quad_offsets": true,
       "offset_quad_count": 128,
-      "status": "wired",
-      "used_in": [
-        "objects/Units/WheatFarmer.lua"
-      ],
-      "referenced_base_names": [
-        "body_farmer_walk_wheat_e",
-        "body_farmer_walk_wheat_n",
-        "body_farmer_walk_wheat_ne",
-        "body_farmer_walk_wheat_nw",
-        "body_farmer_walk_wheat_s",
-        "body_farmer_walk_wheat_se",
-        "body_farmer_walk_wheat_sw",
-        "body_farmer_walk_wheat_w"
-      ]
+      "status": "unused",
+      "used_in": [],
+      "referenced_base_names": []
     },
     "body_fighting_monk_attack": {
       "family": "body_fighting_monk_attack",
@@ -9086,7 +9014,8 @@
       "offset_quad_count": 12,
       "status": "wired",
       "used_in": [
-        "objects/Structures/StoneGate.lua"
+        "objects/Structures/StoneGate.lua",
+        "objects/Structures/StoneGateBig.lua"
       ],
       "referenced_base_names": [
         "body_gate_north",
@@ -20840,6 +20769,7 @@
         "objects/Environment/Rock_4x4.lua",
         "objects/Environment/Tree.lua",
         "objects/Floats/ChickensGroup.lua",
+        "objects/Mixins/StoragePileMixin.lua",
         "objects/Structures/Apothecary.lua",
         "objects/Structures/Armorer.lua",
         "objects/Structures/Armoury.lua",
@@ -23479,9 +23409,13 @@
       ],
       "has_quad_offsets": false,
       "offset_quad_count": 0,
-      "status": "unused",
-      "used_in": [],
-      "referenced_base_names": []
+      "status": "wired",
+      "used_in": [
+        "objects/Structures/Mine.lua"
+      ],
+      "referenced_base_names": [
+        "mine"
+      ]
     },
     "mine_anim": {
       "family": "mine_anim",
@@ -35567,6 +35501,1878 @@
       ]
     },
     {
+      "path": "assets/prefabs/buildings/agriculture/dairy_farm.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "dairy_farm.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 9687,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/hops_farm.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "hops_farm.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 9680,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/orchard.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "orchard.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 10012,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/wheat_farm.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "wheat_farm.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 9675,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_1.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2450,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_2.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2454,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_3.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2453,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_4.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2454,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_5.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2453,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_6.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_6.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2454,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_7.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_7.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2453,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/agriculture/windmill_8.json",
+      "subdir": "prefabs/buildings/agriculture",
+      "filename": "windmill_8.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2454,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/banner_1.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "banner_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1731,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/banner_2.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "banner_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1731,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/campfire.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "campfire.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2729,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/campfire_lit.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "campfire_lit.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3054,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/maypole.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "maypole.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2889,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/shrine_1.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "shrine_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3491,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/shrine_2.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "shrine_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3171,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/amenities/well.json",
+      "subdir": "prefabs/buildings/amenities",
+      "filename": "well.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 4387,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/civic/apothecary.json",
+      "subdir": "prefabs/buildings/civic",
+      "filename": "apothecary.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 28675,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/civic/granary.json",
+      "subdir": "prefabs/buildings/civic",
+      "filename": "granary.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 13659,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/civic/inn.json",
+      "subdir": "prefabs/buildings/civic",
+      "filename": "inn.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 34557,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/civic/market.json",
+      "subdir": "prefabs/buildings/civic",
+      "filename": "market.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 17062,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/hunter_hut.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "hunter_hut.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 8929,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/mine.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "mine.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 4255,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/ox_tether.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "ox_tether.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2064,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/pitch_rig.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "pitch_rig.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2678,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/quarry.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "quarry.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 13638,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/extraction/woodcutter_hut.json",
+      "subdir": "prefabs/buildings/extraction",
+      "filename": "woodcutter_hut.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 8591,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/big_residence.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "big_residence.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 29430,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/flat.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "flat.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 20653,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/house_1.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "house_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12609,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/house_2.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "house_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 11864,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/residence.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "residence.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 20861,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/housing/saxon_hall.json",
+      "subdir": "prefabs/buildings/housing",
+      "filename": "saxon_hall.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 45441,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/archery_target.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "archery_target.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1397,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/barracks.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "barracks.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 10831,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/engineers_guild.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "engineers_guild.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 9583,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/melee_target.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "melee_target.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1383,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/stable.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "stable.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12448,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/stone_barracks.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "stone_barracks.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 14284,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/military/tunnelers_guild.json",
+      "subdir": "prefabs/buildings/military",
+      "filename": "tunnelers_guild.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 9897,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/religion/cathedral.json",
+      "subdir": "prefabs/buildings/religion",
+      "filename": "cathedral.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 118787,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/religion/chapel.json",
+      "subdir": "prefabs/buildings/religion",
+      "filename": "chapel.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 24366,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/religion/church.json",
+      "subdir": "prefabs/buildings/religion",
+      "filename": "church.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 70437,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/stockpile/stockpile.json",
+      "subdir": "prefabs/buildings/stockpile",
+      "filename": "stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1418,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/armorer.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "armorer.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12427,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/armoury.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "armoury.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 11814,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/bakery.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "bakery.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12376,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/blacksmith.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "blacksmith.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12090,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/brewery.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "brewery.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12336,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/fletcher.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "fletcher.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 12718,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/poleturner.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "poleturner.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 11351,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/buildings/workshops/tanner.json",
+      "subdir": "prefabs/buildings/workshops",
+      "filename": "tanner.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 11039,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/calibration/house_cottage_4x4.json",
+      "subdir": "prefabs/calibration",
+      "filename": "house_cottage_4x4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 11787,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/calibration/pine_1.json",
+      "subdir": "prefabs/calibration",
+      "filename": "pine_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1338,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/calibration/rockpath_square_wide.json",
+      "subdir": "prefabs/calibration",
+      "filename": "rockpath_square_wide.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1309,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_short_1.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_short_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2158,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_short_2.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_short_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2134,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_short_3.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_short_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2145,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_tall_1.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_tall_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1759,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_tall_2.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_tall_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1767,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/flora/env_shrub_tall_3.json",
+      "subdir": "prefabs/environment/flora",
+      "filename": "env_shrub_tall_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2157,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_large_garden_1.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_large_garden_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 8226,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_large_garden_2.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_large_garden_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 5075,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_large_garden_3.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_large_garden_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 5468,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_medium_garden_1.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_medium_garden_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 5036,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_medium_garden_2.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_medium_garden_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 4364,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_medium_garden_3.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_medium_garden_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 4300,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_1.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2839,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_2.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3166,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_3.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2820,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_4.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2867,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_5.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2809,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/gardens/env_small_garden_6.json",
+      "subdir": "prefabs/environment/gardens",
+      "filename": "env_small_garden_6.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3155,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_iron_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_iron_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2991,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_iron_2.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_iron_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2993,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_iron_3.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_iron_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2995,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_iron_4.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_iron_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2995,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_1x1_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_1x1_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2129,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_1x1_2.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_1x1_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2130,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_1x1_3.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_1x1_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2130,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_2x2_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_2x2_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3050,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_2x2_2.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_2x2_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3045,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_3x3_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_3x3_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3942,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_3x3_2.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_3x3_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 3496,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_4x4_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_4x4_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 4755,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_rock_desert_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_rock_desert_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1534,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_stone_1.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_stone_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2878,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_stone_2.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_stone_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2878,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_stone_3.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_stone_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2880,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/rocks/env_stone_4.json",
+      "subdir": "prefabs/environment/rocks",
+      "filename": "env_stone_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 2882,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1714,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_1_autumn.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_1_autumn.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1731,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_2.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1715,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_3.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1714,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_4.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1717,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_birch_dead_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_birch_dead_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1541,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1613,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_1_autumn.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_1_autumn.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1571,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_2.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1615,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_3.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1614,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_4.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1615,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_chestnut_5.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_chestnut_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1615,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_dead_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_dead_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1398,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_dead_2.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_dead_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1398,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_dead_3.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_dead_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1397,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_dead_4.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_dead_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1399,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_dead_5.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_dead_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1399,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1601,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_1_autumn.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_1_autumn.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1636,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_2.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1601,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_2_autumn.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_2_autumn.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1638,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_3.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1602,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_3_spring.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_3_spring.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1635,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_4.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1599,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_oak_5.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_oak_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1601,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_1.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1584,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_1_winter.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_1_winter.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1591,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_2.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1584,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_3.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1585,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_4.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_4.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1585,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_4_olive.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_4_olive.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1587,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/environment/trees/env_pine_5.json",
+      "subdir": "prefabs/environment/trees",
+      "filename": "env_pine_5.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1585,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_round_small_1.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_round_small_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1434,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_round_small_2.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_round_small_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1434,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_round_small_3.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_round_small_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1434,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_round_thin.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_round_thin.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1419,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_round_wide.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_round_wide.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1419,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_square_small_1.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_square_small_1.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1439,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_square_small_2.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_square_small_2.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1439,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_square_small_3.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_square_small_3.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1439,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_square_thin.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_square_thin.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1424,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/roads/road_rockpath_square_wide.json",
+      "subdir": "prefabs/roads",
+      "filename": "road_rockpath_square_wide.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 1424,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/schema.json",
+      "subdir": "prefabs",
+      "filename": "schema.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 13748,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/apple_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "apple_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 498,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/bow_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "bow_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 570,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/bread_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "bread_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 738,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/cheese_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "cheese_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 582,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/crossbow_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "crossbow_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 590,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/flour_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "flour_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 754,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/hops_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "hops_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 590,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/iron_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "iron_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 910,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/kegs_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "kegs_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 590,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/leather_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "leather_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 586,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/mace_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "mace_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 574,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/meat_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "meat_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 574,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/pike_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "pike_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 574,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/pitch_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "pitch_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 594,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/shield_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "shield_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 582,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/spear_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "spear_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 578,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/stone_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "stone_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 914,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/sword_goods.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "sword_goods.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 578,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/wheat_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "wheat_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 754,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/prefabs/stockpile/wood_stockpile.json",
+      "subdir": "prefabs/stockpile",
+      "filename": "wood_stockpile.json",
+      "type": "other",
+      "ext": ".json",
+      "width": null,
+      "height": null,
+      "size_bytes": 910,
+      "status": "unused",
+      "used_in": []
+    },
+    {
       "path": "assets/projectiles/arrows/arrows_1 (1).png",
       "subdir": "projectiles/arrows",
       "filename": "arrows_1 (1).png",
@@ -37602,7 +39408,7 @@
       "ext": ".png",
       "width": 74,
       "height": 96,
-      "size_bytes": 14190,
+      "size_bytes": 8978,
       "status": "wired",
       "used_in": [
         "objects/Controllers/DefenseController.lua",
@@ -37617,7 +39423,7 @@
       "ext": ".png",
       "width": 74,
       "height": 96,
-      "size_bytes": 15415,
+      "size_bytes": 9719,
       "status": "wired",
       "used_in": [
         "objects/Controllers/DefenseController.lua",
@@ -37632,7 +39438,7 @@
       "ext": ".png",
       "width": 88,
       "height": 96,
-      "size_bytes": 16394,
+      "size_bytes": 10846,
       "status": "wired",
       "used_in": [
         "objects/Structures/StoneGateBig.lua"
@@ -37644,9 +39450,9 @@
       "filename": "moat_trench_tile.png",
       "type": "image",
       "ext": ".png",
-      "width": 126,
-      "height": 64,
-      "size_bytes": 12534,
+      "width": 32,
+      "height": 16,
+      "size_bytes": 906,
       "status": "wired",
       "used_in": [
         "objects/Controllers/DefenseController.lua",
@@ -37659,9 +39465,9 @@
       "filename": "pitch_ditch_tile.png",
       "type": "image",
       "ext": ".png",
-      "width": 126,
-      "height": 64,
-      "size_bytes": 12645,
+      "width": 32,
+      "height": 16,
+      "size_bytes": 922,
       "status": "wired",
       "used_in": [
         "objects/Controllers/DefenseController.lua",
@@ -37697,6 +39503,58 @@
       ]
     },
     {
+      "path": "assets/tiles/quaternius_atlas.png",
+      "subdir": "tiles",
+      "filename": "quaternius_atlas.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 4096,
+      "size_bytes": 2632165,
+      "status": "wired",
+      "used_in": [
+        "main.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/sdf_atlas_manifest.lua",
+      "subdir": "tiles",
+      "filename": "sdf_atlas_manifest.lua",
+      "type": "other",
+      "ext": ".lua",
+      "width": null,
+      "height": null,
+      "size_bytes": 355,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/sdf_atlas_preview.png",
+      "subdir": "tiles",
+      "filename": "sdf_atlas_preview.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 45702,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/sdf_atlas_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/sdf_atlas_rg16.bin",
+      "subdir": "tiles",
+      "filename": "sdf_atlas_rg16.bin",
+      "type": "other",
+      "ext": ".bin",
+      "width": null,
+      "height": null,
+      "size_bytes": 1048576,
+      "status": "unused",
+      "used_in": []
+    },
+    {
       "path": "assets/tiles/stronghold_assets_packed_v12-hd.png",
       "subdir": "tiles",
       "filename": "stronghold_assets_packed_v12-hd.png",
@@ -37708,6 +39566,356 @@
       "status": "wired",
       "used_in": [
         "main.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_0_void.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_0_void.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 12007,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_1_water.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_1_water.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 136267,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_2_mud.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_2_mud.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 150734,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_3_sand.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_3_sand.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 112606,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_4_dirt.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_4_dirt.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 175487,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_5_grass.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_5_grass.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 180214,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_6_cobble.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_6_cobble.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 176018,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array/layer_7_courtyard.png",
+      "subdir": "tiles/terrain_array",
+      "filename": "layer_7_courtyard.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 139773,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_array_manifest.lua",
+      "subdir": "tiles",
+      "filename": "terrain_array_manifest.lua",
+      "type": "other",
+      "ext": ".lua",
+      "width": null,
+      "height": null,
+      "size_bytes": 2978,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_array_preview.png",
+      "subdir": "tiles",
+      "filename": "terrain_array_preview.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 512,
+      "size_bytes": 794493,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_array_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_atlas.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_atlas.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 1361530,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_detail_atlas.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_detail_atlas.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 512,
+      "size_bytes": 1465938,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_lut_autumn.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_lut_autumn.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 16,
+      "size_bytes": 1428,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua",
+        "shaders/postshader.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_lut_spring.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_lut_spring.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 16,
+      "size_bytes": 1522,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua",
+        "shaders/postshader.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_lut_summer.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_lut_summer.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 16,
+      "size_bytes": 1304,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua",
+        "shaders/postshader.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_lut_winter.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_lut_winter.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 16,
+      "size_bytes": 1465,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua",
+        "shaders/postshader.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_macro_cloud.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_macro_cloud.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 256,
+      "height": 256,
+      "size_bytes": 24798,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua"
+      ]
+    },
+    {
+      "path": "assets/tiles/terrain_v2_manifest.lua",
+      "subdir": "tiles",
+      "filename": "terrain_v2_manifest.lua",
+      "type": "other",
+      "ext": ".lua",
+      "width": null,
+      "height": null,
+      "size_bytes": 11658,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/basin_ice_floor.jpg",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "basin_ice_floor.jpg",
+      "type": "image",
+      "ext": ".jpg",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 763267,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/ore_iron_cluster.png",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "ore_iron_cluster.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 2076711,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/slate_cliff_rock.jpg",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "slate_cliff_rock.jpg",
+      "type": "image",
+      "ext": ".jpg",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 1191977,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/snow_wind_ripples.jpg",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "snow_wind_ripples.jpg",
+      "type": "image",
+      "ext": ".jpg",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 583769,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/stone_boulder_cluster.png",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "stone_boulder_cluster.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 2036349,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/talus_scree_rubble.jpg",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "talus_scree_rubble.jpg",
+      "type": "image",
+      "ext": ".jpg",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 1156716,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sources/temperate_turf_soil.jpg",
+      "subdir": "tiles/terrain_v2_sources",
+      "filename": "temperate_turf_soil.jpg",
+      "type": "image",
+      "ext": ".jpg",
+      "width": 1024,
+      "height": 1024,
+      "size_bytes": 1059121,
+      "status": "unused",
+      "used_in": []
+    },
+    {
+      "path": "assets/tiles/terrain_v2_sprite_contact_ao.png",
+      "subdir": "tiles",
+      "filename": "terrain_v2_sprite_contact_ao.png",
+      "type": "image",
+      "ext": ".png",
+      "width": 64,
+      "height": 64,
+      "size_bytes": 852,
+      "status": "wired",
+      "used_in": [
+        "assets/tiles/terrain_v2_manifest.lua"
       ]
     },
     {
@@ -37911,8 +40119,10 @@
       "width": 1215,
       "height": 198,
       "size_bytes": 128400,
-      "status": "unused",
-      "used_in": []
+      "status": "wired",
+      "used_in": [
+        "states/ui/ActionBar.lua"
+      ]
     },
     {
       "path": "assets/ui/action_bar_unit_details.png",
@@ -37962,7 +40172,7 @@
       "ext": ".png",
       "width": 68,
       "height": 65,
-      "size_bytes": 5740,
+      "size_bytes": 8547,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua"
@@ -37990,7 +40200,7 @@
       "ext": ".png",
       "width": 63,
       "height": 54,
-      "size_bytes": 2981,
+      "size_bytes": 5861,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_farms.lua"
@@ -38004,7 +40214,7 @@
       "ext": ".png",
       "width": 52,
       "height": 54,
-      "size_bytes": 4039,
+      "size_bytes": 6030,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_shield.lua"
@@ -38243,7 +40453,7 @@
       "ext": ".png",
       "width": 69,
       "height": 61,
-      "size_bytes": 5697,
+      "size_bytes": 7412,
       "status": "unused",
       "used_in": []
     },
@@ -38298,7 +40508,7 @@
       "ext": ".png",
       "width": 68,
       "height": 55,
-      "size_bytes": 3925,
+      "size_bytes": 6250,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_sickle.lua"
@@ -38816,7 +41026,7 @@
       "ext": ".png",
       "width": 56,
       "height": 53,
-      "size_bytes": 4248,
+      "size_bytes": 5883,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
@@ -38830,7 +41040,7 @@
       "ext": ".png",
       "width": 66,
       "height": 55,
-      "size_bytes": 8208,
+      "size_bytes": 4049,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_house.lua"
@@ -38844,7 +41054,7 @@
       "ext": ".png",
       "width": 48,
       "height": 65,
-      "size_bytes": 4259,
+      "size_bytes": 6047,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_shield.lua"
@@ -38858,7 +41068,7 @@
       "ext": ".png",
       "width": 62,
       "height": 60,
-      "size_bytes": 4526,
+      "size_bytes": 7220,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_sickle.lua"
@@ -39010,7 +41220,7 @@
       "ext": ".png",
       "width": 95,
       "height": 95,
-      "size_bytes": 9920,
+      "size_bytes": 12930,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua"
@@ -39024,7 +41234,7 @@
       "ext": ".png",
       "width": 49,
       "height": 46,
-      "size_bytes": 2839,
+      "size_bytes": 3663,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua"
@@ -39066,7 +41276,7 @@
       "ext": ".png",
       "width": 63,
       "height": 54,
-      "size_bytes": 2623,
+      "size_bytes": 5338,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_farms.lua"
@@ -39080,7 +41290,7 @@
       "ext": ".png",
       "width": 73,
       "height": 74,
-      "size_bytes": 5882,
+      "size_bytes": 8129,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua"
@@ -39288,7 +41498,7 @@
       "ext": ".png",
       "width": 64,
       "height": 64,
-      "size_bytes": 5403,
+      "size_bytes": 5649,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_good_buildings.lua"
@@ -39372,7 +41582,7 @@
       "ext": ".png",
       "width": 64,
       "height": 64,
-      "size_bytes": 4916,
+      "size_bytes": 6893,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_good_buildings.lua"
@@ -39527,7 +41737,7 @@
       "ext": ".png",
       "width": 56,
       "height": 49,
-      "size_bytes": 4175,
+      "size_bytes": 5102,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
@@ -39583,7 +41793,7 @@
       "ext": ".png",
       "width": 66,
       "height": 55,
-      "size_bytes": 6904,
+      "size_bytes": 4899,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_house.lua"
@@ -39653,7 +41863,7 @@
       "ext": ".png",
       "width": 68,
       "height": 54,
-      "size_bytes": 4152,
+      "size_bytes": 6144,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_shield.lua"
@@ -39906,7 +42116,7 @@
       "ext": ".png",
       "width": 51,
       "height": 64,
-      "size_bytes": 6368,
+      "size_bytes": 5101,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_castleWood.lua"
@@ -40099,7 +42309,7 @@
       "ext": ".png",
       "width": 67,
       "height": 80,
-      "size_bytes": 8935,
+      "size_bytes": 6299,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_positive_buildings.lua"
@@ -40113,7 +42323,7 @@
       "ext": ".png",
       "width": 55,
       "height": 80,
-      "size_bytes": 9335,
+      "size_bytes": 5779,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_positive_buildings.lua"
@@ -40214,6 +42424,7 @@
       "size_bytes": 1802,
       "status": "wired",
       "used_in": [
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua",
         "states/ui/stockpile/stockpile_goods.lua"
       ]
@@ -40459,6 +42670,7 @@
       "size_bytes": 2385,
       "status": "wired",
       "used_in": [
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua"
       ]
     },
@@ -40593,6 +42805,7 @@
       "size_bytes": 2790,
       "status": "wired",
       "used_in": [
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua",
         "states/ui/stockpile/stockpile_goods.lua"
       ]
@@ -40975,6 +43188,7 @@
       "status": "wired",
       "used_in": [
         "objects/Controllers/WallController.lua",
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua",
         "states/ui/stockpile/stockpile_goods.lua"
       ]
@@ -41145,6 +43359,7 @@
       "size_bytes": 1608,
       "status": "wired",
       "used_in": [
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua",
         "states/ui/stockpile/stockpile_goods.lua"
       ]
@@ -41189,6 +43404,7 @@
       "status": "wired",
       "used_in": [
         "objects/Controllers/WallController.lua",
+        "states/ui/ledger/ledger_overlay.lua",
         "states/ui/market/market_trade.lua",
         "states/ui/stockpile/stockpile_goods.lua"
       ]
@@ -41229,7 +43445,7 @@
       "ext": ".png",
       "width": 75,
       "height": 68,
-      "size_bytes": 5612,
+      "size_bytes": 8541,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_1_new_game.lua",
@@ -41692,7 +43908,7 @@
       "ext": ".png",
       "width": 51,
       "height": 53,
-      "size_bytes": 2897,
+      "size_bytes": 5214,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_farms.lua"
@@ -41832,7 +44048,7 @@
       "ext": ".png",
       "width": 66,
       "height": 55,
-      "size_bytes": 3365,
+      "size_bytes": 5591,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua",
@@ -41847,7 +44063,7 @@
       "ext": ".png",
       "width": 63,
       "height": 54,
-      "size_bytes": 3660,
+      "size_bytes": 5917,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_farms.lua"
@@ -41861,7 +44077,7 @@
       "ext": ".png",
       "width": 69,
       "height": 71,
-      "size_bytes": 5853,
+      "size_bytes": 8721,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_sickle.lua"
@@ -41889,7 +44105,7 @@
       "ext": ".png",
       "width": 68,
       "height": 56,
-      "size_bytes": 3282,
+      "size_bytes": 6816,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -42104,7 +44320,7 @@
       "ext": ".png",
       "width": 126,
       "height": 74,
-      "size_bytes": 10460,
+      "size_bytes": 18164,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_house.lua",
@@ -42329,7 +44545,7 @@
       "ext": ".png",
       "width": 69,
       "height": 61,
-      "size_bytes": 7018,
+      "size_bytes": 5754,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -42343,7 +44559,7 @@
       "ext": ".png",
       "width": 100,
       "height": 100,
-      "size_bytes": 4287,
+      "size_bytes": 12565,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_positive_buildings.lua"
@@ -42357,7 +44573,7 @@
       "ext": ".png",
       "width": 94,
       "height": 52,
-      "size_bytes": 5991,
+      "size_bytes": 9449,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_positive_buildings.lua"
@@ -42428,7 +44644,7 @@
       "ext": ".png",
       "width": 73,
       "height": 69,
-      "size_bytes": 3991,
+      "size_bytes": 8955,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -42460,7 +44676,7 @@
       "ext": ".png",
       "width": 87,
       "height": 48,
-      "size_bytes": 5619,
+      "size_bytes": 7863,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -42474,7 +44690,7 @@
       "ext": ".png",
       "width": 53,
       "height": 57,
-      "size_bytes": 4414,
+      "size_bytes": 6569,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_shield.lua"
@@ -42488,7 +44704,7 @@
       "ext": ".png",
       "width": 68,
       "height": 83,
-      "size_bytes": 4840,
+      "size_bytes": 5810,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -42502,7 +44718,7 @@
       "ext": ".png",
       "width": 66,
       "height": 55,
-      "size_bytes": 7841,
+      "size_bytes": 5075,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_house.lua"
@@ -42824,7 +45040,7 @@
       "ext": ".png",
       "width": 72,
       "height": 60,
-      "size_bytes": 9140,
+      "size_bytes": 6551,
       "status": "wired",
       "used_in": [
         "states/ui/guilds/guild_ui.lua"
@@ -42852,7 +45068,7 @@
       "ext": ".png",
       "width": 72,
       "height": 63,
-      "size_bytes": 10186,
+      "size_bytes": 8006,
       "status": "wired",
       "used_in": [
         "states/ui/guilds/guild_ui.lua"
@@ -42880,7 +45096,7 @@
       "ext": ".png",
       "width": 61,
       "height": 72,
-      "size_bytes": 9187,
+      "size_bytes": 6883,
       "status": "wired",
       "used_in": [
         "states/ui/guilds/guild_ui.lua"
@@ -42894,7 +45110,7 @@
       "ext": ".png",
       "width": 72,
       "height": 61,
-      "size_bytes": 10052,
+      "size_bytes": 7149,
       "status": "wired",
       "used_in": [
         "states/ui/guilds/guild_ui.lua"
@@ -42923,7 +45139,7 @@
       "ext": ".png",
       "width": 62,
       "height": 37,
-      "size_bytes": 3068,
+      "size_bytes": 4396,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_3_positive_buildings.lua"
@@ -42965,7 +45181,7 @@
       "ext": ".png",
       "width": 67,
       "height": 55,
-      "size_bytes": 4687,
+      "size_bytes": 6751,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
@@ -42979,7 +45195,7 @@
       "ext": ".png",
       "width": 59,
       "height": 36,
-      "size_bytes": 1965,
+      "size_bytes": 3985,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_1_new_game.lua",
@@ -42994,7 +45210,7 @@
       "ext": ".png",
       "width": 56,
       "height": 57,
-      "size_bytes": 4667,
+      "size_bytes": 5425,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
@@ -43022,7 +45238,7 @@
       "ext": ".png",
       "width": 54,
       "height": 54,
-      "size_bytes": 6176,
+      "size_bytes": 5973,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_shield.lua"
@@ -43093,7 +45309,7 @@
       "ext": ".png",
       "width": 56,
       "height": 52,
-      "size_bytes": 4369,
+      "size_bytes": 5528,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_castle.lua"
@@ -44197,7 +46413,7 @@
       "ext": ".png",
       "width": 63,
       "height": 54,
-      "size_bytes": 5256,
+      "size_bytes": 5442,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_farms.lua"
@@ -44211,7 +46427,7 @@
       "ext": ".png",
       "width": 42,
       "height": 95,
-      "size_bytes": 3742,
+      "size_bytes": 5758,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_sickle.lua"
@@ -44225,7 +46441,7 @@
       "ext": ".png",
       "width": 67,
       "height": 55,
-      "size_bytes": 3909,
+      "size_bytes": 5936,
       "status": "wired",
       "used_in": [
         "states/ui/construction/level_2_resource.lua"
@@ -47238,8 +49454,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "harvest_02": {
@@ -47251,8 +49466,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "harvest_03": {
@@ -47264,8 +49478,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "harvest_04": {
@@ -47277,8 +49490,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "harvest_05": {
@@ -47290,8 +49502,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "harvest_06": {
@@ -47303,8 +49514,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hit_01": {
@@ -47643,8 +49853,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_02": {
@@ -47656,8 +49865,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_03": {
@@ -47669,8 +49877,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_04": {
@@ -47682,8 +49889,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_05": {
@@ -47695,8 +49901,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_06": {
@@ -47708,8 +49913,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "hoe_07": {
@@ -47721,8 +49925,7 @@
         "category": "Other / Economy",
         "status": "wired",
         "used_in": [
-          "objects/Units/HopsFarmer.lua",
-          "objects/Units/WheatFarmer.lua"
+          "objects/Mixins/CropFarmerMixin.lua"
         ]
       },
       "horsedie_01": {
@@ -52168,6 +54371,18 @@
           "objects/Units/Unit.lua"
         ]
       },
+      "action_bar_rotate": {
+        "key": "action_bar_rotate",
+        "registry": "sounds/fx.lua",
+        "origin": "fx",
+        "file": "sounds/fx/action_bar_rotate.ogg",
+        "exists_on_disk": true,
+        "category": "UI",
+        "status": "wired",
+        "used_in": [
+          "states/ui/ActionBar.lua"
+        ]
+      },
       "Archer_Move_1": {
         "key": "Archer_Move_1",
         "registry": "sounds/fx.lua",
@@ -52931,18 +55146,6 @@
         "used_in": [
           "objects/Units/Knight.lua",
           "objects/Units/Swordsman.lua"
-        ]
-      },
-      "action_bar_rotate": {
-        "key": "action_bar_rotate",
-        "registry": "sounds/fx.lua",
-        "origin": "fx",
-        "file": "sounds/fx/action_bar_rotate.ogg",
-        "exists_on_disk": true,
-        "category": "UI",
-        "status": "wired",
-        "used_in": [
-          "states/ui/ActionBar.lua"
         ]
       }
     },
@@ -55043,6 +57246,416 @@
       "sounds/music/stronghold_ost/16 The Smith.mp3",
       "sounds/music/stronghold_ost/17 Victory is Ours.mp3"
     ]
+  },
+  "quaternius": {
+    "atlas": {
+      "present": true,
+      "atlas_path": "assets/tiles/quaternius_atlas.png",
+      "atlas_dims_lua": [
+        1024,
+        4096
+      ],
+      "atlas_dims_png": [
+        1024,
+        4096
+      ],
+      "atlas_dims_match": true,
+      "total_pixels": 4194304,
+      "used_pixels": 3446814,
+      "fill_pct": 82.2,
+      "size_bytes": 2632165,
+      "sprite_count": 649,
+      "unique_prefab_ids": 199,
+      "interior_cutaway_sprites": 14,
+      "team_pixel_sprites": 19,
+      "restyled_sprites": 0,
+      "by_category": {
+        "agriculture": 12,
+        "calibration": 4,
+        "civic": 10,
+        "environment": 111,
+        "extraction": 6,
+        "housing": 6,
+        "military": 7,
+        "prop": 4,
+        "religion": 6,
+        "road": 10,
+        "stockpile": 457,
+        "workshop": 16
+      },
+      "legacy_atlas": {
+        "path": "assets/tiles/stronghold_assets_packed_v12-hd.png",
+        "exists": true,
+        "width": 8192,
+        "height": 16384,
+        "total_pixels": 134217728,
+        "size_bytes": 54866412
+      },
+      "legacy_vs_quaternius_pixel_ratio": 32.0,
+      "legacy_vs_quaternius_byte_ratio": 20.8
+    },
+    "prefabs": {
+      "present": true,
+      "blueprint_count": 155,
+      "generator_based_specs": 20,
+      "derived_glb_part_refs": 25,
+      "blueprints_by_dir": {
+        "buildings/agriculture": 12,
+        "buildings/amenities": 8,
+        "buildings/civic": 4,
+        "buildings/extraction": 6,
+        "buildings/housing": 6,
+        "buildings/military": 7,
+        "buildings/religion": 3,
+        "buildings/stockpile": 1,
+        "buildings/workshops": 8,
+        "calibration": 3,
+        "environment/flora": 6,
+        "environment/gardens": 12,
+        "environment/rocks": 17,
+        "environment/trees": 32,
+        "roads": 10,
+        "stockpile": 20
+      },
+      "blueprints_by_category": {
+        "agriculture": 12,
+        "calibration": 3,
+        "civic": 6,
+        "environment": 67,
+        "extraction": 6,
+        "housing": 6,
+        "military": 7,
+        "prop": 4,
+        "religion": 5,
+        "road": 10,
+        "stockpile": 21,
+        "workshop": 8
+      },
+      "pack_provenance": {
+        "medieval_village": {
+          "source_models_total": 176,
+          "referenced_direct_in_blueprints": 73,
+          "unused_native_models": 103
+        },
+        "fantasy_props": {
+          "source_models_total": 94,
+          "referenced_direct_in_blueprints": 54,
+          "unused_native_models": 40
+        },
+        "stylized_nature": {
+          "source_models_total": 68,
+          "referenced_direct_in_blueprints": 61,
+          "unused_native_models": 7
+        }
+      },
+      "tracked_glbs_in_assets_prefabs": 0,
+      "glb_validation": {
+        "present": true,
+        "report_path": "oc_assets/quaternius/glb_validation_report.json",
+        "summary": {
+          "numpy_deep_check": true,
+          "blueprints_total": 155,
+          "prefab_glbs_total": 155,
+          "prefab_glbs_valid": 155,
+          "prefab_glbs_invalid": 0,
+          "derived_glbs_total": 33,
+          "derived_glbs_valid": 33,
+          "derived_glbs_invalid": 0,
+          "tracked_glbs_in_assets_prefabs": 0,
+          "missing_glbs_for_blueprints": [],
+          "extra_glbs_without_blueprints": [],
+          "sizes": {
+            "total_all_glbs_mb": 4124.69,
+            "prefab_glbs_mb": 3747.59,
+            "derived_glbs_mb": 377.1,
+            "prefab_embedded_images_mb": 3664.72,
+            "prefab_geometry_mb": 65.96,
+            "unique_embedded_images_global_count": 54,
+            "unique_embedded_images_global_mb": 116.25,
+            "duplication_factor": 31.5,
+            "largest_prefab_glbs": [
+              {
+                "id": "apothecary",
+                "path": "oc_assets/quaternius/renders/phase5/apothecary/apothecary.glb",
+                "size_mb": 85.51
+              },
+              {
+                "id": "inn",
+                "path": "oc_assets/quaternius/renders/phase5/inn/inn.glb",
+                "size_mb": 81.4
+              },
+              {
+                "id": "saxon_hall",
+                "path": "oc_assets/quaternius/renders/phase5/saxon_hall/saxon_hall.glb",
+                "size_mb": 80.78
+              },
+              {
+                "id": "granary",
+                "path": "oc_assets/quaternius/renders/phase5/granary/granary.glb",
+                "size_mb": 78.85
+              },
+              {
+                "id": "cathedral",
+                "path": "oc_assets/quaternius/renders/phase5/cathedral/cathedral.glb",
+                "size_mb": 76.14
+              }
+            ]
+          },
+          "checks": {
+            "negative_scale_glbs": 0,
+            "bark_normaltree_mask_violations": 0,
+            "primitives_missing_normals_glbs": 0,
+            "oversized_4k_texture_glbs": 0,
+            "double_sided_solid_opaque_glbs": 151,
+            "double_sided_solid_opaque_materials": 925,
+            "duplicate_mat_suffix_glbs": 66,
+            "textureless_procedural_pbr_glbs": 68,
+            "winding_flipped_gt_5pct_count": 32,
+            "winding_flipped_gt_5pct_sample": [
+              {
+                "id": "env_shrub_tall_1",
+                "flipped_pct": 63.22,
+                "flipped_tris": 667
+              },
+              {
+                "id": "env_birch_1",
+                "flipped_pct": 35.19,
+                "flipped_tris": 1211
+              },
+              {
+                "id": "env_birch_1_autumn",
+                "flipped_pct": 35.19,
+                "flipped_tris": 1211
+              },
+              {
+                "id": "env_oak_3",
+                "flipped_pct": 35.19,
+                "flipped_tris": 1211
+              },
+              {
+                "id": "env_oak_3_spring",
+                "flipped_pct": 35.19,
+                "flipped_tris": 1211
+              },
+              {
+                "id": "env_shrub_tall_2",
+                "flipped_pct": 33.54,
+                "flipped_tris": 586
+              },
+              {
+                "id": "env_birch_3",
+                "flipped_pct": 28.2,
+                "flipped_tris": 875
+              },
+              {
+                "id": "env_oak_5",
+                "flipped_pct": 28.2,
+                "flipped_tris": 875
+              },
+              {
+                "id": "env_chestnut_5",
+                "flipped_pct": 23.01,
+                "flipped_tris": 2329
+              },
+              {
+                "id": "env_oak_1",
+                "flipped_pct": 23.01,
+                "flipped_tris": 1427
+              },
+              {
+                "id": "env_oak_1_autumn",
+                "flipped_pct": 23.01,
+                "flipped_tris": 1427
+              },
+              {
+                "id": "env_small_garden_3",
+                "flipped_pct": 22.05,
+                "flipped_tris": 1172
+              },
+              {
+                "id": "env_chestnut_4",
+                "flipped_pct": 22.04,
+                "flipped_tris": 2119
+              },
+              {
+                "id": "env_chestnut_3",
+                "flipped_pct": 20.67,
+                "flipped_tris": 2089
+              },
+              {
+                "id": "env_chestnut_2",
+                "flipped_pct": 20.35,
+                "flipped_tris": 1862
+              }
+            ],
+            "winding_solid_flipped_gt_5pct_count": 0,
+            "winding_solid_flipped_gt_5pct_sample": [],
+            "elevated_min_y_warnings": [],
+            "footprint_overhang_warnings": []
+          }
+        }
+      }
+    },
+    "coverage": {
+      "modules": {
+        "structures": {
+          "total": 97,
+          "quaternius_wired": 46,
+          "legacy_only": 51,
+          "wired_pct": 47.4,
+          "wired_modules": [
+            "Apothecary",
+            "ArcheryTarget",
+            "Armorer",
+            "Armoury",
+            "Bakery",
+            "Barracks",
+            "BigResidence",
+            "Blacksmith",
+            "Brewery",
+            "Campfire",
+            "Cathedral",
+            "Chapel",
+            "Church",
+            "DairyFarm",
+            "EngineersGuild",
+            "Flat",
+            "Fletcher",
+            "Granary",
+            "HopsFarm",
+            "House",
+            "HunterHut",
+            "Inn",
+            "LargeGarden",
+            "Market",
+            "Maypole",
+            "MediumGarden",
+            "MeleeTarget",
+            "Mine",
+            "Orchard",
+            "OxTether",
+            "PitchRig",
+            "Poleturner",
+            "Quarry",
+            "Residence",
+            "SaxonHall",
+            "Shrine",
+            "SmallGarden",
+            "Stable",
+            "Stockpile",
+            "StoneBarracks",
+            "TannerWorkshop",
+            "TunnelersGuild",
+            "Well",
+            "WheatFarm",
+            "Windmill",
+            "WoodcutterHut"
+          ],
+          "legacy_modules": [
+            "BoilingOilPot",
+            "ChoppingBlock",
+            "DefenseTower",
+            "Drawbridge",
+            "DrawbridgeEast",
+            "DrawbridgeSouth",
+            "DuckingStool",
+            "Dungeon",
+            "Fortress",
+            "Gallows",
+            "Gibbet",
+            "Graveyard",
+            "HeadOnStick",
+            "Keep",
+            "KillingPits",
+            "LargePond",
+            "Moat",
+            "PerimeterTower",
+            "PitchDitch",
+            "Rack",
+            "RoundTower",
+            "SmallPond",
+            "SquareTower",
+            "Stake",
+            "Statue",
+            "StatueNordic",
+            "Stocks",
+            "StoneGate",
+            "StoneGateBig",
+            "StoneGateEast",
+            "StoneGateEastBig",
+            "StoneGateSouth",
+            "StoneGateSouthBig",
+            "StoneStairs",
+            "StoneWall",
+            "StretchingRack",
+            "Stronghold",
+            "WalkableWoodenWall",
+            "WoodPole",
+            "WoodenDefenseTower",
+            "WoodenGate",
+            "WoodenGateBig",
+            "WoodenGateEast",
+            "WoodenGateEastBig",
+            "WoodenGateSouth",
+            "WoodenGateSouthBig",
+            "WoodenKeep",
+            "WoodenPerimeterTower",
+            "WoodenStairs",
+            "WoodenTower",
+            "WoodenWall"
+          ]
+        },
+        "environment": {
+          "total": 13,
+          "quaternius_wired": 12,
+          "legacy_only": 1,
+          "wired_pct": 92.3,
+          "wired_modules": [
+            "BirchTree",
+            "ChestnutTree",
+            "Iron",
+            "OakTree",
+            "PineTree",
+            "Rock_1x1",
+            "Rock_2x2",
+            "Rock_3x3",
+            "Rock_4x4",
+            "Shrub",
+            "Stone",
+            "Tree"
+          ],
+          "legacy_modules": [
+            "OrchardTree"
+          ]
+        }
+      },
+      "quaternius_prefabs_total": 199,
+      "quaternius_prefabs_wired": 180,
+      "quaternius_prefabs_unused": 19,
+      "quaternius_unused_prefab_ids": [
+        "banner_1",
+        "banner_2",
+        "env_dead_1",
+        "env_dead_5",
+        "env_pine_1_winter",
+        "env_rock_desert_1",
+        "house_cottage_4x4",
+        "pine_1",
+        "road_rockpath_round_small_1",
+        "road_rockpath_round_small_2",
+        "road_rockpath_round_small_3",
+        "road_rockpath_round_thin",
+        "road_rockpath_round_wide",
+        "road_rockpath_square_small_1",
+        "road_rockpath_square_small_2",
+        "road_rockpath_square_small_3",
+        "road_rockpath_square_thin",
+        "road_rockpath_square_wide",
+        "rockpath_square_wide"
+      ],
+      "quaternius_sprites_wired": 629,
+      "quaternius_sprites_unused": 20
+    }
   },
   "issues": {
     "broken_quad_refs": [],
