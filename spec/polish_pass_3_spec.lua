@@ -397,7 +397,19 @@ describe("Polish Pass 3 regressions", function()
             assert.are.same({}, HighlightView.points)
         end)
 
-        it("wires ArrowController, WallController, and HighlightView clear calls into State:destroy", function()
+        it("wires ArrowController, WallController, and HighlightView clear calls into State:destroy via GameContext", function()
+            local GameContext = require("objects.GameContext")
+            local manifestByKey = {}
+            for _, entry in ipairs(GameContext.CONTROLLER_MANIFEST) do
+                manifestByKey[entry.key] = entry
+            end
+            assert.is_not_nil(manifestByKey.ArrowController)
+            assert.is_function(manifestByKey.ArrowController.reset)
+            assert.is_not_nil(manifestByKey.WallController)
+            assert.is_function(manifestByKey.WallController.reset)
+            assert.is_not_nil(manifestByKey.HighlightView)
+            assert.is_function(manifestByKey.HighlightView.reset)
+
             local fh = io.open("objects/State.lua", "r")
             assert.is_not_nil(fh)
             local src = fh:read("*a")
@@ -409,9 +421,7 @@ describe("Polish Pass 3 regressions", function()
             assert.is_not_nil(destroyEnd)
             local body = src:sub(destroyStart, destroyEnd)
 
-            assert.is_not_nil(body:find("ArrowController"))
-            assert.is_not_nil(body:find("WallController"))
-            assert.is_not_nil(body:find("HighlightView"))
+            assert.is_not_nil(body:find("resetSession"))
         end)
     end)
 

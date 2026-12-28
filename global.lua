@@ -574,3 +574,19 @@ function _G.freeVertexFromTile(cx, cy, vertId, atlasTag)
     _G.state.objectMesh[cx][cy]:setVertex(vertId)
     _G.state.vertexKeeper[cx][cy]:free(vertId)
 end
+
+function _G.getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
+    local activeState = (_G.gameContext and _G.gameContext:getState()) or _G.state
+    if not activeState or not activeState.Terrain then
+        return nil, nil
+    end
+    return activeState.Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
+end
+
+function _G.terrainSetTileAt(gx, gy, biome, from, force)
+    local activeState = (_G.gameContext and _G.gameContext:getState()) or _G.state
+    if not activeState or not activeState.Terrain then
+        return nil
+    end
+    return activeState.Terrain:terrainSetTileAt(gx, gy, biome, from, force)
+end

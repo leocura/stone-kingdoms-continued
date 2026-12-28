@@ -30,13 +30,23 @@ local warningTooltip = require("states.ui.warning_tooltip")
 local TileKeeper = require("objects.Controllers.TileKeeper")
 local CompactArray = require("libraries.compact_array")
 local CombatSpatialIndex = require("objects.CombatSpatialIndex")
+local GameContext = require("objects.GameContext")
 
 ---@class State
 ---@field new fun():State
 ---@field map Map
 ---@overload fun():State
 local State = _G.class("State")
-function State:initialize()
+function State:getContext()
+    return self.ctx or GameContext.getCurrent()
+end
+
+function State:getService(key)
+    return GameContext.resolveService(self, key)
+end
+
+function State:initialize(ctx)
+    self.ctx = ctx or GameContext.getCurrent()
     if _G.state and _G.state ~= self then
         _G.state:cleanupPathfindingThreads()
     end
@@ -116,16 +126,10 @@ function State:initialize()
     self:allocateMeshes()
     local Terrain = require("terrain.terrain")
     self.Terrain = Terrain:new(self)
-    function _G.getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
-        return self.Terrain:getTerrainTileOnMouse(mx, my, ignoreElevation, ignoreStructureOffset)
-    end
 
-    function _G.terrainSetTileAt(gx, gy, biome, from, force)
-        return self.Terrain:terrainSetTileAt(gx, gy, biome, from, force)
-    end
-
-    if _G.DiplomacyController and _G.DiplomacyController.subscribe then
-        _G.DiplomacyController:subscribe()
+    local diplomacy = self:getService("DiplomacyController")
+    if diplomacy and diplomacy.subscribe then
+        diplomacy:subscribe()
     end
 
     self:updateKeepUpgradeButton()
@@ -214,69 +218,6 @@ end
 
 function State:destroy()
     self:cleanupPathfindingThreads()
-    _G.BrushController:initialize()
-    _G.BuildController:initialize()
-    _G.BuildingManager:initialize()
-    _G.Commander:initialize()
-    _G.DestructionController:initialize()
-    _G.DebugView:initialize()
-    local RationController = require("objects.Controllers.RationController")
-    RationController:initialize()
-    _G.AleController:initialize()
-    _G.HerdController:initialize()
-    _G.ReligionController:initialize()
-    _G.TaxController:initialize()
-    _G.TimeController:initialize()
-    if _G.WaveController then
-        _G.WaveController:initialize()
-    end
-    local arrowCtrl = _G.ArrowController
-    if not arrowCtrl then
-        local okAc, modAc = pcall(require, "objects.Controllers.ArrowController")
-        arrowCtrl = okAc and modAc or nil
-    end
-    if arrowCtrl and arrowCtrl.clear then
-        arrowCtrl:clear()
-    end
-    local okWc, WallController = pcall(require, "objects.Controllers.WallController")
-    if okWc and WallController and WallController.clear then
-        WallController:clear()
-    end
-    local highlightView = _G.HighlightView
-    if not highlightView then
-        local okHv, modHv = pcall(require, "objects.Controllers.HighlightView")
-        highlightView = okHv and modHv or nil
-    end
-    if highlightView and highlightView.clear then
-        highlightView:clear()
-    end
-    if _G.DefenseController and _G.DefenseController.clear then
-        _G.DefenseController:clear()
-    end
-    if _G.BannerController and _G.BannerController.clear then
-        _G.BannerController:clear()
-    end
-    if _G.DiplomacyController and _G.DiplomacyController.clear then
-        _G.DiplomacyController:clear()
-    end
-    if _G.AmbienceController and _G.AmbienceController.clear then
-        _G.AmbienceController:clear()
-    end
-    local okTp, TerrainPipeline = pcall(require, "terrain.TerrainPipeline")
-    if okTp and TerrainPipeline and TerrainPipeline.clear then
-        TerrainPipeline:clear()
-    end
-    if _G.ScribeController and _G.ScribeController.clear then
-        _G.ScribeController:clear()
-    end
-    if _G.BattleSummaryOverlay then
-        if _G.BattleSummaryOverlay.reset then
-            _G.BattleSummaryOverlay.reset()
-        end
-        if _G.BattleSummaryOverlay.unsubscribe then
-            _G.BattleSummaryOverlay.unsubscribe()
-        end
-    end
     self.missionNr = nil
     self.mapId = nil
     self.freebuildRaidConfig = nil
@@ -287,33 +228,12 @@ function State:destroy()
     _G.MissionStart = false
     _G.paused = false
     _G.speedModifier = 1
-    if _G.SleepController and _G.SleepController.disable then
-        _G.SleepController:disable()
-    end
-    _G.MissionController:initialize()
-    _G.PopularityController:initialize()
-    _G.ScribeController:initialize()
-    _G.JobController:initialize()
-    _G.stockpile:initialize()  --stockpileController
-    _G.foodpile:initialize()   -- foodController
-    _G.weaponpile:initialize() --WeaponController
-    if _G.LedgerController and _G.LedgerController.initialize then
-        _G.LedgerController:initialize()
-    end
-    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
-    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
-    local AgronomySystem = require("objects.Economy.AgronomySystem")
-    local VariantRegistry = require("objects.Economy.VariantRegistry")
-    local PreservationChains = require("objects.Economy.PreservationChains")
-    local ExtendedChains = require("objects.Economy.ExtendedChains")
-    VariantRegistry.reset(true)
-    PreservationChains.registerEnabledVariants()
-    ExtendedChains.registerEnabledVariants()
-    FiefTradeNetwork.reset()
-    FeudalLevyController.reset()
-    AgronomySystem.reset(self.biome or (self.map and self.map.biome) or "grasslands")
-    if _G.finder and _G.finder.invalidateCache then
-        _G.finder:invalidateCache()
+
+    local ctx = self:getContext()
+    if ctx then
+        ctx:resetSession(self)
+    else
+        GameContext.static.resetFallbackSession(self)
     end
 
     self.vertexKeeper = {}
@@ -580,7 +500,7 @@ function State:serializeObjects()
 end
 
 function State:shadeBuildings()
-    local BuildingManager = require("objects.Controllers.BuildingManager")
+    local BuildingManager = self:getService("BuildingManager") or require("objects.Controllers.BuildingManager")
     for _, v in pairs(BuildingManager.buildings) do
         for _, sv in pairs(v) do
             sv:shadeWithAliases()
@@ -620,44 +540,22 @@ function State:serialize()
     data.notFullStockpiles = self.notFullStockpiles
     data.notFullFoods = self.notFullFoods
     data.notFullArmoury = self.notFullArmoury
-    data.buildController = _G.BuildController:serialize()
-    data.stockpileController = _G.stockpile:serialize()
-    if not _G.BuildController.start then
+    local ctx = self:getContext()
+    if ctx then
+        ctx:serializeServices(data, self)
+    else
+        local fallbackCtx = GameContext:new({
+            state = self,
+            mirrorGlobals = true,
+            includeDefaultSessionHooks = true,
+        })
+        fallbackCtx:serializeServices(data, self)
+    end
+    local buildCtrl = self:getService("BuildController")
+    if buildCtrl and not buildCtrl.start then
         data.spawnPointX, data.spawnPointY = _G.spawnPointX, _G.spawnPointY
         data.campfire = _G.campfire:serialize()
     end
-    data.foodController = _G.foodpile:serialize()
-    data.weaponController = _G.weaponpile:serialize()
-    data.jobController = _G.JobController:serialize()
-    data.taxController = _G.TaxController:serialize()
-    data.timeController = _G.TimeController:serialize()
-    if _G.WaveController then
-        data.waveController = _G.WaveController:serialize()
-    end
-    if _G.DiplomacyController and _G.DiplomacyController.serialize then
-        data.diplomacyController = _G.DiplomacyController:serialize()
-    end
-    if _G.AmbienceController and _G.AmbienceController.serialize then
-        data.ambienceController = _G.AmbienceController:serialize()
-    end
-    if _G.LedgerController and _G.LedgerController.serialize then
-        data.ledgerController = _G.LedgerController:serialize()
-    end
-    if _G.AleController and _G.AleController.serialize then
-        data.aleController = _G.AleController:serialize()
-    end
-    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
-    data.fiefTradeNetwork = FiefTradeNetwork.serialize()
-    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
-    data.feudalLevies = FeudalLevyController.serialize()
-    local AgronomySystem = require("objects.Economy.AgronomySystem")
-    data.agronomySystem = AgronomySystem.serialize()
-    data.buildingManager = _G.BuildingManager:serialize()
-    local RationController = require("objects.Controllers.RationController")
-    data.rationController = RationController:serialize()
-    data.religionController = _G.ReligionController:serialize()
-    data.herdController = _G.HerdController:serialize()
-    data.popularityController = _G.PopularityController:serialize()
     data.missionNr = self.missionNr
     data.mapId = self.mapId
     if type(self.freebuildRaidConfig) == "table" then
@@ -666,12 +564,6 @@ function State:serialize()
             lordMode = self.freebuildRaidConfig.lordMode,
             intensity = self.freebuildRaidConfig.intensity,
         }
-    end
-    if _G.MissionController and _G.MissionController.serialize then
-        data.missionController = _G.MissionController:serialize()
-    end
-    if _G.SleepController and _G.SleepController.serialize then
-        data.sleepController = _G.SleepController:serialize()
     end
     -- end
     data.verticesPerTile = self.verticesPerTile
@@ -773,49 +665,21 @@ function State:deserialize(load)
                 print("Campfire is not deserialized")
             end
         end
-        _G.JobController:deserialize(load.jobController)
-        _G.TaxController:deserialize(load.taxController)
-        local RationController = require("objects.Controllers.RationController")
-        RationController:deserialize(load.rationController)
-        _G.PopularityController:deserialize(load.popularityController)
-        _G.BuildController:deserialize(load.buildController)
-        _G.BuildingManager:deserialize(load.buildingManager)
-        _G.foodpile:deserialize(load.foodController)
-        _G.TimeController:deserialize(load.timeController)
-        _G.ReligionController:deserialize(load.religionController)
-        _G.HerdController:deserialize(load.herdController)
-        if load.weaponController then
-            _G.weaponpile:deserialize(load.weaponController)
+        local ctx = self:getContext()
+        if not ctx then
+            ctx = GameContext:new({
+                state = self,
+                mirrorGlobals = true,
+                includeDefaultSessionHooks = true,
+            })
         end
-        _G.stockpile:deserialize(load.stockpileController)
+        ctx:deserializeServices(load, "preObjects", self)
         warningTooltip:HideTooltip()
     end
     _G.offsetX, _G.offsetY = load.offsetX or 0, load.offsetY or 0
     self:deserializeChunkObjects(load.chunkObjects)
     self.object = self:deserializeObjects(load.object)
     self:processLazyReferences()
-    if not self.newGame and _G.WaveController then
-        _G.WaveController:deserialize(load.waveController)
-    end
-    if _G.DiplomacyController then
-        if not self.newGame and _G.DiplomacyController.deserialize then
-            _G.DiplomacyController:deserialize(load.diplomacyController)
-        elseif _G.DiplomacyController.subscribe then
-            _G.DiplomacyController:subscribe()
-        end
-    end
-    if not self.newGame and _G.AmbienceController and _G.AmbienceController.deserialize then
-        _G.AmbienceController:deserialize(load.ambienceController)
-    end
-    if not self.newGame and _G.LedgerController and _G.LedgerController.deserialize then
-        _G.LedgerController:deserialize(load.ledgerController)
-    end
-    if _G.LedgerController and _G.LedgerController.recalculateCapacities then
-        _G.LedgerController:recalculateCapacities()
-    end
-    if not self.newGame and _G.AleController and _G.AleController.deserialize then
-        _G.AleController:deserialize(load.aleController)
-    end
     self.missionNr = load.missionNr
     if not self.newGame and load.mapId ~= nil then
         self.mapId = load.mapId
@@ -831,36 +695,15 @@ function State:deserialize(load)
             self.freebuildRaidConfig = nil
         end
     end
-    if not self.newGame and _G.MissionController and _G.MissionController.deserialize and load.missionController then
-        _G.MissionController:deserialize(load.missionController)
+    local ctx = self:getContext()
+    if not ctx then
+        ctx = GameContext:new({
+            state = self,
+            mirrorGlobals = true,
+            includeDefaultSessionHooks = true,
+        })
     end
-    if not self.newGame and _G.MissionController and _G.MissionController.youWin == true then
-        _G.MissionController.battleStats = _G.MissionController.battleStats or {}
-        _G.MissionController.battleStats.continuedSandbox = true
-    end
-    if _G.BattleSummaryOverlay then
-        if _G.BattleSummaryOverlay.reset then
-            _G.BattleSummaryOverlay.reset()
-        end
-        if not self.newGame and _G.BattleSummaryOverlay.subscribe then
-            _G.BattleSummaryOverlay.subscribe()
-        end
-    end
-    if not self.newGame and _G.SleepController and _G.SleepController.deserialize and load.sleepController then
-        _G.SleepController:deserialize(load.sleepController)
-    end
-    local FiefTradeNetwork = require("objects.Economy.FiefTradeNetwork")
-    local FeudalLevyController = require("objects.Economy.FeudalLevyController")
-    local AgronomySystem = require("objects.Economy.AgronomySystem")
-    if not self.newGame then
-        FiefTradeNetwork.deserialize(load.fiefTradeNetwork)
-        FeudalLevyController.deserialize(load.feudalLevies)
-        AgronomySystem.deserialize(load.agronomySystem)
-    else
-        FiefTradeNetwork.reset()
-        FeudalLevyController.reset()
-        AgronomySystem.reset(load.biome or (self.map and self.map.biome) or "grasslands")
-    end
+    ctx:deserializeServices(load, "postObjects", self)
     self.scaleX = load.scaleX
     self.viewXview = load.viewXview
     self.viewYview = load.viewYview
@@ -868,8 +711,9 @@ function State:deserialize(load)
     collectgarbage()
     _G.channel.mapUpdate:push("final")
     _G.channel2.mapUpdate:push("final")
-    if _G.finder and _G.finder.invalidateCache then
-        _G.finder:invalidateCache()
+    local finder = self:getService("finder")
+    if finder and finder.invalidateCache then
+        finder:invalidateCache()
     end
     self:updateKeepUpgradeButton()
 end

@@ -337,4 +337,231 @@ describe("ARC-01: GameContext & load-time _G snapshot elimination", function()
             assert.is_true(ok, tostring(err))
         end)
     end)
+
+    describe("Phase 0: GameContext lifecycle, teardown & serialization registry", function()
+        it("runs resetSession in reverse bootstrapOrder and reverse lifecycleHook order in isolated mode", function()
+            local events = {}
+            local manifest = {
+                {
+                    key = "BaseService",
+                    mode = "both",
+                    load = function() return { name = "base" } end,
+                    reset = function() events[#events + 1] = "reset:BaseService" end,
+                },
+                {
+                    key = "DependentService",
+                    mode = "both",
+                    dependsOn = { "BaseService" },
+                    load = function() return { name = "dep" } end,
+                    reset = function() events[#events + 1] = "reset:DependentService" end,
+                },
+            }
+
+            local ctx = GameContext:new({
+                mirrorGlobals = false,
+                fallbackToGlobals = false,
+                manifest = manifest,
+            })
+            ctx:bootstrapControllers({ mode = "test", manifest = manifest })
+            ctx:register("DynamicService", {
+                reset = function() events[#events + 1] = "reset:DynamicService" end,
+            })
+            ctx:registerLifecycleHook("HookA", {
+                reset = function() events[#events + 1] = "hook:HookA" end,
+            })
+            ctx:registerLifecycleHook("HookB", {
+                reset = function() events[#events + 1] = "hook:HookB" end,
+            })
+
+            local order = ctx:resetSession({ biome = "desert" })
+            assert.are.same({
+                "reset:DependentService",
+                "reset:BaseService",
+                "reset:DynamicService",
+                "hook:HookB",
+                "hook:HookA",
+            }, events)
+            assert.are.same({
+                "DependentService",
+                "BaseService",
+                "DynamicService",
+                "hook:HookB",
+                "hook:HookA",
+            }, order)
+            -- Services remain registered for the next session
+            assert.is_true(ctx:has("BaseService"))
+            assert.is_true(ctx:has("DependentService"))
+
+            assert.is_true(ctx:unregisterLifecycleHook("HookA"))
+            assert.is_false(ctx:unregisterLifecycleHook("HookA"))
+        end)
+
+        it("round-trips serializeServices and deserializeServices across preObjects and postObjects phases", function()
+            local log = {}
+            local manifest = {
+                {
+                    key = "PreCtrl",
+                    mode = "both",
+                    load = function()
+                        return {
+                            val = 10,
+                            serialize = function(self) return { val = self.val } end,
+                            deserialize = function(self, d)
+                                self.val = d.val
+                                log[#log + 1] = "pre:" .. tostring(d.val)
+                            end,
+                        }
+                    end,
+                    saveKey = "preCtrl",
+                    savePhase = "preObjects",
+                },
+                {
+                    key = "OptionalPostCtrl",
+                    mode = "both",
+                    load = function()
+                        return {
+                            val = 20,
+                            serialize = function(self) return { val = self.val } end,
+                            deserialize = function(self, d)
+                                self.val = d.val
+                                log[#log + 1] = "post:" .. tostring(d.val)
+                            end,
+                        }
+                    end,
+                    saveKey = "optPostCtrl",
+                    savePhase = "postObjects",
+                    deserializeOptional = true,
+                    onPostDeserialize = function(_, st)
+                        log[#log + 1] = "postHook:" .. tostring(st.newGame == true)
+                    end,
+                },
+            }
+
+            local ctx = GameContext:new({
+                mirrorGlobals = false,
+                fallbackToGlobals = false,
+                manifest = manifest,
+            })
+            ctx:bootstrapControllers({ mode = "test", manifest = manifest })
+            ctx:registerLifecycleHook("CustomSub", {
+                serialize = function(data) data.customSub = { ok = true } end,
+                deserialize = function(load, st)
+                    log[#log + 1] = "sub:" .. tostring(load.customSub and load.customSub.ok) .. ":" .. tostring(st.newGame == true)
+                end,
+            })
+
+            local payload = {}
+            ctx:serializeServices(payload, { newGame = false })
+            assert.are.same({ val = 10 }, payload.preCtrl)
+            assert.are.same({ val = 20 }, payload.optPostCtrl)
+            assert.are.same({ ok = true }, payload.customSub)
+
+            -- Deserialize with optPostCtrl omitted -> optional deserialize skipped, onPostDeserialize still runs
+            ctx:get("PreCtrl").val = 0
+            ctx:get("OptionalPostCtrl").val = 99
+            local partialLoad = { preCtrl = { val = 42 }, customSub = { ok = true } }
+            ctx:deserializeServices(partialLoad, "preObjects", { newGame = false })
+            ctx:deserializeServices(partialLoad, "postObjects", { newGame = false })
+
+            assert.are.equal(42, ctx:get("PreCtrl").val)
+            assert.are.equal(99, ctx:get("OptionalPostCtrl").val)
+            assert.are.same({ "pre:42", "postHook:false", "sub:true:false" }, log)
+        end)
+
+        it("synchronizes state.ctx on setState and routes terrain shims live without stale closures", function()
+            local origState = _G.state
+            local origCtx = _G.gameContext
+            local calls = {}
+
+            local stateA = {
+                Terrain = {
+                    getTerrainTileOnMouse = function(_, mx, my)
+                        calls[#calls + 1] = "A:mouse:" .. mx .. "," .. my
+                        return 1, 2
+                    end,
+                    terrainSetTileAt = function(_, gx, gy)
+                        calls[#calls + 1] = "A:set:" .. gx .. "," .. gy
+                        return "A"
+                    end,
+                },
+            }
+            local stateB = {
+                Terrain = {
+                    getTerrainTileOnMouse = function(_, mx, my)
+                        calls[#calls + 1] = "B:mouse:" .. mx .. "," .. my
+                        return 3, 4
+                    end,
+                    terrainSetTileAt = function(_, gx, gy)
+                        calls[#calls + 1] = "B:set:" .. gx .. "," .. gy
+                        return "B"
+                    end,
+                },
+            }
+
+            local ok, err = pcall(function()
+                local ctx = GameContext:new({
+                    state = stateA,
+                    mirrorGlobals = true,
+                    fallbackToGlobals = true,
+                })
+                GameContext.setCurrent(ctx)
+                assert.are.equal(ctx, stateA.ctx)
+
+                local gx1, gy1 = _G.getTerrainTileOnMouse(10, 20)
+                assert.are.equal(1, gx1)
+                assert.are.equal(2, gy1)
+                assert.are.equal("A", _G.terrainSetTileAt(5, 6))
+
+                ctx:setState(stateB)
+                assert.is_nil(stateA.ctx)
+                assert.are.equal(ctx, stateB.ctx)
+
+                local gx2, gy2 = _G.getTerrainTileOnMouse(30, 40)
+                assert.are.equal(3, gx2)
+                assert.are.equal(4, gy2)
+                assert.are.equal("B", _G.terrainSetTileAt(7, 8))
+
+                assert.are.same({
+                    "A:mouse:10,20",
+                    "A:set:5,6",
+                    "B:mouse:30,40",
+                    "B:set:7,8",
+                }, calls)
+            end)
+
+            _G.gameContext = origCtx
+            _G.state = origState
+            assert.is_true(ok, tostring(err))
+        end)
+
+        it("supports isolated world metric overrides without touching _G", function()
+            local ctx = GameContext:new({
+                mirrorGlobals = false,
+                fallbackToGlobals = false,
+                isoOrigin = { 12, 34 },
+                tileDimensions = { 64, 32 },
+                chunkDimensions = { 32, 32 },
+                mapDimensionsInChunks = { 8, 8 },
+            })
+            local ix, iy = ctx:getIsoOrigin()
+            local tw, th = ctx:getTileDimensions()
+            local cw, ch = ctx:getChunkDimensions()
+            local mw, mh = ctx:getMapDimensionsInChunks()
+            assert.are.same({ 12, 34 }, { ix, iy })
+            assert.are.same({ 64, 32 }, { tw, th })
+            assert.are.same({ 32, 32 }, { cw, ch })
+            assert.are.same({ 8, 8 }, { mw, mh })
+        end)
+
+        it("declares reset hooks for SiegeHudOverlay, LedgerOverlay, WallController, and HighlightView", function()
+            local byKey = {}
+            for _, entry in ipairs(GameContext.CONTROLLER_MANIFEST) do
+                byKey[entry.key] = entry
+            end
+            for _, key in ipairs({ "SiegeHudOverlay", "LedgerOverlay", "WallController", "HighlightView", "ArrowController" }) do
+                assert.is_not_nil(byKey[key], "Missing manifest entry for " .. key)
+                assert.is_function(byKey[key].reset, "Missing reset hook for " .. key)
+            end
+        end)
+    end)
 end)
