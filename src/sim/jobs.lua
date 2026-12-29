@@ -197,7 +197,7 @@ function Jobs.resolveDefaultRecipeId(prefabSlug, modeSlug)
     local best = nil
     for i = 1, #list do
         local r = list[i]
-        if (modeSlug == nil or r.mode == nil or r.mode == modeSlug) then
+        if (modeSlug == nil or r.mode == modeSlug or (r.mode == nil and not (modeSlug == "dried_grain" and r.kind == "workshop"))) then
             if not best or (r.priority or 99) < (best.priority or 99) then
                 best = r
             end
@@ -336,6 +336,12 @@ function Jobs.new(world, opts)
         _lastStructCount = -1,
         _lastUnitCount = -1,
     }, Jobs)
+end
+
+function Jobs:reset()
+    self._assignTimer = 0
+    self._lastStructCount = -1
+    self._lastUnitCount = -1
 end
 
 function Jobs:getProductivityPct(faction)
@@ -732,8 +738,15 @@ function Jobs:assignWorker(workerEid, workplaceEid)
     if ws == nil or ws.sleeping ~= 0 then
         return false
     end
-    if ws.worker_eid ~= 0 and ws.worker_eid ~= workerEid and world:alive(ws.worker_eid) then
-        return false
+    if ws.worker_eid ~= 0 and ws.worker_eid ~= workerEid then
+        if world:alive(ws.worker_eid) then
+            return false
+        end
+        ws.worker_eid = 0
+        ws.stage = Jobs.STAGE.IDLE
+        ws.timer_ticks = 0
+        self:clearWorkplaceReservation(workplaceEid)
+        self:setWorkplaceVisualWorking(workplaceEid, false)
     end
 
     local job = world.pools.Job:get(workerEid)
@@ -793,6 +806,18 @@ function Jobs:releaseWorker(workerEid, sendToCampfire)
             ws.timer_ticks = 0
             self:clearWorkplaceReservation(wpEid)
             self:setWorkplaceVisualWorking(wpEid, false)
+        end
+    end
+
+    if job.carry_qty > 0 and job.carry_variant_id ~= 0 and self.storage then
+        local pos = world.pools.Position:get(workerEid)
+        local u = world.pools.Unit:get(workerEid)
+        if u ~= nil then
+            self.storage:depositVariant(u.faction, job.carry_variant_id, job.carry_qty, {
+                gx = pos and pos.gx or nil,
+                gy = pos and pos.gy or nil,
+                skipFlow = true,
+            })
         end
     end
 
@@ -922,6 +947,17 @@ function Jobs:setWorkplaceMode(workplaceEid, modeSlugOrIdx)
         local job = world.pools.Job:get(wEid)
         if job ~= nil and job.stage ~= Jobs.STAGE.DELIVER_OUTPUT then
             self:releaseTargetReservation(wEid, job.target_eid)
+            if job.carry_qty > 0 and job.carry_variant_id ~= 0 and self.storage then
+                local pos = world.pools.Position:get(wEid)
+                local u = world.pools.Unit:get(wEid)
+                if u ~= nil then
+                    self.storage:depositVariant(u.faction, job.carry_variant_id, job.carry_qty, {
+                        gx = pos and pos.gx or nil,
+                        gy = pos and pos.gy or nil,
+                        skipFlow = true,
+                    })
+                end
+            end
             job.stage = Jobs.STAGE.IDLE
             job.target_eid = 0
             job.carry_qty = 0
@@ -947,6 +983,13 @@ function Jobs:setFallow(farmEid, isFallow)
         ws.flags = bor(ws.flags, FfiDefs.WORKSHOP_FLAG_FALLOW)
         ws.timer_ticks = 0
         self:setWorkplaceVisualWorking(farmEid, false)
+        if ws.worker_eid ~= 0 and self.world:alive(ws.worker_eid) then
+            local job = self.world.pools.Job:get(ws.worker_eid)
+            if job ~= nil and job.stage ~= Jobs.STAGE.DELIVER_OUTPUT then
+                job.stage = Jobs.STAGE.GO_WORKPLACE
+                job.timer_ticks = 0
+            end
+        end
     else
         ws.flags = band(ws.flags, bnot(FfiDefs.WORKSHOP_FLAG_FALLOW))
     end
@@ -981,7 +1024,13 @@ function Jobs:assignIdlePeasants(faction)
             local ws = wsPool.data[i]
             if st ~= nil and st.faction == fac and ws.sleeping == 0 then
                 if ws.worker_eid == 0 or not world:alive(ws.worker_eid) then
-                    ws.worker_eid = 0
+                    if ws.worker_eid ~= 0 then
+                        ws.worker_eid = 0
+                        ws.stage = Jobs.STAGE.IDLE
+                        ws.timer_ticks = 0
+                        self:clearWorkplaceReservation(eid)
+                        self:setWorkplaceVisualWorking(eid, false)
+                    end
                     local spec = Jobs.WORKPLACE_BY_PREFAB_ID[ws.prefab_id]
                     if spec then
                         open[#open + 1] = { eid = eid, priority = spec.priority or 50 }
@@ -1042,14 +1091,16 @@ function Jobs:step(_dt, _tick, faction)
     local jobPool = world.pools.Job
     local wsPool = world.pools.Workshop
 
-    -- 1. Clean up workers whose workplace was destroyed/demolished (in-place release!).
+    -- 1. Clean up workers whose workplace was destroyed/demolished or reassigned (in-place release!).
     local orphanedWorkers = nil
     for i = 0, jobPool.count - 1 do
         local eid = jobPool.denseToEid[i]
         if world:alive(eid) then
             local job = jobPool.data[i]
             if job.role ~= 0 and job.workplace_eid ~= 0 then
-                if not world:alive(job.workplace_eid) then
+                local wpAlive = world:alive(job.workplace_eid)
+                local ws = wpAlive and wsPool:get(job.workplace_eid) or nil
+                if not wpAlive or (ws ~= nil and ws.worker_eid ~= 0 and ws.worker_eid ~= eid) then
                     if not orphanedWorkers then orphanedWorkers = {} end
                     orphanedWorkers[#orphanedWorkers + 1] = eid
                 end

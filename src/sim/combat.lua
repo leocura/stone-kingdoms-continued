@@ -185,8 +185,21 @@ function Combat.new(world, opts)
         projectilesFired = 0,
         projectilesImpacted = 0,
         killsCount = 0,
+        enemyUnitsKilled = 0,
+        playerUnitsKilled = 0,
+        playerStructuresLost = 0,
         _killsScratch = {},
     }, Combat)
+end
+
+function Combat:resetCounters()
+    self.hitsCount = 0
+    self.projectilesFired = 0
+    self.projectilesImpacted = 0
+    self.killsCount = 0
+    self.enemyUnitsKilled = 0
+    self.playerUnitsKilled = 0
+    self.playerStructuresLost = 0
 end
 
 function Combat:setFortifications(forts)
@@ -400,7 +413,11 @@ function Combat:applyDamage(targetEid, rawDmg, attackerEid, opts)
     if hp.hp <= 0 then
         hp.hp = 0
         self.killsCount = self.killsCount + 1
+        local deadFac = hp.faction
         if isStruct then
+            if deadFac == 1 then
+                self.playerStructuresLost = self.playerStructuresLost + 1
+            end
             if self.fortifications then
                 self.fortifications:onStructureDestroyed(targetEid)
             else
@@ -410,6 +427,31 @@ function Combat:applyDamage(targetEid, rawDmg, attackerEid, opts)
                 world:markRectDirty(gx, gy, fw, fh)
             end
         else
+            if deadFac == 1 then
+                self.playerUnitsKilled = self.playerUnitsKilled + 1
+            elseif deadFac >= 2 then
+                self.enemyUnitsKilled = self.enemyUnitsKilled + 1
+            end
+            -- Clear BoilingOilPot CREWED bit if the last assigned Engineer dies in combat.
+            local deadJob = world.pools.Job:get(targetEid)
+            if deadJob ~= nil and deadJob.stage == 21 and deadJob.target_eid ~= 0 and world:alive(deadJob.target_eid) then
+                local potEid = deadJob.target_eid
+                local anyOther = false
+                local jPool = world.pools.Job
+                for ji = 0, jPool.count - 1 do
+                    local oe = jPool.denseToEid[ji]
+                    if oe ~= targetEid and world:alive(oe) and jPool.data[ji].target_eid == potEid and jPool.data[ji].stage == 21 then
+                        anyOther = true
+                        break
+                    end
+                end
+                if not anyOther then
+                    local att = world.pools.WallAttachment:get(potEid)
+                    if att ~= nil then
+                        att.flags = band(att.flags, bit.bnot(FfiDefs.ATTACH_FLAG_CREWED))
+                    end
+                end
+            end
             -- Release any Combat references or Motion paths cleanly
             local mot = world.pools.Motion:get(targetEid)
             if mot ~= nil and self.pathPool and mot.path_handle ~= NULL_HANDLE then
@@ -828,7 +870,7 @@ local function stepCombatants(self)
                             local isRanged = band(c.flags, COMBAT_FLAG_RANGED) ~= 0 and c.ranged_dmg > 0
                             local effRangeFx = self:getEffectiveRangeFx(eid, target)
                             local meleeReach = self:canMeleeReach(eid, target)
-                            local meleeRangeFx = isStruct and (max(FX_ONE * 1.8, c.range_fx)) or (FX_ONE * 1.8)
+                            local meleeRangeFx = (isStruct and not isRanged) and (max(FX_ONE * 1.8, c.range_fx)) or (FX_ONE * 1.8)
 
                             -- Melee strike only when vertically reachable (fallback to ranged fire when separated vertically!)
                             if c.melee_dmg > 0 and distFx <= meleeRangeFx and meleeReach then

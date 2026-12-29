@@ -111,11 +111,11 @@ local function sanitizeMetaValue(val)
     return s
 end
 
+local UNESCAPE_MAP = { r = "\r", n = "\n", ["\\"] = "\\" }
 local function unescapeMetaValue(val)
-    local s = val:gsub("\\r", "\r")
-    s = s:gsub("\\n", "\n")
-    s = s:gsub("\\\\", "\\")
-    return s
+    return (val:gsub("\\(.)", function(ch)
+        return UNESCAPE_MAP[ch] or ("\\" .. ch)
+    end))
 end
 
 local function encodeMeta(meta)
@@ -614,27 +614,38 @@ function Save.save(world, slotName, opts)
     return true, info
 end
 
+---Reads and fully decodes saves/<slotName>.skv2 without mutating any World.
+---@param slotName string
+---@return table|nil decoded, string|nil err, string|nil targetPath
+function Save.readDecoded(slotName)
+    local valid, verr = validateSlotName(slotName)
+    if not valid then
+        return nil, verr
+    end
+    if not (love and love.filesystem) then
+        return nil, "love.filesystem unavailable"
+    end
+
+    local targetPath = slotToPath(slotName)
+    local bytes, rerr = love.filesystem.read(targetPath)
+    if not bytes then
+        return nil, "failed to read save: " .. tostring(rerr)
+    end
+
+    local decoded, derr = Save.decode(bytes)
+    if not decoded then
+        return nil, derr
+    end
+    return decoded, nil, targetPath
+end
+
 ---Reads and validates saves/<slotName>.skv2 and applies it to world.
 ---@param world table
 ---@param slotName string
 ---@param ctx? table Optional derived-cache rebuild context passed to Save.applyToWorld()
 ---@return boolean ok, table|string resultOrErr
 function Save.load(world, slotName, ctx)
-    local valid, verr = validateSlotName(slotName)
-    if not valid then
-        return false, verr
-    end
-    if not (love and love.filesystem) then
-        return false, "love.filesystem unavailable"
-    end
-
-    local targetPath = slotToPath(slotName)
-    local bytes, rerr = love.filesystem.read(targetPath)
-    if not bytes then
-        return false, "failed to read save: " .. tostring(rerr)
-    end
-
-    local decoded, derr = Save.decode(bytes)
+    local decoded, derr, targetPath = Save.readDecoded(slotName)
     if not decoded then
         return false, derr
     end

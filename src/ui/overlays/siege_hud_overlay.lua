@@ -48,7 +48,7 @@ end
 
 function SiegeHudOverlay:isPointInside(x, y)
     for i = 1, #self.rects do
-        if Layout.pointInRect(x, y, self.rects[i]) then
+        if Layout.contains(self.rects[i], x, y) then
             return true
         end
     end
@@ -93,7 +93,7 @@ function SiegeHudOverlay:draw(widgets, screenW, _screenH)
     local cardY = 10
     local goals = (mTel and mTel.goals) or {}
     local lineCount = 0
-    if mTel and mTel.status ~= "none" and mTel.missionSlug ~= "freebuild" then
+    if mTel and mTel.status ~= "none" and mTel.missionSlug ~= "freebuild" and mTel.missionSlug ~= "freebuild_endless" then
         lineCount = lineCount + 1
         lineCount = lineCount + math.min(4, #goals)
     end
@@ -112,7 +112,7 @@ function SiegeHudOverlay:draw(widgets, screenW, _screenH)
         })
 
         local y = cardR.y + 8
-        if mTel and mTel.missionSlug ~= "freebuild" then
+        if mTel and mTel.status ~= "none" and mTel.missionSlug ~= "freebuild" and mTel.missionSlug ~= "freebuild_endless" then
             local header = string.format("Mission: %s", mTel.missionSlug)
             if mTel.secondsRemaining and mTel.secondsRemaining > 0 then
                 header = header .. "  [" .. formatMMSS(mTel.secondsRemaining) .. "]"
@@ -163,7 +163,14 @@ function SiegeHudOverlay:draw(widgets, screenW, _screenH)
                 if self.onSnapToRaid then self.onSnapToRaid() end
             end,
         })
-        if aiSnap and aiSnap.enabled then
+        local ended = mTel ~= nil and (mTel.status == "victory" or mTel.status == "defeat")
+        if ended and self.onOpenSummary then
+            widgets:drawButton("shud:summary", Layout.rect(cardR.x + 152, btnY, 142, 24), "Summary", {
+                fontSize = 11,
+                useNineSlice = false,
+                onClick = function() self.onOpenSummary() end,
+            })
+        elseif aiSnap and aiSnap.enabled then
             local dip = aiSnap.diplomacy
             local canTribute = dip ~= nil and dip.status ~= "truce"
             local cost = 250 * ((dip and dip.tributesPaid or 0) + 1)
@@ -264,8 +271,9 @@ function SiegeHudOverlay:toInputLayer(widgets)
         end,
         onMouseReleased = function(x, y, button)
             local over = self:isPointInside(x, y)
-            if over then
-                return widgets:handleMouseReleased(x, y, button) or true
+            local ownsPress = type(widgets.pressedId) == "string" and widgets.pressedId:sub(1, 5) == "shud:"
+            if over or ownsPress then
+                return widgets:handleMouseReleased(x, y, button) or over
             end
             return false
         end,

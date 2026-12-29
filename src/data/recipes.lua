@@ -15,19 +15,19 @@ end
 local ORDERED_RECIPES = {
     -- Milling (Wheat -> Flour, matching ProductionChains.lua)
     {
-        slug = "mill_fine_wheat", workplace = "Windmill", kind = "workshop", toggleGroup = "milling",
+        slug = "mill_fine_wheat", workplace = "Windmill", kind = "workshop", toggleGroup = "milling", mode = "milling",
         inputs = { { variant = "fine_wheat", qty = 1 } },
         outputs = { { variant = "fine_flour", qty = 1 } },
         craftTicks = secToTicks(4.0), priority = 1,
     },
     {
-        slug = "mill_rye", workplace = "Windmill", kind = "workshop", toggleGroup = "milling",
+        slug = "mill_rye", workplace = "Windmill", kind = "workshop", toggleGroup = "milling", mode = "milling",
         inputs = { { variant = "rye", qty = 1 } },
         outputs = { { variant = "rye_flour", qty = 1 } },
         craftTicks = secToTicks(4.0), priority = 2,
     },
     {
-        slug = "mill_barley", workplace = "Windmill", kind = "workshop", toggleGroup = "milling",
+        slug = "mill_barley", workplace = "Windmill", kind = "workshop", toggleGroup = "milling", mode = "milling",
         inputs = { { variant = "barley", qty = 1 } },
         outputs = { { variant = "rye_flour", qty = 1 } },
         craftTicks = secToTicks(4.0), priority = 3,

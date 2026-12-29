@@ -302,4 +302,20 @@ describe("SKV2 Binary FFI Save/Load", function()
         assert.are.equal(world:getAliveCount(), decoded.header.aliveCount)
         assert.are.equal(150, decoded.header.tick)
     end)
+
+    it("round-trips escaped backslashes/newlines in SKV2 metadata and numeric digit keybinds", function()
+        local w = makePopulatedWorld()
+        local tricky = "line1\\nliteral\nreal=eq\\end"
+        local blob = Save.encode(w, { tick = 12, seed = 9, meta = { note = tricky } })
+        local decoded, derr = Save.decode(blob)
+        assert.is_nil(derr)
+        assert.are.equal(tricky, decoded.meta.note)
+
+        local KeybindManager = require("src.core.keybinds")
+        local kb = KeybindManager.new({ hotkeys = { speed_1 = 9, speed_2 = 9, speed_4 = "2" } })
+        assert.are.equal("9", kb:getKey("speed_1"))
+        assert.are.equal("2", kb:getKey("speed_4"))
+        -- Duplicate numeric/string collision leaves speed_2 unbound (default "2" already taken) instead of duplicating
+        assert.are.equal("", kb:getKey("speed_2"))
+    end)
 end)

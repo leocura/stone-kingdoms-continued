@@ -223,9 +223,19 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         siegeAI = siegeAI,
         faction = fac,
     })
+    tradeLevies:setLockedTradeCheck(function(def)
+        return missions:isTradeLocked(def)
+    end)
+    siegeAI:setUseBreachHandler(true)
+    fortifications:setBreachHandler(function(_eid, breachedFac, gx, gy)
+        if breachedFac == fac and siegeAI.enabled and siegeAI:getActiveEnemyCount() > 0 then
+            siegeAI:notifyBreach(gx, gy)
+        end
+    end)
     construction:setLockedCheck(function(prefabSlug)
         return missions:isBuildingLocked(prefabSlug)
     end)
+    local ambienceRef = { ref = nil }
     world:addSystem("jobs", function(_w, dt, tick)
         jobs:step(dt, tick, fac)
     end, 15)
@@ -260,6 +270,14 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
     world:addSystem("missions", function(_w, dt, tick)
         missions:step(dt, tick)
     end, 60)
+    world:addSystem("nav_and_birds", function(w, dt)
+        if w.dirtyTileCount > 0 then
+            navSurface:sync(spatial)
+        end
+        if ambienceRef.ref then
+            ambienceRef.ref:updateBirds(dt)
+        end
+    end, 65)
     return {
         world = world,
         terrainView = terrainView,
@@ -274,6 +292,7 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         siegeUnits = siegeUnits,
         siegeAI = siegeAI,
         missions = missions,
+        ambienceRef = ambienceRef,
         storage = storage,
         ledger = ledger,
         civic = civic,
@@ -341,6 +360,8 @@ function App.new(opts)
         scale = 0.75,
         enableEdgePan = config.camera.moveMouseToEdgesToPan ~= false,
         enableRightDrag = config.camera.holdRightButtonToPan ~= false,
+        enableWASDPan = config.camera.panCameraWithWASD ~= false,
+        enableArrowPan = config.camera.panCameraWithArrowKeys ~= false,
     })
     local debugOverlay = TerrainDebugOverlay.new({ headless = headless })
     local theme = Theme.new({ headless = headless, uiScale = config.interface.uiScale or 1.0 })
@@ -383,6 +404,7 @@ function App.new(opts)
         siegeUnits = stack.siegeUnits,
         siegeAI = stack.siegeAI,
         missions = stack.missions,
+        ambienceRef = stack.ambienceRef,
         ambience = Ambience.new({
             world = world,
             dualGrid = dualGrid,
@@ -431,6 +453,9 @@ function App.new(opts)
 end
 
 function App:_initPhase8Bindings()
+    if self.ambienceRef then
+        self.ambienceRef.ref = self.ambience
+    end
     if self.ambience then
         self.ambience.world = self.world
         self.ambience.spatial = self.spatial
@@ -481,6 +506,22 @@ function App:snapCameraToRaid()
     return true
 end
 
+function App:restartSession()
+    if self.activeMissionSlug and self.activeMissionSlug ~= "freebuild_endless" then
+        local MissionsData = require("src.data.missions")
+        self:startCampaignMission(self.activeMissionSlug, MissionsData.getBySlug(self.activeMissionSlug))
+    else
+        self:startFreebuild({
+            preset = self.currentPreset,
+            seed = self.currentSeed,
+            biome = self.currentBiome,
+            chunks = self.world.chunksW,
+            raidsEnabled = self.raidsEnabled,
+            lordSlug = self.rivalLordSlug,
+        })
+    end
+end
+
 function App:openBattleSummaryOverlay(telemetry)
     if self.activeModals["battle_summary_overlay"] then
         self.activeModals["battle_summary_overlay"]:setTelemetry(telemetry or self.missions:getTelemetry())
@@ -501,19 +542,7 @@ function App:openBattleSummaryOverlay(telemetry)
         end,
         onRestart = function()
             self:popModal("battle_summary_overlay")
-            if self.activeMissionSlug and self.activeMissionSlug ~= "freebuild_endless" then
-                local MissionsData = require("src.data.missions")
-                self:startCampaignMission(self.activeMissionSlug, MissionsData.getBySlug(self.activeMissionSlug))
-            else
-                self:startFreebuild({
-                    preset = self.currentPreset,
-                    seed = self.currentSeed,
-                    biome = self.currentBiome,
-                    chunks = self.world.chunksW,
-                    raidsEnabled = self.raidsEnabled,
-                    lordSlug = self.rivalLordSlug,
-                })
-            end
+            self:restartSession()
         end,
         onMainMenu = function()
             self:popModal("battle_summary_overlay")
@@ -933,7 +962,8 @@ function App:openLoadSaveModal(mode)
                 self:popModal("main_menu")
                 self.inGame = true
                 self:_rebuildBaseInputStack()
-                self.clock:setPaused(false)
+                local ended = self.missions and (self.missions.status == "victory" or self.missions.status == "defeat")
+                self.clock:setPaused(ended == true)
                 self.actionBar:showWarning("Loaded '" .. tostring(slotName) .. "'.", 2.0)
             else
                 local m = self.activeModals["load_save_modal"]
@@ -966,9 +996,7 @@ function App:openPauseModal()
         onSettings = function() self:openSettingsModal() end,
         onRestart = function()
             self:popModal("pause_modal")
-            self:generateWorld(self.currentPreset, self.currentSeed)
-            self:_rebuildBaseInputStack()
-            self.clock:setPaused(false)
+            self:restartSession()
         end,
         onMainMenu = function()
             self:openMainMenu()
@@ -998,6 +1026,8 @@ function App:openSettingsModal()
             self.widgets.showTooltips = iface.showTooltips ~= false
             self.camera.enableEdgePan = cam.moveMouseToEdgesToPan ~= false
             self.camera.enableRightDrag = cam.holdRightButtonToPan ~= false
+            self.camera.enableWASDPan = cam.panCameraWithWASD ~= false
+            self.camera.enableArrowPan = cam.panCameraWithArrowKeys ~= false
             if self.locale and iface.language then
                 self.locale:loadLanguage(iface.language)
             end
@@ -1034,6 +1064,7 @@ function App:_reallocateWorld(chunksW, chunksH)
     self.siegeUnits = stack.siegeUnits
     self.siegeAI = stack.siegeAI
     self.missions = stack.missions
+    self.ambienceRef = stack.ambienceRef
     self:_initCommander()
     self:_initActionBar()
     self:_initPhase8Bindings()
@@ -1157,6 +1188,7 @@ function App:startCampaignMission(slug, def)
         local MissionsData = require("src.data.missions")
         mDef = MissionsData.getBySlug(slug)
     end
+    self.currentBiome = (mDef and mDef.biome) or nil
     if mDef and mDef.chunksWide and mDef.chunksHigh then
         self:_reallocateWorld(mDef.chunksWide, mDef.chunksHigh)
     end
@@ -1180,7 +1212,14 @@ function App:saveToSlot(slotName)
     local meta = {
         preset = self.currentPreset,
         biome = self.currentBiome or (self.mapMeta and self.mapMeta.biome) or "",
+        raidsEnabled = self.raidsEnabled and "1" or "0",
+        rivalLordSlug = self.rivalLordSlug or "",
     }
+    if self.extraction and self.extraction.exportMeta then
+        for k, v in pairs(self.extraction:exportMeta()) do
+            meta[k] = v
+        end
+    end
     if self.missions then
         for k, v in pairs(self.missions:exportMeta()) do
             meta[k] = v
@@ -1201,15 +1240,15 @@ function App:saveToSlot(slotName)
 end
 
 function App:loadFromSlot(slotName)
-    local entry, err = Save.readMetadata(slotName)
-    if not entry then
+    local decoded, err = Save.readDecoded(slotName)
+    if not decoded then
         return false, err
     end
-    local hdr = entry.header
+    local hdr = decoded.header
     if hdr and hdr.chunksW and hdr.chunksH then
         self:_reallocateWorld(hdr.chunksW, hdr.chunksH)
     end
-    local ok, resOrErr = Save.load(self.world, slotName, {
+    local applied, aerr = Save.applyToWorld(decoded, self.world, {
         clock = self.clock,
         terrainView = self.terrainView,
         spatial = self.spatial,
@@ -1222,25 +1261,49 @@ function App:loadFromSlot(slotName)
         ledger = self.ledger,
         civic = self.civic,
     })
-    if not ok then
-        return false, resOrErr
+    if not applied then
+        return false, aerr
     end
-    self.currentSeed = (resOrErr.header and resOrErr.header.seed) or self.currentSeed
-    self.currentPreset = (resOrErr.meta and resOrErr.meta.preset) or self.currentPreset
-    self.activeMissionSlug = (resOrErr.meta and resOrErr.meta.mission ~= "") and resOrErr.meta.mission or nil
-    if self.siegeAI then self.siegeAI:importMeta(resOrErr.meta) end
+
+    local meta = decoded.meta or {}
+    self.selectedEntity = 0
+    if self.commander then self.commander:clearSelection() end
+    self:clearActiveTool()
+    if self.combat and self.combat.resetCounters then self.combat:resetCounters() end
+    if self.jobs and self.jobs.reset then self.jobs:reset() end
+    if self.extraction and self.extraction.reset then self.extraction:reset() end
+    if self.siegeAI then self.siegeAI:reset() end
+    if self.missions then self.missions:reset() end
+    if self.ambience then self.ambience:reset() end
+
+    self.currentSeed = (hdr and hdr.seed) or self.currentSeed
+    self.currentPreset = (meta.preset and meta.preset ~= "") and meta.preset or self.currentPreset
+    self.currentBiome = (meta.biome and meta.biome ~= "") and meta.biome or nil
+    self.raidsEnabled = meta.raidsEnabled == "1"
+    self.rivalLordSlug = (meta.rivalLordSlug and meta.rivalLordSlug ~= "") and meta.rivalLordSlug or self.rivalLordSlug
+    self.activeMissionSlug = (meta.mission and meta.mission ~= "") and meta.mission or nil
+
+    if self.extraction and self.extraction.importMeta then self.extraction:importMeta(meta) end
+    if self.siegeAI then self.siegeAI:importMeta(meta) end
     if self.missions then
-        self.missions:importMeta(resOrErr.meta)
+        self.missions:importMeta(meta)
         if self.siegeAI and self.siegeAI.mode == "scripted" and self.missions.activeDef then
             self.siegeAI:restoreScriptedWaves(self.missions.activeDef)
         end
     end
-    if self.ambience then self.ambience:snapToCurrent() end
+    if self.ambience then
+        self.ambience:adoptBirds()
+        self.ambience:snapToCurrent()
+    end
     self:_syncSiegeHudLayer()
     self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
     self.world:clearDirtyTiles()
     self.world:clearDirtyChunks()
-    return true, resOrErr
+    return true, {
+        header = hdr,
+        meta = meta,
+        slot = slotName,
+    }
 end
 
 function App:generateWorld(preset, seed)
@@ -1249,6 +1312,12 @@ function App:generateWorld(preset, seed)
     self.currentPreset = nextPreset
     self.currentSeed = nextSeed
 
+    self.selectedEntity = 0
+    if self.commander then self.commander:clearSelection() end
+    if self.actionBar then self:clearActiveTool() end
+    if self.combat and self.combat.resetCounters then self.combat:resetCounters() end
+    if self.jobs and self.jobs.reset then self.jobs:reset() end
+    if self.extraction and self.extraction.reset then self.extraction:reset(nextSeed) end
     if self.ambience then self.ambience:reset(nextSeed) end
     if self.siegeAI then self.siegeAI:reset(nextSeed) end
     if self.missions then self.missions:reset() end
@@ -1271,6 +1340,7 @@ function App:generateWorld(preset, seed)
     self.world:clearDirtyTiles()
     self.world:clearDirtyChunks()
     self.civic:resetCache()
+    if self.storage and self.storage.bumpVersion then self.storage:bumpVersion() end
     self.ledger:markDirty()
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
     self.camera:centerOnTile(self.mapMeta.spawnGx, self.mapMeta.spawnGy, 0.0)
@@ -1328,7 +1398,7 @@ function App:update(dt, input)
     if self.inGame then
         self.clock:advance(delta, self._stepFn)
         if self.ambience then
-            self.ambience:update(delta, self.camera.screenW, self.camera.screenH)
+            self.ambience:update(delta, self.camera.screenW, self.camera.screenH, false)
         end
         self:_syncSiegeHudLayer()
     end
@@ -1389,6 +1459,10 @@ function App:draw()
                 PostShader.addTiltshift(4)
             end
             if self.usePostGrade then
+                local cal = self.civic and self.civic:getCalendar(1) or nil
+                if cal and cal.season then
+                    self.season = cal.season
+                end
                 PostShader.applyPostGrade(self.season, self.dualGrid.snowAmount)
             else
                 PostShader.draw()
@@ -1410,7 +1484,7 @@ function App:draw()
         end
         self:drawStatusHud()
         if self.commander then
-            self.commander:drawWorld()
+            self.commander:drawScreen()
         end
         if self.activeTool and self.activeTool.drawScreen then
             self.activeTool:drawScreen(self.widgets, sw, sh)

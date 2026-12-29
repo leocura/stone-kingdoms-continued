@@ -240,7 +240,80 @@ function Ambience:_pushUniforms()
     })
 end
 
-function Ambience:update(dt, screenW, screenH)
+function Ambience:adoptBirds()
+    self.birdEids = {}
+    self.birdRadii = {}
+    self.birdAngles = {}
+    self.birdSpeeds = {}
+    if not self.world then return 0 end
+    local uPool = self.world.pools.Unit
+    local posPool = self.world.pools.Position
+    local cx = floor(self.world.worldW * 0.5)
+    local cy = floor(self.world.worldH * 0.5)
+    local n = 0
+    for i = 0, uPool.count - 1 do
+        local eid = uPool.denseToEid[i]
+        local u = uPool.data[i]
+        if self.world:alive(eid) and u.faction == 0 and (u.unit_type_id == CROW_TYPE_ID or u.unit_type_id == SEAGULL_TYPE_ID) then
+            local p = posPool:get(eid)
+            if p ~= nil and n < Ambience.MAX_BIRDS then
+                n = n + 1
+                local dx, dy = p.gx - cx, p.gy - cy
+                self.birdEids[n] = eid
+                self.birdRadii[n] = max(6, math.sqrt(dx * dx + dy * dy))
+                self.birdAngles[n] = math.atan2(dy, dx)
+                self.birdSpeeds[n] = 0.22 + ((n - 1) % 3) * 0.06
+            else
+                if self.spatial and self.spatial.unlinkEntity then
+                    self.spatial:unlinkEntity(eid)
+                end
+                self.world:destroy(eid)
+            end
+        end
+    end
+    self.birdCenterGx = cx
+    self.birdCenterGy = cy
+    return n
+end
+
+function Ambience:updateBirds(dt)
+    if not self.world or #self.birdEids == 0 then
+        return
+    end
+    local delta = clamp(dt or 0, 0, 0.1)
+    local ww, wh = self.world.worldW, self.world.worldH
+    local posPool = self.world.pools.Position
+    for i = 1, #self.birdEids do
+        local eid = self.birdEids[i]
+        if eid ~= 0 and self.world:alive(eid) then
+            local pos = posPool:get(eid)
+            if pos ~= nil then
+                local oldGx, oldGy = pos.gx, pos.gy
+                local ang = self.birdAngles[i] + self.birdSpeeds[i] * delta
+                self.birdAngles[i] = ang
+                local r = self.birdRadii[i]
+                local fx = (self.birdCenterGx + cos(ang) * r) * FX_ONE
+                local fy = (self.birdCenterGy + sin(ang) * r) * FX_ONE
+                local gx = max(0, min(ww - 1, floor(fx / FX_ONE)))
+                local gy = max(0, min(wh - 1, floor(fy / FX_ONE)))
+                local movedTile = (gx ~= oldGx or gy ~= oldGy)
+                pos.fx = max(0, min(ww * FX_ONE - 1, floor(fx)))
+                pos.fy = max(0, min(wh * FX_ONE - 1, floor(fy)))
+                pos.gx = gx
+                pos.gy = gy
+                if movedTile then
+                    if self.spatial and self.spatial.linkEntity then
+                        self.spatial:linkEntity(eid)
+                    end
+                    self.world:markChunkDirty(rshift(oldGx, CHUNK_SHIFT), rshift(oldGy, CHUNK_SHIFT))
+                    self.world:markChunkDirty(rshift(gx, CHUNK_SHIFT), rshift(gy, CHUNK_SHIFT))
+                end
+            end
+        end
+    end
+end
+
+function Ambience:update(dt, screenW, screenH, advanceBirds)
     local delta = clamp(dt or 0, 0, 0.1)
     self.time = self.time + delta
     if screenW and screenW > 0 then self._screenW = screenW end
@@ -290,33 +363,8 @@ function Ambience:update(dt, screenW, screenH)
         end
     end
 
-    -- Advance orbiting ambient bird entities deterministically.
-    if self.world and #self.birdEids > 0 then
-        local ww, wh = self.world.worldW, self.world.worldH
-        local posPool = self.world.pools.Position
-        for i = 1, #self.birdEids do
-            local eid = self.birdEids[i]
-            if eid ~= 0 and self.world:alive(eid) then
-                local pos = posPool:get(eid)
-                if pos ~= nil then
-                    local ang = self.birdAngles[i] + self.birdSpeeds[i] * delta
-                    self.birdAngles[i] = ang
-                    local r = self.birdRadii[i]
-                    local fx = (self.birdCenterGx + cos(ang) * r) * FX_ONE
-                    local fy = (self.birdCenterGy + sin(ang) * r) * FX_ONE
-                    local gx = max(0, min(ww - 1, floor(fx / FX_ONE)))
-                    local gy = max(0, min(wh - 1, floor(fy / FX_ONE)))
-                    local movedTile = (gx ~= pos.gx or gy ~= pos.gy)
-                    pos.fx = max(0, min(ww * FX_ONE - 1, floor(fx)))
-                    pos.fy = max(0, min(wh * FX_ONE - 1, floor(fy)))
-                    pos.gx = gx
-                    pos.gy = gy
-                    if movedTile then
-                        self.world:markChunkDirty(rshift(gx, CHUNK_SHIFT), rshift(gy, CHUNK_SHIFT))
-                    end
-                end
-            end
-        end
+    if advanceBirds ~= false then
+        self:updateBirds(delta)
     end
 end
 

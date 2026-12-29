@@ -288,6 +288,7 @@ function Fortifications.new(world, opts)
         pathPool = options.pathPool,
         onEvent = options.onEvent,
         onDamage = options.onDamage,
+        onHostileFortDestroyed = options.onHostileFortDestroyed,
         requireCrew = options.requireCrew ~= false,
         oilPourCount = 0,
         lastOilPourTick = 0,
@@ -301,7 +302,14 @@ function Fortifications:setDamageHandler(fn)
     self.onDamage = fn
 end
 
+function Fortifications:setBreachHandler(fn)
+    self.onHostileFortDestroyed = fn
+end
+
 function Fortifications:_emit(kind, eid, a, b)
+    if #self.events >= 256 then
+        table.remove(self.events, 1)
+    end
     self.events[#self.events + 1] = { kind = kind, eid = eid, a = a, b = b }
     if self.onEvent then
         self.onEvent(kind, eid, a, b)
@@ -698,7 +706,8 @@ function Fortifications:onStructureDestroyed(eid)
             if att ~= nil and att.kind == OIL_PREFAB_ID then
                 releaseCrewEngineers(self, aid)
             elseif att ~= nil and att.kind == LADDER_PREFAB_ID and ap ~= nil then
-                self:_knockDownLadderClimbers(ap.gx, ap.gy)
+                local ast = world.pools.Structure:get(aid)
+                self:_knockDownLadderClimbers(ap.gx, ap.gy, ast and ast.faction or 0)
             end
             if ap ~= nil then
                 world:markTileDirty(ap.gx, ap.gy)
@@ -735,6 +744,9 @@ function Fortifications:onStructureDestroyed(eid)
     end
 
     -- 4. Destroy the fortification entity itself & mark footprint dirty (Moat re-exposed automatically).
+    if self.onHostileFortDestroyed and st.prefab_id ~= 0 and not def.isMoat and (def.isGate or def.isDrawbridge or def.isRampart) then
+        self.onHostileFortDestroyed(eid, st.faction, gx, gy, def.slug)
+    end
     if self.spatial then
         self.spatial:unlinkEntity(eid)
     end
@@ -743,7 +755,7 @@ function Fortifications:onStructureDestroyed(eid)
     return fellCount
 end
 
-function Fortifications:_knockDownLadderClimbers(lx, ly)
+function Fortifications:_knockDownLadderClimbers(lx, ly, ladderFaction)
     local world = self.world
     local unitPool = world.pools.Unit
     local posPool = world.pools.Position
@@ -754,7 +766,10 @@ function Fortifications:_knockDownLadderClimbers(lx, ly)
         if world:alive(uid) then
             local up = posPool:get(uid)
             if up ~= nil and up.gx == lx and up.gy == ly and Fortifications.canUnitClimb(world, uid) then
-                victims[#victims + 1] = uid
+                -- Spare ground defenders standing at the base of the ladder unless actually climbing.
+                if up.elev_px > baseElev + 4 or (ladderFaction and ladderFaction ~= 0 and unitPool.data[i].faction == ladderFaction) then
+                    victims[#victims + 1] = uid
+                end
             end
         end
     end
@@ -1254,7 +1269,8 @@ local function stepWallAttachments(self, tick)
     for i = 1, #laddersToPush do
         local info = laddersToPush[i]
         if world:alive(info.aid) then
-            self:_knockDownLadderClimbers(info.gx, info.gy)
+            local ast = world.pools.Structure:get(info.aid)
+            self:_knockDownLadderClimbers(info.gx, info.gy, ast and ast.faction or 0)
             if self.spatial then self.spatial:unlinkEntity(info.aid) end
             world:destroy(info.aid)
             markRectDirtyAndSync(self, info.gx, info.gy, 1, 1)
@@ -1264,7 +1280,8 @@ local function stepWallAttachments(self, tick)
     for i = 1, #laddersToDestroy do
         local info = laddersToDestroy[i]
         if world:alive(info.aid) then
-            self:_knockDownLadderClimbers(info.gx, info.gy)
+            local ast = world.pools.Structure:get(info.aid)
+            self:_knockDownLadderClimbers(info.gx, info.gy, ast and ast.faction or 0)
             if self.spatial then self.spatial:unlinkEntity(info.aid) end
             world:destroy(info.aid)
             markRectDirtyAndSync(self, info.gx, info.gy, 1, 1)

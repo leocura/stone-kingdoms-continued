@@ -11,7 +11,7 @@ local function hasFlag(flag)
 end
 
 local function tobool(v)
-    return v == true or v == 1 or v == "true"
+    return v == true or v == 1 or v == "true" or v == "1"
 end
 
 function love.conf(t)

@@ -429,4 +429,39 @@ describe("Phase 5 CivicSystem, TradeAndLevySystem & SKV2 parity", function()
             assert.is_true(before[k], "Phase 5 leaked global: " .. tostring(k))
         end
     end)
+
+    it("selects subsequent feudal levies via LedgerOverlay scroll list onSelect", function()
+        local _, _, _, _, _, _, ledger, civic, tradeLevies = makeEcoWorld(2, 2)
+        local lv1 = tradeLevies:issueLevy(1, {
+            kind = 1, issuedTick = 0, deadlineTick = 900, rewardGold = 100, penaltyFavor = 5,
+            requirements = { { variant = "rye_bread", qty = 5 } },
+        })
+        local lv2 = tradeLevies:issueLevy(1, {
+            kind = 1, issuedTick = 0, deadlineTick = 900, rewardGold = 150, penaltyFavor = 5,
+            requirements = { { variant = "pine_timber", qty = 5 } },
+        })
+        assert.is_true(lv1 ~= 0 and lv2 ~= 0)
+
+        local overlay = LedgerOverlay.new({
+            ledger = ledger, civic = civic, tradeLevies = tradeLevies, faction = 1,
+        })
+        overlay.activeTab = "levies"
+        local widgets = Widgets.new(Theme.new({ headless = true }), { headless = true })
+        widgets:beginFrame(0, 0)
+        overlay:draw(widgets, 1280, 720)
+        widgets:endFrame()
+
+        local row2 = nil
+        for i = 1, #widgets.hitboxes do
+            if widgets.hitboxes[i].id == "lv:list:row:" .. tostring(lv2) then
+                row2 = widgets.hitboxes[i]
+                break
+            end
+        end
+        assert.is_not_nil(row2)
+        local cx, cy = row2.rect.x + 10, row2.rect.y + 10
+        widgets:handleMousePressed(cx, cy, 1)
+        widgets:handleMouseReleased(cx, cy, 1)
+        assert.are.equal(lv2, overlay.selectedLevyEid)
+    end)
 end)

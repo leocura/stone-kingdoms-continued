@@ -568,4 +568,57 @@ describe("Phase 8: Rival AI Lords, Combined-Arms Siege Director, Campaigns & Pol
         app:quit()
         assert.are.equal(0, #app.ambience.birdEids)
     end)
+
+    it("handles SiegeHudOverlay pointer events without crashing, rejects duplicate tribute, ignores demolition breaches, and locks mission trade", function()
+        local f = makePhase8Fixture({ chunks = 2, gold = 1000 })
+        local widgets = Widgets.new(Theme.new({ headless = true }), { headless = true })
+        f.missions:startMission("mission1", { seed = 17 })
+        f.siegeAI:configureEndless("baron_rickard", { firstWaveTicks = 60, seed = 17 })
+
+        -- Duplicate tribute rejected while truce is active, and endless wave pushed forward
+        local ok1 = f.siegeAI:offerTribute("baron_rickard", 250)
+        assert.is_true(ok1)
+        assert.is_true(f.siegeAI.endlessNextWaveTick >= SiegeAI.TRUCE_DURATION_TICKS)
+        local ok2, err2 = f.siegeAI:offerTribute("baron_rickard", 250)
+        assert.is_false(ok2)
+        assert.is_not_nil(err2)
+        assert.are.equal(750, tonumber(f.civic:getState(1).gold))
+
+        -- SiegeHudOverlay Layout.contains hover/press/release & outside release clears pressedId
+        local hud = SiegeHudOverlay.new({ siegeAI = f.siegeAI, missions = f.missions })
+        widgets:beginFrame(0, 0)
+        hud:draw(widgets, 1280, 720)
+        widgets:endFrame()
+        assert.is_true(#hud.rects > 0)
+        local layer = hud:toInputLayer(widgets)
+        local r0 = hud.rects[1]
+        assert.is_true(layer.onMouseMoved(r0.x + 10, r0.y + 10))
+        assert.is_true(layer.onMousePressed(r0.x + 10, r0.y + 10, 1))
+        widgets.pressedId = "shud:snap"
+        layer.onMouseReleased(5, 5, 1)
+        assert.is_nil(widgets.pressedId)
+
+        -- Player demolition does not trigger breach when _useBreachHandler is enabled
+        f.siegeAI:setUseBreachHandler(true)
+        local wallEid = f.construction:place("StoneWall", 18, 18, { ignoreCost = true })
+        assert.is_true(wallEid ~= 0)
+        local enemy = f.siegeUnits:spawnUnit("Spearman", 2, 10, 10)
+        assert.is_true(enemy ~= 0)
+        f.construction:demolishAt(18, 18)
+        f.siegeAI:step(1 / 30, 1)
+        assert.are.equal(0, f.siegeAI.breachCount)
+
+        -- TradeLevies enforces mission1 trade locks on wood & stone
+        local app = App.new({ chunksW = 2, chunksH = 2, preset = "grasslands", seed = 71, headless = true, startInGame = false })
+        app:load()
+        app:startCampaignMission("mission1")
+        app.construction:place("Market", 20, 20, { ignoreCost = true, allowUnbuildable = true })
+        local okBuy, buyErr = app.tradeLevies:buyFromMarket(1, "pine_timber", 5)
+        assert.is_false(okBuy)
+        assert.is_not_nil(buyErr)
+        local okSell, sellErr = app.tradeLevies:sellToMarket(1, "fieldstone", 5)
+        assert.is_false(okSell)
+        assert.is_not_nil(sellErr)
+        app:quit()
+    end)
 end)

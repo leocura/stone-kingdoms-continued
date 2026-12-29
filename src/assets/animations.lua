@@ -139,7 +139,7 @@ local UNIT_ANIM_DEFS = {
             body_crossbowman_walk = { endIdx = 16 },
             body_crossbowman_walk_sword = { endIdx = 16, source = "body_crossbowman_walk" },
         },
-        idleFrom = { target = "body_crossbowman_idle", source = "body_crossbowman_idle_1", endIdx = 16, static = true },
+        idleFrom = { target = "body_crossbowman_idle", source = "body_crossbowman_idle", endIdx = 16, static = true },
         extras = {
             body_crossbowman_die = makeIndexRange("body_crossbowman_die_arrow", 1, 24),
         },

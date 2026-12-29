@@ -41,6 +41,10 @@ for i = 1, #KeybindManager.ACTIONS do
 end
 
 local function normalizeKey(key)
+    -- libraries/inifile.lua coerces digit strings ("0".."9") to numbers on parse.
+    if type(key) == "number" then
+        key = tostring(math.floor(key))
+    end
     if type(key) ~= "string" then
         return nil
     end
@@ -74,13 +78,26 @@ function KeybindManager:loadFromConfig(config)
     if type(src) ~= "table" then
         return
     end
+    local usedKeys = {}
+    local pending = {}
     for i = 1, #KeybindManager.ACTIONS do
         local a = KeybindManager.ACTIONS[i]
         local k = normalizeKey(src[a.id])
-        if k and not KeybindManager.RESERVED_KEYS[k] then
+        if k and not KeybindManager.RESERVED_KEYS[k] and not usedKeys[k] then
             self.bindings[a.id] = k
+            usedKeys[k] = true
         else
+            pending[#pending + 1] = a
+        end
+    end
+    for i = 1, #pending do
+        local a = pending[i]
+        if not usedKeys[a.default] then
             self.bindings[a.id] = a.default
+            usedKeys[a.default] = true
+        else
+            -- Keep deterministic unique fallback if a manual edit collided with another action's default.
+            self.bindings[a.id] = ""
         end
     end
 end

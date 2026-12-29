@@ -488,4 +488,32 @@ describe("ConstructionSystem declarative predicates & attachment-first demolitio
             assert.is_nil(src:find(forbidden[i], 1, true), "Found hardcoded prefab name " .. forbidden[i] .. " in construction.lua")
         end
     end)
+
+    it("preserves live world when loading a corrupt save and uses valid theme border colors in production panels", function()
+        local Save = require("src.core.save")
+        assert.is_not_nil(Theme.COLORS.borderIron)
+        assert.is_nil(Theme.COLORS.border)
+
+        local app = App.new({ chunksW = 2, chunksH = 2, preset = "grasslands", seed = 55, headless = true, startInGame = false })
+        app:load()
+        app:startCampaignMission("mission1")
+        local aliveBefore = app.world.aliveCount
+        local slot = "__sk_corrupt_guard_test__"
+        love.filesystem.createDirectory(Save.SAVES_DIR)
+        love.filesystem.write(Save.SAVES_DIR .. "/" .. slot .. Save.EXTENSION, "CORRUPT_SKV2_DATA")
+
+        local ok, err = app:loadFromSlot(slot)
+        assert.is_false(ok)
+        assert.is_not_nil(err)
+        assert.are.equal("mission1", app.activeMissionSlug)
+        assert.are.equal(aliveBefore, app.world.aliveCount)
+        Save.delete(slot)
+
+        -- Restart session keeps the active campaign mission
+        app.clock:advance(1 / 30, app._stepFn)
+        app:restartSession()
+        assert.are.equal("mission1", app.activeMissionSlug)
+        assert.are.equal("active", app.missions.status)
+        app:quit()
+    end)
 end)

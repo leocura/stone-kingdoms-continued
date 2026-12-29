@@ -9,6 +9,7 @@ local Lords = require("src.data.lords")
 local Prefabs = require("src.data.prefabs")
 local Units = require("src.data.units")
 local Kinematics = require("src.sim.kinematics")
+local Fortifications = require("src.sim.fortifications")
 local SiegeUnits = require("src.sim.siege_units")
 local Construction = require("src.sim.construction")
 local PathPoolMod = require("src.sim.path_pool")
@@ -204,10 +205,15 @@ function SiegeAI.new(world, opts)
         _prevEnemyAlive = 0,
         _seenBreachEids = {},
         _wasWaveActive = false,
+        _useBreachHandler = false,
 
         diplomacy = initDiplomacyMap(Lords.DEFAULT_ID, nil),
     }, SiegeAI)
     return self
+end
+
+function SiegeAI:setUseBreachHandler(enabled)
+    self._useBreachHandler = enabled == true
 end
 
 function SiegeAI:reset(seed)
@@ -362,6 +368,9 @@ function SiegeAI:offerTribute(lordSlug, goldAmount)
     local slug = lordSlug or self.primaryLordSlug
     local d = self.diplomacy[slug]
     if not d then return false, "Unknown lord" end
+    if self:isLordOnTruce(slug) then
+        return false, "Truce is already active"
+    end
     local cost = floor(tonumber(goldAmount) or (SiegeAI.TRIBUTE_BASE_GOLD * (d.tributesPaid + 1)))
     if cost <= 0 then return false, "Invalid tribute amount" end
     if self.civic then
@@ -376,6 +385,13 @@ function SiegeAI:offerTribute(lordSlug, goldAmount)
     d.disposition = min(100, d.disposition + 25)
     d.status = "truce"
     d.truceTicks = SiegeAI.TRUCE_DURATION_TICKS
+    if self.mode == "endless" and slug == self.primaryLordSlug then
+        self.endlessNextWaveTick = max(self.endlessNextWaveTick, self.elapsedTicks + SiegeAI.TRUCE_DURATION_TICKS)
+        if self.telegraphWaveIdx == self.endlessWaveNumber + 1 then
+            self.telegraphWaveIdx = 0
+            self.bannerTicks = 0
+        end
+    end
     self:_emit("tribute", { lordSlug = slug, cost = cost, message = pickLine(self, slug, "taunt") })
     return true, cost
 end
@@ -475,7 +491,11 @@ function SiegeAI:spawnWave(waveSpec)
     end
     self.lastWaveMessage = msg
     self.bannerTicks = SIM_HZ * 10
-    self._wasWaveActive = true
+    if #spawned > 0 then
+        self._wasWaveActive = true
+    else
+        self.wavesCleared = self.wavesSpawned
+    end
 
     local dip = self.diplomacy[lordSlug]
     if dip then
@@ -544,6 +564,31 @@ function SiegeAI:collectDefenseSnapshot()
 
     -- Locate player Keep, blocking/open gates, climbable walls, sappable walls/towers, and moats.
     local moatLookup = {}
+    local loweredBridgeLookup = {}
+    for i = 0, stPool.count - 1 do
+        local eid = stPool.denseToEid[i]
+        if world:alive(eid) then
+            local st = stPool.data[i]
+            local pos = posPool:get(eid)
+            if pos ~= nil and st.prefab_id ~= 0 then
+                local def = Prefabs.getById(st.prefab_id)
+                if def and def.isDrawbridge then
+                    local fort = fPool:get(eid)
+                    if fort ~= nil and (fort.gate_mode == 1 or fort.gate_open ~= 0) then
+                        local fp = fpPool:get(eid)
+                        local fw = fp ~= nil and fp.w or (def.w or 1)
+                        local fh = fp ~= nil and fp.h or (def.h or 1)
+                        for ly = 0, fh - 1 do
+                            for lx = 0, fw - 1 do
+                                loweredBridgeLookup[(pos.gy + ly) * world.worldW + (pos.gx + lx)] = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
     for i = 0, stPool.count - 1 do
         local eid = stPool.denseToEid[i]
         if world:alive(eid) then
@@ -551,8 +596,11 @@ function SiegeAI:collectDefenseSnapshot()
             local pos = posPool:get(eid)
             if pos ~= nil then
                 if st.prefab_id == MOAT_PREFAB_ID then
+                    local tidx = pos.gy * world.worldW + pos.gx
                     snap.moatTiles[#snap.moatTiles + 1] = { eid = eid, gx = pos.gx, gy = pos.gy }
-                    moatLookup[pos.gy * world.worldW + pos.gx] = true
+                    if not loweredBridgeLookup[tidx] then
+                        moatLookup[tidx] = true
+                    end
                 elseif st.faction == pFac then
                     local def = Prefabs.getById(st.prefab_id)
                     if def ~= nil then
@@ -572,7 +620,7 @@ function SiegeAI:collectDefenseSnapshot()
                                 local fort = fPool:get(eid)
                                 blocks = (fort ~= nil and fort.gate_mode ~= 1)
                             end
-                            local entry = { eid = eid, gx = pos.gx, gy = pos.gy, cx = cx, cy = cy, isDrawbridge = def.isDrawbridge == true }
+                            local entry = { eid = eid, gx = pos.gx, gy = pos.gy, w = fw, h = fh, cx = cx, cy = cy, isDrawbridge = def.isDrawbridge == true }
                             if blocks then
                                 snap.blockingGates[#snap.blockingGates + 1] = entry
                             else
@@ -581,12 +629,12 @@ function SiegeAI:collectDefenseSnapshot()
                             snap.allFortEids[#snap.allFortEids + 1] = entry
                         end
                         if SiegeUnits.CLIMBABLE_WALL_PREFABS[def.slug] then
-                            local entry = { eid = eid, gx = pos.gx, gy = pos.gy, cx = cx, cy = cy }
+                            local entry = { eid = eid, gx = pos.gx, gy = pos.gy, w = fw, h = fh, cx = cx, cy = cy }
                             snap.climbableWalls[#snap.climbableWalls + 1] = entry
                             snap.allFortEids[#snap.allFortEids + 1] = entry
                         end
                         if SiegeUnits.SAPPABLE_PREFABS[def.slug] then
-                            snap.sappableTargets[#snap.sappableTargets + 1] = { eid = eid, gx = pos.gx, gy = pos.gy, cx = cx, cy = cy }
+                            snap.sappableTargets[#snap.sappableTargets + 1] = { eid = eid, gx = pos.gx, gy = pos.gy, w = fw, h = fh, cx = cx, cy = cy }
                         end
                     end
                 end
@@ -665,6 +713,15 @@ local function hasMoatOnLine(world, moatLookup, x0, y0, x1, y1)
         if moatLookup[pt.gy * ww + pt.gx] then
             return true
         end
+        -- Guard against diagonal Bresenham steps jumping across a 1-tile moat corner.
+        if i > 1 then
+            local prev = pts[i - 1]
+            if pt.gx ~= prev.gx and pt.gy ~= prev.gy then
+                if moatLookup[prev.gy * ww + pt.gx] or moatLookup[pt.gy * ww + prev.gx] then
+                    return true
+                end
+            end
+        end
     end
     return false
 end
@@ -706,13 +763,51 @@ local function sendUnitToTile(self, eid, gx, gy, layer)
         return false
     end
     local canClimb = band(mot.flags, Kinematics.FLAG_CAN_CLIMB) ~= 0
-    local tgtLayer = layer or 0
+    local tgtLayer = layer ~= nil and layer or 0
     local handle, plen = self.pathfinder:findPath(ap.gx, ap.gy, ap.layer, gx, gy, tgtLayer, {
         canClimb = canClimb,
         factionMask = ACCESS_AUTO_GATE_ENEMY,
     })
     if handle ~= NULL_HANDLE and plen > 0 then
         self.kinematics:assignPath(self.world, eid, handle, plen, gx, gy)
+        return true
+    end
+    return false
+end
+
+local function sendUnitAdjacentToRect(self, eid, rx, ry, rw, rh, layer)
+    local ap = self.world.pools.Position:get(eid)
+    local mot = self.world.pools.Motion:get(eid)
+    local nav = self.navSurface
+    if ap == nil or mot == nil or not self.pathfinder or not self.kinematics then
+        return false
+    end
+    if not nav then
+        return sendUnitToTile(self, eid, rx, ry, layer or 0)
+    end
+    local canClimb = band(mot.flags, Kinematics.FLAG_CAN_CLIMB) ~= 0
+    local ww, wh = self.world.worldW, self.world.worldH
+    local goals = {}
+    local fMask = ACCESS_AUTO_GATE_ENEMY
+    local tgtLayer = layer or 0
+    for gy = max(0, ry - 1), min(wh - 1, ry + rh) do
+        for gx = max(0, rx - 1), min(ww - 1, rx + rw) do
+            if gx == rx - 1 or gx == rx + rw or gy == ry - 1 or gy == ry + rh then
+                if nav:isWalkable(gx, gy, tgtLayer, fMask) then
+                    goals[#goals + 1] = { gx = gx, gy = gy, layer = tgtLayer }
+                end
+            end
+        end
+    end
+    if #goals == 0 then
+        return false
+    end
+    local handle, plen, ggx, ggy = self.pathfinder:findPathToGoals(ap.gx, ap.gy, ap.layer, goals, {
+        canClimb = canClimb,
+        factionMask = fMask,
+    })
+    if handle ~= NULL_HANDLE and plen > 0 then
+        self.kinematics:assignPath(self.world, eid, handle, plen, ggx, ggy)
         return true
     end
     return false
@@ -763,7 +858,7 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                         if ok then assigned = assigned + 1 end
                     elseif #snap.moatTiles > 0 then
                         local mt = pickNearestEntry(snap.moatTiles, pos.gx, pos.gy)
-                        if mt and sendUnitToTile(self, eid, mt.gx, mt.gy, 0) then assigned = assigned + 1 end
+                        if mt and sendUnitAdjacentToRect(self, eid, mt.gx, mt.gy, 1, 1, 0) then assigned = assigned + 1 end
                     end
                 elseif utype == SIEGE_TOWER_TYPE_ID and not busySpec then
                     local wall = pickNearestUnmoatedWall(world, snap.unmoatedWalls, snap.moatLookup, pos.gx, pos.gy)
@@ -772,7 +867,7 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                         if ok then assigned = assigned + 1 end
                     else
                         local gate = pickNearestEntry(snap.blockingGates, pos.gx, pos.gy)
-                        if gate and sendUnitToTile(self, eid, gate.gx, gate.gy, 0) then assigned = assigned + 1 end
+                        if gate and sendUnitAdjacentToRect(self, eid, gate.gx, gate.gy, gate.w or 1, gate.h or 1, 0) then assigned = assigned + 1 end
                     end
                 elseif utype == DIGGER_TYPE_ID and not busySpec and self.siegeUnits then
                     -- Priority 1: fill moat tiles blocking approaches; Priority 2: sap unmoated walls/small towers.
@@ -799,7 +894,12 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                     end
                     if not didOrder and primaryObjEid ~= 0 then
                         c.target_eid = primaryObjEid
-                        sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                        if snap.lordEid ~= 0 then
+                            sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                        else
+                            local kx, ky, kw, kh = Fortifications.getRect(world, snap.keepEid)
+                            sendUnitAdjacentToRect(self, eid, kx, ky, kw, kh, 0)
+                        end
                         assigned = assigned + 1
                     end
                 elseif utype == BATTERING_RAM_TYPE_ID or ARTILLERY_TYPES[utype] then
@@ -809,13 +909,18 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                     if targetEntry then
                         c.target_eid = targetEntry.eid
                         if mot and mot.state ~= Kinematics.STATE_MOVING then
-                            sendUnitToTile(self, eid, floor(targetEntry.cx), floor(targetEntry.cy), 0)
+                            sendUnitAdjacentToRect(self, eid, targetEntry.gx, targetEntry.gy, targetEntry.w or 1, targetEntry.h or 1, 0)
                         end
                         assigned = assigned + 1
                     elseif primaryObjEid ~= 0 then
                         c.target_eid = primaryObjEid
                         if mot and mot.state ~= Kinematics.STATE_MOVING then
-                            sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                            if snap.lordEid ~= 0 then
+                                sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                            else
+                                local kx, ky, kw, kh = Fortifications.getRect(world, snap.keepEid)
+                                sendUnitAdjacentToRect(self, eid, kx, ky, kw, kh, 0)
+                            end
                         end
                         assigned = assigned + 1
                     end
@@ -823,22 +928,56 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                     -- Assault infantry & ranged escorts:
                     -- Prefer open/breached gates -> Keep/Lord; else climb deployed ladders/SiegeTowers; else hit blocking gate.
                     local canClimb = mot ~= nil and band(mot.flags, Kinematics.FLAG_CAN_CLIMB) ~= 0
-                    if c.target_eid == 0 or not world:alive(c.target_eid) then
+                    local targetingOpenedGate = false
+                    if c.target_eid ~= 0 and world:alive(c.target_eid) then
+                        for oi = 1, #snap.openGates do
+                            if snap.openGates[oi].eid == c.target_eid then
+                                targetingOpenedGate = true
+                                break
+                            end
+                        end
+                    end
+                    local idleAtBridge = false
+                    if not targetingOpenedGate and canClimb and #snap.deployedBridges > 0 and c.target_eid == primaryObjEid and (not mot or mot.state ~= Kinematics.STATE_MOVING) then
+                        local brCheck = pickNearestEntry(snap.deployedBridges, pos.gx, pos.gy)
+                        if brCheck and abs(pos.gx - brCheck.gx) <= 1 and abs(pos.gy - brCheck.gy) <= 1 then
+                            idleAtBridge = true
+                        end
+                    end
+                    if c.target_eid == 0 or not world:alive(c.target_eid) or targetingOpenedGate or idleAtBridge then
                         local reachedDirect = false
                         if primaryObjEid ~= 0 and #snap.openGates > 0 then
                             local og = pickNearestEntry(snap.openGates, pos.gx, pos.gy)
-                            if og and sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0) then
-                                c.target_eid = primaryObjEid
-                                reachedDirect = true
-                                assigned = assigned + 1
+                            if og then
+                                local okObj
+                                if snap.lordEid ~= 0 then
+                                    okObj = sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                                else
+                                    local kx, ky, kw, kh = Fortifications.getRect(world, snap.keepEid)
+                                    okObj = sendUnitAdjacentToRect(self, eid, kx, ky, kw, kh, 0)
+                                end
+                                if okObj then
+                                    c.target_eid = primaryObjEid
+                                    reachedDirect = true
+                                    assigned = assigned + 1
+                                end
                             end
                         end
                         if not reachedDirect and canClimb and #snap.deployedBridges > 0 then
                             local br = pickNearestEntry(snap.deployedBridges, pos.gx, pos.gy)
-                            if br and sendUnitToTile(self, eid, br.gx, br.gy, 0) then
-                                if primaryObjEid ~= 0 then c.target_eid = primaryObjEid end
-                                reachedDirect = true
-                                assigned = assigned + 1
+                            if br then
+                                local nearBridge = abs(pos.gx - br.gx) <= 1 and abs(pos.gy - br.gy) <= 1
+                                if nearBridge and primaryObjEid ~= 0 then
+                                    if sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0xFF) then
+                                        c.target_eid = primaryObjEid
+                                        reachedDirect = true
+                                        assigned = assigned + 1
+                                    end
+                                elseif not nearBridge and sendUnitToTile(self, eid, br.gx, br.gy, 0) then
+                                    if primaryObjEid ~= 0 then c.target_eid = primaryObjEid end
+                                    reachedDirect = true
+                                    assigned = assigned + 1
+                                end
                             end
                         end
                         if not reachedDirect and #snap.blockingGates > 0 then
@@ -846,14 +985,19 @@ function SiegeAI:assignCombinedArmsOrders(unitEids)
                             if bg then
                                 c.target_eid = bg.eid
                                 if mot and mot.state ~= Kinematics.STATE_MOVING then
-                                    sendUnitToTile(self, eid, floor(bg.cx), floor(bg.cy), 0)
+                                    sendUnitAdjacentToRect(self, eid, bg.gx, bg.gy, bg.w or 1, bg.h or 1, 0)
                                 end
                                 assigned = assigned + 1
                             end
                         elseif not reachedDirect and primaryObjEid ~= 0 then
                             c.target_eid = primaryObjEid
                             if mot and mot.state ~= Kinematics.STATE_MOVING then
-                                sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                                if snap.lordEid ~= 0 then
+                                    sendUnitToTile(self, eid, primaryObjGx, primaryObjGy, 0)
+                                else
+                                    local kx, ky, kw, kh = Fortifications.getRect(world, snap.keepEid)
+                                    sendUnitAdjacentToRect(self, eid, kx, ky, kw, kh, 0)
+                                end
                             end
                             assigned = assigned + 1
                         end
@@ -971,11 +1115,12 @@ end
 function SiegeAI:step(_dt, _tick)
     -- Tick diplomacy truce timers regardless of enabled wave mode.
     for i = 1, #Lords.ORDER do
-        local d = self.diplomacy[Lords.ORDER[i]]
+        local slug = Lords.ORDER[i]
+        local d = self.diplomacy[slug]
         if d and d.status == "truce" and d.truceTicks > 0 then
             d.truceTicks = d.truceTicks - 1
             if d.truceTicks == 0 then
-                d.status = "hostile"
+                d.status = ((self.enabled and slug == self.primaryLordSlug) or d.disposition < 0) and "hostile" or "neutral"
             end
         end
     end
@@ -993,44 +1138,49 @@ function SiegeAI:step(_dt, _tick)
     if self.mode == "scripted" then
         local w = self.scriptedWaves[self.nextWaveIdx]
         if w then
-            local ticksLeft = w.triggerTick - self.elapsedTicks
-            if ticksLeft <= SiegeAI.TELEGRAPH_LEAD_TICKS and self.telegraphWaveIdx ~= w.index then
-                self.telegraphWaveIdx = w.index
-                self.lastWaveLordSlug = w.lordId or self.primaryLordSlug
-                self.lastWaveMessage = (w.message ~= "" and w.message) or pickLine(self, self.lastWaveLordSlug, "raid")
-                self.lastWaveEdge = w.spawnEdge
-                self.lastWaveGx, self.lastWaveGy = computeEdgeSpawnOrigin(self.world, w.spawnEdge)
-                self.bannerTicks = min(ticksLeft + SIM_HZ * 5, SiegeAI.TELEGRAPH_LEAD_TICKS)
-                self:_emit("wave_telegraph", {
-                    waveIndex = w.index,
-                    lordSlug = self.lastWaveLordSlug,
-                    edge = w.spawnEdge,
-                    gx = self.lastWaveGx,
-                    gy = self.lastWaveGy,
-                    message = self.lastWaveMessage,
-                })
-            end
-            if self.elapsedTicks >= w.triggerTick then
-                self.nextWaveIdx = self.nextWaveIdx + 1
-                self:spawnWave(w)
+            local waveLord = w.lordId or self.primaryLordSlug
+            if self:isLordOnTruce(waveLord) then
+                -- Pause remaining scripted wave schedule cleanly during an active truce.
+                for wi = self.nextWaveIdx, #self.scriptedWaves do
+                    self.scriptedWaves[wi].triggerTick = self.scriptedWaves[wi].triggerTick + 1
+                end
+            else
+                local ticksLeft = w.triggerTick - self.elapsedTicks
+                if ticksLeft <= SiegeAI.TELEGRAPH_LEAD_TICKS and self.telegraphWaveIdx ~= w.index then
+                    self.telegraphWaveIdx = w.index
+                    self.lastWaveLordSlug = waveLord
+                    self.lastWaveMessage = (w.message ~= "" and w.message) or pickLine(self, self.lastWaveLordSlug, "raid")
+                    self.lastWaveEdge = w.spawnEdge
+                    self.lastWaveGx, self.lastWaveGy = computeEdgeSpawnOrigin(self.world, w.spawnEdge)
+                    self.bannerTicks = min(ticksLeft + SIM_HZ * 5, SiegeAI.TELEGRAPH_LEAD_TICKS)
+                    self:_emit("wave_telegraph", {
+                        waveIndex = w.index,
+                        lordSlug = self.lastWaveLordSlug,
+                        edge = w.spawnEdge,
+                        gx = self.lastWaveGx,
+                        gy = self.lastWaveGy,
+                        message = self.lastWaveMessage,
+                    })
+                end
+                if self.elapsedTicks >= w.triggerTick then
+                    self.nextWaveIdx = self.nextWaveIdx + 1
+                    self:spawnWave(w)
+                end
             end
         end
     elseif self.mode == "endless" then
-        local ticksLeft = self.endlessNextWaveTick - self.elapsedTicks
-        if ticksLeft <= SiegeAI.TELEGRAPH_LEAD_TICKS and self.telegraphWaveIdx ~= self.endlessWaveNumber + 1 then
-            self.telegraphWaveIdx = self.endlessWaveNumber + 1
-            local nextEdge = EDGE_ORDER[(self.endlessWaveNumber % #EDGE_ORDER) + 1]
-            self.lastWaveLordSlug = self.primaryLordSlug
-            self.lastWaveMessage = pickLine(self, self.primaryLordSlug, "taunt")
-            self.lastWaveEdge = nextEdge
-            self.lastWaveGx, self.lastWaveGy = computeEdgeSpawnOrigin(self.world, nextEdge)
-            self.bannerTicks = min(max(1, ticksLeft) + SIM_HZ * 4, SiegeAI.TELEGRAPH_LEAD_TICKS)
-        end
-        if self.elapsedTicks >= self.endlessNextWaveTick then
-            if self:isLordOnTruce(self.primaryLordSlug) then
-                -- Defer raid cleanly while truce holds.
-                self.endlessNextWaveTick = self.elapsedTicks + SIM_HZ * 15
-            else
+        if not self:isLordOnTruce(self.primaryLordSlug) then
+            local ticksLeft = self.endlessNextWaveTick - self.elapsedTicks
+            if ticksLeft <= SiegeAI.TELEGRAPH_LEAD_TICKS and self.telegraphWaveIdx ~= self.endlessWaveNumber + 1 then
+                self.telegraphWaveIdx = self.endlessWaveNumber + 1
+                local nextEdge = EDGE_ORDER[(self.endlessWaveNumber % #EDGE_ORDER) + 1]
+                self.lastWaveLordSlug = self.primaryLordSlug
+                self.lastWaveMessage = pickLine(self, self.primaryLordSlug, "taunt")
+                self.lastWaveEdge = nextEdge
+                self.lastWaveGx, self.lastWaveGy = computeEdgeSpawnOrigin(self.world, nextEdge)
+                self.bannerTicks = min(max(1, ticksLeft) + SIM_HZ * 4, SiegeAI.TELEGRAPH_LEAD_TICKS)
+            end
+            if self.elapsedTicks >= self.endlessNextWaveTick then
                 self.endlessWaveNumber = self.endlessWaveNumber + 1
                 local w = self:buildEndlessWave(self.endlessWaveNumber)
                 self.endlessNextWaveTick = self.elapsedTicks + SiegeAI.ENDLESS_INTERVAL_TICKS
@@ -1048,12 +1198,14 @@ function SiegeAI:step(_dt, _tick)
     end
     self._prevEnemyAlive = enemyAlive
 
-    local fortCount = self:_countPlayerFortifications()
-    if enemyAlive > 0 and fortCount < self._prevBlockingStructs then
-        local snap = self:collectDefenseSnapshot()
-        self:notifyBreach(snap.keepGx, snap.keepGy, pickLine(self, self.lastWaveLordSlug, "breach"))
+    if not self._useBreachHandler then
+        local fortCount = self:_countPlayerFortifications()
+        if enemyAlive > 0 and fortCount < self._prevBlockingStructs then
+            local snap = self:collectDefenseSnapshot()
+            self:notifyBreach(snap.keepGx, snap.keepGy, pickLine(self, self.lastWaveLordSlug, "breach"))
+        end
+        self._prevBlockingStructs = fortCount
     end
-    self._prevBlockingStructs = fortCount
 
     -- Periodic combined-arms retargeting.
     if enemyAlive > 0 then
@@ -1072,7 +1224,7 @@ function SiegeAI:exportMeta()
     for i = 1, #Lords.ORDER do
         local slug = Lords.ORDER[i]
         local d = self.diplomacy[slug]
-        dipParts[#dipParts + 1] = string.format("%s:%s:%d:%d:%d", slug, d.status, d.disposition, d.truceTicks, d.tributesPaid)
+        dipParts[#dipParts + 1] = string.format("%s:%s:%d:%d:%d:%d", slug, d.status, d.disposition, d.truceTicks, d.tributesPaid, d.wavesSent or 0)
     end
     return {
         ai_enabled = self.enabled and "1" or "0",
@@ -1086,14 +1238,28 @@ function SiegeAI:exportMeta()
         ai_endless_next = tostring(self.endlessNextWaveTick),
         ai_breaches = tostring(self.breachCount),
         ai_rng = tostring(self.rngState),
+        ai_was_active = self._wasWaveActive and "1" or "0",
+        ai_prev_enemies = tostring(self._prevEnemyAlive),
+        ai_telegraph = tostring(self.telegraphWaveIdx),
+        ai_last_edge = self.lastWaveEdge or "",
+        ai_last_gx = tostring(self.lastWaveGx),
+        ai_last_gy = tostring(self.lastWaveGy),
+        ai_last_lord = self.lastWaveLordSlug or "",
+        ai_last_msg = self.lastWaveMessage or "",
+        ai_banner_ticks = tostring(self.bannerTicks),
+        ai_breach_ticks = tostring(self.breachAlertTicks),
+        ai_breach_gx = tostring(self.breachGx),
+        ai_breach_gy = tostring(self.breachGy),
+        ai_breach_msg = self.breachMessage or "",
         ai_diplomacy = table.concat(dipParts, ","),
     }
 end
 
 function SiegeAI:importMeta(meta)
     if type(meta) ~= "table" then return end
+    self:reset(tonumber(meta.ai_rng) or self.rngState)
     self.enabled = (meta.ai_enabled == "1")
-    self.mode = meta.ai_mode or self.mode
+    self.mode = meta.ai_mode or "none"
     if meta.ai_lord and Lords.getProfile(meta.ai_lord) then
         self.primaryLordSlug = meta.ai_lord
     end
@@ -1105,14 +1271,29 @@ function SiegeAI:importMeta(meta)
     self.endlessNextWaveTick = floor(tonumber(meta.ai_endless_next) or SiegeAI.ENDLESS_FIRST_WAVE_TICKS)
     self.breachCount = floor(tonumber(meta.ai_breaches) or 0)
     self.rngState = u32(tonumber(meta.ai_rng) or self.rngState)
+    self._wasWaveActive = (meta.ai_was_active == "1")
+    self._prevEnemyAlive = floor(tonumber(meta.ai_prev_enemies) or self:getActiveEnemyCount())
+    self.telegraphWaveIdx = floor(tonumber(meta.ai_telegraph) or 0)
+    self.lastWaveEdge = (meta.ai_last_edge and meta.ai_last_edge ~= "") and meta.ai_last_edge or nil
+    self.lastWaveGx = floor(tonumber(meta.ai_last_gx) or 0)
+    self.lastWaveGy = floor(tonumber(meta.ai_last_gy) or 0)
+    self.lastWaveLordSlug = (meta.ai_last_lord and meta.ai_last_lord ~= "" and Lords.getProfile(meta.ai_last_lord)) and meta.ai_last_lord or self.primaryLordSlug
+    self.lastWaveMessage = meta.ai_last_msg or ""
+    self.bannerTicks = floor(tonumber(meta.ai_banner_ticks) or 0)
+    self.breachAlertTicks = floor(tonumber(meta.ai_breach_ticks) or 0)
+    self.breachGx = floor(tonumber(meta.ai_breach_gx) or 0)
+    self.breachGy = floor(tonumber(meta.ai_breach_gy) or 0)
+    self.breachMessage = meta.ai_breach_msg or ""
+    self._prevBlockingStructs = self:_countPlayerFortifications()
     if type(meta.ai_diplomacy) == "string" and #meta.ai_diplomacy > 0 then
         for part in meta.ai_diplomacy:gmatch("[^,]+") do
-            local slug, status, disp, truce, trib = part:match("^([^:]+):([^:]+):(-?%d+):(%d+):(%d+)$")
+            local slug, status, disp, truce, trib, sent = part:match("^([^:]+):([^:]+):(-?%d+):(%d+):(%d+):?(%d*)$")
             if slug and self.diplomacy[slug] then
                 self.diplomacy[slug].status = status
                 self.diplomacy[slug].disposition = tonumber(disp) or 0
                 self.diplomacy[slug].truceTicks = tonumber(truce) or 0
                 self.diplomacy[slug].tributesPaid = tonumber(trib) or 0
+                self.diplomacy[slug].wavesSent = tonumber(sent) or 0
             end
         end
     end

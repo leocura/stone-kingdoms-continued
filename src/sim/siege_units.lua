@@ -540,8 +540,24 @@ function SiegeUnits:recruit(buildingEid, unitSlug, opts)
     local bx, by, bw, bh = Fortifications.getRect(world, buildingEid)
     local spawnX, spawnY = max(0, min(world.worldW - 1, bx + bw)), max(0, min(world.worldH - 1, by + floor(bh * 0.5)))
     if self.navSurface ~= nil and not self.navSurface:isWalkable(spawnX, spawnY, 0, factionAccessMask(fac)) then
-        spawnX = max(0, bx - 1)
-        spawnY = min(world.worldH - 1, by + bh)
+        local foundSpawn = false
+        for r = 1, 6 do
+            for dy = -r, r do
+                for dx = -r, r do
+                    if abs(dx) == r or abs(dy) == r then
+                        local cx = max(0, min(world.worldW - 1, bx + dx + (dx > 0 and bw - 1 or 0)))
+                        local cy = max(0, min(world.worldH - 1, by + dy + (dy > 0 and bh - 1 or 0)))
+                        if self.navSurface:isWalkable(cx, cy, 0, factionAccessMask(fac)) then
+                            spawnX, spawnY = cx, cy
+                            foundSpawn = true
+                            break
+                        end
+                    end
+                end
+                if foundSpawn then break end
+            end
+            if foundSpawn then break end
+        end
     end
 
     local eid
@@ -638,7 +654,14 @@ function SiegeUnits:orderCrewOilPot(engineerEid, potEid)
     if self.navSurface ~= nil and self.navSurface:isWalkable(pp.gx, pp.gy, 1, factionAccessMask(u.faction)) then
         tgtLayer = 1
     end
-    assignPathToTile(self, engineerEid, pp.gx, pp.gy, tgtLayer)
+    if not assignPathToTile(self, engineerEid, pp.gx, pp.gy, tgtLayer) then
+        local ep = world.pools.Position:get(engineerEid)
+        if ep == nil or abs(ep.gx - pp.gx) > 1 or abs(ep.gy - pp.gy) > 1 then
+            j.stage = SiegeUnits.STAGE.NONE
+            j.target_eid = 0
+            return false, "No path to boiling oil pot"
+        end
+    end
     return true, nil
 end
 
@@ -796,11 +819,13 @@ function SiegeUnits:orderPlaceLadder(laddermanEid, wallEid)
         return false, "No valid wall-adjacent ground tile"
     end
     self:cancelOrder(laddermanEid)
+    if not assignPathToTile(self, laddermanEid, tx, ty, 0) then
+        return false, "No path to wall tile"
+    end
     j.stage = SiegeUnits.STAGE.PLACE_LADDER
     j.target_eid = wallEid
     j.workplace_eid = packTile(tx, ty)
     j.timer_ticks = 0
-    assignPathToTile(self, laddermanEid, tx, ty, 0)
     return true, nil
 end
 
@@ -891,11 +916,13 @@ function SiegeUnits:orderDockWall(towerEid, wallEid)
         return false, "No valid wall-adjacent ground tile"
     end
     self:cancelOrder(towerEid)
+    if not assignPathToTile(self, towerEid, tx, ty, 0) then
+        return false, "No path to wall tile"
+    end
     local j = world.pools.Job:get(towerEid) or world:add("Job", towerEid)
     j.stage = SiegeUnits.STAGE.DOCKING
     j.target_eid = wallEid
     j.workplace_eid = packTile(tx, ty)
-    assignPathToTile(self, towerEid, tx, ty, 0)
     return true, nil
 end
 
@@ -1092,12 +1119,15 @@ local function advanceDiggerLineStep(self, diggerEid, j)
                     end
                 end
             end
+            local pathOk
             if foundAdj then
-                assignPathToTile(self, diggerEid, bestX, bestY, 0)
+                pathOk = assignPathToTile(self, diggerEid, bestX, bestY, 0)
             else
-                assignPathToTile(self, diggerEid, pt.gx, pt.gy, 0)
+                pathOk = assignPathToTile(self, diggerEid, pt.gx, pt.gy, 0)
             end
-            return true
+            if pathOk then
+                return true
+            end
         end
         idx = idx + stride
     end
@@ -1127,6 +1157,7 @@ function SiegeUnits:orderMoatLine(diggerEids, x0, y0, x1, y1, isDig)
         return 0
     end
     local count = #valid
+    local assigned = 0
     for i = 1, count do
         local eid = valid[i]
         self:cancelOrder(eid)
@@ -1137,9 +1168,11 @@ function SiegeUnits:orderMoatLine(diggerEids, x0, y0, x1, y1, isDig)
         j.carry_qty = i - 1       -- 0-based start offset along Bresenham line
         j.carry_variant_id = count -- stride across diggers
         j.timer_ticks = 0
-        advanceDiggerLineStep(self, eid, j)
+        if advanceDiggerLineStep(self, eid, j) then
+            assigned = assigned + 1
+        end
     end
-    return count
+    return assigned
 end
 
 function SiegeUnits:orderUndermine(diggerEid, targetEid)
@@ -1160,12 +1193,14 @@ function SiegeUnits:orderUndermine(diggerEid, targetEid)
         return false, sapErr
     end
     self:cancelOrder(diggerEid)
+    if not assignPathToTile(self, diggerEid, sx, sy, 0) then
+        return false, "no_path_to_wall"
+    end
     local j = world.pools.Job:get(diggerEid) or world:add("Job", diggerEid)
     j.stage = SiegeUnits.STAGE.UNDERMINE
     j.target_eid = targetEid
     j.workplace_eid = packTile(sx, sy)
     j.timer_ticks = 0
-    assignPathToTile(self, diggerEid, sx, sy, 0)
     return true, nil
 end
 

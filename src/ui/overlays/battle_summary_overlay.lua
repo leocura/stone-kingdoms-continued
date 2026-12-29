@@ -122,7 +122,7 @@ function BattleSummaryOverlay:draw(widgets, screenW, screenH)
             blockClicks = false,
         })
         widgets:drawText(stats[i][1], sx + 8, sy + 5, { fontSize = 11, color = c.textMuted })
-        widgets:drawText(stats[i][2], sx + colW - 88, sy + 5, { fontKind = "bold", fontSize = 11, color = c.text })
+        widgets:drawText(stats[i][2], sx + colW - 125, sy + 5, { fontKind = "bold", fontSize = 11, color = c.text, wrapWidth = 117, align = "right" })
     end
 
     -- Footer action buttons

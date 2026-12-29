@@ -471,6 +471,8 @@ function TerrainChunkView:setBiomeId(gx, gy, biomeId)
         local tidx = gy * self.mapW + gx
         if b == Config.BIOME_ID.cobble or b == Config.BIOME_ID.courtyard then
             self.footprint[tidx] = bor(self.footprint[tidx], BIT_ROAD)
+        else
+            self.footprint[tidx] = band(self.footprint[tidx], bnot(BIT_ROAD))
         end
         self:markTileDirty(gx, gy)
         return true

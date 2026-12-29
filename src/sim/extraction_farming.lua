@@ -59,6 +59,10 @@ local RABBIT_TYPE_ID = Units.REGISTRY:requireId("Rabbit")
 local DOG_TYPE_ID = Units.REGISTRY:requireId("Dog")
 
 local AMBIENT_TYPES = { "TownMan", "TownLady", "TownBoy", "TownGirl", "TownMother", "TownTrader" }
+local AMBIENT_TYPE_IDS = {}
+for i = 1, #AMBIENT_TYPES do
+    AMBIENT_TYPE_IDS[Units.REGISTRY:requireId(AMBIENT_TYPES[i])] = true
+end
 
 local STUMP_QUADS = {
     [OAK_SPECIES_ID] = "tree_oak_stump",
@@ -275,10 +279,40 @@ function ExtractionFarming.new(world, jobs, storage, opts)
     }, ExtractionFarming)
 end
 
----Spawns a wildlife herd (Deer or Rabbit) near (centerGx, centerGy).
+function ExtractionFarming:reset(seed)
+    self.rngState = u32(seed or self.rngState or 9001)
+end
+
+function ExtractionFarming:exportMeta()
+    return {
+        ext_rng = tostring(self.rngState),
+    }
+end
+
+function ExtractionFarming:importMeta(meta)
+    if type(meta) == "table" and meta.ext_rng then
+        self.rngState = u32(tonumber(meta.ext_rng) or self.rngState)
+    end
+end
+
+---Spawns a wildlife herd (Deer or Rabbit) near (centerGx, centerGy), honoring herd caps.
 function ExtractionFarming:spawnWildlifeHerd(unitSlug, count, centerGx, centerGy)
+    local cap = (unitSlug == "Deer" and ExtractionFarming.MAX_DEER_HERD)
+        or (unitSlug == "Rabbit" and ExtractionFarming.MAX_RABBIT_HERD)
+        or nil
+    local existing = 0
+    if cap then
+        local tid = Units.REGISTRY:id(unitSlug)
+        local uPool = self.world.pools.Unit
+        for i = 0, uPool.count - 1 do
+            if self.world:alive(uPool.denseToEid[i]) and uPool.data[i].unit_type_id == tid then
+                existing = existing + 1
+            end
+        end
+    end
+    local want = cap and max(0, min(count or 3, cap - existing)) or (count or 3)
     local spawned = {}
-    for _ = 1, (count or 3) do
+    for _ = 1, want do
         local ox = (stepRng(self) % 7) - 3
         local oy = (stepRng(self) % 7) - 3
         local eid = spawnSimpleUnit(self, unitSlug, 0, centerGx + ox, centerGy + oy, 0)
@@ -494,7 +528,9 @@ local function stepWoodcutter(self, fac, wpEid, ws, wEid, job, pos, mot)
         self.jobs:stopMotion(wEid)
     elseif stage == STAGE.EXTRACT_TICKS then
         local treeEid = job.target_eid
-        if treeEid == 0 or not self.world:alive(treeEid) then
+        local fl = (treeEid ~= 0 and self.world:alive(treeEid)) and self.world.pools.Flora:get(treeEid) or nil
+        if fl == nil or fl.stage == 0 or fl.amount == 0 then
+            job.target_eid = 0
             job.stage = STAGE.SEEK_TARGET
             return
         end
@@ -549,6 +585,9 @@ local function stepDepositExtractor(self, fac, wpEid, ws, wEid, job, pos, mot, o
             job.timer_ticks = BACKOFF_TICKS
             return
         end
+        if opts.stagedCap then
+            self.jobs:setWorkplaceVisualWorking(wpEid, true)
+        end
         ws.timer_ticks = ws.timer_ticks + 1
         if ws.timer_ticks >= max(1, ws.duration_ticks) then
             ws.timer_ticks = 0
@@ -559,7 +598,13 @@ local function stepDepositExtractor(self, fac, wpEid, ws, wEid, job, pos, mot, o
                 job.stage = STAGE.SEEK_TARGET
                 return
             end
-            local extracted = min(opts.yieldQty, dep.amount)
+            local room = opts.stagedCap and max(0, opts.stagedCap - ws.staged_qty) or opts.yieldQty
+            local extracted = min(opts.yieldQty, dep.amount, room)
+            if extracted <= 0 then
+                self.jobs:setWorkplaceVisualWorking(wpEid, false)
+                job.timer_ticks = BACKOFF_TICKS
+                return
+            end
             dep.amount = dep.amount - extracted
             if opts.stagedCap then
                 ws.staged_qty = min(opts.stagedCap, ws.staged_qty + extracted)
@@ -647,7 +692,7 @@ local function stepOxHauler(self, fac, tetherEid, ws, oxEid, oxJob)
         oxJob.timer_ticks = oxJob.timer_ticks - 1
         return
     end
-    if ws.sleeping ~= 0 or ws.worker_eid == 0 or not self.world:alive(ws.worker_eid) then
+    if oxJob.stage ~= STAGE.DELIVER_OUTPUT and (ws.sleeping ~= 0 or ws.worker_eid == 0 or not self.world:alive(ws.worker_eid)) then
         return
     end
 
@@ -723,6 +768,11 @@ end
 local function stepFarm(self, fac, wpEid, ws, wEid, job, pos, mot)
     local isFallow = band(ws.flags, FfiDefs.WORKSHOP_FLAG_FALLOW) ~= 0
     local stage = job.stage
+
+    if stage == STAGE.DELIVER_OUTPUT then
+        handleDelivery(self, fac, wpEid, ws, wEid, job, mot, pos, STAGE.GO_WORKPLACE)
+        return
+    end
 
     if isFallow then
         -- Recover soil fertility gently while resting fallow (never plants or drains).
@@ -970,7 +1020,7 @@ local function stepHealer(self, fac, wpEid, ws, wEid, job, pos, mot)
             self.jobs:pathToEntity(wEid, patientEid)
         else
             -- Gentle patrol near Apothecary when all villagers are healthy.
-            if mot == nil or mot.state == Kinematics.STATE_IDLE or mot.state == Kinematics.STATE_ARRIVED then
+            if mot == nil or mot.state == Kinematics.STATE_IDLE or mot.state == Kinematics.STATE_ARRIVED or mot.state == Kinematics.STATE_BLOCKED then
                 local ox = (stepRng(self) % 5) - 2
                 local oy = (stepRng(self) % 5) - 2
                 local wpPos = self.world.pools.Position:get(wpEid)
@@ -1007,8 +1057,9 @@ local function stepHealer(self, fac, wpEid, ws, wEid, job, pos, mot)
         self.jobs:setWorkplaceVisualWorking(wpEid, true)
     elseif stage == STAGE.EXTRACT_TICKS then
         local patientEid = job.target_eid
-        if patientEid == 0 or not self.world:alive(patientEid) then
+        if patientEid == 0 or not self.world:alive(patientEid) or not self:isIll(patientEid) then
             self.jobs:setWorkplaceVisualWorking(wpEid, false)
+            job.target_eid = 0
             job.stage = STAGE.SEEK_TARGET
             return
         end
@@ -1031,7 +1082,7 @@ local function stepHealer(self, fac, wpEid, ws, wEid, job, pos, mot)
     end
 end
 
-local function stepHerdsAndAmbient(self)
+local function stepHerdsAndAmbient(self, fac)
     local world = self.world
     local unitPool = world.pools.Unit
     local jobPool = world.pools.Job
@@ -1043,39 +1094,42 @@ local function stepHerdsAndAmbient(self)
         local eid = unitPool.denseToEid[i]
         if world:alive(eid) then
             local u = unitPool.data[i]
-            local tid = u.unit_type_id
-            local j = jobPool:get(eid)
-            -- Decrement illness timer cleanly (even if healer hasn't arrived yet).
-            if j ~= nil and j.ill_ticks > 0 then
-                j.ill_ticks = j.ill_ticks - 1
-                if j.ill_ticks == 0 then
-                    j.flags = band(j.flags, bnot(FfiDefs.JOB_FLAG_ILL))
+            local uFac = u.faction
+            if uFac == fac or (uFac == 0 and fac == self.faction) then
+                local tid = u.unit_type_id
+                local j = jobPool:get(eid)
+                -- Decrement illness timer cleanly (even if healer hasn't arrived yet).
+                if j ~= nil and j.ill_ticks > 0 then
+                    j.ill_ticks = j.ill_ticks - 1
+                    if j.ill_ticks == 0 then
+                        j.flags = band(j.flags, bnot(FfiDefs.JOB_FLAG_ILL))
+                    end
                 end
-            end
 
-            -- Clean up orphaned companion animals (Ox / Cow) whose workplace was destroyed.
-            if (tid == OX_TYPE_ID or tid == COW_TYPE_ID) and j ~= nil and j.workplace_eid ~= 0 then
-                if not world:alive(j.workplace_eid) then
-                    if not orphaned then orphaned = {} end
-                    orphaned[#orphaned + 1] = eid
+                -- Clean up orphaned companion animals (Ox / Cow) whose workplace was destroyed.
+                if (tid == OX_TYPE_ID or tid == COW_TYPE_ID) and j ~= nil and j.workplace_eid ~= 0 then
+                    if not world:alive(j.workplace_eid) then
+                        if not orphaned then orphaned = {} end
+                        orphaned[#orphaned + 1] = eid
+                    end
                 end
-            end
 
-            -- Gentle deterministic wandering for grazing Cow/Deer/Rabbit/Dog/Ambient townfolk.
-            if tid == COW_TYPE_ID or tid == DEER_TYPE_ID or tid == RABBIT_TYPE_ID or tid == DOG_TYPE_ID then
-                local mot = motPool:get(eid)
-                if j ~= nil and j.stage == STAGE.IDLE and (mot == nil or mot.state == Kinematics.STATE_IDLE or mot.state == Kinematics.STATE_ARRIVED) then
-                    if j.timer_ticks > 0 then
-                        j.timer_ticks = j.timer_ticks - 1
-                    else
-                        j.timer_ticks = 90 + (stepRng(self) % 90)
-                        local pos = posPool:get(eid)
-                        if pos ~= nil then
-                            local ox = (stepRng(self) % 5) - 2
-                            local oy = (stepRng(self) % 5) - 2
-                            if ox ~= 0 or oy ~= 0 then
-                                local tx, ty = findNearestWalkableTile(self, pos.gx + ox, pos.gy + oy, 2)
-                                self.jobs:pathToTile(eid, tx, ty, { maxExpansions = 512 })
+                -- Gentle deterministic wandering for grazing Cow/Deer/Rabbit/Dog/Ambient townfolk.
+                if tid == COW_TYPE_ID or tid == DEER_TYPE_ID or tid == RABBIT_TYPE_ID or tid == DOG_TYPE_ID or AMBIENT_TYPE_IDS[tid] then
+                    local mot = motPool:get(eid)
+                    if j ~= nil and j.stage == STAGE.IDLE and (mot == nil or mot.state == Kinematics.STATE_IDLE or mot.state == Kinematics.STATE_ARRIVED) then
+                        if j.timer_ticks > 0 then
+                            j.timer_ticks = j.timer_ticks - 1
+                        else
+                            j.timer_ticks = 90 + (stepRng(self) % 90)
+                            local pos = posPool:get(eid)
+                            if pos ~= nil then
+                                local ox = (stepRng(self) % 5) - 2
+                                local oy = (stepRng(self) % 5) - 2
+                                if ox ~= 0 or oy ~= 0 then
+                                    local tx, ty = findNearestWalkableTile(self, pos.gx + ox, pos.gy + oy, 2)
+                                    self.jobs:pathToTile(eid, tx, ty, { maxExpansions = 512 })
+                                end
                             end
                         end
                     end
@@ -1087,6 +1141,16 @@ local function stepHerdsAndAmbient(self)
     if orphaned then
         for i = 1, #orphaned do
             local eid = orphaned[i]
+            local oj = jobPool:get(eid)
+            local u = unitPool:get(eid)
+            if oj ~= nil and oj.carry_qty > 0 and oj.carry_variant_id ~= 0 and self.storage and u ~= nil then
+                local p = posPool:get(eid)
+                self.storage:depositVariant(u.faction, oj.carry_variant_id, oj.carry_qty, {
+                    gx = p and p.gx or nil,
+                    gy = p and p.gy or nil,
+                    skipFlow = true,
+                })
+            end
             if self.spatial then self.spatial:unlinkEntity(eid) end
             local p = posPool:get(eid)
             if p ~= nil then markChunkDirty(world, p.gx, p.gy) end
@@ -1106,7 +1170,7 @@ function ExtractionFarming:step(_dt, _tick, faction)
     local motPool = world.pools.Motion
     local unitPool = world.pools.Unit
 
-    stepHerdsAndAmbient(self)
+    stepHerdsAndAmbient(self, fac)
 
     local eids = {}
     for i = 0, wsPool.count - 1 do

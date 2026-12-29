@@ -67,15 +67,20 @@ function MissionSystem.new(world, opts)
         winOnAllWavesCleared = false,
         goals = {},
         lockedTokens = {},
+        lockedTradeGoods = {},
         _flowBaseline = {},
+        _savedProduced = {},
         _producedTotal = {},
         _hasSeenKeep = false,
         _hasSeenLord = false,
+        _savedKills = 0,
         _startKills = 0,
         _startPlayerUnits = 0,
+        _startPlayerUnitsKilled = 0,
         _playerUnitsLost = 0,
         _prevPlayerUnits = 0,
         _startPlayerStructs = 0,
+        _startPlayerStructsLost = 0,
         _structuresLost = 0,
         _prevPlayerStructs = 0,
         _peakPopulation = 0,
@@ -84,6 +89,58 @@ function MissionSystem.new(world, opts)
         _startTradeGold = 0,
         _endSnapshot = nil,
     }, MissionSystem)
+end
+
+local function populateTradeLocks(self, def)
+    self.lockedTradeGoods = {}
+    if not def then return end
+    local lists = {
+        def.lockedTradeResources,
+        def.lockedTradeFood,
+        def.lockedTradeWeapons,
+        def.lockedTradeList,
+    }
+    for l = 1, #lists do
+        local list = lists[l]
+        if type(list) == "table" then
+            for i = 1, #list do
+                local key = list[i]
+                if type(key) == "string" and key ~= "" then
+                    self.lockedTradeGoods[key] = true
+                end
+            end
+        end
+    end
+end
+
+local function encodeKvTable(tbl)
+    local keys = {}
+    for k, v in pairs(tbl or {}) do
+        if type(v) == "number" and v > 0 then
+            keys[#keys + 1] = k
+        end
+    end
+    table.sort(keys)
+    local parts = {}
+    for i = 1, #keys do
+        local k = keys[i]
+        parts[i] = k .. ":" .. tostring(floor(tbl[k]))
+    end
+    return table.concat(parts, ",")
+end
+
+local function decodeKvTable(str)
+    local out = {}
+    if type(str) ~= "string" or str == "" then
+        return out
+    end
+    for pair in str:gmatch("[^,]+") do
+        local k, v = pair:match("^([^:]+):(%-?%d+)$")
+        if k and v then
+            out[k] = max(0, floor(tonumber(v) or 0))
+        end
+    end
+    return out
 end
 
 function MissionSystem:reset()
@@ -96,15 +153,20 @@ function MissionSystem:reset()
     self.winOnAllWavesCleared = false
     self.goals = {}
     self.lockedTokens = {}
+    self.lockedTradeGoods = {}
     self._flowBaseline = {}
+    self._savedProduced = {}
     self._producedTotal = {}
     self._hasSeenKeep = false
     self._hasSeenLord = false
+    self._savedKills = 0
     self._startKills = 0
     self._startPlayerUnits = 0
+    self._startPlayerUnitsKilled = 0
     self._playerUnitsLost = 0
     self._prevPlayerUnits = 0
     self._startPlayerStructs = 0
+    self._startPlayerStructsLost = 0
     self._structuresLost = 0
     self._prevPlayerStructs = 0
     self._peakPopulation = 0
@@ -121,20 +183,23 @@ function MissionSystem:_snapshotFlowBaseline()
     for id = 1, Variants.REGISTRY:count() do
         local fin = self.ledger:getFlow(id)
         self._flowBaseline[id] = fin
-        self._producedTotal[id] = 0
     end
 end
 
 function MissionSystem:_updateProducedTotals()
-    if not self.ledger then return end
     local byPhys = {}
-    for id = 1, Variants.REGISTRY:count() do
-        local fin = self.ledger:getFlow(id)
-        local base = self._flowBaseline[id] or 0
-        local delta = max(0, fin - base)
-        local def = Variants.getById(id)
-        if def and def.physicalResource then
-            byPhys[def.physicalResource] = (byPhys[def.physicalResource] or 0) + delta
+    for k, v in pairs(self._savedProduced) do
+        byPhys[k] = v
+    end
+    if self.ledger then
+        for id = 1, Variants.REGISTRY:count() do
+            local fin = self.ledger:getFlow(id)
+            local base = self._flowBaseline[id] or 0
+            local delta = max(0, fin - base)
+            local def = Variants.getById(id)
+            if def and def.physicalResource and delta > 0 then
+                byPhys[def.physicalResource] = (byPhys[def.physicalResource] or 0) + delta
+            end
         end
     end
     self._producedTotal = byPhys
@@ -229,10 +294,14 @@ function MissionSystem:startMission(slug, opts)
     for i = 1, #locked do
         self.lockedTokens[locked[i]] = true
     end
+    populateTradeLocks(self, def)
 
     -- Baseline telemetry
     self:_snapshotFlowBaseline()
-    self._startKills = self.combat and self.combat.killsCount or 0
+    self._savedKills = 0
+    self._startKills = self.combat and (self.combat.enemyUnitsKilled or self.combat.killsCount or 0) or 0
+    self._startPlayerUnitsKilled = self.combat and (self.combat.playerUnitsKilled or 0) or 0
+    self._startPlayerStructsLost = self.combat and (self.combat.playerStructuresLost or 0) or 0
     local uCount, hasLord = self:_countFactionUnits()
     local sCount, maxTier = self:_countFactionStructures(nil)
     self._startPlayerUnits = uCount
@@ -272,7 +341,10 @@ function MissionSystem:startFreebuildEndless(lordSlug, raidsEnabled, opts)
     self.status = raidsEnabled and MissionSystem.STATUS.ACTIVE or MissionSystem.STATUS.SANDBOX
     self.winOnAllWavesCleared = false
     self:_snapshotFlowBaseline()
-    self._startKills = self.combat and self.combat.killsCount or 0
+    self._savedKills = 0
+    self._startKills = self.combat and (self.combat.enemyUnitsKilled or self.combat.killsCount or 0) or 0
+    self._startPlayerUnitsKilled = self.combat and (self.combat.playerUnitsKilled or 0) or 0
+    self._startPlayerStructsLost = self.combat and (self.combat.playerStructuresLost or 0) or 0
     local uCount, hasLord = self:_countFactionUnits()
     local sCount, maxTier = self:_countFactionStructures(nil)
     self._startPlayerUnits = uCount
@@ -313,6 +385,28 @@ function MissionSystem:isBuildingLocked(prefabSlug)
     return false
 end
 
+function MissionSystem:isTradeLocked(variantDefOrSlug)
+    if self.status == MissionSystem.STATUS.SANDBOX or not next(self.lockedTradeGoods) then
+        return false
+    end
+    if type(variantDefOrSlug) == "table" then
+        local slug = variantDefOrSlug.slug
+        local phys = variantDefOrSlug.physicalResource
+        return (slug ~= nil and self.lockedTradeGoods[slug] == true)
+            or (phys ~= nil and self.lockedTradeGoods[phys] == true)
+    elseif type(variantDefOrSlug) == "string" then
+        if self.lockedTradeGoods[variantDefOrSlug] then
+            return true
+        end
+        local id = Variants.resolveId(variantDefOrSlug)
+        local def = id and Variants.getById(id) or nil
+        if def and def.physicalResource and self.lockedTradeGoods[def.physicalResource] then
+            return true
+        end
+    end
+    return false
+end
+
 function MissionSystem:_evaluateGoal(g)
     local rt = g.resourceType
     local res = g.taskResource
@@ -336,8 +430,8 @@ function MissionSystem:_evaluateGoal(g)
         local ks = self.civic and self.civic:getState(self.faction) or nil
         cur = ks and max(0, tonumber(ks.trade_gold_earned) - self._startTradeGold) or 0
     end
-    g.current = cur
-    g.done = (cur >= g.taskValue)
+    g.current = max(g.current or 0, cur)
+    g.done = g.done or (g.current >= g.taskValue)
     return g.done
 end
 
@@ -359,6 +453,7 @@ function MissionSystem:continueInSandbox()
     end
     self.status = MissionSystem.STATUS.SANDBOX
     self.lockedTokens = {}
+    self.lockedTradeGoods = {}
     self.timeLimitTicks = 0
     self.winOnAllWavesCleared = false
     if self.siegeAI then
@@ -395,9 +490,9 @@ function MissionSystem:getTelemetry()
         wavesCleared = aiSnap and aiSnap.wavesCleared or 0,
         wavesTotal = aiSnap and aiSnap.totalScriptedWaves or 0,
         activeEnemies = aiSnap and aiSnap.activeEnemies or 0,
-        enemiesDefeated = max(0, (self.combat and self.combat.killsCount or 0) - self._startKills),
-        playerUnitsLost = self._playerUnitsLost,
-        structuresLost = self._structuresLost,
+        enemiesDefeated = self._savedKills + max(0, (self.combat and (self.combat.enemyUnitsKilled or self.combat.killsCount or 0) or 0) - self._startKills),
+        playerUnitsLost = self._playerUnitsLost + (self.combat and max(0, (self.combat.playerUnitsKilled or 0) - self._startPlayerUnitsKilled) or 0),
+        structuresLost = self._structuresLost + (self.combat and max(0, (self.combat.playerStructuresLost or 0) - self._startPlayerStructsLost) or 0),
         breaches = aiSnap and aiSnap.breachCount or 0,
         peakPopulation = self._peakPopulation,
         gold = ks and tonumber(ks.gold) or 0,
@@ -421,7 +516,7 @@ function MissionSystem:step(_dt, _tick)
 
     -- Track casualties & Keep/Lord presence.
     local uCount, hasLord = self:_countFactionUnits()
-    if uCount < self._prevPlayerUnits then
+    if not self.combat and uCount < self._prevPlayerUnits then
         self._playerUnitsLost = self._playerUnitsLost + (self._prevPlayerUnits - uCount)
     end
     if uCount > self._peakPopulation then
@@ -430,7 +525,7 @@ function MissionSystem:step(_dt, _tick)
     self._prevPlayerUnits = uCount
 
     local sCount, maxTier = self:_countFactionStructures(nil)
-    if sCount < self._prevPlayerStructs then
+    if not self.combat and sCount < self._prevPlayerStructs then
         self._structuresLost = self._structuresLost + (self._prevPlayerStructs - sCount)
     end
     self._prevPlayerStructs = sCount
@@ -477,22 +572,35 @@ end
 
 function MissionSystem:exportMeta()
     local doneFlags = {}
+    local goalVals = {}
     for i = 1, #self.goals do
         doneFlags[i] = self.goals[i].done and "1" or "0"
+        goalVals[i] = tostring(max(0, floor(self.goals[i].current or 0)))
     end
+    local totalKills = self._savedKills + max(0, (self.combat and (self.combat.enemyUnitsKilled or self.combat.killsCount or 0) or 0) - self._startKills)
+    local totalULost = self._playerUnitsLost + (self.combat and max(0, (self.combat.playerUnitsKilled or 0) - self._startPlayerUnitsKilled) or 0)
+    local totalSLost = self._structuresLost + (self.combat and max(0, (self.combat.playerStructuresLost or 0) - self._startPlayerStructsLost) or 0)
     return {
         mission = self.activeSlug or "",
         mission_status = self.status,
         mission_elapsed = tostring(self.elapsedTicks),
         mission_defeat = self.defeatReason or "",
         mission_goals = table.concat(doneFlags, ""),
-        mission_ulost = tostring(self._playerUnitsLost),
-        mission_slost = tostring(self._structuresLost),
+        mission_goal_vals = table.concat(goalVals, ","),
+        mission_produced = encodeKvTable(self._producedTotal),
+        mission_start_kills = tostring(totalKills),
+        mission_start_tax = tostring(floor(self._startTaxGold)),
+        mission_start_trade = tostring(floor(self._startTradeGold)),
+        mission_seen_keep = self._hasSeenKeep and "1" or "0",
+        mission_seen_lord = self._hasSeenLord and "1" or "0",
+        mission_ulost = tostring(totalULost),
+        mission_slost = tostring(totalSLost),
         mission_peak_pop = tostring(self._peakPopulation),
     }
 end
 
 function MissionSystem:importMeta(meta)
+    self:reset()
     if type(meta) ~= "table" then return end
     local slug = meta.mission
     if type(slug) == "string" and slug ~= "" and slug ~= "freebuild_endless" then
@@ -509,6 +617,12 @@ function MissionSystem:importMeta(meta)
             for k in pairs(def.goals or {}) do keys[#keys + 1] = k end
             table.sort(keys)
             local doneStr = meta.mission_goals or ""
+            local valParts = {}
+            if type(meta.mission_goal_vals) == "string" and meta.mission_goal_vals ~= "" then
+                for tok in meta.mission_goal_vals:gmatch("[^,]+") do
+                    valParts[#valParts + 1] = max(0, floor(tonumber(tok) or 0))
+                end
+            end
             for i = 1, #keys do
                 local g = def.goals[keys[i]]
                 self.goals[i] = {
@@ -517,7 +631,7 @@ function MissionSystem:importMeta(meta)
                     taskResource = g.taskResource or "",
                     taskText = g.taskText or "",
                     taskValue = tonumber(g.taskValue) or 0,
-                    current = 0,
+                    current = valParts[i] or 0,
                     done = (doneStr:sub(i, i) == "1"),
                 }
             end
@@ -526,6 +640,7 @@ function MissionSystem:importMeta(meta)
             for i = 1, #locked do
                 self.lockedTokens[locked[i]] = true
             end
+            populateTradeLocks(self, def)
         end
     elseif slug == "freebuild_endless" then
         self.activeSlug = "freebuild_endless"
@@ -534,9 +649,31 @@ function MissionSystem:importMeta(meta)
     self.status = meta.mission_status or self.status
     self.elapsedTicks = floor(tonumber(meta.mission_elapsed) or 0)
     self.defeatReason = (meta.mission_defeat and meta.mission_defeat ~= "") and meta.mission_defeat or nil
-    self._playerUnitsLost = floor(tonumber(meta.mission_ulost) or 0)
-    self._structuresLost = floor(tonumber(meta.mission_slost) or 0)
+    self._savedProduced = decodeKvTable(meta.mission_produced)
+    self:_snapshotFlowBaseline()
+    self._producedTotal = decodeKvTable(meta.mission_produced)
+    self._savedKills = max(0, floor(tonumber(meta.mission_start_kills) or 0))
+    self._startKills = self.combat and (self.combat.enemyUnitsKilled or self.combat.killsCount or 0) or 0
+    self._startTaxGold = floor(tonumber(meta.mission_start_tax) or 0)
+    self._startTradeGold = floor(tonumber(meta.mission_start_trade) or 0)
+    self._hasSeenKeep = meta.mission_seen_keep == "1"
+    self._hasSeenLord = meta.mission_seen_lord == "1"
+    self._playerUnitsLost = max(0, floor(tonumber(meta.mission_ulost) or 0))
+    self._structuresLost = max(0, floor(tonumber(meta.mission_slost) or 0))
+    self._startPlayerUnitsKilled = self.combat and (self.combat.playerUnitsKilled or 0) or 0
+    self._startPlayerStructsLost = self.combat and (self.combat.playerStructuresLost or 0) or 0
     self._peakPopulation = floor(tonumber(meta.mission_peak_pop) or 0)
+
+    local uCount, hasLord = self:_countFactionUnits()
+    local sCount, maxTier = self:_countFactionStructures(nil)
+    self._prevPlayerUnits = uCount
+    self._prevPlayerStructs = sCount
+    if maxTier > 0 then self._hasSeenKeep = true end
+    if hasLord then self._hasSeenLord = true end
+
+    if self.status == MissionSystem.STATUS.VICTORY or self.status == MissionSystem.STATUS.DEFEAT then
+        self._endSnapshot = self:getTelemetry()
+    end
 end
 
 return MissionSystem

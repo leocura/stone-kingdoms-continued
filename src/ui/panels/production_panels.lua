@@ -104,7 +104,7 @@ local function drawProgressBar(widgets, r, ratio, fgColor)
         love.graphics.setColor(fgColor or widgets.theme.colors.good)
         love.graphics.rectangle("fill", r.x + 1, r.y + 1, math.max(2, (r.w - 2) * frac), r.h - 2, 2, 2)
     end
-    love.graphics.setColor(widgets.theme.colors.border)
+    love.graphics.setColor(widgets.theme.colors.borderIron)
     love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 3, 3)
     love.graphics.pop()
 end

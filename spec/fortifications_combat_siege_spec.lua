@@ -463,4 +463,18 @@ describe("Phase 7: Fortifications, Two-Layer Gatehouses, Combat, Wall-Scaling & 
         assert.are.equal(0, #fx.commander.selectedUnits)
         assert.is_false(layer.onKeyPressed("escape"))
     end)
+
+    it("fires projectiles instead of instant melee strikes when ranged units attack distant structures", function()
+        local fx = makeSiegeFixture()
+        local wall = fx.place("StoneWall", 25, 20, { faction = 2 })
+        local archer = fx.siege:spawnUnit("Archer", 1, 16, 20, { stance = Combat.STANCE_STAND_GROUND })
+        local hpBefore = fx.world:get("Health", wall).hp
+        fx.world:get("Combat", archer).target_eid = wall
+        fx.world:get("Combat", archer).cooldown_ticks = 0
+
+        local firedBefore = fx.combat.projectilesFired
+        fx.combat:step(Clock.SIM_DT, 1)
+        assert.are.equal(firedBefore + 1, fx.combat.projectilesFired)
+        assert.are.equal(hpBefore, fx.world:get("Health", wall).hp)
+    end)
 end)

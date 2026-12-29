@@ -47,6 +47,8 @@ function Camera.new(opts)
         edgePanMargin = options.edgePanMargin or 4,
         enableEdgePan = options.enableEdgePan ~= false,
         enableRightDrag = options.enableRightDrag ~= false,
+        enableWASDPan = options.enableWASDPan ~= false,
+        enableArrowPan = options.enableArrowPan ~= false,
         _dragging = false,
         _lastMouseX = 0,
         _lastMouseY = 0,
@@ -184,10 +186,10 @@ function Camera:update(dt, input)
 
     local panX, panY = 0, 0
     if isDown then
-        if isDown("a") or isDown("left") then panX = panX - 1 end
-        if isDown("d") or isDown("right") then panX = panX + 1 end
-        if isDown("w") or isDown("up") then panY = panY - 1 end
-        if isDown("s") or isDown("down") then panY = panY + 1 end
+        if (self.enableWASDPan and isDown("a")) or (self.enableArrowPan and isDown("left")) then panX = panX - 1 end
+        if (self.enableWASDPan and isDown("d")) or (self.enableArrowPan and isDown("right")) then panX = panX + 1 end
+        if (self.enableWASDPan and isDown("w")) or (self.enableArrowPan and isDown("up")) then panY = panY - 1 end
+        if (self.enableWASDPan and isDown("s")) or (self.enableArrowPan and isDown("down")) then panY = panY + 1 end
     end
 
     if self.enableEdgePan and not rightHeld and getMousePos and (mx > 0 or my > 0) then

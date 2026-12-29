@@ -432,7 +432,7 @@ local function emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, lega
             local localO = ty - cy * CHUNK_SIZE
             local x = (localI - localO) * HALF_TW + (offset and offset[1] or 0)
             local y = (localI + localO) * HALF_TH + (offset and offset[2] or 0) - elevPx
-            local z = TerrainGrounding.computeInstanceZ(terrainView, tx, ty, elevH) + 0.05
+            local z = TerrainGrounding.computeInstanceZ(terrainView, tx, ty, elevH) + (0.5 / max(1, terrainView.mapW + terrainView.mapH))
             lCount = pushInstance(legacyRows, lCount, x, y, z, rect.x, rect.y, rect.w, rect.h, 1.0, 1.0, 1.0, 0)
         end
     end
@@ -559,6 +559,16 @@ function WorldSpriteRenderer:draw(terrainView, dualGridRenderer, camera)
     local cx0, cy0, cx1, cy1 = camera:getVisibleChunkRange(CHUNK_SIZE, cw, ch, 1)
     local isoX, isoY = camera.isoX or 0, camera.isoY or 0
     local mapW, mapH = terrainView.mapW, terrainView.mapH
+    if dualGridRenderer then
+        if dualGridRenderer.snowAmount ~= nil then
+            self.snowAmount = dualGridRenderer.snowAmount
+        end
+        if dualGridRenderer.shadowTint then
+            self.shadowTint[1] = dualGridRenderer.shadowTint[1] or self.shadowTint[1]
+            self.shadowTint[2] = dualGridRenderer.shadowTint[2] or self.shadowTint[2]
+            self.shadowTint[3] = dualGridRenderer.shadowTint[3] or self.shadowTint[3]
+        end
+    end
     local lmTex = dualGridRenderer and dualGridRenderer:getShadowLightmapTexture() or nil
     local drawCalls = 0
 

@@ -191,7 +191,6 @@ function LedgerOverlay:drawLeviesTab(widgets, r)
             label = string.format("Levy #%d — %s (Reward %dg)", lv.id, LEVY_STATUS_LABELS[lv.status] or "?", lv.rewardGold),
             sublabel = table.concat(reqParts, ", "),
             rightText = lv.status == TradeLevies.LEVY_STATUS.ACTIVE and string.format("%ds left", secsLeft) or "",
-            onSelect = function() self.selectedLevyEid = lv.eid end,
         }
         if lv.eid == self.selectedLevyEid then
             selectedLevy = lv
@@ -205,6 +204,9 @@ function LedgerOverlay:drawLeviesTab(widgets, r)
     widgets:drawScrollList("lv:list", Layout.rect(r.x, r.y, r.w, r.h - 46), items, {
         selectedKey = self.selectedLevyEid,
         rowH = 40,
+        onSelect = function(item)
+            self.selectedLevyEid = item.key
+        end,
     })
 
     if selectedLevy and selectedLevy.status == TradeLevies.LEVY_STATUS.ACTIVE then

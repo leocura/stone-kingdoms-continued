@@ -28,17 +28,25 @@ end
 function Clock.new(opts)
     local options = opts or {}
     local hz = options.hz or Clock.SIM_HZ
-    if type(hz) ~= "number" or hz <= 0 then
+    if type(hz) ~= "number" or hz ~= hz or hz <= 0 then
         error("Clock.new: hz must be a positive number", 2)
+    end
+    local speed = options.speed
+    if type(speed) ~= "number" or speed ~= speed then
+        speed = 1
+    end
+    local tick = options.tick
+    if type(tick) ~= "number" or tick ~= tick then
+        tick = 0
     end
     local self = {
         hz = hz,
         dt = 1 / hz,
         maxFrameDt = options.maxFrameDt or Clock.DEFAULT_MAX_FRAME_DT,
         maxSubTicks = options.maxSubTicks or Clock.DEFAULT_MAX_SUB_TICKS,
-        speed = clamp(options.speed or 1, Clock.MIN_SPEED, Clock.MAX_SPEED),
+        speed = clamp(speed, Clock.MIN_SPEED, Clock.MAX_SPEED),
         paused = options.paused == true,
-        tick = math.max(0, math.floor(options.tick or 0)),
+        tick = math.max(0, math.floor(tick)),
         accumulator = 0,
         alpha = 0,
     }

@@ -1730,7 +1730,9 @@ function Audio.newCache()
             if key == nil then
                 return nil
             end
-            local cached = sources[key]
+            local isSpeechFx = Audio.FX_SPEECH_FILES[key] == true
+            local cacheKey = isSpeechFx and ("fx:" .. string.lower(tostring(langCode or "eng")) .. ":" .. tostring(key)) or key
+            local cached = sources[cacheKey]
             if cached ~= nil then
                 return cached or nil
             end
@@ -1740,21 +1742,21 @@ function Audio.newCache()
             end
             local ok, src = pcall(love.audio.newSource, path, "static")
             if not ok or not src then
-                sources[key] = false
+                sources[cacheKey] = false
                 return nil
             end
             local limits = Audio.FX_VOLUME_LIMITS[key]
             if limits and src.setVolumeLimits then
                 pcall(src.setVolumeLimits, src, limits[1], limits[2])
             end
-            sources[key] = src
+            sources[cacheKey] = src
             return src
         end,
         resolveSpeech = function(key, langCode)
             if key == nil then
                 return nil
             end
-            local cacheKey = "speech:" .. tostring(langCode or "eng") .. ":" .. tostring(key)
+            local cacheKey = "speech:" .. string.lower(tostring(langCode or "eng")) .. ":" .. tostring(key)
             local cached = sources[cacheKey]
             if cached ~= nil then
                 return cached or nil

@@ -596,4 +596,47 @@ describe("Phase 6 ProductionPanels & SKV2 mid-craft save/load parity", function(
         assert.are.equal(4, s2.ledger:getVariantQty("white_bread"))
         assert.are.equal(s.ledger:getVariantQty("white_bread"), s2.ledger:getVariantQty("white_bread"))
     end)
+
+    it("selects Windmill dried_grain recipes without shadowing by milling recipes and preserves JOB_FLAG_ILL", function()
+        local bitMod = require("bit")
+        local RecipesMod = require("src.data.recipes")
+        local s = makeProdStack(2, 2)
+        s.construction:place("Stockpile", 10, 10, { ignoreCost = true })
+        s.construction:place("Granary", 16, 10, { ignoreCost = true })
+        s.construction:place("Armoury", 24, 10, { ignoreCost = true })
+        local millEid = s.construction:place("Windmill", 10, 18, { ignoreCost = true })
+        local tannerEid = s.construction:place("TannerWorkshop", 20, 18, { ignoreCost = true })
+        local dairyEid = s.construction:place("DairyFarm", 28, 18, { ignoreCost = true })
+        assert.is_true(millEid ~= 0 and tannerEid ~= 0 and dairyEid ~= 0)
+        s.jobs:ensureWorkplaces(1)
+        s.production.featureFlags.enableDriedGrain = true
+        s.storage:depositVariant(1, "fine_wheat", 4)
+        s.storage:depositVariant(1, "rye", 4)
+        s.world.pools.Workshop:get(dairyEid).staged_qty = 2
+        s.production:setWorkplaceMode(millEid, "dried_grain")
+
+        local millerEid = s.civic:spawnPeasant(1, 10, 17)
+        s.jobs:assignWorker(millerEid, millEid)
+        local workerEid = s.civic:spawnPeasant(1, 20, 17)
+        s.jobs:assignWorker(workerEid, tannerEid)
+        local job = s.world.pools.Job:get(workerEid)
+        job.flags = bitMod.bor(job.flags, FfiDefs.JOB_FLAG_ILL)
+        local carried = false
+        for t = 1, 200 do
+            s.world:step(SIM_DT, t)
+            if bitMod.band(job.flags, FfiDefs.JOB_FLAG_CARRY_INPUT) ~= 0 then
+                carried = true
+                assert.is_true(bitMod.band(job.flags, FfiDefs.JOB_FLAG_ILL) ~= 0)
+                break
+            end
+        end
+        assert.is_true(carried)
+
+        local millWs = s.world.pools.Workshop:get(millEid)
+        assert.is_true(millWs.recipe_id ~= 0)
+        local picked = RecipesMod.getById(millWs.recipe_id)
+        assert.is_not_nil(picked)
+        assert.are.equal("dried_grain", picked.mode)
+        assert.is_true(bitMod.band(job.flags, FfiDefs.JOB_FLAG_ILL) ~= 0)
+    end)
 end)

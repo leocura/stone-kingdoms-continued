@@ -65,7 +65,19 @@ function TradeLevies.new(world, storage, civic, opts)
         autoLevies = options.autoLevies == true,
         levyIntervalTicks = options.levyIntervalTicks or TradeLevies.DEFAULT_LEVY_INTERVAL_TICKS,
         levyDeadlineTicks = options.levyDeadlineTicks or (30 * 240),
+        lockedTradeCheck = options.lockedTradeCheck,
     }, TradeLevies)
+end
+
+function TradeLevies:setLockedTradeCheck(fn)
+    self.lockedTradeCheck = fn
+end
+
+function TradeLevies:_isLocked(def)
+    if not self.lockedTradeCheck or not def then
+        return false
+    end
+    return self.lockedTradeCheck(def) == true
 end
 
 function TradeLevies:hasMarket(faction)
@@ -119,6 +131,9 @@ function TradeLevies:buyFromMarket(faction, variantOrPhys, qty)
     if not def then
         return false, "Unknown good"
     end
+    if self:_isLocked(def) then
+        return false, def.name .. " trade is locked in this mission"
+    end
     local totalCost = TradeLevies.getMarketBuyPrice(def.id) * amount
     local ks = self.civic:ensureState(fac)
     if ks.gold < totalCost then
@@ -153,6 +168,9 @@ function TradeLevies:sellToMarket(faction, variantOrPhys, qty)
     local def = resolveVariantDef(variantOrPhys)
     if not def then
         return false, "Unknown good"
+    end
+    if self:_isLocked(def) then
+        return false, def.name .. " trade is locked in this mission"
     end
 
     local earned = TradeLevies.getMarketSellPrice(def.id) * amount
@@ -285,6 +303,9 @@ function TradeLevies:buyFromFief(faction, fiefIdx, variantOrSlug, qty)
     if not def then
         return false, "Unknown good"
     end
+    if self:_isLocked(def) then
+        return false, def.name .. " trade is locked in this mission"
+    end
 
     local slotIdx, found = fiefStockFindSlot(fs, def.id)
     if not found or fs.stock_qty[slotIdx] < amount then
@@ -333,6 +354,9 @@ function TradeLevies:sellToFief(faction, fiefIdx, variantOrSlug, qty)
     local def = resolveVariantDef(variantOrSlug)
     if not def then
         return false, "Unknown good"
+    end
+    if self:_isLocked(def) then
+        return false, def.name .. " trade is locked in this mission"
     end
 
     local slotIdx = fiefStockFindSlot(fs, def.id)
@@ -413,7 +437,14 @@ function TradeLevies:onMonthAdvance(faction)
             elseif fs.price_mod_bp < targetBp then
                 fs.price_mod_bp = min(targetBp, fs.price_mod_bp + 200)
             end
-            for vSlug, baseQty in pairs(fiefDef.stock or {}) do
+            local stockKeys = {}
+            for vSlug in pairs(fiefDef.stock or {}) do
+                stockKeys[#stockKeys + 1] = vSlug
+            end
+            table.sort(stockKeys)
+            for k = 1, #stockKeys do
+                local vSlug = stockKeys[k]
+                local baseQty = fiefDef.stock[vSlug]
                 local vid = Variants.resolveId(vSlug)
                 if vid then
                     local slotIdx = fiefStockFindSlot(fs, vid)

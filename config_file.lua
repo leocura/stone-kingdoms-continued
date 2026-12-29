@@ -67,10 +67,23 @@ function config:new()
     -- Set app identity so config gets put in the right directory (%appdata%\LOVE\StoneKingdoms\config.ini)
     love.filesystem.setIdentity("StoneKingdoms")
 
+    local isTestMode = false
+    if type(_G.arg) == "table" then
+        for i = 1, #_G.arg do
+            if _G.arg[i] == "--test" then
+                isTestMode = true
+                break
+            end
+        end
+    end
+
     -- Load config file or create it if it does not exist
+    local needsSave = false
     if love.filesystem.getInfo("config.ini") == nil then
-        print("config.ini not found! creating it...")
-        ini.save("config.ini", defaultConfig)
+        if not isTestMode then
+            print("config.ini not found! creating it...")
+            ini.save("config.ini", defaultConfig)
+        end
     end
     local configFile = shallowCopy(defaultConfig)
     local okParse, configFileValues = pcall(ini.parse, "config.ini")
@@ -100,6 +113,7 @@ function config:new()
                 "Config Parameter %s.%s is invalid type or does not exist. Using default value.", sectionName, key
             ))
             config[sectionName][key] = defaultConfig[sectionName][key]
+            needsSave = true
         end
     end
 
@@ -110,11 +124,13 @@ function config:new()
                 "Config Parameter %s.%s is invalid type or does not exist. Using default value.", sectionName, key
             ))
             config[sectionName][key] = defaultConfig[sectionName][key]
+            needsSave = true
         elseif val < minVal then
             print(string.format(
                 "Config Parameter %s.%s is out of range (must be >= %d). Using default value.", sectionName, key, minVal
             ))
             config[sectionName][key] = defaultConfig[sectionName][key]
+            needsSave = true
         else
             config[sectionName][key] = math.floor(val)
         end
@@ -134,6 +150,7 @@ function config:new()
         (config.video.fullscreenType ~= "desktop" and config.video.fullscreenType ~= "exclusive") then
         print("Config Parameter video.fullscreenType is invalid type or does not exist. Using default value.")
         config.video.fullscreenType = defaultConfig.video.fullscreenType
+        needsSave = true
     end
 
     local function validateVolume(key)
@@ -143,11 +160,13 @@ function config:new()
                 "Config Parameter sound.%s is invalid type or does not exist. Using default value.", key
             ))
             config.sound[key] = defaultConfig.sound[key]
+            needsSave = true
         elseif val > 100 or val < 0 then
             print(string.format(
                 "Config Parameter sound.%s is out of range (must be between 0 and 100). Using default value.", key
             ))
             config.sound[key] = defaultConfig.sound[key]
+            needsSave = true
         end
     end
 
@@ -173,16 +192,19 @@ function config:new()
     end
     if type(config.hotkeys) ~= "table" then
         config.hotkeys = {}
+        needsSave = true
     end
 
-    local dataConfig = {}
-    for k, v in pairs(config) do
-        if type(v) ~= "function" and type(v) ~= "nil" and type(v) ~= "userdata" then
-            dataConfig[k] = v
+    if needsSave and not isTestMode then
+        local dataConfig = {}
+        for k, v in pairs(config) do
+            if type(v) ~= "function" and type(v) ~= "nil" and type(v) ~= "userdata" then
+                dataConfig[k] = v
+            end
         end
-    end
 
-    ini.save("config.ini", dataConfig)
+        ini.save("config.ini", dataConfig)
+    end
 
     return config
 end

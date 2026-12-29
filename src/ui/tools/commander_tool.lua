@@ -179,6 +179,10 @@ function CommanderTool:stopSelected()
         end
         local mot = self.world.pools.Motion:get(eid)
         if mot ~= nil then
+            if self.kinematics and self.kinematics.pathPool and mot.path_handle ~= NULL_HANDLE then
+                self.kinematics.pathPool:free(mot.path_handle)
+                mot.path_handle = NULL_HANDLE
+            end
             mot.path_len = 0
             mot.path_idx = 0
             mot.state = 0
@@ -595,10 +599,17 @@ function CommanderTool:onMousePressed(x, y, button)
             local oilEid = self:findFriendlyOilPotAt(tx, ty)
             if oilEid ~= 0 and self.siegeUnits then
                 local sel = self:pruneSelection()
+                local assigned = 0
                 for i = 1, #sel do
-                    self.siegeUnits:orderCrewOilPot(sel[i], oilEid)
+                    if self.siegeUnits:orderCrewOilPot(sel[i], oilEid) then
+                        assigned = assigned + 1
+                    end
                 end
-                self.commandMode = nil
+                if assigned > 0 then
+                    self.commandMode = nil
+                else
+                    self:_warn("Select Engineers to crew Boiling Oil Pot")
+                end
                 return true
             end
             self:_warn("Click a friendly Boiling Oil Pot")

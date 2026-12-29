@@ -53,9 +53,7 @@ function Production.handlesWorkplace(ws)
     if spec.kind == "workshop" then
         return true
     end
-    if spec.prefabSlug == "Inn" then
-        return true
-    end
+    -- Inn ale consumption & morale coverage are handled authoritatively by CivicSystem:processAleTick.
     return Jobs.isPreserveModeActive(ws.prefab_id, ws.active_mode)
 end
 
@@ -80,11 +78,10 @@ local function pickRecipeForWorkshop(self, fac, ws, reservedMap)
     for i = 1, #list do
         local r = list[i]
         if isRecipeEnabled(self, r) and (r.kind == "workshop" or r.kind == "preservation" or r.kind == "service" or r.kind == "extended") then
-            local modeMatch = (modeSlug == nil or r.mode == nil or r.mode == modeSlug)
-                or (modeSlug == "milling" and r.kind == "workshop")
+            local modeMatch = (modeSlug == nil or r.mode == modeSlug)
+                or (r.mode == nil and not (modeSlug == "dried_grain" and r.kind == "workshop"))
                 or (modeSlug == "leatherArmor" and r.slug == "craft_leather_armor")
                 or (modeSlug == "shield" and r.slug == "craft_iron_armor")
-                or (modeSlug == "serve_ale" and r.slug == "serve_ale")
             if modeMatch then
                 local canCraft = false
                 local vid = 0
@@ -182,6 +179,7 @@ local function startCrafting(self, fac, wpEid, ws, wEid, job, recipe)
     job.stage = STAGE.CRAFT_TICKS
     job.carry_qty = 0
     job.carry_variant_id = 0
+    job.flags = bit.band(job.flags, bit.bnot(FfiDefs.JOB_FLAG_CARRY_INPUT))
     job.target_eid = wpEid
     job.timer_ticks = 0
     self.jobs:stopMotion(wEid)
@@ -203,8 +201,16 @@ local function assignOutputDelivery(self, fac, wpEid, ws, wEid, job, recipe)
         job.stage = STAGE.SEEK_INPUT
         return
     end
+    -- Deposit any secondary recipe outputs (e.g. beeswax alongside honey) directly.
+    for oi = 2, #recipe.outputs do
+        local sec = recipe.outputs[oi]
+        if sec.variantId and sec.qty and sec.qty > 0 then
+            self.storage:depositVariant(fac, sec.variantId, sec.qty)
+        end
+    end
     job.carry_variant_id = primaryOut.variantId
     job.carry_qty = primaryOut.qty
+    job.flags = bit.band(job.flags, bit.bnot(FfiDefs.JOB_FLAG_CARRY_INPUT))
     job.stage = STAGE.DELIVER_OUTPUT
     ws.stage = STAGE.DELIVER_OUTPUT
 
@@ -264,7 +270,7 @@ function Production:stepWorkplace(fac, wpEid, ws, reservedMap)
             end
             job.target_eid = farmEid
             job.stage = STAGE.FETCH_INPUT
-            job.flags = FfiDefs.JOB_FLAG_CARRY_INPUT
+            job.flags = bit.bor(job.flags, FfiDefs.JOB_FLAG_CARRY_INPUT)
             ws.stage = STAGE.FETCH_INPUT
             self.jobs:pathToEntity(wEid, farmEid)
         elseif inpVarId ~= 0 and inpQty > 0 then
@@ -330,6 +336,23 @@ function Production:stepWorkplace(fac, wpEid, ws, reservedMap)
             local varId = ws.reserved_variant_id
             local qty = ws.reserved_qty
             self.jobs:clearWorkplaceReservation(wpEid)
+            if (#recipe.inputs > 0) and (varId == 0 or qty <= 0) then
+                job.stage = STAGE.SEEK_INPUT
+                job.timer_ticks = BACKOFF_TICKS
+                return
+            end
+            if varId == 0 or qty <= 0 then
+                job.stage = STAGE.GO_WORKPLACE
+                job.target_eid = wpEid
+                ws.stage = STAGE.GO_WORKPLACE
+                self.jobs:pathToEntity(wEid, wpEid)
+                return
+            end
+            if self.storage:getPadVariantQty(targetEid, varId) < qty then
+                job.stage = STAGE.SEEK_INPUT
+                job.timer_ticks = BACKOFF_TICKS
+                return
+            end
             local got = self.storage:withdrawVariantExact(fac, varId, qty, {
                 preferredPadEid = targetEid,
                 gx = pos.gx,

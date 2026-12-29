@@ -239,13 +239,24 @@ local function hasUniformForcedNeighbor(cells, ww, wh, x, y, dx, dy, layer, h, c
         end
         return false
     end
-    -- Diagonal corner legs: stop if adjacent to any special cell/height change.
+    -- Diagonal forced neighbors (Harabor & Grastien): blocked orthogonal flank behind (x, y)
+    -- with open forward-side neighbor, plus special/height-change adjacency on diagonal legs.
     local c1 = (x + dx >= 0 and x + dx < ww) and cells[y * ww + x + dx] or nil
     local c2 = (y + dy >= 0 and y + dy < wh) and cells[(y + dy) * ww + x] or nil
     if c1 ~= nil and (cellSpecial(c1) or ((layer == 1 and c1.overpass_height1 or c1.height0) ~= h)) then
         return true
     end
     if c2 ~= nil and (cellSpecial(c2) or ((layer == 1 and c2.overpass_height1 or c2.height0) ~= h)) then
+        return true
+    end
+    local prevX = x - dx
+    local prevY = y - dy
+    if not fastCanStepSameLayer(cells, ww, wh, prevX, y, prevX, prevY, layer, canClimb, factionMask, nav)
+        and fastCanStepSameLayer(cells, ww, wh, x, y, prevX, y + dy, layer, canClimb, factionMask, nav) then
+        return true
+    end
+    if not fastCanStepSameLayer(cells, ww, wh, x, prevY, prevX, prevY, layer, canClimb, factionMask, nav)
+        and fastCanStepSameLayer(cells, ww, wh, x, y, x + dx, prevY, layer, canClimb, factionMask, nav) then
         return true
     end
     return false

@@ -148,7 +148,10 @@ function Locale:ensureLocaleLoaded(langCode)
     if not content then
         return nil
     end
-    local parsed = yaml.eval(content)
+    local ok, parsed = pcall(yaml.eval, content)
+    if not ok or type(parsed) ~= "table" then
+        return nil
+    end
     self.cache[canonical] = parsed
     return parsed
 end
