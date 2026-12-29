@@ -119,12 +119,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/ecs_kernel_spec.lua`, `spec/dual_grid_ecs_spec.lua`, `spec/mapgen_spatial_render_spec.lua`
 
 **Phase 2 Tasks:**
-- [ ] Relocate raw atlas quad coordinate tables (`object_quads`, `quad_offset`, `quaternius_quads`) into `src/assets/raw/` and delete legacy `objects/`, `states/`, `global.lua`, `misc.lua`, `middleclass.lua`, `loveframes/`, `pathfinding_thread.lua`, `compact_array.lua`, deprecated terrain files, `Fernhaven.lua`, `map_fernhaven*.bin`, and legacy OOP specs.
-- [ ] Port Dual-Grid SDF terrain modules into `src/terrain/` with plain Lua metatables (zero `middleclass`, zero `_G`), reading elevation, biome, slope radius, and derived footprint bits directly from `TerrainChunk` (`32×32`) FFI ECS components up to `1024 × 1024`.
-- [ ] Implement `DerivedSpatialSystem` (`src/sim/spatial.lua`) and deterministic seeded `ProceduralMapGen` (`src/sim/mapgen.lua`) generating `fernhaven` and `grasslands` worlds populated with `TerrainChunk`, `Deposit`, and swaying `Flora` ECS entities.
-- [ ] Implement `Camera` (`src/render/camera.lua`) and `WorldSpriteRenderer` (`src/render/world_renderer.lua`) with dual-atlas instanced chunk rendering, renderer-side multi-tile strip slicing, colortable palettes, GPU sprite shadows, and F7/F8 debug overlays—keeping ECS components 100% free of GPU state.
-- [ ] Cut `main.lua` and `conf.lua` over to `src/app.lua` (interactive `love .` booting directly into generated `Fernhaven` with camera controls + minimal status HUD, and `love . --test` running headless Busted via `spec/runner.lua`).
-- [ ] Update `.luacheckrc` and `.github/workflows/ci.yml` to enforce strict `luacheck` across every project `.lua` file; verify `love . --test` (both Xvfb and `SDL_VIDEODRIVER=dummy`) and `luacheck` pass with `0 errors, 0 warnings`.
+- [x] Relocate raw atlas quad coordinate tables (`object_quads`, `quad_offset`, `quaternius_quads`) into `src/assets/raw/` and delete legacy `objects/`, `states/`, `global.lua`, `misc.lua`, `middleclass.lua`, `loveframes/`, `pathfinding_thread.lua`, `compact_array.lua`, deprecated terrain files, `Fernhaven.lua`, `map_fernhaven*.bin`, and legacy OOP specs.
+- [x] Port Dual-Grid SDF terrain modules into `src/terrain/` with plain Lua metatables (zero `middleclass`, zero `_G`), reading elevation, biome, slope radius, and derived footprint bits directly from `TerrainChunk` (`32×32`) FFI ECS components up to `1024 × 1024`.
+- [x] Implement `DerivedSpatialSystem` (`src/sim/spatial.lua`) and deterministic seeded `ProceduralMapGen` (`src/sim/mapgen.lua`) generating `fernhaven` and `grasslands` worlds populated with `TerrainChunk`, `Deposit`, and swaying `Flora` ECS entities.
+- [x] Implement `Camera` (`src/render/camera.lua`) and `WorldSpriteRenderer` (`src/render/world_renderer.lua`) with dual-atlas instanced chunk rendering, renderer-side multi-tile strip slicing, colortable palettes, GPU sprite shadows, and F7/F8 debug overlays—keeping ECS components 100% free of GPU state.
+- [x] Cut `main.lua` and `conf.lua` over to `src/app.lua` (interactive `love .` booting directly into generated `Fernhaven` with camera controls + minimal status HUD, and `love . --test` running headless Busted via `spec/runner.lua`).
+- [x] Update `.luacheckrc` and `.github/workflows/ci.yml` to enforce strict `luacheck` across every project `.lua` file; verify `love . --test` (both Xvfb and `SDL_VIDEODRIVER=dummy`) and `luacheck` pass with `0 errors, 0 warnings`.
 
 ---
 
@@ -260,19 +260,21 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 1 Complete:** Pure, zero-`_G`-mutation 100% FFI ECS kernel + `30 Hz` deterministic `Clock` + lossless asset/audio/locale loaders + exhaustive integer-ID gameplay catalogs extracted and verified against legacy `objects/` and `saves/Missions/`.
+- **Phase 2 Complete:** Full legacy demolition & pure ECS cutover completed. Raw atlas quad tables relocated to `src/assets/raw/`; `objects/`, `states/`, `global.lua`, `misc.lua`, `libraries/{middleclass,loveframes,pathfinding_thread,compact_array,gamestate}`, `terrain/`, `shaders/terrain.glsl`, `saves/map_fernhaven*.bin`, `saves/Missions/`, and legacy OOP specs deleted.
   - **Key Decisions:**
-    - `src/assets/quads.lua` executes legacy/raw `object_quads.lua`, `quad_offset.lua`, and `quaternius_quads.lua` inside a sandboxed `setfenv` environment (checking `src/assets/raw/` first for Phase 2 cutover, falling back to `objects/`).
-    - `src/ecs/ffi_defs.lua` guards `ffi.cdef` idempotently with `pcall(ffi.typeof, "SK_Position")`, avoiding `_G` state.
-    - `src/ecs/pool.lua` uses 128 on-demand sparse pages (`uint32_t[1024]`) per pool to avoid wasting memory on smaller pools while keeping `O(1)` lookup and swap-remove.
-    - `src/data/prefabs.lua` normalizes `FletcherWorkshop`/`PoleturnerWorkshop`/`BlacksmithWorkshop` build keys to `Fletcher`/`Poleturner`/`Blacksmith` (with `LEGACY_KEY_ALIASES`) and preserves both core structure footprint (`w`, `h`) and placement footprint (`placementW`, `placementH`), covering all 98 `objects/Structures/*.lua` classes + `Crenellation` (`99` prefabs) plus `FLORA_DEFS` and `DEPOSIT_DEFS`.
-    - `src/data/variants.lua` promotes `iron_ore`, `pitch`, `hops`, and all 8 weapons into first-class integer-ID variants alongside the 16 built-ins, preservation chains (`dried_grain`, `hardtack`, `spiced_ale`, plus Phase 6 `salted_meat`, `smoked_fish`, `dried_fruit`, `aged_cheese`), and all 9 extended-chain variants.
-    - `src/assets/colortables.lua` accounts for `Shrub`'s 20 palettes (all other 48 directories have 10).
-    - `.luacheckrc` now enforces strict `allow_defined = false` on `src/` and `spec/ecs_kernel_parity_spec.lua`.
+    - `src/terrain/TerrainChunkView.lua` binds Dual-Grid SDF height/gradient/normal/footprint evaluation straight to `World`'s `SK_TerrainChunk` (`32×32`) FFI pool with zero duplicate authoritative terrain arrays; `footprint` (`uint16_t[]`) and `gpuDirtyChunks` are pure derived caches decoupled from `world.dirtyChunks`.
+    - `src/core/visual_flags.lua` shares `SK_Visual.flags` bit constants between `src/sim/mapgen.lua` and `src/render/world_renderer.lua` without any `sim -> render` dependency.
+    - `src/sim/mapgen.lua` uses an overflow-safe 32-bit unsigned Mulberry32 PRNG (16-bit split multiply) and 2D value noise/fBM so identical seeds produce byte-identical `TerrainChunk` pools and entity counts across runs (`fernhaven` valley/river/plateau/ramp and `grasslands` open plain).
+    - `src/sim/spatial.lua` implements `DerivedSpatialSystem` (`headEid[W*H]` + `SK_Position.next_in_tile`) with O(1) incremental `linkEntity`/`unlinkEntity`/`relocate` and stale-link pruning plus full `rebuildAll()`.
+    - `src/render/world_renderer.lua` keeps ECS components 100% free of GPU fields, builds per-chunk dynamic instanced `Mesh`es for both `stronghold_assets_packed_v12-hd.png` and `quaternius_atlas.png`, builds the 49-directory colortable `VolumeImage` lazily, slices `N×N` `MULTI_STRIP` structures into `2N-1` seamless strips aligned at uniform screen-space `Y` with SW/SE front-face depth sorting (zero `*Alias` entities), and swaps `INTERIOR` cutaway quads from `Prefabs`.
+    - `shaders/postshader.lua` removed its `TerrainPipeline` dependency and all `_G.LOVE_POSTSHADER_*` globals; `shaders/UniformCache.lua` dropped `_G.unpack`.
+    - `.luacheckrc` enforces strict `allow_defined = false` repo-wide (excluding only `busted/`, `libraries/`, `src/assets/raw/`, `scripts/`, `archive/`); `.github/workflows/ci.yml` runs `luacheck .` + headless Busted (Xvfb & `SDL_VIDEODRIVER=dummy`) + `.love` packaging.
+    - Note: `xvfb-run` is not installed locally in this environment (CI runs it on `ubuntu-24.04`); verified with `SDL_VIDEODRIVER=dummy` on LÖVE 11.5.
   - **Verification:**
-    - `luacheck src/ spec/ecs_kernel_parity_spec.lua`: `0 warnings / 0 errors in 18 files`.
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `1328 successes, 0 failures, 0 errors, 0 pending in 33.99s`.
-- **Next Step:** Ready to begin **Phase 2** (relocate raw quad coordinate tables into `src/assets/raw/`, demolish legacy OOP/LoveFrames/deprecated terrain/Fernhaven files, port Dual-Grid SDF onto `TerrainChunk` FFI ECS entities, build `DerivedSpatialSystem`, `ProceduralMapGen`, `Camera`, `WorldSpriteRenderer`, and cut `main.lua` over) in a fresh chat session.
+    - `luacheck .`: `0 warnings / 0 errors in 52 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `21 successes / 0 failures / 0 errors / 0 pending : 1.95s` (exit code `0`).
+    - Zero residual legacy imports (`objects.*`, `middleclass`, `loveframes`, `pathfinding_thread`, `TerrainPipeline`, `TerrainGrid`, `compact_array`, `gamestate`) across `src/`, `shaders/`, `main.lua`, `conf.lua`, and `spec/`.
+- **Next Step:** Ready to begin **Phase 3** (`src/core/save.lua` `SKV2` binary LZ4 FFI pool serialization, `src/sim/nav_surface.lua` `DerivedNavSystem`, `src/sim/path_pool.lua`, `src/sim/pathfinder.lua`, `src/sim/kinematics.lua`, and specs) in a fresh chat session.
 
 ---
 
@@ -285,18 +287,19 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `main.lua`
   - `conf.lua`
   - `config_file.lua`
+  - `src/app.lua`
   - `.luacheckrc`
   - `.github/workflows/ci.yml`
-- **Preserved Dual-Grid Terrain & Shaders (to refactor off `_G.class` into `src/terrain/` in Phase 2):**
-  - `terrain/TerrainConfig.lua`
-  - `terrain/TerrainGrid.lua`
-  - `terrain/ControlMap.lua`
-  - `terrain/DualGridMesh.lua`
-  - `terrain/DualGridRenderer.lua`
-  - `terrain/ShadowLightmap.lua`
-  - `terrain/TerrainGrounding.lua`
-  - `terrain/TerrainBrush.lua`
-  - `terrain/TerrainDebugOverlay.lua`
+- **Dual-Grid Terrain (`src/terrain/`) & Shaders (`shaders/`):**
+  - `src/terrain/TerrainConfig.lua`
+  - `src/terrain/TerrainChunkView.lua`
+  - `src/terrain/ControlMap.lua`
+  - `src/terrain/DualGridMesh.lua`
+  - `src/terrain/DualGridRenderer.lua`
+  - `src/terrain/ShadowLightmap.lua`
+  - `src/terrain/TerrainGrounding.lua`
+  - `src/terrain/TerrainBrush.lua`
+  - `src/terrain/TerrainDebugOverlay.lua`
   - `shaders/dual_grid_terrain.glsl`
   - `shaders/main.glsl`
   - `shaders/sprite_grounding.glsl`
@@ -304,13 +307,17 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1 Kernel, Assets, Data & Parity Spec:**
+- **Phase 1 & 2 Kernel, Assets, Raw Quads, Data, Sim, Render & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
+  - `src/core/visual_flags.lua`
   - `src/ecs/ffi_defs.lua`
   - `src/ecs/pool.lua`
   - `src/ecs/world.lua`
   - `src/assets/quads.lua`
+  - `src/assets/raw/object_quads.lua`
+  - `src/assets/raw/quad_offset.lua`
+  - `src/assets/raw/quaternius_quads.lua`
   - `src/assets/animations.lua`
   - `src/assets/colortables.lua`
   - `src/assets/audio.lua`
@@ -322,24 +329,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/data/units.lua`
   - `src/data/lords.lua`
   - `src/data/missions.lua`
-  - `spec/ecs_kernel_parity_spec.lua`
-- **Source Registries & Data Tables to Extract in Phase 1 (Before Phase 2 Demolition):**
-  - `objects/object_quads.lua`
-  - `objects/quad_offset.lua`
-  - `objects/quaternius_quads.lua`
-  - `objects/Environment/env_quads.lua`
-  - `objects/Animations/`
-  - `objects/buildings.lua`
-  - `objects/Combat/StructureStats.lua`
-  - `objects/Combat/UnitStats.lua`
-  - `objects/Controllers/AILordProfiles.lua`
-  - `objects/Economy/VariantRegistry.lua`
-  - `objects/Economy/ProductionChains.lua`
-  - `objects/Economy/PreservationChains.lua`
-  - `objects/Economy/ExtendedChains.lua`
-  - `objects/Economy/BiomeRegistry.lua`
-  - `objects/Economy/EconomyConfig.lua`
-  - `objects/Economy/SeasonCalendar.lua`
-  - `saves/Missions/`
-  - `sounds/fx.lua`, `sounds/fx_volume.lua`, `sounds/music.lua`, `sounds/speech.lua`
-  - `locale/source/strings.yaml`, `locale/por.yaml`
+  - `src/sim/spatial.lua`
+  - `src/sim/mapgen.lua`
+  - `src/render/camera.lua`
+  - `src/render/world_renderer.lua`
+  - `spec/love-mocks.lua`
+  - `spec/runner.lua`
+  - `spec/ecs_kernel_spec.lua`
+  - `spec/dual_grid_ecs_spec.lua`
+  - `spec/mapgen_spatial_render_spec.lua`

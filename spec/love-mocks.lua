@@ -1,33 +1,74 @@
----@diagnostic disable: duplicate-set-field
--- mocks for LÖVE functions
-local unpack = _G.unpack or table.unpack
+-- Headless LÖVE API mocks for running pure ECS, terrain, mapgen, and renderer specs without GPU/window.
 
 local font = {
     getAscent = function() return 10 end,
     getBaseline = function() return 10 end,
     getDPIScale = function() return 1 end,
     getDescent = function() return 10 end,
-    getFilter = function() return end,
-    getHeight = function() return 1000 end,
-    getKerning = function() return end,
-    getLineHeight = function() return 10 end,
-    getWidth = function() return 2000 end,
-    getWrap = function() return true end,
-    hasGlyphs = function() return false end,
-    setFallbacks = function(a, ...) return end,
-    setFilter = function(a, b, c) return end,
-    setLineHeight = function(x) return end,
-    getDimensions = function() return 6000, 6000 end,
-    setWrap = function() return end,
+    getFilter = function() return "linear", "linear" end,
+    getHeight = function() return 16 end,
+    getKerning = function() return 0 end,
+    getLineHeight = function() return 16 end,
+    getWidth = function() return 100 end,
+    getWrap = function() return 100, { "" } end,
+    hasGlyphs = function() return true end,
+    setFallbacks = function() end,
+    setFilter = function() end,
+    setLineHeight = function() end,
+    getDimensions = function() return 100, 16 end,
+    setWrap = function() end,
 }
 
-local Quadmt = {
+local function makeMockImage(w, h)
+    return {
+        getDimensions = function() return w or 64, h or 64 end,
+        getPixelDimensions = function() return w or 64, h or 64 end,
+        getWidth = function() return w or 64 end,
+        getHeight = function() return h or 64 end,
+        setFilter = function() end,
+        setWrap = function() end,
+        replacePixels = function() end,
+        release = function() end,
+    }
+end
+
+local function makeMockMesh()
+    return {
+        _texture = nil,
+        _verts = nil,
+        attachAttribute = function() end,
+        detachAttribute = function() end,
+        flush = function() end,
+        getDrawMode = function() return "triangles" end,
+        getDrawRange = function() return 1, 0 end,
+        getTexture = function(self) return self._texture end,
+        getVertex = function() return 0, 0 end,
+        getVertexAttribute = function() return 0, 0 end,
+        getVertexCount = function(self) return self._verts and #self._verts or 0 end,
+        getVertexFormat = function() return {} end,
+        getVertices = function(self) return self._verts or {} end,
+        hasVertexColors = function() return false end,
+        isAttributeEnabled = function() return true end,
+        setAttributeEnabled = function() end,
+        setDrawMode = function() end,
+        setDrawRange = function() end,
+        setTexture = function(self, tex) self._texture = tex end,
+        setVertex = function() end,
+        setVertexAttribute = function() end,
+        setVertexColors = function() end,
+        setVertexMap = function() end,
+        setVertices = function(self, verts) self._verts = verts end,
+        release = function() end,
+    }
+end
+
+local QuadMt = {
     __eq = function(a, b)
         if #a ~= #b then
             return false
         end
-        for i, v in ipairs(a) do
-            if b[i] ~= v then
+        for i = 1, #a do
+            if b[i] ~= a[i] then
                 return false
             end
         end
@@ -35,8 +76,8 @@ local Quadmt = {
     end,
     __tostring = function(self)
         local buffer = {}
-        for i, v in ipairs(self) do
-            buffer[i] = tostring(v)
+        for i = 1, #self do
+            buffer[i] = tostring(self[i])
         end
         return "quad: {" .. table.concat(buffer, ",") .. "}"
     end,
@@ -45,226 +86,131 @@ local Quadmt = {
     end,
     getTextureDimensions = function(self)
         return self[5], self[6]
-    end
+    end,
 }
+QuadMt.__index = QuadMt
 
-Quadmt.__index = Quadmt
+local currentDepthMode, currentDepthWrite = "always", false
+local currentCanvas = nil
+local currentShader = nil
+
 love.graphics = {
-    clear = function()
-    end,
-    draw = function()
-    end,
-    flushBatch = function()
-    end,
+    clear = function() end,
+    draw = function() end,
+    drawInstanced = function() end,
+    flushBatch = function() end,
     newQuad = function(...)
-        return setmetatable({ ... }, Quadmt)
+        return setmetatable({ ... }, QuadMt)
     end,
     newImage = function(filename)
-        if filename and filename.clone then return font end
-        if type(filename) ~= "string" then error("love.graphics.newImage expects a string, but got a " .. filename) end
-        local fileExists = love.filesystem.getInfo(filename)
-        if not fileExists then error("trying to load file: " .. tostring(filename) .. " but it doesn't exist") end
-        return font
+        if type(filename) == "table" then
+            return makeMockImage(filename.getWidth and filename:getWidth() or 64, filename.getHeight and filename:getHeight() or 64)
+        end
+        if type(filename) == "string" then
+            if not love.filesystem.getInfo(filename) then
+                error("trying to load missing image: " .. tostring(filename))
+            end
+        end
+        return makeMockImage(64, 64)
+    end,
+    newArrayImage = function(_slices)
+        return makeMockImage(256, 256)
     end,
     newVolumeImage = function()
-
+        return makeMockImage(100, 100)
+    end,
+    newCanvas = function(w, h)
+        return makeMockImage(w or 1280, h or 720)
+    end,
+    newShader = function()
+        return {
+            hasUniform = function() return true end,
+            send = function() end,
+            release = function() end,
+        }
     end,
     newText = function()
-        return {
-            getWidth = function() return 100 end
-        }
+        return { getWidth = function() return 100 end }
     end,
-    newShader = function() return {} end,
     newFont = function() return font end,
     newImageFont = function() return font end,
-    getLastDrawq = function()
+    setDefaultFilter = function() end,
+    setCanvas = function(c) currentCanvas = c end,
+    getCanvas = function() return currentCanvas end,
+    setShader = function(s) currentShader = s end,
+    getShader = function() return currentShader end,
+    setDepthMode = function(mode, write)
+        if mode == nil then
+            currentDepthMode, currentDepthWrite = "always", false
+        else
+            currentDepthMode, currentDepthWrite = mode, write == true
+        end
     end,
-    setDefaultFilter = function()
-    end,
-    reset = function()
-    end,
-    push = function()
-    end,
-    translate = function()
-    end,
-    setBackgroundColor = function()
-    end,
-    getTextureTypes = function()
-    end,
-    pop = function()
-    end,
-    scale = function()
-    end,
+    getDepthMode = function() return currentDepthMode, currentDepthWrite end,
+    setBlendMode = function() end,
+    setColor = function() end,
+    getBackgroundColor = function() return 0.1, 0.1, 0.1, 1.0 end,
+    setBackgroundColor = function() end,
+    reset = function() end,
+    origin = function() end,
+    push = function() end,
+    pop = function() end,
+    translate = function() end,
+    scale = function() end,
+    polygon = function() end,
+    rectangle = function() end,
     isActive = function() return false end,
-    newMesh = function()
-        return {
-            attachAttribute = function()
-            end,
-            detachAttribute = function()
-            end,
-            flush = function()
-            end,
-            getDrawMode = function()
-            end,
-            getDrawRange = function()
-            end,
-            getImage = function()
-            end,
-            getTexture = function(self)
-                return self._texture
-            end,
-            getVertex = function()
-            end,
-            getVertexAttribute = function()
-            end,
-            getVertexCount = function()
-            end,
-            getVertexFormat = function()
-            end,
-            getVertexMap = function()
-            end,
-            getVertices = function()
-            end,
-            hasVertexColors = function()
-            end,
-            isAttributeEnabled = function()
-            end,
-            setAttributeEnabled = function()
-            end,
-            setDrawMode = function()
-            end,
-            setDrawRange = function()
-            end,
-            setImage = function()
-            end,
-            setTexture = function(self, tex)
-                self._texture = tex
-            end,
-            setVertex = function()
-            end,
-            setVertexAttribute = function()
-            end,
-            setVertexColors = function()
-            end,
-            setVertexMap = function()
-            end,
-            setVertices = function()
-            end,
-        }
-    end,
-    newSpriteBatch = function()
-        return {
-            add = function(a, b, c, d, e, f)
-            end,
-            attachAttribute = function(a, b, c, d, e, f)
-            end,
-            clear = function(a, b, c, d, e, f)
-            end,
-            flush = function(a, b, c, d, e, f)
-            end,
-            getBufferSize = function(a, b, c, d, e, f)
-            end,
-            getCount = function(a, b, c, d, e, f)
-            end,
-            getImage = function(a, b, c, d, e, f)
-            end,
-            getTexture = function(a, b, c, d, e, f)
-            end,
-            set = function(a, b, c, d, e, f)
-            end,
-            setColor = function(a, b, c, d, e, f)
-            end,
-            setImage = function(a, b, c, d, e, f)
-            end,
-            setTexture = function(a, b, c, d, e, f)
-            end,
-        }
-    end,
-    print = function()
-    end,
-    printf = function()
-    end,
-    getHeight = function() return 1080 end,
-    getWidth = function() return 1920 end,
-    getDimensions = function() return 1920, 1080 end,
+    newMesh = makeMockMesh,
+    print = function() end,
+    printf = function() end,
+    getHeight = function() return 720 end,
+    getWidth = function() return 1280 end,
+    getDimensions = function() return 1280, 720 end,
+    getPixelDimensions = function() return 1280, 720 end,
 }
 
 love.window = {
-    getMode = function() return 1920, 1080, { fullscreen = true, fullscreentype = "desktop", vsync = true, msaa = 2, resizable = true, borderless = true, centered = true, display = 2, srgb = false } end,
-    setFullscreen = function() return end,
-    getFullscreenModes = function(a) return { { width = 1920, height = 1080 } } end
+    getMode = function()
+        return 1280, 720, {
+            fullscreen = false,
+            fullscreentype = "desktop",
+            vsync = true,
+            msaa = 1,
+            resizable = true,
+            borderless = false,
+            centered = true,
+            display = 1,
+            srgb = false,
+        }
+    end,
+    setFullscreen = function() end,
+    getFullscreenModes = function()
+        return { { width = 1280, height = 720 } }
+    end,
 }
 
 love.audio = {
-    getActiveEffects = function() return {} end,
-    getActiveSourceCount = function() return 0 end,
-    getDistanceModel = function() return {} end,
-    getDopplerScale = function() return 1 end,
-    getEffect = function()
-    end,
-    getMaxSceneEffects = function()
-    end,
-    getMaxSourceEffects = function()
-    end,
-    getNumSources = function()
-    end,
-    getOrientation = function()
-    end,
-    getPosition = function()
-    end,
-    getRecordingDevices = function() return 0 end,
-    getSourceCount = function() return 1 end,
-    getVelocity = function()
-    end,
-    getVolume = function() return 100 end,
-    isEffectsSupported = function()
-    end,
-    newQueueableSource = function()
-    end,
+    setPosition = function() end,
+    setVolume = function() end,
+    getVolume = function() return 1 end,
     newSource = function()
         return {
-            setVolumeLimits = function(a)
-            end,
-            getVolumeLimits = function(a)
-            end,
-            play = function()
-            end,
-            setRelative = function(a)
-            end,
-            setPosition = function(a)
-            end,
-            setPitch = function(a)
-            end,
-            setVolume = function(a)
-            end,
+            setVolumeLimits = function() end,
+            getVolumeLimits = function() return 0, 1 end,
+            play = function() end,
+            setRelative = function() end,
+            setPosition = function() end,
+            setPitch = function() end,
+            setVolume = function() end,
         }
-    end,
-    pause = function()
-    end,
-    play = function()
-    end,
-    resume = function()
-    end,
-    rewind = function()
-    end,
-    setDistanceModel = function()
-    end,
-    setDopplerScale = function()
-    end,
-    setEffect = function()
-    end,
-    setMixWithSystem = function()
-    end,
-    setOrientation = function()
-    end,
-    setPosition = function()
-    end,
-    setVelocity = function()
-    end,
-    setVolume = function()
     end,
 }
 
-love.mouse.newCursor = function(a, b, c) return {} end
-love.mouse.setCursor = function(a)
-end
+love.mouse = love.mouse or {}
+love.mouse.newCursor = function() return {} end
+love.mouse.setCursor = function() end
+love.mouse.isDown = function() return false end
+love.mouse.getPosition = function() return 0, 0 end
+
+love.keyboard = love.keyboard or {}
+love.keyboard.isDown = function() return false end

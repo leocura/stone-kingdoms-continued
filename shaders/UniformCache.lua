@@ -1,7 +1,7 @@
 -- Per-shader uniform presence cache, dirty-value deduplication, reusable vector buffers,
 -- and log-once error reporting (eliminates per-frame closures, vector table churn, and silent pcalls).
 
-local unpackFn = _G.unpack or table.unpack
+local unpackFn = table.unpack or unpack
 
 local UniformCache = {}
 UniformCache.__index = UniformCache

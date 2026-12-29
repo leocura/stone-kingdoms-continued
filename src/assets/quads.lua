@@ -91,7 +91,6 @@ function Quads.load(opts)
 
     local legacySource, legacyPath = readSourceFile({
         "src/assets/raw/object_quads.lua",
-        "objects/object_quads.lua",
     })
 
     local fakeLegacyG = {
@@ -123,7 +122,6 @@ function Quads.load(opts)
     if loadOffsets then
         local offsetSource, offsetPath = readSourceFile({
             "src/assets/raw/quad_offset.lua",
-            "objects/quad_offset.lua",
         })
         local fakeOffsetMap = {}
         local fakeOffsetG = {
@@ -159,7 +157,6 @@ function Quads.load(opts)
 
     local quatSource, quatPath = readSourceFile({
         "src/assets/raw/quaternius_quads.lua",
-        "objects/quaternius_quads.lua",
     })
     local fakeQuatG = {
         quadAtlas = {},
