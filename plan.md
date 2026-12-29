@@ -163,12 +163,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 - `spec/ui_stack_and_construction_spec.lua`
 
 **Phase 4 Tasks:**
-- [ ] Build `src/ui/theme.lua`, `layout.lua`, `widgets.lua`, and LIFO `src/ui/input_stack.lua` enforcing deterministic input priority (modals/overlays → active world tools → clickable structures/units → camera) and single-rule `Escape` unwinding.
-- [ ] Build Main Menu, Freebuild Picker (preset, seed, biome, raid toggle), Campaign Picker, Load/Save browser, Pause modal, and Settings modal (Graphics/Sound/Hotkeys/Interface with live resize & audio rescaling).
-- [ ] Build data-driven `ActionBar` (`src/ui/action_bar.lua`) with declarative panel descriptors and all construction category groups (`castle`, `industry/resources`, `farms/food`, `town/housing/good/fear`, `weapons/military`).
-- [ ] Implement `ConstructionSystem` (`src/sim/construction.lua`) + `BuildTool`, `WallDragTool` (Bresenham wall/moat/crenellation/trap line preview & placement), and `DemolishTool` driven strictly by `src/data/prefabs.lua` predicates (zero hardcoded building-name `if/elseif` chains).
-- [ ] Write `spec/ui_stack_and_construction_spec.lua` testing LIFO `Escape` unwinding, modal input capture, active build tool priority over clickable structures, Quarry/Mine exact footprint deposit validation, Keep upgrade replacement, and attachment-first demolition.
-- [ ] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
+- [x] Build `src/ui/theme.lua`, `layout.lua`, `widgets.lua`, and LIFO `src/ui/input_stack.lua` enforcing deterministic input priority (modals/overlays → active world tools → clickable structures/units → camera) and single-rule `Escape` unwinding.
+- [x] Build Main Menu, Freebuild Picker (preset, seed, biome, raid toggle), Campaign Picker, Load/Save browser, Pause modal, and Settings modal (Graphics/Sound/Hotkeys/Interface with live resize & audio rescaling).
+- [x] Build data-driven `ActionBar` (`src/ui/action_bar.lua`) with declarative panel descriptors and all construction category groups (`castle`, `industry/resources`, `farms/food`, `town/housing/good/fear`, `weapons/military`).
+- [x] Implement `ConstructionSystem` (`src/sim/construction.lua`) + `BuildTool`, `WallDragTool` (Bresenham wall/moat/crenellation/trap line preview & placement), and `DemolishTool` driven strictly by `src/data/prefabs.lua` predicates (zero hardcoded building-name `if/elseif` chains).
+- [x] Write `spec/ui_stack_and_construction_spec.lua` testing LIFO `Escape` unwinding, modal input capture, active build tool priority over clickable structures, Quarry/Mine exact footprint deposit validation, Keep upgrade replacement, and attachment-first demolition.
+- [x] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
 
 ---
 
@@ -260,18 +260,18 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 3 Complete:** Binary FFI save/load (`SKV2`), pure dirty-tile two-layer `NavSurface`, pure-FFI `PathPool` + generation-stamped LRU `PathCache`, main-thread deterministic FFI two-layer JPS pathfinder, and zero-GC-churn fixed-point `KinematicsSystem` completed and verified.
+- **Phase 4 Complete:** Custom UI toolkit, LIFO `UIInputStack`, `KeybindManager`, all 6 menus/modals, declarative diegetic `ActionBar`, data-driven `ConstructionSystem`, and `BuildTool` / `WallDragTool` / `DemolishTool` completed, integrated into `src/app.lua` + `main.lua`, and verified.
   - **Key Decisions:**
-    - `src/core/save.lua` encodes a naturally aligned 52-byte `SK_SaveHeader` (`magic="SKV2"`, `schema_version=2`, `tick`, `seed`, `chunks_w/h`, `max_entities`, `alive_count`, `free_top`, `pool_count`, `compression`, `meta_len`, `uncompressed_len`, `compressed_len`, `payload_crc32`), escaped `key=value` metadata (readable via `readMetadata`/`listSaves` without decompressing payloads), LZ4-compressed raw entity directory + dense pool byte slices, zero-mutation validation before applying state, atomic `.tmp`/`.bak` commit via `os.rename` (with fallback rollback), and full derived-cache dirty/rebuild callbacks on load.
-    - `src/sim/nav_surface.lua` implements `DerivedNavSystem` over canonical 6-byte `SK_NavCell` structs with zero imperative undo hooks: re-evaluates dirty tiles from `TerrainChunkView` + surviving entities in `SpatialTileHeads` (handling `Moat` overridden by lowered `Drawbridge`, `StoneWall`/`StoneStairs`/`WoodenStairs`/`WalkableWoodenWall` heights with `MAX_GROUND_STEP=16`, `MAX_CLIMB_STEP=24`, `MAX_BRIDGE_STEP=64`, `SiegeLadder`/climb bridges, flora vs stumps/shrubs, deposit walkability, and two-layer gatehouse arches + `layer=1` overpasses). Exposes zero-boxing scalar pointer views (`cellsU8`, `cellsU16`) and non-recursive `canStep`.
-    - `src/sim/spatial.lua` updated `unlinkFromTile` and `linkEntity` to use `posPool:denseIndexOf` + `posData[idx]` (avoiding boxed `SK_Position&` references on tile crossings).
-    - `src/sim/path_pool.lua` implements a segregated-size FFI `SK_Waypoint` slab arena (`16/64/256/1024`, positive 15-bit generational `uint32_t` handles) and an independent chained-hash FFI LRU `PathCache` keyed on `(start, goal, layers, profile, navVersion)`.
-    - `src/sim/pathfinder.lua` implements pure-FFI two-layer JPS with stamp-based `O(1)` reset, binary min-heap, uniform-flat jumping (stopping at goals, forced neighbors, height steps, overpasses, climb bridges, and auto-gates), cache lookup *before* search, multi-goal perimeter search (`findPathToGoals`) with bbox octile heuristic and zero `NavCell` mutation, and deterministic FIFO `processQueue` expansion budgeting.
-    - `src/sim/kinematics.lua` implements fixed-point `1/1024`-tile `30 Hz` movement with exact `INV_SQRT2` diagonal speed parity, `DIR_LUT` isometric screen-compass direction mapping, `FLAG_CLIMBING` & elevation/layer transitions, dynamic mid-path block handling (`STATE_BLOCKED`), deferred `spatial:linkEntity` relocation buffer (without marking `NavSurface` dirty), `getInterpolatedPos` smooth render interpolation, zero-allocation `SK_Visual` anim frame progression, and `ffi.offsetof`-verified scalar pointer views eliminating LuaJIT `struct&` cdata boxing (`< 32 KB` across 200 movers × 1,000 ticks even when LuaJIT side-exits hit interpreter fallback).
+    - `src/ui/theme.lua`, `src/ui/layout.lua`, and `src/ui/widgets.lua` form a pure, `_G`-free, LoveFrames-free immediate-draw + retained-hitbox UI toolkit supporting nine-slice buttons, image buttons, panels, tabs, checkboxes, sliders, steppers, scroll lists with scissor clipping, text inputs, viewport-clamped tooltips, HiDPI/user UI scaling, and identical headless test execution.
+    - `src/ui/input_stack.lua` enforces strict LIFO routing and single-rule `Escape` unwinding across `camera` → `world_selection` → `active_tool` → `action_bar` → `modal` (keeping `active_tool` strictly below `action_bar` so HUD clicks never leak into placement, while `action_bar` passes `Escape` straight down to cancel the active tool first).
+    - `src/core/keybinds.lua` + `config_file.lua` (`interface` and `hotkeys` sections) back `SettingsModal` (Graphics, Sound, Hotkeys with live capture & conflict swapping where `Escape` cancels capture before closing Settings, and Interface with live locale/scale/camera pan updates).
+    - `src/ui/screens/` provides `main_menu.lua`, `freebuild_modal.lua`, `campaign_modal.lua`, `load_save_modal.lua` (backed by `SKV2` `Save.listSaves`/`save`/`load`/`delete` with automatic world dimension reallocation), `pause_modal.lua`, and `settings_modal.lua`.
+    - `src/ui/action_bar.lua` exposes declarative `registerPanel(mode, spec)` for Phases 5–7 and populates construction categories dynamically from `src/data/prefabs.lua` (`castle`, `industry`, `farms`, `town`, `military`, `keep`) with Scribe mood portraits, popularity/gold/population readouts, speed controls, and warning toasts.
+    - `src/data/prefabs.lua` gained declarative `keepsHost` (`BoilingOilPot`, `Crenellation`, `DrawbridgeEast`, `DrawbridgeSouth`) and `linearDraggable` flags so `src/sim/construction.lua` and tool selection operate with zero hardcoded building-name branches (verified by static spec check). `ConstructionSystem` handles exact-footprint `requireDeposit` (`Quarry`, `Mine`, `PitchRig`), `requireBuilding`, `requireNearBuilding`, `requireAdjacentIfExists`, `allowedObstacles` + `requireMinHeight`, Keep tier upgrade replacement, optional starter `keep -> stockpile -> granary -> free` gating, injectable `economy` hooks for Phase 5 `StorageSystem`, Bresenham line placement, and flag-priority attachment-first demolition leaving underlying hosts/moats intact for `DerivedNavSystem`.
   - **Verification:**
-    - `luacheck .`: `0 warnings / 0 errors in 59 files` (strict `allow_defined = false`).
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `36 successes / 0 failures / 0 errors / 0 pending : 2.72514 seconds` (exit code `0`).
-- **Next Step:** Ready to begin **Phase 4** (`src/ui/` custom UI toolkit, LIFO `UIInputStack`, menus/settings, diegetic `ActionBar`, `src/sim/construction.lua`, `BuildTool`/`WallDragTool`/`DemolishTool`, and specs) in a fresh chat session.
+    - `luacheck .`: `Total: 0 warnings / 0 errors in 76 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `46 successes / 0 failures / 0 errors / 0 pending : 3.717928 seconds` (exit code `0`).
+- **Next Step:** Ready to begin **Phase 5** (`StoragePad` FFI inventory engine, `DerivedLedger`, `CivicSystem`, `TradeAndLevySystem`, Economy ActionBar panels & `LedgerOverlay`) in a fresh chat session.
 
 ---
 
@@ -304,11 +304,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1–3 Kernel, Assets, Raw Quads, Data, Core, Sim, Render & Specs:**
+- **Phase 1–4 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
   - `src/core/visual_flags.lua`
   - `src/core/save.lua`
+  - `src/core/keybinds.lua`
   - `src/ecs/ffi_defs.lua`
   - `src/ecs/pool.lua`
   - `src/ecs/world.lua`
@@ -333,8 +334,23 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/sim/path_pool.lua`
   - `src/sim/pathfinder.lua`
   - `src/sim/kinematics.lua`
+  - `src/sim/construction.lua`
   - `src/render/camera.lua`
   - `src/render/world_renderer.lua`
+  - `src/ui/theme.lua`
+  - `src/ui/layout.lua`
+  - `src/ui/widgets.lua`
+  - `src/ui/input_stack.lua`
+  - `src/ui/action_bar.lua`
+  - `src/ui/screens/main_menu.lua`
+  - `src/ui/screens/freebuild_modal.lua`
+  - `src/ui/screens/campaign_modal.lua`
+  - `src/ui/screens/load_save_modal.lua`
+  - `src/ui/screens/pause_modal.lua`
+  - `src/ui/screens/settings_modal.lua`
+  - `src/ui/tools/build_tool.lua`
+  - `src/ui/tools/wall_tool.lua`
+  - `src/ui/tools/demolish_tool.lua`
   - `spec/love-mocks.lua`
   - `spec/runner.lua`
   - `spec/ecs_kernel_spec.lua`
@@ -342,3 +358,4 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/mapgen_spatial_render_spec.lua`
   - `spec/save_v2_spec.lua`
   - `spec/nav_jps_kinematics_spec.lua`
+  - `spec/ui_stack_and_construction_spec.lua`

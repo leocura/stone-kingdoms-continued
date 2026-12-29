@@ -40,7 +40,13 @@ local defaultConfig = {
         moveMouseToEdgesToPan = true,
         panCameraWithWASD = true,
         panCameraWithArrowKeys = true
-    }
+    },
+    interface = {
+        language = "ENG",
+        uiScale = 1.0,
+        showTooltips = true,
+    },
+    hotkeys = {},
 }
 
 local config = {}
@@ -149,6 +155,25 @@ function config:new()
     validateVolume("effects")
     validateVolume("music")
     validateVolume("speech")
+
+    -- Validate camera & interface parameters
+    validateBoolean("camera", "holdRightButtonToPan")
+    validateBoolean("camera", "moveMouseToEdgesToPan")
+    validateBoolean("camera", "panCameraWithWASD")
+    validateBoolean("camera", "panCameraWithArrowKeys")
+    validateBoolean("interface", "showTooltips")
+    if type(config.interface.language) ~= "string" or config.interface.language == "" then
+        config.interface.language = defaultConfig.interface.language
+    end
+    local uiScale = tonumber(config.interface.uiScale)
+    if not uiScale or uiScale ~= uiScale or uiScale < 0.75 or uiScale > 2.0 then
+        config.interface.uiScale = defaultConfig.interface.uiScale
+    else
+        config.interface.uiScale = uiScale
+    end
+    if type(config.hotkeys) ~= "table" then
+        config.hotkeys = {}
+    end
 
     local dataConfig = {}
     for k, v in pairs(config) do

@@ -56,6 +56,30 @@ function love.keypressed(key, scancode, isRepeat)
     end
 end
 
+function love.mousepressed(x, y, button, istouch, presses)
+    if app then
+        app:mousepressed(x, y, button, istouch, presses)
+    end
+end
+
+function love.mousereleased(x, y, button, istouch, presses)
+    if app then
+        app:mousereleased(x, y, button, istouch, presses)
+    end
+end
+
+function love.mousemoved(x, y, dx, dy, istouch)
+    if app then
+        app:mousemoved(x, y, dx, dy, istouch)
+    end
+end
+
+function love.textinput(text)
+    if app then
+        app:textinput(text)
+    end
+end
+
 function love.wheelmoved(x, y)
     if app then
         app:wheelmoved(x, y)

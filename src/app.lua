@@ -1,18 +1,38 @@
--- Phase 2 unified application shell: 100% FFI ECS world + Dual-Grid SDF terrain +
--- DerivedSpatialSystem + ProceduralMapGen + Camera + WorldSpriteRenderer + minimal status HUD.
+-- Phase 4 unified application shell: 100% FFI ECS world + Dual-Grid SDF terrain +
+-- DerivedSpatialSystem + DerivedNavSystem + ConstructionSystem + WorldSpriteRenderer +
+-- Custom UI Toolkit + LIFO UIInputStack + Diegetic ActionBar + Build/Wall/Demolish Tools.
 -- Zero _G mutations.
 
 local Clock = require("src.core.clock")
+local Save = require("src.core.save")
+local KeybindManager = require("src.core.keybinds")
 local World = require("src.ecs.world")
 local Quads = require("src.assets.quads")
+local Locale = require("src.assets.locale")
+local Prefabs = require("src.data.prefabs")
 local TerrainChunkView = require("src.terrain.TerrainChunkView")
 local DualGridRenderer = require("src.terrain.DualGridRenderer")
 local TerrainDebugOverlay = require("src.terrain.TerrainDebugOverlay")
 local Spatial = require("src.sim.spatial")
+local NavSurface = require("src.sim.nav_surface")
 local MapGen = require("src.sim.mapgen")
+local Construction = require("src.sim.construction")
 local Camera = require("src.render.camera")
 local WorldSpriteRenderer = require("src.render.world_renderer")
 local PostShader = require("shaders.postshader")
+local Theme = require("src.ui.theme")
+local Widgets = require("src.ui.widgets")
+local UIInputStack = require("src.ui.input_stack")
+local ActionBar = require("src.ui.action_bar")
+local MainMenu = require("src.ui.screens.main_menu")
+local FreebuildModal = require("src.ui.screens.freebuild_modal")
+local CampaignModal = require("src.ui.screens.campaign_modal")
+local LoadSaveModal = require("src.ui.screens.load_save_modal")
+local PauseModal = require("src.ui.screens.pause_modal")
+local SettingsModal = require("src.ui.screens.settings_modal")
+local BuildTool = require("src.ui.tools.build_tool")
+local WallDragTool = require("src.ui.tools.wall_tool")
+local DemolishTool = require("src.ui.tools.demolish_tool")
 
 local App = {}
 App.__index = App
@@ -22,6 +42,8 @@ App.DEFAULT_CHUNKS_H = 8
 App.DEFAULT_PRESET = "fernhaven"
 App.DEFAULT_SEED = 1337
 App.MAX_FPS = 120
+App.DESTROY_CURSOR_PATH = "assets/ui/cursor_destroy.png"
+App.NORMAL_CURSOR_PATH = "assets/ui/cursor.png"
 
 local function getScreenDimensions()
     if love and love.graphics and love.graphics.getDimensions then
@@ -30,7 +52,64 @@ local function getScreenDimensions()
     return 1280, 720
 end
 
----@param opts? table { chunksW, chunksH, preset, seed, headless, usePostGrade, quads }
+local function makeDefaultConfig()
+    return {
+        general = { autosaveInterval = -1, autosaveCrashBackup = true },
+        video = {
+            resolutionWidth = 0,
+            resolutionHeight = 0,
+            vsync = true,
+            fullscreen = false,
+            borderless = false,
+            resizable = true,
+            display = 1,
+            fullscreenType = "desktop",
+        },
+        sound = { master = 100, effects = 100, speech = 100, music = 100 },
+        camera = {
+            holdRightButtonToPan = true,
+            moveMouseToEdgesToPan = true,
+            panCameraWithWASD = true,
+            panCameraWithArrowKeys = true,
+        },
+        interface = {
+            language = "ENG",
+            uiScale = 1.0,
+            showTooltips = true,
+        },
+        hotkeys = {},
+    }
+end
+
+local function loadCursor(path, hx, hy)
+    if not (love and love.image and love.mouse and love.mouse.newCursor and love.filesystem and love.filesystem.getInfo) then
+        return nil
+    end
+    if not love.filesystem.getInfo(path) then
+        return nil
+    end
+    local okImg, imgData = pcall(love.image.newImageData, path)
+    if not okImg or not imgData then
+        return nil
+    end
+    local okCur, cur = pcall(love.mouse.newCursor, imgData, hx or 2, hy or 2)
+    if imgData.release then pcall(imgData.release, imgData) end
+    return okCur and cur or nil
+end
+
+local function createWorldStack(chunksW, chunksH, quads, faction)
+    local world = World.new({ chunksW = chunksW, chunksH = chunksH })
+    local terrainView = TerrainChunkView.new(world)
+    local spatial = Spatial.new(world)
+    local navSurface = NavSurface.new(world, terrainView)
+    local construction = Construction.new(world, terrainView, spatial, navSurface, {
+        quads = quads,
+        faction = faction or 1,
+    })
+    return world, terrainView, spatial, navSurface, construction
+end
+
+---@param opts? table { chunksW, chunksH, preset, seed, headless, usePostGrade, quads, config, startInGame, locale }
 ---@return table
 function App.new(opts)
     local options = opts or {}
@@ -39,11 +118,38 @@ function App.new(opts)
     local chunksH = options.chunksH or App.DEFAULT_CHUNKS_H
     local screenW, screenH = getScreenDimensions()
 
-    local world = World.new({ chunksW = chunksW, chunksH = chunksH })
-    local clock = Clock.new({ hz = Clock.SIM_HZ, speed = 1 })
+    local config = options.config
+    if not config then
+        if not headless then
+            local okCfg, loadedCfg = pcall(require, "config_file")
+            config = (okCfg and type(loadedCfg) == "table") and loadedCfg or makeDefaultConfig()
+        else
+            config = makeDefaultConfig()
+        end
+    end
+    if type(config.interface) ~= "table" then
+        config.interface = makeDefaultConfig().interface
+    end
+    if type(config.camera) ~= "table" then
+        config.camera = makeDefaultConfig().camera
+    end
+    if type(config.sound) ~= "table" then
+        config.sound = makeDefaultConfig().sound
+    end
+    if type(config.video) ~= "table" then
+        config.video = makeDefaultConfig().video
+    end
+
     local quads = options.quads or Quads.getDefault()
-    local terrainView = TerrainChunkView.new(world)
-    local spatial = Spatial.new(world)
+    local world, terrainView, spatial, navSurface, construction = createWorldStack(chunksW, chunksH, quads, 1)
+    local clock = Clock.new({ hz = Clock.SIM_HZ, speed = 1 })
+    local keybinds = KeybindManager.new(config)
+    local locale = options.locale
+    if not locale and not headless then
+        local okLoc, inst = pcall(Locale.new, { lang = config.interface.language or "ENG" })
+        if okLoc then locale = inst end
+    end
+
     local dualGrid = DualGridRenderer.new({ headless = headless })
     local spriteRenderer = WorldSpriteRenderer.new({
         quads = quads,
@@ -57,31 +163,492 @@ function App.new(opts)
         screenW = screenW,
         screenH = screenH,
         scale = 0.75,
+        enableEdgePan = config.camera.moveMouseToEdgesToPan ~= false,
+        enableRightDrag = config.camera.holdRightButtonToPan ~= false,
     })
     local debugOverlay = TerrainDebugOverlay.new({ headless = headless })
+    local theme = Theme.new({ headless = headless, uiScale = config.interface.uiScale or 1.0 })
+    theme:computeScale(screenW, screenH)
+    local widgets = Widgets.new(theme, { headless = headless })
+    widgets.showTooltips = config.interface.showTooltips ~= false
+    local inputStack = UIInputStack.new()
 
-    return setmetatable({
+    local startInGame = options.startInGame
+    if startInGame == nil then
+        startInGame = headless
+    end
+
+    local self = setmetatable({
         headless = headless,
         usePostGrade = options.usePostGrade == true and not headless,
+        startInGame = startInGame,
+        inGame = false,
+        config = config,
+        keybinds = keybinds,
+        locale = locale,
         world = world,
         clock = clock,
         quads = quads,
         terrainView = terrainView,
         spatial = spatial,
+        navSurface = navSurface,
+        construction = construction,
         dualGrid = dualGrid,
         spriteRenderer = spriteRenderer,
         camera = camera,
         debugOverlay = debugOverlay,
+        theme = theme,
+        widgets = widgets,
+        inputStack = inputStack,
+        actionBar = nil,
+        activeTool = nil,
+        selectedEntity = 0,
+        activeMissionSlug = nil,
+        activeModals = {}, -- id -> modal object (render order matches inputStack)
+        mainMenu = nil,
         mapMeta = nil,
         currentPreset = options.preset or App.DEFAULT_PRESET,
         currentSeed = options.seed or App.DEFAULT_SEED,
+        currentBiome = options.biome,
+        raidsEnabled = false,
+        rivalLordSlug = "baron_rickard",
         season = "Spring",
         loaded = false,
-        cursorImg = nil,
         cursor = nil,
+        destroyCursor = nil,
         fpsSmooth = 0,
         _stepFn = nil,
+        _gold = 1000,
+        _popularity = 50,
     }, App)
+
+    self:_initActionBar()
+    return self
+end
+
+function App:_initActionBar()
+    self.actionBar = ActionBar.new({
+        onSelectBuild = function(prefabSlug)
+            if prefabSlug == nil then
+                self:clearActiveTool()
+            else
+                self:selectBuildTool(prefabSlug)
+            end
+        end,
+        onSelectDemolish = function()
+            self:selectDemolishTool()
+        end,
+        onPauseMenu = function()
+            self:openPauseModal()
+        end,
+        onTogglePause = function()
+            self.clock:setPaused(not self.clock:isPaused())
+        end,
+        onSetSpeed = function(spd)
+            self.clock:setPaused(false)
+            self.clock:setSpeed(spd)
+        end,
+        getStats = function()
+            return {
+                popularity = self._popularity,
+                gold = self._gold,
+                population = self.world.pools.Unit and self.world.pools.Unit.count or 0,
+                maxPopulation = 0,
+                speed = self.clock:getSpeed(),
+                paused = self.clock:isPaused(),
+            }
+        end,
+    })
+end
+
+function App:_syncCursor()
+    if self.headless or not (love and love.mouse and love.mouse.setCursor) then
+        return
+    end
+    local wantDestroy = self.activeTool ~= nil and self.activeTool.kind == "demolish_tool"
+    local cur = wantDestroy and (self.destroyCursor or self.cursor) or self.cursor
+    if cur then
+        pcall(love.mouse.setCursor, cur)
+    end
+end
+
+function App:_rebuildBaseInputStack()
+    self.inputStack:clear()
+    self.activeModals = {}
+    self.activeTool = nil
+
+    -- 1. Bottommost: camera zoom/wheel
+    self.inputStack:push({
+        id = "camera",
+        kind = "camera",
+        modal = false,
+        cancelPop = false,
+        onWheelMoved = function(_x, y)
+            self.camera:zoom(y)
+            return true
+        end,
+    })
+
+    -- 2. Clickable world structures (overridden by active_tool and action_bar)
+    self.inputStack:push({
+        id = "world_selection",
+        kind = "world_selection",
+        modal = false,
+        cancelPop = false,
+        onMousePressed = function(x, y, button)
+            if button ~= 1 then return false end
+            local gx, gy = self.camera:screenPixelToGrid(x, y)
+            local eid, def = self.construction:getEntityAt(math.floor(gx), math.floor(gy))
+            if eid ~= 0 and def then
+                self.selectedEntity = eid
+                return true
+            end
+            if self.selectedEntity ~= 0 then
+                self.selectedEntity = 0
+            end
+            return false
+        end,
+        onCancel = function()
+            if self.selectedEntity ~= 0 then
+                self.selectedEntity = 0
+                return false
+            end
+            self:openPauseModal()
+            return false
+        end,
+    })
+
+    -- 3. Diegetic ActionBar HUD (captures pointer inside bar; lets Escape fall through to active_tool)
+    if self.inGame then
+        self.inputStack:push(self.actionBar:toInputLayer(self.widgets))
+    end
+    self:_syncCursor()
+end
+
+function App:_insertToolLayer(layer)
+    self.inputStack:remove("active_tool")
+    -- Keep active_tool strictly BELOW action_bar so ActionBar clicks always win over world placement.
+    local layers = self.inputStack.layers
+    local insertIdx = #layers + 1
+    for i = 1, #layers do
+        if layers[i].id == "action_bar" or layers[i].modal then
+            insertIdx = i
+            break
+        end
+    end
+    table.insert(layers, insertIdx, layer)
+end
+
+function App:clearActiveTool()
+    self.activeTool = nil
+    self.inputStack:remove("active_tool")
+    self.actionBar:setActiveToolState(nil, false)
+    self:_syncCursor()
+end
+
+function App:selectBuildTool(prefabSlug)
+    local def = Prefabs.getBySlug(prefabSlug)
+    if not def then
+        self.actionBar:showWarning("Unknown structure: " .. tostring(prefabSlug), 2.5)
+        return nil
+    end
+    if self.activeTool and self.activeTool.prefabSlug == def.slug then
+        self:clearActiveTool()
+        return nil
+    end
+    local toolOpts = {
+        construction = self.construction,
+        camera = self.camera,
+        terrainView = self.terrainView,
+        prefabSlug = def.slug,
+        onPlaced = function()
+            self.actionBar:showWarning("Placed " .. def.slug, 1.2)
+        end,
+        onError = function(reason)
+            self.actionBar:showWarning(reason, 2.5)
+        end,
+        onCancel = function()
+            self:clearActiveTool()
+        end,
+    }
+    local tool = def.linearDraggable and WallDragTool.new(toolOpts) or BuildTool.new(toolOpts)
+    self.activeTool = tool
+    self.actionBar:setActiveToolState(def.slug, false)
+    self:_insertToolLayer(tool:toInputLayer())
+    self:_syncCursor()
+    return tool
+end
+
+function App:selectDemolishTool()
+    if self.activeTool and self.activeTool.kind == "demolish_tool" then
+        self:clearActiveTool()
+        return nil
+    end
+    local tool = DemolishTool.new({
+        construction = self.construction,
+        camera = self.camera,
+        terrainView = self.terrainView,
+        onDemolished = function(info)
+            if info and info.def then
+                self.actionBar:showWarning("Demolished " .. info.def.slug, 1.4)
+            end
+        end,
+        onError = function(reason)
+            self.actionBar:showWarning(reason, 2.2)
+        end,
+        onCancel = function()
+            self:clearActiveTool()
+        end,
+    })
+    self.activeTool = tool
+    self.actionBar:setActiveToolState(nil, true)
+    self:_insertToolLayer(tool:toInputLayer())
+    self:_syncCursor()
+    return tool
+end
+
+function App:pushModal(modalObj)
+    self.activeModals[modalObj.id] = modalObj
+    self.inputStack:push(modalObj:toInputLayer(self.widgets))
+    self.widgets:clearFocus()
+end
+
+function App:popModal(id)
+    local popped = self.inputStack:pop(id)
+    if popped then
+        self.activeModals[popped.id] = nil
+    end
+    self.widgets:clearFocus()
+    return popped
+end
+
+function App:openMainMenu()
+    self.inGame = false
+    self.clock:setPaused(true)
+    self:_rebuildBaseInputStack()
+    local menu = MainMenu.new({
+        onFreebuild = function() self:openFreebuildModal() end,
+        onCampaign = function() self:openCampaignModal() end,
+        onLoadGame = function() self:openLoadSaveModal("load") end,
+        onSettings = function() self:openSettingsModal() end,
+        onQuit = function()
+            if love and love.event and love.event.quit then
+                love.event.quit(0)
+            end
+        end,
+    })
+    self.mainMenu = menu
+    self:pushModal(menu)
+end
+
+function App:openFreebuildModal()
+    local modal = FreebuildModal.new({
+        preset = self.currentPreset,
+        seed = self.currentSeed,
+        biome = self.currentBiome or "river_valley",
+        chunks = self.world.chunksW,
+        raidsEnabled = self.raidsEnabled,
+        lordSlug = self.rivalLordSlug,
+        onStart = function(cfg)
+            self:startFreebuild(cfg)
+        end,
+        onClose = function()
+            self:popModal("freebuild_modal")
+        end,
+    })
+    self:pushModal(modal)
+end
+
+function App:openCampaignModal()
+    local modal = CampaignModal.new({
+        locale = self.locale,
+        onLaunch = function(slug, def)
+            self:startCampaignMission(slug, def)
+        end,
+        onClose = function()
+            self:popModal("campaign_modal")
+        end,
+    })
+    self:pushModal(modal)
+end
+
+function App:openLoadSaveModal(mode)
+    local modal = LoadSaveModal.new({
+        mode = mode,
+        defaultSlot = self.activeMissionSlug or (self.currentPreset .. "_" .. tostring(self.currentSeed)),
+        onSave = function(slotName)
+            local ok, infoOrErr = self:saveToSlot(slotName)
+            local m = self.activeModals["load_save_modal"]
+            if m then
+                if ok then
+                    m:setStatus("Saved to '" .. tostring(slotName) .. "'.", false)
+                    m:refresh()
+                else
+                    m:setStatus("Save failed: " .. tostring(infoOrErr), true)
+                end
+            end
+        end,
+        onLoad = function(slotName)
+            local ok, err = self:loadFromSlot(slotName)
+            if ok then
+                self:popModal("load_save_modal")
+                self:popModal("pause_modal")
+                self:popModal("main_menu")
+                self.inGame = true
+                self:_rebuildBaseInputStack()
+                self.clock:setPaused(false)
+                self.actionBar:showWarning("Loaded '" .. tostring(slotName) .. "'.", 2.0)
+            else
+                local m = self.activeModals["load_save_modal"]
+                if m then
+                    m:setStatus("Load failed: " .. tostring(err), true)
+                end
+            end
+        end,
+        onClose = function()
+            self:popModal("load_save_modal")
+        end,
+    })
+    self:pushModal(modal)
+end
+
+function App:openPauseModal()
+    if self.activeModals["pause_modal"] then
+        self:popModal("pause_modal")
+        return
+    end
+    local prevPaused = self.clock:isPaused()
+    self.clock:setPaused(true)
+    local modal = PauseModal.new({
+        onResume = function()
+            self:popModal("pause_modal")
+            self.clock:setPaused(prevPaused)
+        end,
+        onSave = function() self:openLoadSaveModal("save") end,
+        onLoad = function() self:openLoadSaveModal("load") end,
+        onSettings = function() self:openSettingsModal() end,
+        onRestart = function()
+            self:popModal("pause_modal")
+            self:generateWorld(self.currentPreset, self.currentSeed)
+            self:_rebuildBaseInputStack()
+            self.clock:setPaused(false)
+        end,
+        onMainMenu = function()
+            self:openMainMenu()
+        end,
+        onQuit = function()
+            if love and love.event and love.event.quit then
+                love.event.quit(0)
+            end
+        end,
+    })
+    self:pushModal(modal)
+end
+
+function App:openSettingsModal()
+    local modal = SettingsModal.new({
+        config = self.config,
+        keybinds = self.keybinds,
+        onApplyAudio = function(snd)
+            local master = math.max(0, math.min(100, snd.master or 100)) / 100
+            if love and love.audio and love.audio.setVolume then
+                pcall(love.audio.setVolume, master)
+            end
+        end,
+        onApplyInterface = function(iface, cam)
+            self.theme:setUserScale(iface.uiScale or 1.0)
+            self.theme:computeScale(self.camera.screenW, self.camera.screenH)
+            self.widgets.showTooltips = iface.showTooltips ~= false
+            self.camera.enableEdgePan = cam.moveMouseToEdgesToPan ~= false
+            self.camera.enableRightDrag = cam.holdRightButtonToPan ~= false
+            if self.locale and iface.language then
+                self.locale:loadLanguage(iface.language)
+            end
+        end,
+        onClose = function()
+            self:popModal("settings_modal")
+        end,
+    })
+    self:pushModal(modal)
+end
+
+function App:_reallocateWorld(chunksW, chunksH)
+    if self.world.chunksW == chunksW and self.world.chunksH == chunksH then
+        return
+    end
+    self.world, self.terrainView, self.spatial, self.navSurface, self.construction =
+        createWorldStack(chunksW, chunksH, self.quads, 1)
+    self.spriteRenderer:allocateChunks(chunksW, chunksH)
+    self.camera:setWorldSize(self.world.worldW, self.world.worldH)
+end
+
+function App:startFreebuild(cfg)
+    local opts = cfg or {}
+    local chunks = opts.chunks or self.world.chunksW
+    self:_reallocateWorld(chunks, chunks)
+    self.currentBiome = opts.biome
+    self.raidsEnabled = opts.raidsEnabled == true
+    self.rivalLordSlug = opts.lordSlug or "baron_rickard"
+    self.activeMissionSlug = nil
+    self._gold = 1000
+    self._popularity = 50
+    self.inGame = true
+    self:generateWorld(opts.preset or self.currentPreset, opts.seed or self.currentSeed)
+    self:_rebuildBaseInputStack()
+    self.clock:setPaused(false)
+end
+
+function App:startCampaignMission(slug, def)
+    self.activeMissionSlug = slug
+    self.raidsEnabled = slug:sub(1, 8) == "military" or slug == "mission_raid_test"
+    self._gold = (def and def.startGold) or 1000
+    self._popularity = (def and def.startPopularity) or 50
+    self.inGame = true
+    self:generateWorld(self.raidsEnabled and "fernhaven" or "grasslands", self.currentSeed)
+    self:_rebuildBaseInputStack()
+    self.clock:setPaused(false)
+    self.actionBar:showWarning("Started " .. tostring(slug), 2.5)
+end
+
+function App:saveToSlot(slotName)
+    return Save.save(self.world, slotName, {
+        tick = self.clock:getTick(),
+        seed = self.currentSeed,
+        meta = {
+            preset = self.currentPreset,
+            biome = self.currentBiome or (self.mapMeta and self.mapMeta.biome) or "",
+            mission = self.activeMissionSlug or "",
+        },
+    })
+end
+
+function App:loadFromSlot(slotName)
+    local entry, err = Save.readMetadata(slotName)
+    if not entry then
+        return false, err
+    end
+    local hdr = entry.header
+    if hdr and hdr.chunksW and hdr.chunksH then
+        self:_reallocateWorld(hdr.chunksW, hdr.chunksH)
+    end
+    local ok, resOrErr = Save.load(self.world, slotName, {
+        clock = self.clock,
+        terrainView = self.terrainView,
+        spatial = self.spatial,
+        navSurface = self.navSurface,
+        dualGrid = self.dualGrid,
+        spriteRenderer = self.spriteRenderer,
+    })
+    if not ok then
+        return false, resOrErr
+    end
+    self.currentSeed = (resOrErr.header and resOrErr.header.seed) or self.currentSeed
+    self.currentPreset = (resOrErr.meta and resOrErr.meta.preset) or self.currentPreset
+    self.activeMissionSlug = (resOrErr.meta and resOrErr.meta.mission ~= "") and resOrErr.meta.mission or nil
+    self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
+    self.world:clearDirtyTiles()
+    self.world:clearDirtyChunks()
+    return true, resOrErr
 end
 
 function App:generateWorld(preset, seed)
@@ -93,10 +660,12 @@ function App:generateWorld(preset, seed)
     self.mapMeta = MapGen.generate(self.world, self.terrainView, {
         preset = nextPreset,
         seed = nextSeed,
+        biome = self.currentBiome,
         quads = self.quads,
         clearWorld = true,
     })
     self.spatial:rebuildAll()
+    self.navSurface:rebuildAll(self.spatial)
     self.dualGrid:clear()
     self.dualGrid:ensureResources(self.terrainView, self.camera.isoX, self.camera.isoY)
     self.spriteRenderer:allocateChunks(self.world.chunksW, self.world.chunksH)
@@ -117,16 +686,20 @@ function App:load()
     end
     self:generateWorld(self.currentPreset, self.currentSeed)
 
-    if not self.headless and love and love.image and love.mouse and love.filesystem.getInfo("assets/ui/cursor.png") then
-        local okImg, imgData = pcall(love.image.newImageData, "assets/ui/cursor.png")
-        if okImg and imgData and love.mouse.newCursor then
-            local okCur, cur = pcall(love.mouse.newCursor, imgData, 2, 2)
-            if okCur and cur then
-                self.cursor = cur
-                pcall(love.mouse.setCursor, cur)
-            end
-            if imgData.release then pcall(imgData.release, imgData) end
+    if not self.headless then
+        self.cursor = loadCursor(App.NORMAL_CURSOR_PATH, 2, 2)
+        self.destroyCursor = loadCursor(App.DESTROY_CURSOR_PATH, 10, 10)
+        if self.cursor and love and love.mouse and love.mouse.setCursor then
+            pcall(love.mouse.setCursor, self.cursor)
         end
+    end
+
+    if self.startInGame then
+        self.inGame = true
+        self:_rebuildBaseInputStack()
+        self.clock:setPaused(false)
+    else
+        self:openMainMenu()
     end
 
     self.loaded = true
@@ -142,10 +715,20 @@ function App:update(dt, input)
         self.fpsSmooth = self.fpsSmooth == 0 and instFps or (self.fpsSmooth * 0.9 + instFps * 0.1)
     end
 
-    self.camera:update(delta, input)
-    self.clock:advance(delta, self._stepFn)
+    self.actionBar:update(delta)
+
+    if not self.inputStack:hasModal() then
+        self.camera:update(delta, input)
+    end
+
+    if self.inGame then
+        self.clock:advance(delta, self._stepFn)
+    end
     self.spatial:sync()
 
+    if self.world.dirtyTileCount > 0 then
+        self.navSurface:sync(self.spatial)
+    end
     if self.world.dirtyChunkCount > 0 then
         self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
         self.world:clearDirtyTiles()
@@ -161,42 +744,76 @@ function App:draw()
         return 0
     end
 
-    local usePost = self.usePostGrade or self.camera.scale >= 2.1 or self.clock:isPaused()
-    local postActive = false
-    if usePost then
-        postActive = PostShader.setBuffer("render", self.dualGrid:getDepthClearValue())
-    end
-
     local sw, sh = self.camera.screenW, self.camera.screenH
-    local scale = self.camera.scale
-    local viewBounds = self.camera:getViewBounds(160, 220)
+    local drawCalls = 0
 
-    love.graphics.push()
-    love.graphics.translate(math.floor(sw * 0.5), math.floor(sh * 0.5))
-    love.graphics.scale(scale, scale)
-    love.graphics.translate(-self.camera.viewX, -self.camera.viewY)
-
-    local terrainDraws = self.dualGrid:draw(self.terrainView, viewBounds, self.camera.isoX, self.camera.isoY)
-    local spriteDraws = self.spriteRenderer:draw(self.terrainView, self.dualGrid, self.camera)
-    self.debugOverlay:draw(self.terrainView, self.camera)
-
-    love.graphics.pop()
-
-    if postActive then
-        if self.clock:isPaused() then
-            PostShader.addTiltshift(12)
-        elseif self.camera.scale >= 2.1 then
-            PostShader.addTiltshift(4)
+    if self.inGame or not self.activeModals["main_menu"] then
+        local usePost = self.usePostGrade or self.camera.scale >= 2.1 or (self.inGame and self.clock:isPaused() and not self.inputStack:hasModal())
+        local postActive = false
+        if usePost then
+            postActive = PostShader.setBuffer("render", self.dualGrid:getDepthClearValue())
         end
-        if self.usePostGrade then
-            PostShader.applyPostGrade(self.season, self.dualGrid.snowAmount)
-        else
-            PostShader.draw()
+
+        local scale = self.camera.scale
+        local viewBounds = self.camera:getViewBounds(160, 220)
+
+        love.graphics.push()
+        love.graphics.translate(math.floor(sw * 0.5), math.floor(sh * 0.5))
+        love.graphics.scale(scale, scale)
+        love.graphics.translate(-self.camera.viewX, -self.camera.viewY)
+
+        local terrainDraws = self.dualGrid:draw(self.terrainView, viewBounds, self.camera.isoX, self.camera.isoY)
+        local spriteDraws = self.spriteRenderer:draw(self.terrainView, self.dualGrid, self.camera)
+        if self.activeTool and self.activeTool.drawWorld then
+            self.activeTool:drawWorld(self.theme)
+        end
+        self.debugOverlay:draw(self.terrainView, self.camera)
+
+        love.graphics.pop()
+
+        if postActive then
+            if self.clock:isPaused() then
+                PostShader.addTiltshift(12)
+            elseif self.camera.scale >= 2.1 then
+                PostShader.addTiltshift(4)
+            end
+            if self.usePostGrade then
+                PostShader.applyPostGrade(self.season, self.dualGrid.snowAmount)
+            else
+                PostShader.draw()
+            end
+        end
+        drawCalls = terrainDraws + spriteDraws
+    end
+
+    -- Draw UI frame (ActionBar + active tool labels + stacked modals)
+    local mx, my = self.widgets.mouseX, self.widgets.mouseY
+    if love.mouse and love.mouse.getPosition then
+        mx, my = love.mouse.getPosition()
+    end
+    self.widgets:beginFrame(mx, my)
+
+    if self.inGame then
+        self:drawStatusHud()
+        if self.activeTool and self.activeTool.drawScreen then
+            self.activeTool:drawScreen(self.widgets, sw, sh)
+        end
+        self.actionBar:draw(self.widgets, sw, sh)
+    end
+
+    local layers = self.inputStack.layers
+    for i = 1, #layers do
+        local layer = layers[i]
+        local modal = self.activeModals[layer.id]
+        if modal and modal.draw then
+            modal:draw(self.widgets, sw, sh)
         end
     end
 
-    self:drawStatusHud()
-    return terrainDraws + spriteDraws
+    self.widgets:endFrame()
+    self.widgets:drawTooltip(sw, sh)
+
+    return drawCalls
 end
 
 function App:drawStatusHud()
@@ -210,7 +827,7 @@ function App:drawStatusHud()
 
     love.graphics.push("all")
     love.graphics.setColor(0, 0, 0, 0.52)
-    love.graphics.rectangle("fill", 10, 10, 440, 74, 4, 4)
+    love.graphics.rectangle("fill", 10, 10, 420, 56, 4, 4)
     love.graphics.setColor(0.95, 0.93, 0.88, 1)
     love.graphics.print(string.format(
         "FPS: %d  |  Tick: %d (30 Hz%s)  |  Zoom: %.2fx",
@@ -223,51 +840,97 @@ function App:drawStatusHud()
             self.world:getAliveCount(), stats.totalInstances
         ), 18, 36)
     end
-    love.graphics.setColor(0.82, 0.85, 0.90, 0.95)
-    love.graphics.print(string.format(
-        "WASD/Arrows/RDrag: Pan | Wheel: Zoom | F5: Fernhaven | F6: Grasslands | R: Seed | F7: View %d | F8: Grid",
-        self.dualGrid.debugView
-    ), 18, 56)
     love.graphics.pop()
 end
 
-function App:keypressed(key, _scancode, isRepeat)
-    if isRepeat then
-        return
-    end
-    if key == "escape" then
-        if love and love.event and love.event.quit then
-            love.event.quit(0)
-        end
-    elseif key == "space" then
-        self.clock:setPaused(not self.clock:isPaused())
-    elseif key == "f5" then
-        self:generateWorld("fernhaven", self.currentSeed)
-    elseif key == "f6" then
-        self:generateWorld("grasslands", self.currentSeed)
-    elseif key == "r" then
-        self:generateWorld(self.currentPreset, self.currentSeed + 97)
-    elseif key == "f7" then
-        self.dualGrid:setDebugView((self.dualGrid.debugView + 1) % 9)
-    elseif key == "f8" then
-        self.debugOverlay:toggle()
-    end
+function App:mousepressed(x, y, button, istouch, presses)
+    return self.inputStack:mousepressed(x, y, button, istouch, presses)
 end
 
-function App:wheelmoved(_x, y)
-    self.camera:zoom(y)
+function App:mousereleased(x, y, button, istouch, presses)
+    return self.inputStack:mousereleased(x, y, button, istouch, presses)
+end
+
+function App:mousemoved(x, y, dx, dy, istouch)
+    return self.inputStack:mousemoved(x, y, dx, dy, istouch)
+end
+
+function App:textinput(text)
+    return self.inputStack:textinput(text)
+end
+
+function App:keypressed(key, scancode, isRepeat)
+    local handled = self.inputStack:keypressed(key, scancode, isRepeat)
+    if handled then
+        return true
+    end
+    if isRepeat or not self.inGame then
+        return false
+    end
+
+    local kb = self.keybinds
+    if kb:matches("pause", key) then
+        self.clock:setPaused(not self.clock:isPaused())
+    elseif kb:matches("speed_1", key) then
+        self.clock:setPaused(false); self.clock:setSpeed(1)
+    elseif kb:matches("speed_2", key) then
+        self.clock:setPaused(false); self.clock:setSpeed(2)
+    elseif kb:matches("speed_4", key) then
+        self.clock:setPaused(false); self.clock:setSpeed(4)
+    elseif kb:matches("speed_10", key) then
+        self.clock:setPaused(false); self.clock:setSpeed(10)
+    elseif kb:matches("demolish", key) then
+        self:selectDemolishTool()
+    elseif kb:matches("cat_castle", key) then
+        self.actionBar:selectGroup("castle")
+    elseif kb:matches("cat_industry", key) then
+        self.actionBar:selectGroup("industry")
+    elseif kb:matches("cat_farms", key) then
+        self.actionBar:selectGroup("farms")
+    elseif kb:matches("cat_town", key) then
+        self.actionBar:selectGroup("town")
+    elseif kb:matches("cat_military", key) then
+        self.actionBar:selectGroup("military")
+    elseif kb:matches("quick_save", key) then
+        local ok, infoOrErr = self:saveToSlot("quicksave")
+        self.actionBar:showWarning(ok and "Quicksaved!" or ("Save failed: " .. tostring(infoOrErr)), 2.0)
+    elseif kb:matches("quick_load", key) then
+        local ok, err = self:loadFromSlot("quicksave")
+        self.actionBar:showWarning(ok and "Quickloaded!" or ("Load failed: " .. tostring(err)), 2.0)
+    elseif kb:matches("preset_fernhaven", key) then
+        self:generateWorld("fernhaven", self.currentSeed)
+    elseif kb:matches("preset_grasslands", key) then
+        self:generateWorld("grasslands", self.currentSeed)
+    elseif kb:matches("new_seed", key) then
+        self:generateWorld(self.currentPreset, self.currentSeed + 97)
+    elseif kb:matches("toggle_debug_view", key) then
+        self.dualGrid:setDebugView((self.dualGrid.debugView + 1) % 9)
+    elseif kb:matches("toggle_grid", key) then
+        self.debugOverlay:toggle()
+    else
+        return false
+    end
+    return true
+end
+
+function App:wheelmoved(x, y)
+    return self.inputStack:wheelmoved(x, y)
 end
 
 function App:resize(width, height)
     self.camera:setScreenSize(width, height)
+    self.theme:computeScale(width, height)
     PostShader.refreshScreenSize()
 end
 
 function App:quit()
+    self.inputStack:clear()
     self.dualGrid:clear()
     self.spriteRenderer:destroy()
+    self.theme:clearCaches()
     PostShader.release()
     self.cursor = nil
+    self.destroyCursor = nil
 end
 
 return App

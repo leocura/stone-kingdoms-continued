@@ -8,6 +8,7 @@ local SPEC_MODULES = {
     "spec.mapgen_spatial_render_spec",
     "spec.save_v2_spec",
     "spec.nav_jps_kinematics_spec",
+    "spec.ui_stack_and_construction_spec",
 }
 
 function Runner.run()
