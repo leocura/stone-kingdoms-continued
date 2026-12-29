@@ -9,6 +9,7 @@ local VisualFlags = require("src.core.visual_flags")
 local Quads = require("src.assets.quads")
 local ColorTables = require("src.assets.colortables")
 local Prefabs = require("src.data.prefabs")
+local Storage = require("src.sim.storage")
 local Config = require("src.terrain.TerrainConfig")
 local TerrainGrounding = require("src.terrain.TerrainGrounding")
 local UniformCache = require("shaders.UniformCache")
@@ -402,10 +403,38 @@ local function cloneRows(rows, count)
     return out
 end
 
+local function emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, legacyRows, lCount)
+    local piles = Storage.getVisualPilesForPad(world, eid)
+    if #piles == 0 then
+        return lCount
+    end
+    local quads = self.quads
+    local gx, gy = pos.gx, pos.gy
+    local elevH = terrainView:sampleHeight(gx + 0.5, gy + 0.5)
+    local elevPx = elevH * Config.CLIFF_HEIGHT_PX
+    for i = 1, #piles do
+        local p = piles[i]
+        local rect = quads:getLegacyRect(p.quadName)
+        if rect then
+            local offset = quads:getLegacyOffset(p.quadName)
+            local tx = gx + p.ox
+            local ty = gy + p.oy
+            local localI = tx - cx * CHUNK_SIZE
+            local localO = ty - cy * CHUNK_SIZE
+            local x = (localI - localO) * HALF_TW + (offset and offset[1] or 0)
+            local y = (localI + localO) * HALF_TH + (offset and offset[2] or 0) - elevPx
+            local z = TerrainGrounding.computeInstanceZ(terrainView, tx, ty, elevH) + 0.05
+            lCount = pushInstance(legacyRows, lCount, x, y, z, rect.x, rect.y, rect.w, rect.h, 1.0, 1.0, 1.0, 0)
+        end
+    end
+    return lCount
+end
+
 ---Rebuilds dynamic GPU instance buffers for a single chunk (cx, cy).
 function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
     local cidx = cy * self.chunksW + cx
     local visPool = world:getPool("Visual")
+    local padPool = world:getPool("StoragePad")
     local pools = {
         Structure = world:getPool("Structure"),
         Flora = world:getPool("Flora"),
@@ -421,6 +450,9 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
             if vis ~= nil then
                 lCount, qCount = emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legacyRows, lCount, quatRows, qCount)
             end
+            if padPool ~= nil and padPool:has(eid) then
+                lCount = emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, legacyRows, lCount)
+            end
         end)
     else
         local posPool = world:getPool("Position")
@@ -433,6 +465,9 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
             local pos = posPool:get(eid)
             if pos ~= nil and pos.gx >= x0 and pos.gx <= x1 and pos.gy >= y0 and pos.gy <= y1 then
                 lCount, qCount = emitEntity(self, cx, cy, eid, pos, visPool.data[i], pools, terrainView, legacyRows, lCount, quatRows, qCount)
+                if padPool ~= nil and padPool:has(eid) then
+                    lCount = emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, legacyRows, lCount)
+                end
             end
         end
     end

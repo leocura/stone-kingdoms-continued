@@ -185,13 +185,13 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 - `spec/storage_ledger_civic_spec.lua`
 
 **Phase 5 Tasks:**
-- [ ] Implement `StorageSystem` (`src/sim/storage.lua`) and `DerivedLedger` (`src/sim/ledger.lua`) covering 100% of goods (timber, stone, iron, pitch, hops, grain, flour, ale, all foods/preserved variants, and all 8 weapons) in fixed `StoragePad` FFI slots—verifying that destroying a specific `Granary`/`Stockpile` removes its exact stored goods with zero drift.
-- [ ] Wire `ConstructionSystem` resource costs & demolition refunds directly through `StorageSystem` (`LOWEST_VALUE` timber/stone withdrawal & nearest-pad refund deposit).
-- [ ] Implement `CivicSystem` (`src/sim/civic.lua`): `Time/SeasonCalendar`, `Agronomy` weather shocks, per-slot seasonal spoilage, stratified `Rations` consumption, `Taxes`, `Inn` ale consumption, `Religion` blessings, fear/good factor `Popularity`, and `Campfire` peasant spawning/departure.
-- [ ] Implement `TradeAndLevySystem` (`src/sim/trade_levies.lua`) for Market trading, Fief caravan trade, and Feudal Levies (rollback-safe when physical storage pads are full).
-- [ ] Register Stockpile, Granary, Armoury, Keep, Market/Fiefs, House, Inn, and Religion panels on `ActionBar` plus `LedgerOverlay` on `UIInputStack`.
-- [ ] Write `spec/storage_ledger_civic_spec.lua` testing localized pad destruction loss, spoilage slot reduction, full-pad fief buy rollback, ration/tax/ale/religion popularity math, and `SKV2` save/load parity.
-- [ ] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
+- [x] Implement `StorageSystem` (`src/sim/storage.lua`) and `DerivedLedger` (`src/sim/ledger.lua`) covering 100% of goods (timber, stone, iron, pitch, hops, grain, flour, ale, all foods/preserved variants, and all 8 weapons) in fixed `StoragePad` FFI slots—verifying that destroying a specific `Granary`/`Stockpile` removes its exact stored goods with zero drift.
+- [x] Wire `ConstructionSystem` resource costs & demolition refunds directly through `StorageSystem` (`LOWEST_VALUE` timber/stone withdrawal & nearest-pad refund deposit).
+- [x] Implement `CivicSystem` (`src/sim/civic.lua`): `Time/SeasonCalendar`, `Agronomy` weather shocks, per-slot seasonal spoilage, stratified `Rations` consumption, `Taxes`, `Inn` ale consumption, `Religion` blessings, fear/good factor `Popularity`, and `Campfire` peasant spawning/departure.
+- [x] Implement `TradeAndLevySystem` (`src/sim/trade_levies.lua`) for Market trading, Fief caravan trade, and Feudal Levies (rollback-safe when physical storage pads are full).
+- [x] Register Stockpile, Granary, Armoury, Keep, Market/Fiefs, House, Inn, and Religion panels on `ActionBar` plus `LedgerOverlay` on `UIInputStack`.
+- [x] Write `spec/storage_ledger_civic_spec.lua` testing localized pad destruction loss, spoilage slot reduction, full-pad fief buy rollback, ration/tax/ale/religion popularity math, and `SKV2` save/load parity.
+- [x] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
 
 ---
 
@@ -260,18 +260,19 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 4 Complete:** Custom UI toolkit, LIFO `UIInputStack`, `KeybindManager`, all 6 menus/modals, declarative diegetic `ActionBar`, data-driven `ConstructionSystem`, and `BuildTool` / `WallDragTool` / `DemolishTool` completed, integrated into `src/app.lua` + `main.lua`, and verified.
+- **Phase 5 Complete:** Pad-authoritative FFI storage (`StorageSystem`), reactive `DerivedLedger`, `ConstructionSystem` cost/refund wiring, renderer-side storage pile projections, `CivicSystem`, `TradeAndLevySystem`, all 8 declarative economy `ActionBar` panels, `LedgerOverlay` (hotkey `L`), and full `SKV2` save/load parity implemented and verified.
   - **Key Decisions:**
-    - `src/ui/theme.lua`, `src/ui/layout.lua`, and `src/ui/widgets.lua` form a pure, `_G`-free, LoveFrames-free immediate-draw + retained-hitbox UI toolkit supporting nine-slice buttons, image buttons, panels, tabs, checkboxes, sliders, steppers, scroll lists with scissor clipping, text inputs, viewport-clamped tooltips, HiDPI/user UI scaling, and identical headless test execution.
-    - `src/ui/input_stack.lua` enforces strict LIFO routing and single-rule `Escape` unwinding across `camera` → `world_selection` → `active_tool` → `action_bar` → `modal` (keeping `active_tool` strictly below `action_bar` so HUD clicks never leak into placement, while `action_bar` passes `Escape` straight down to cancel the active tool first).
-    - `src/core/keybinds.lua` + `config_file.lua` (`interface` and `hotkeys` sections) back `SettingsModal` (Graphics, Sound, Hotkeys with live capture & conflict swapping where `Escape` cancels capture before closing Settings, and Interface with live locale/scale/camera pan updates).
-    - `src/ui/screens/` provides `main_menu.lua`, `freebuild_modal.lua`, `campaign_modal.lua`, `load_save_modal.lua` (backed by `SKV2` `Save.listSaves`/`save`/`load`/`delete` with automatic world dimension reallocation), `pause_modal.lua`, and `settings_modal.lua`.
-    - `src/ui/action_bar.lua` exposes declarative `registerPanel(mode, spec)` for Phases 5–7 and populates construction categories dynamically from `src/data/prefabs.lua` (`castle`, `industry`, `farms`, `town`, `military`, `keep`) with Scribe mood portraits, popularity/gold/population readouts, speed controls, and warning toasts.
-    - `src/data/prefabs.lua` gained declarative `keepsHost` (`BoilingOilPot`, `Crenellation`, `DrawbridgeEast`, `DrawbridgeSouth`) and `linearDraggable` flags so `src/sim/construction.lua` and tool selection operate with zero hardcoded building-name branches (verified by static spec check). `ConstructionSystem` handles exact-footprint `requireDeposit` (`Quarry`, `Mine`, `PitchRig`), `requireBuilding`, `requireNearBuilding`, `requireAdjacentIfExists`, `allowedObstacles` + `requireMinHeight`, Keep tier upgrade replacement, optional starter `keep -> stockpile -> granary -> free` gating, injectable `economy` hooks for Phase 5 `StorageSystem`, Bresenham line placement, and flag-priority attachment-first demolition leaving underlying hosts/moats intact for `DerivedNavSystem`.
+    - Extended `src/ecs/ffi_defs.lua` with per-slot basis-point spoilage (`spoil_bp[64]` on `SK_StoragePad`) and three compact authoritative FFI pools—`KingdomState` (16), `FiefState` (16), and `LevyState` (32)—so calendar, weather shocks, taxes, stratified rations, popularity, productivity, neighboring fief stocks/prices, and Crown feudal levies serialize byte-for-byte in `SKV2` with zero Lua-table divergence.
+    - `src/sim/storage.lua` manages all 43 variants across `Stockpile`, `Granary`, and `Armoury` pads (`PAD_CAPACITIES`), supporting `HIGHEST_SPOILAGE`, `LOWEST_VALUE`, `HIGHEST_MORALE`, and `NEAREST_PAD` policies, all-or-nothing transactional batch deposits (`depositBatchTransactional`), `makeConstructionEconomy` (`LOWEST_VALUE` spend, `NEAREST_PAD` refund using demolished `(gx, gy)`), and pure `getVisualPilesForPad` metadata matching exact legacy quad prefixes and frame counts (`wood_stockpile`, `stone_stockpile`, `iron_stockpile`, `pitch_stockpile`, `hops_stockpile`, `kegs_stockpile`, `wheat_stockpile`, `flour_stockpile`, `apple_goods`, `bread_goods`, `cheese_goods`, `meat_goods`, and all 8 `*_goods` weapons). `WorldSpriteRenderer` projects piles directly from `SK_StoragePad` components without gameplay `*Pile` entities.
+    - `src/sim/ledger.lua` is a pure derived FFI aggregate cache (`byVariant`, `byCategory`, `byPhysical`, `capByPhysical`, `padCounts`, `flowIn`/`flowOut`, `foodDiversityCount`) that rebuilds cleanly on dirty version or entity/pad count changes—destroying a specific `Granary`/`Stockpile` removes its exact goods with zero drift.
+    - `src/sim/civic.lua` runs deterministically at `30 Hz` (`order = 20` system `"civic_economy"`), applying multiplicative seasonal + weather-shock spoilage modifiers (`spoilageRate * max(0, seasonMult + shockDelta)` so preserved goods like `hardtack` stay viable during droughts), stratified `Rations` (`HIGHEST_SPOILAGE` consumption), `Taxes`/bribes (falling back cleanly when treasury cannot afford a bribe), `Inn` ale coverage, `Chapel`/`Church`/`Cathedral` blessings, `fearDelta` trade-off (`[-5, +5]` popularity vs productivity), housing capacity/overcrowding, and `Campfire` peasant immigration/emigration.
+    - `src/sim/trade_levies.lua` implements classic Market trading, neighboring `FiefTradeNetwork` dynamic supply/demand pricing + monthly restocking, and Crown `FeudalLevy` issuance/fulfillment/deadline expiry—all strictly rollback-safe when physical storage pads are full.
+    - `src/ui/panels/economy_panels.lua` registers all 8 declarative panels (`stockpile`, `granary`, `armoury`, `keep`, `market`, `house`, `inn`, `religion`) on `ActionBar`, auto-selected when clicking matching structures. `src/ui/overlays/ledger_overlay.lua` adds the tabbed `Goods` / `Civic` / `Fiefs` / `Levies` modal overlay on `UIInputStack` bound to `toggle_ledger` (`L`).
+    - `src/app.lua` seeds a deterministic starter estate (`WoodenKeep`, `Campfire`, `Stockpile`, `Granary`, `Armoury`, starter resources/foods/weapons deposited on pads, and starter peasants) on `startFreebuild`, `startCampaignMission`, and `startInGame` boots, and passes `storage`, `ledger`, and `civic` into `Save.load` for immediate post-load cache sync.
   - **Verification:**
-    - `luacheck .`: `Total: 0 warnings / 0 errors in 76 files` (strict `allow_defined = false`).
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `46 successes / 0 failures / 0 errors / 0 pending : 3.717928 seconds` (exit code `0`).
-- **Next Step:** Ready to begin **Phase 5** (`StoragePad` FFI inventory engine, `DerivedLedger`, `CivicSystem`, `TradeAndLevySystem`, Economy ActionBar panels & `LedgerOverlay`) in a fresh chat session.
+    - `luacheck .`: `Total: 0 warnings / 0 errors in 83 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `53 successes / 0 failures / 0 errors / 0 pending : 4.295334 seconds` (exit code `0`).
+- **Next Step:** Ready to begin **Phase 6** (Unified data-driven `JobSystem`, `ProductionSystem`, and `ExtractionAndFarmingSystem`) in a fresh chat session.
 
 ---
 
@@ -304,7 +305,7 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1–4 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
+- **Phase 1–5 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
   - `src/core/visual_flags.lua`
@@ -335,6 +336,10 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/sim/pathfinder.lua`
   - `src/sim/kinematics.lua`
   - `src/sim/construction.lua`
+  - `src/sim/storage.lua`
+  - `src/sim/ledger.lua`
+  - `src/sim/civic.lua`
+  - `src/sim/trade_levies.lua`
   - `src/render/camera.lua`
   - `src/render/world_renderer.lua`
   - `src/ui/theme.lua`
@@ -351,6 +356,8 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/ui/tools/build_tool.lua`
   - `src/ui/tools/wall_tool.lua`
   - `src/ui/tools/demolish_tool.lua`
+  - `src/ui/panels/economy_panels.lua`
+  - `src/ui/overlays/ledger_overlay.lua`
   - `spec/love-mocks.lua`
   - `spec/runner.lua`
   - `spec/ecs_kernel_spec.lua`
@@ -359,3 +366,4 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/save_v2_spec.lua`
   - `spec/nav_jps_kinematics_spec.lua`
   - `spec/ui_stack_and_construction_spec.lua`
+  - `spec/storage_ledger_civic_spec.lua`

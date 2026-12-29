@@ -42,6 +42,14 @@ FfiDefs.FX_SHIFT = 10
 
 -- Economy & StoragePad fixed slot budget
 FfiDefs.STORAGE_PAD_MAX_SLOTS = 64
+FfiDefs.FIEF_MAX_STOCK_SLOTS = 16
+FfiDefs.LEVY_MAX_REQ_SLOTS = 4
+
+-- Storage withdrawal selection policies
+FfiDefs.STORAGE_POLICY_HIGHEST_SPOILAGE = 1
+FfiDefs.STORAGE_POLICY_LOWEST_VALUE = 2
+FfiDefs.STORAGE_POLICY_HIGHEST_MORALE = 3
+FfiDefs.STORAGE_POLICY_NEAREST_PAD = 4
 
 -- NavSurface access_flags bitmask
 FfiDefs.ACCESS_WALKABLE = 0x01
@@ -72,6 +80,9 @@ FfiDefs.CAPACITIES = {
     Projectile = 4096,
     Structure = 32768,
     Unit = 16384,
+    KingdomState = 16,
+    FiefState = 16,
+    LevyState = 32,
     PathPoolWaypoints = 262144,
 }
 
@@ -167,10 +178,84 @@ if not alreadyDefined then
 
         typedef struct {
             SK_StorageSlot slots[64];
+            uint16_t spoil_bp[64];
             uint8_t pad_kind;
             uint8_t slot_cap;
             uint16_t flags;
         } SK_StoragePad;
+
+        typedef struct {
+            int32_t gold;
+            int32_t popularity_fp;
+            int32_t tax_gold_earned;
+            int32_t trade_gold_earned;
+            int32_t total_gold_spent;
+            uint32_t year;
+            uint32_t day_ticks;
+            uint32_t tax_ticks;
+            uint32_t ration_ticks;
+            uint32_t immigration_ticks;
+            uint32_t ale_ticks;
+            uint32_t spoilage_ticks;
+            uint32_t pop_ticks;
+            uint32_t levy_ticks;
+            uint32_t rng_state;
+            uint32_t spoilage_lost_total;
+            uint32_t trade_volume_total;
+            uint16_t faction;
+            uint16_t housing_cap;
+            uint16_t productivity_pct;
+            uint16_t levy_counter;
+            int16_t royal_favor;
+            uint8_t month;
+            uint8_t season_id;
+            uint8_t biome_id;
+            uint8_t weather_shock_id;
+            uint8_t tax_level_id;
+            uint8_t ration_commoners_id;
+            uint8_t ration_garrison_id;
+            uint8_t ration_elite_id;
+            int8_t fear_factor;
+            int8_t tax_mood;
+            int8_t ration_mood;
+            int8_t ale_mood;
+            int8_t religion_mood;
+            int8_t overcrowding_mood;
+            uint8_t diversity_bonus;
+            uint8_t blessed_pct;
+            uint8_t ale_coverage_pct;
+            uint8_t food_variety_count;
+            uint8_t flags;
+            uint8_t pad;
+        } SK_KingdomState;
+
+        typedef struct {
+            uint16_t fief_idx;
+            uint16_t faction;
+            int32_t price_mod_bp;
+            int32_t reputation;
+            uint16_t stock_variant_id[16];
+            uint16_t stock_qty[16];
+            uint32_t cooldown_ticks;
+            uint8_t flags;
+            uint8_t pad[3];
+        } SK_FiefState;
+
+        typedef struct {
+            uint32_t id;
+            uint32_t deadline_tick;
+            uint32_t issued_tick;
+            uint16_t faction;
+            uint16_t reward_gold;
+            uint16_t penalty_favor;
+            uint16_t req_variant_id[4];
+            uint16_t req_qty[4];
+            uint16_t req_delivered[4];
+            uint8_t req_count;
+            uint8_t status;
+            uint8_t levy_kind;
+            uint8_t pad;
+        } SK_LevyState;
 
         typedef struct {
             uint16_t prefab_id;
@@ -309,6 +394,9 @@ FfiDefs.POOL_SCHEMAS = {
     { name = "Projectile", ctype = "SK_Projectile", capacity = FfiDefs.CAPACITIES.Projectile },
     { name = "Structure", ctype = "SK_Structure", capacity = FfiDefs.CAPACITIES.Structure },
     { name = "Unit", ctype = "SK_Unit", capacity = FfiDefs.CAPACITIES.Unit },
+    { name = "KingdomState", ctype = "SK_KingdomState", capacity = FfiDefs.CAPACITIES.KingdomState },
+    { name = "FiefState", ctype = "SK_FiefState", capacity = FfiDefs.CAPACITIES.FiefState },
+    { name = "LevyState", ctype = "SK_LevyState", capacity = FfiDefs.CAPACITIES.LevyState },
 }
 
 function FfiDefs.eidSlot(eid)

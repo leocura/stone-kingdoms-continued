@@ -886,7 +886,7 @@ function Construction:demolishAt(gx, gy, opts)
     end
     local cascaded = destroyStructureEntity(self, eid)
     if not options.skipRefund and def.refundable and self.economy and self.economy.refund then
-        self.economy.refund(def.cost, def)
+        self.economy.refund(def.cost, def, ax, ay)
     end
     self:syncDerivedCaches()
     return true, nil, {

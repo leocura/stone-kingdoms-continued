@@ -17,6 +17,7 @@ KeybindManager.ACTIONS = {
     { id = "cat_farms", label = "Farms & Food Category", default = "f", category = "build" },
     { id = "cat_town", label = "Town Category", default = "t", category = "build" },
     { id = "cat_military", label = "Military Category", default = "m", category = "build" },
+    { id = "toggle_ledger", label = "Ledger & Levies", default = "l", category = "economy" },
     { id = "quick_save", label = "Quick Save", default = "f9", category = "system" },
     { id = "quick_load", label = "Quick Load", default = "f10", category = "system" },
     { id = "toggle_debug_view", label = "Cycle Terrain View", default = "f7", category = "debug" },

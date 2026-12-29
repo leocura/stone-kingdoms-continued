@@ -10,12 +10,17 @@ local World = require("src.ecs.world")
 local Quads = require("src.assets.quads")
 local Locale = require("src.assets.locale")
 local Prefabs = require("src.data.prefabs")
+local Variants = require("src.data.variants")
 local TerrainChunkView = require("src.terrain.TerrainChunkView")
 local DualGridRenderer = require("src.terrain.DualGridRenderer")
 local TerrainDebugOverlay = require("src.terrain.TerrainDebugOverlay")
 local Spatial = require("src.sim.spatial")
 local NavSurface = require("src.sim.nav_surface")
 local MapGen = require("src.sim.mapgen")
+local Storage = require("src.sim.storage")
+local Ledger = require("src.sim.ledger")
+local Civic = require("src.sim.civic")
+local TradeLevies = require("src.sim.trade_levies")
 local Construction = require("src.sim.construction")
 local Camera = require("src.render.camera")
 local WorldSpriteRenderer = require("src.render.world_renderer")
@@ -24,6 +29,8 @@ local Theme = require("src.ui.theme")
 local Widgets = require("src.ui.widgets")
 local UIInputStack = require("src.ui.input_stack")
 local ActionBar = require("src.ui.action_bar")
+local EconomyPanels = require("src.ui.panels.economy_panels")
+local LedgerOverlay = require("src.ui.overlays.ledger_overlay")
 local MainMenu = require("src.ui.screens.main_menu")
 local FreebuildModal = require("src.ui.screens.freebuild_modal")
 local CampaignModal = require("src.ui.screens.campaign_modal")
@@ -97,16 +104,40 @@ local function loadCursor(path, hx, hy)
     return okCur and cur or nil
 end
 
-local function createWorldStack(chunksW, chunksH, quads, faction)
+local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
+    local fac = faction or 1
     local world = World.new({ chunksW = chunksW, chunksH = chunksH })
     local terrainView = TerrainChunkView.new(world)
     local spatial = Spatial.new(world)
     local navSurface = NavSurface.new(world, terrainView)
+    local storage = Storage.new(world)
+    local ledger = Ledger.new(world, storage, { faction = fac })
+    local civic = Civic.new(world, storage, ledger, {
+        faction = fac,
+        spatial = spatial,
+        quads = quads,
+        terrainView = terrainView,
+        seed = seed or App.DEFAULT_SEED,
+        biome = biome or "river_valley",
+    })
+    local tradeLevies = TradeLevies.new(world, storage, civic, {
+        faction = fac,
+        requireMarket = true,
+        autoLevies = false,
+    })
+    civic.onMonthAdvance = function(f)
+        tradeLevies:onMonthAdvance(f)
+    end
     local construction = Construction.new(world, terrainView, spatial, navSurface, {
         quads = quads,
-        faction = faction or 1,
+        faction = fac,
+        economy = storage:makeConstructionEconomy(fac, civic:makeTreasury(fac)),
     })
-    return world, terrainView, spatial, navSurface, construction
+    world:addSystem("civic_economy", function(_w, dt, tick)
+        civic:step(dt, tick, fac)
+        tradeLevies:step(dt, tick, fac)
+    end, 20)
+    return world, terrainView, spatial, navSurface, construction, storage, ledger, civic, tradeLevies
 end
 
 ---@param opts? table { chunksW, chunksH, preset, seed, headless, usePostGrade, quads, config, startInGame, locale }
@@ -141,7 +172,8 @@ function App.new(opts)
     end
 
     local quads = options.quads or Quads.getDefault()
-    local world, terrainView, spatial, navSurface, construction = createWorldStack(chunksW, chunksH, quads, 1)
+    local world, terrainView, spatial, navSurface, construction, storage, ledger, civic, tradeLevies =
+        createWorldStack(chunksW, chunksH, quads, 1, options.seed, options.biome)
     local clock = Clock.new({ hz = Clock.SIM_HZ, speed = 1 })
     local keybinds = KeybindManager.new(config)
     local locale = options.locale
@@ -192,6 +224,10 @@ function App.new(opts)
         terrainView = terrainView,
         spatial = spatial,
         navSurface = navSurface,
+        storage = storage,
+        ledger = ledger,
+        civic = civic,
+        tradeLevies = tradeLevies,
         construction = construction,
         dualGrid = dualGrid,
         spriteRenderer = spriteRenderer,
@@ -249,16 +285,62 @@ function App:_initActionBar()
             self.clock:setSpeed(spd)
         end,
         getStats = function()
+            local ks = self.civic:ensureState(1)
+            local popInfo = self.civic:getPopulationBreakdown(1)
+            local stInfo = self.civic:scanStructures(1)
             return {
-                popularity = self._popularity,
-                gold = self._gold,
-                population = self.world.pools.Unit and self.world.pools.Unit.count or 0,
-                maxPopulation = 0,
+                popularity = math.floor(tonumber(ks.popularity_fp) / 100 + 0.5),
+                gold = tonumber(ks.gold),
+                population = popInfo.total,
+                maxPopulation = stInfo.housingCap,
                 speed = self.clock:getSpeed(),
                 paused = self.clock:isPaused(),
             }
         end,
     })
+    EconomyPanels.registerAll(self.actionBar, {
+        ledger = self.ledger,
+        storage = self.storage,
+        civic = self.civic,
+        tradeLevies = self.tradeLevies,
+        faction = 1,
+        onOpenLedger = function() self:toggleLedgerOverlay() end,
+        onNotify = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.2)
+            end
+        end,
+    })
+end
+
+function App:openLedgerOverlay()
+    if self.activeModals["ledger_overlay"] then
+        return
+    end
+    local overlay = LedgerOverlay.new({
+        ledger = self.ledger,
+        civic = self.civic,
+        tradeLevies = self.tradeLevies,
+        faction = 1,
+        getTick = function() return self.clock:getTick() end,
+        onNotify = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.2)
+            end
+        end,
+        onClose = function()
+            self:popModal("ledger_overlay")
+        end,
+    })
+    self:pushModal(overlay)
+end
+
+function App:toggleLedgerOverlay()
+    if self.activeModals["ledger_overlay"] then
+        self:popModal("ledger_overlay")
+    else
+        self:openLedgerOverlay()
+    end
 end
 
 function App:_syncCursor()
@@ -301,16 +383,26 @@ function App:_rebuildBaseInputStack()
             local eid, def = self.construction:getEntityAt(math.floor(gx), math.floor(gy))
             if eid ~= 0 and def then
                 self.selectedEntity = eid
+                local mode = EconomyPanels.MODE_BY_PREFAB[def.slug]
+                if mode and self.actionBar:hasPanel(mode) then
+                    self.actionBar:setMode(mode)
+                end
                 return true
             end
             if self.selectedEntity ~= 0 then
                 self.selectedEntity = 0
+                self.actionBar:setMode("build")
             end
             return false
         end,
         onCancel = function()
             if self.selectedEntity ~= 0 then
                 self.selectedEntity = 0
+                self.actionBar:setMode("build")
+                return false
+            end
+            if self.actionBar.mode ~= "build" then
+                self.actionBar:setMode("build")
                 return false
             end
             self:openPauseModal()
@@ -576,10 +668,88 @@ function App:_reallocateWorld(chunksW, chunksH)
     if self.world.chunksW == chunksW and self.world.chunksH == chunksH then
         return
     end
-    self.world, self.terrainView, self.spatial, self.navSurface, self.construction =
-        createWorldStack(chunksW, chunksH, self.quads, 1)
+    self.world, self.terrainView, self.spatial, self.navSurface, self.construction,
+        self.storage, self.ledger, self.civic, self.tradeLevies =
+        createWorldStack(chunksW, chunksH, self.quads, 1, self.currentSeed, self.currentBiome)
+    self:_initActionBar()
     self.spriteRenderer:allocateChunks(chunksW, chunksH)
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
+end
+
+local function placeNearSpawn(construction, prefabSlug, anchorGx, anchorGy, maxRadius)
+    for r = 0, (maxRadius or 18) do
+        for dy = -r, r do
+            for dx = -r, r do
+                if r == 0 or math.abs(dx) == r or math.abs(dy) == r then
+                    local gx, gy = anchorGx + dx, anchorGy + dy
+                    local eid = construction:place(prefabSlug, gx, gy, {
+                        ignoreCost = true,
+                        allowUnbuildable = true,
+                        skipStarterFlow = true,
+                    })
+                    if eid ~= 0 then
+                        return eid, gx, gy
+                    end
+                end
+            end
+        end
+    end
+    return 0, anchorGx, anchorGy
+end
+
+function App:setupStarterEstate(opts)
+    local cfg = opts or {}
+    local meta = self.mapMeta
+    local sx = (meta and meta.spawnGx) or math.floor(self.world.worldW * 0.5)
+    local sy = (meta and meta.spawnGy) or math.floor(self.world.worldH * 0.5)
+
+    local ks = self.civic:ensureState(1, {
+        gold = cfg.startGold or 1000,
+        popularity = cfg.startPopularity or 50,
+        month = cfg.startDate and cfg.startDate.month or 3,
+        year = cfg.startDate and cfg.startDate.year or 1000,
+        biome = self.currentBiome or (meta and meta.biome) or "river_valley",
+        seed = self.currentSeed,
+    })
+    ks.gold = math.floor(cfg.startGold or 1000)
+    self.civic:setPopularityImmediate(1, cfg.startPopularity or 50)
+    self.tradeLevies:ensureFiefs(1)
+
+    placeNearSpawn(self.construction, "WoodenKeep", sx - 3, sy - 3, 20)
+    local _, cpx, cpy = placeNearSpawn(self.construction, "Campfire", sx + 1, sy + 5, 20)
+    placeNearSpawn(self.construction, "Stockpile", sx + 5, sy - 2, 20)
+    placeNearSpawn(self.construction, "Granary", sx + 5, sy + 4, 20)
+    placeNearSpawn(self.construction, "Armoury", sx - 8, sy + 2, 20)
+
+    local startRes = cfg.startResources or { wood = 120, stone = 40, wheat = 0, iron = 0, flour = 0, hop = 0, tar = 0, ale = 0 }
+    local startFood = cfg.startFood or { apples = 15, bread = 30, cheese = 0, meat = 0 }
+    local startWep = cfg.startWeapon or {}
+    local function depositSorted(tbl)
+        local keys = {}
+        for k, q in pairs(tbl) do
+            if q and q > 0 then keys[#keys + 1] = k end
+        end
+        table.sort(keys)
+        for i = 1, #keys do
+            local k = keys[i]
+            local v = Variants.PHYSICAL_TO_DEFAULT_VARIANT[k]
+            if v then self.storage:depositVariant(1, v, tbl[k], { skipFlow = true }) end
+        end
+    end
+    depositSorted(startRes)
+    depositSorted(startFood)
+    depositSorted(startWep)
+
+    local startPop = cfg.startPopulation
+    if startPop == nil then startPop = 5 end
+    for i = 1, startPop do
+        self.civic:spawnPeasant(1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
+    end
+    self.ledger:rebuild()
+    self.civic:recomputeFactors(1)
+    self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
+    self.world:clearDirtyTiles()
+    self.world:clearDirtyChunks()
 end
 
 function App:startFreebuild(cfg)
@@ -594,6 +764,11 @@ function App:startFreebuild(cfg)
     self._popularity = 50
     self.inGame = true
     self:generateWorld(opts.preset or self.currentPreset, opts.seed or self.currentSeed)
+    self:setupStarterEstate({
+        startGold = 1000,
+        startPopularity = 50,
+        startPopulation = 5,
+    })
     self:_rebuildBaseInputStack()
     self.clock:setPaused(false)
 end
@@ -605,6 +780,7 @@ function App:startCampaignMission(slug, def)
     self._popularity = (def and def.startPopularity) or 50
     self.inGame = true
     self:generateWorld(self.raidsEnabled and "fernhaven" or "grasslands", self.currentSeed)
+    self:setupStarterEstate(def or { startGold = 1000, startPopularity = 50, startPopulation = 5 })
     self:_rebuildBaseInputStack()
     self.clock:setPaused(false)
     self.actionBar:showWarning("Started " .. tostring(slug), 2.5)
@@ -638,6 +814,9 @@ function App:loadFromSlot(slotName)
         navSurface = self.navSurface,
         dualGrid = self.dualGrid,
         spriteRenderer = self.spriteRenderer,
+        storage = self.storage,
+        ledger = self.ledger,
+        civic = self.civic,
     })
     if not ok then
         return false, resOrErr
@@ -672,6 +851,8 @@ function App:generateWorld(preset, seed)
     self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
     self.world:clearDirtyTiles()
     self.world:clearDirtyChunks()
+    self.civic:resetCache()
+    self.ledger:markDirty()
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
     self.camera:centerOnTile(self.mapMeta.spawnGx, self.mapMeta.spawnGy, 0.0)
     self.clock:reset(0)
@@ -696,6 +877,7 @@ function App:load()
 
     if self.startInGame then
         self.inGame = true
+        self:setupStarterEstate({ startGold = 1000, startPopularity = 50, startPopulation = 5 })
         self:_rebuildBaseInputStack()
         self.clock:setPaused(false)
     else
@@ -891,6 +1073,8 @@ function App:keypressed(key, scancode, isRepeat)
         self.actionBar:selectGroup("town")
     elseif kb:matches("cat_military", key) then
         self.actionBar:selectGroup("military")
+    elseif kb:matches("toggle_ledger", key) then
+        self:toggleLedgerOverlay()
     elseif kb:matches("quick_save", key) then
         local ok, infoOrErr = self:saveToSlot("quicksave")
         self.actionBar:showWarning(ok and "Quicksaved!" or ("Save failed: " .. tostring(infoOrErr)), 2.0)

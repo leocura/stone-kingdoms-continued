@@ -523,6 +523,15 @@ function Save.applyToWorld(decoded, world, ctx)
         if ctx.spriteRenderer and ctx.spriteRenderer.markAllDirty then
             ctx.spriteRenderer:markAllDirty()
         end
+        if ctx.storage and ctx.storage.bumpVersion then
+            ctx.storage:bumpVersion()
+        end
+        if ctx.ledger and ctx.ledger.rebuild then
+            ctx.ledger:rebuild()
+        end
+        if ctx.civic and ctx.civic.resetCache then
+            ctx.civic:resetCache()
+        end
     end
 
     return true, nil
