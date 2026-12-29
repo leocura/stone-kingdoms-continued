@@ -146,7 +146,12 @@ function Construction.new(world, terrainView, spatial, navSurface, opts)
         faction = options.faction or 1,
         economy = options.economy or makeDefaultEconomy(),
         requireStarterFlow = options.requireStarterFlow == true,
+        lockedCheck = options.lockedCheck,
     }, Construction)
+end
+
+function Construction:setLockedCheck(fn)
+    self.lockedCheck = fn
 end
 
 function Construction:setEconomy(economy)
@@ -235,6 +240,9 @@ function Construction:canPlace(prefabOrId, gx, gy, opts)
     local options = opts or {}
     if not def.buildable and not options.allowUnbuildable then
         return false, def.slug .. " is not directly buildable"
+    end
+    if self.lockedCheck and not options.allowUnbuildable and self.lockedCheck(def.slug) then
+        return false, def.slug .. " is locked in this mission"
     end
     if type(gx) ~= "number" or type(gy) ~= "number" then
         return false, "Invalid tile coordinates"

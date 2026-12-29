@@ -30,6 +30,9 @@ local ExtractionFarming = require("src.sim.extraction_farming")
 local Fortifications = require("src.sim.fortifications")
 local Combat = require("src.sim.combat")
 local SiegeUnits = require("src.sim.siege_units")
+local SiegeAI = require("src.sim.siege_ai")
+local MissionSystem = require("src.sim.missions")
+local Ambience = require("src.sim.ambience")
 local Construction = require("src.sim.construction")
 local Camera = require("src.render.camera")
 local WorldSpriteRenderer = require("src.render.world_renderer")
@@ -42,6 +45,8 @@ local EconomyPanels = require("src.ui.panels.economy_panels")
 local ProductionPanels = require("src.ui.panels.production_panels")
 local MilitaryPanels = require("src.ui.panels.military_panels")
 local LedgerOverlay = require("src.ui.overlays.ledger_overlay")
+local SiegeHudOverlay = require("src.ui.overlays.siege_hud_overlay")
+local BattleSummaryOverlay = require("src.ui.overlays.battle_summary_overlay")
 local MainMenu = require("src.ui.screens.main_menu")
 local FreebuildModal = require("src.ui.screens.freebuild_modal")
 local CampaignModal = require("src.ui.screens.campaign_modal")
@@ -199,6 +204,28 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         fortifications = fortifications,
         quads = quads,
     })
+    local siegeAI = SiegeAI.new(world, {
+        spatial = spatial,
+        navSurface = navSurface,
+        pathfinder = pathfinder,
+        pathPool = pathPool,
+        kinematics = kinematics,
+        fortifications = fortifications,
+        combat = combat,
+        siegeUnits = siegeUnits,
+        civic = civic,
+        seed = seed or App.DEFAULT_SEED,
+    })
+    local missions = MissionSystem.new(world, {
+        ledger = ledger,
+        civic = civic,
+        combat = combat,
+        siegeAI = siegeAI,
+        faction = fac,
+    })
+    construction:setLockedCheck(function(prefabSlug)
+        return missions:isBuildingLocked(prefabSlug)
+    end)
     world:addSystem("jobs", function(_w, dt, tick)
         jobs:step(dt, tick, fac)
     end, 15)
@@ -227,6 +254,12 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
     world:addSystem("combat", function(_w, dt, tick)
         combat:step(dt, tick)
     end, 50)
+    world:addSystem("siege_ai", function(_w, dt, tick)
+        siegeAI:step(dt, tick)
+    end, 55)
+    world:addSystem("missions", function(_w, dt, tick)
+        missions:step(dt, tick)
+    end, 60)
     return {
         world = world,
         terrainView = terrainView,
@@ -239,6 +272,8 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         fortifications = fortifications,
         combat = combat,
         siegeUnits = siegeUnits,
+        siegeAI = siegeAI,
+        missions = missions,
         storage = storage,
         ledger = ledger,
         civic = civic,
@@ -346,6 +381,18 @@ function App.new(opts)
         fortifications = stack.fortifications,
         combat = stack.combat,
         siegeUnits = stack.siegeUnits,
+        siegeAI = stack.siegeAI,
+        missions = stack.missions,
+        ambience = Ambience.new({
+            world = world,
+            dualGrid = dualGrid,
+            civic = stack.civic,
+            spatial = stack.spatial,
+            quads = quads,
+            faction = 1,
+            seed = options.seed or App.DEFAULT_SEED,
+        }),
+        siegeHud = nil,
         construction = stack.construction,
         commander = nil,
         dualGrid = dualGrid,
@@ -379,7 +426,122 @@ function App.new(opts)
 
     self:_initCommander()
     self:_initActionBar()
+    self:_initPhase8Bindings()
     return self
+end
+
+function App:_initPhase8Bindings()
+    if self.ambience then
+        self.ambience.world = self.world
+        self.ambience.spatial = self.spatial
+        self.ambience.civic = self.civic
+        self.ambience.dualGrid = self.dualGrid
+        self.ambience.quads = self.quads
+    end
+    if self.missions then
+        self.missions.onStatusChange = function(status, _reason, tel)
+            if status == "victory" or status == "defeat" then
+                self.clock:setPaused(true)
+                self:openBattleSummaryOverlay(tel)
+            end
+        end
+    end
+    self.siegeHud = SiegeHudOverlay.new({
+        siegeAI = self.siegeAI,
+        missions = self.missions,
+        onSnapToRaid = function()
+            self:snapCameraToRaid()
+        end,
+        onOfferTribute = function(lordSlug, cost)
+            return self.siegeAI:offerTribute(lordSlug, cost)
+        end,
+        onOpenSummary = function()
+            self:openBattleSummaryOverlay(self.missions:getTelemetry())
+        end,
+        onNotify = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.2)
+            end
+        end,
+    })
+end
+
+function App:snapCameraToRaid()
+    if not self.siegeAI then
+        return false
+    end
+    local gx, gy = self.siegeAI:getSnapTarget()
+    if gx == nil or gy == nil then
+        if self.actionBar then
+            self.actionBar:showWarning("No active or upcoming raid.", 1.8)
+        end
+        return false
+    end
+    self.camera:centerOnTile(gx, gy, self.terrainView:getElevation(gx, gy))
+    return true
+end
+
+function App:openBattleSummaryOverlay(telemetry)
+    if self.activeModals["battle_summary_overlay"] then
+        self.activeModals["battle_summary_overlay"]:setTelemetry(telemetry or self.missions:getTelemetry())
+        return
+    end
+    local tel = telemetry or self.missions:getTelemetry()
+    local overlay = BattleSummaryOverlay.new({
+        telemetry = tel,
+        onContinueSandbox = function()
+            self:popModal("battle_summary_overlay")
+            self.missions:continueInSandbox()
+            self.raidsEnabled = false
+            self:_syncSiegeHudLayer()
+            self.clock:setPaused(false)
+            if self.actionBar then
+                self.actionBar:showWarning("Continuing in sandbox mode!", 2.5)
+            end
+        end,
+        onRestart = function()
+            self:popModal("battle_summary_overlay")
+            if self.activeMissionSlug and self.activeMissionSlug ~= "freebuild_endless" then
+                local MissionsData = require("src.data.missions")
+                self:startCampaignMission(self.activeMissionSlug, MissionsData.getBySlug(self.activeMissionSlug))
+            else
+                self:startFreebuild({
+                    preset = self.currentPreset,
+                    seed = self.currentSeed,
+                    biome = self.currentBiome,
+                    chunks = self.world.chunksW,
+                    raidsEnabled = self.raidsEnabled,
+                    lordSlug = self.rivalLordSlug,
+                })
+            end
+        end,
+        onMainMenu = function()
+            self:popModal("battle_summary_overlay")
+            self:openMainMenu()
+        end,
+        onClose = function()
+            self:popModal("battle_summary_overlay")
+        end,
+    })
+    self:pushModal(overlay)
+end
+
+function App:_syncSiegeHudLayer()
+    if not self.inGame or not self.siegeHud or not self.siegeHud:isVisible() then
+        self.inputStack:remove("siege_hud")
+        return
+    end
+    if not self.inputStack:has("siege_hud") then
+        local layers = self.inputStack.layers
+        local insertIdx = #layers + 1
+        for i = 1, #layers do
+            if layers[i].modal then
+                insertIdx = i
+                break
+            end
+        end
+        table.insert(layers, insertIdx, self.siegeHud:toInputLayer(self.widgets))
+    end
 end
 
 function App:_initCommander()
@@ -595,6 +757,7 @@ function App:_rebuildBaseInputStack()
     -- 4. Diegetic ActionBar HUD (captures pointer inside bar; lets Escape fall through to active_tool)
     if self.inGame then
         self.inputStack:push(self.actionBar:toInputLayer(self.widgets))
+        self:_syncSiegeHudLayer()
     end
     self:_syncCursor()
 end
@@ -869,8 +1032,11 @@ function App:_reallocateWorld(chunksW, chunksH)
     self.fortifications = stack.fortifications
     self.combat = stack.combat
     self.siegeUnits = stack.siegeUnits
+    self.siegeAI = stack.siegeAI
+    self.missions = stack.missions
     self:_initCommander()
     self:_initActionBar()
+    self:_initPhase8Bindings()
     self.spriteRenderer:allocateChunks(chunksW, chunksH)
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
 end
@@ -944,9 +1110,16 @@ function App:setupStarterEstate(opts)
     for i = 1, startPop do
         self.civic:spawnPeasant(1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
     end
+    if cfg.spawnLord ~= false and self.siegeUnits then
+        self.siegeUnits:spawnUnit("Lord", 1, sx, sy + 2)
+    end
     self.jobs:ensureWorkplaces(1)
     self.extraction:seedHerds(sx, sy)
     self.extraction:spawnAmbientPopulation(cpx, cpy, 4)
+    if self.ambience then
+        self.ambience:snapToCurrent()
+        self.ambience:seedBirds(sx, sy, 4)
+    end
     self.ledger:rebuild()
     self.civic:recomputeFactors(1)
     self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
@@ -971,32 +1144,59 @@ function App:startFreebuild(cfg)
         startPopularity = 50,
         startPopulation = 5,
     })
+    if self.missions then
+        self.missions:startFreebuildEndless(self.rivalLordSlug, self.raidsEnabled, { seed = self.currentSeed })
+    end
     self:_rebuildBaseInputStack()
     self.clock:setPaused(false)
 end
 
 function App:startCampaignMission(slug, def)
+    local mDef = def
+    if not mDef then
+        local MissionsData = require("src.data.missions")
+        mDef = MissionsData.getBySlug(slug)
+    end
+    if mDef and mDef.chunksWide and mDef.chunksHigh then
+        self:_reallocateWorld(mDef.chunksWide, mDef.chunksHigh)
+    end
     self.activeMissionSlug = slug
     self.raidsEnabled = slug:sub(1, 8) == "military" or slug == "mission_raid_test"
-    self._gold = (def and def.startGold) or 1000
-    self._popularity = (def and def.startPopularity) or 50
+    self.rivalLordSlug = (mDef and mDef.lordId) or "baron_rickard"
+    self._gold = (mDef and mDef.startGold) or 1000
+    self._popularity = (mDef and mDef.startPopularity) or 50
     self.inGame = true
     self:generateWorld(self.raidsEnabled and "fernhaven" or "grasslands", self.currentSeed)
-    self:setupStarterEstate(def or { startGold = 1000, startPopularity = 50, startPopulation = 5 })
+    self:setupStarterEstate(mDef or { startGold = 1000, startPopularity = 50, startPopulation = 5 })
+    if self.missions then
+        self.missions:startMission(slug, { seed = self.currentSeed })
+    end
     self:_rebuildBaseInputStack()
     self.clock:setPaused(false)
     self.actionBar:showWarning("Started " .. tostring(slug), 2.5)
 end
 
 function App:saveToSlot(slotName)
+    local meta = {
+        preset = self.currentPreset,
+        biome = self.currentBiome or (self.mapMeta and self.mapMeta.biome) or "",
+    }
+    if self.missions then
+        for k, v in pairs(self.missions:exportMeta()) do
+            meta[k] = v
+        end
+    else
+        meta.mission = self.activeMissionSlug or ""
+    end
+    if self.siegeAI then
+        for k, v in pairs(self.siegeAI:exportMeta()) do
+            meta[k] = v
+        end
+    end
     return Save.save(self.world, slotName, {
         tick = self.clock:getTick(),
         seed = self.currentSeed,
-        meta = {
-            preset = self.currentPreset,
-            biome = self.currentBiome or (self.mapMeta and self.mapMeta.biome) or "",
-            mission = self.activeMissionSlug or "",
-        },
+        meta = meta,
     })
 end
 
@@ -1028,6 +1228,15 @@ function App:loadFromSlot(slotName)
     self.currentSeed = (resOrErr.header and resOrErr.header.seed) or self.currentSeed
     self.currentPreset = (resOrErr.meta and resOrErr.meta.preset) or self.currentPreset
     self.activeMissionSlug = (resOrErr.meta and resOrErr.meta.mission ~= "") and resOrErr.meta.mission or nil
+    if self.siegeAI then self.siegeAI:importMeta(resOrErr.meta) end
+    if self.missions then
+        self.missions:importMeta(resOrErr.meta)
+        if self.siegeAI and self.siegeAI.mode == "scripted" and self.missions.activeDef then
+            self.siegeAI:restoreScriptedWaves(self.missions.activeDef)
+        end
+    end
+    if self.ambience then self.ambience:snapToCurrent() end
+    self:_syncSiegeHudLayer()
     self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
     self.world:clearDirtyTiles()
     self.world:clearDirtyChunks()
@@ -1039,6 +1248,10 @@ function App:generateWorld(preset, seed)
     local nextSeed = seed or self.currentSeed
     self.currentPreset = nextPreset
     self.currentSeed = nextSeed
+
+    if self.ambience then self.ambience:reset(nextSeed) end
+    if self.siegeAI then self.siegeAI:reset(nextSeed) end
+    if self.missions then self.missions:reset() end
 
     self.mapMeta = MapGen.generate(self.world, self.terrainView, {
         preset = nextPreset,
@@ -1104,6 +1317,9 @@ function App:update(dt, input)
     end
 
     self.actionBar:update(delta)
+    if self.siegeHud then
+        self.siegeHud:update(delta)
+    end
 
     if not self.inputStack:hasModal() then
         self.camera:update(delta, input)
@@ -1111,6 +1327,10 @@ function App:update(dt, input)
 
     if self.inGame then
         self.clock:advance(delta, self._stepFn)
+        if self.ambience then
+            self.ambience:update(delta, self.camera.screenW, self.camera.screenH)
+        end
+        self:_syncSiegeHudLayer()
     end
     self.spatial:sync()
 
@@ -1185,14 +1405,20 @@ function App:draw()
     self.widgets:beginFrame(mx, my)
 
     if self.inGame then
+        if self.ambience then
+            self.ambience:drawScreen(sw, sh)
+        end
         self:drawStatusHud()
         if self.commander then
-            self.commander:drawScreen()
+            self.commander:drawWorld()
         end
         if self.activeTool and self.activeTool.drawScreen then
             self.activeTool:drawScreen(self.widgets, sw, sh)
         end
         self.actionBar:draw(self.widgets, sw, sh)
+        if self.siegeHud then
+            self.siegeHud:draw(self.widgets, sw, sh)
+        end
     end
 
     local layers = self.inputStack.layers
@@ -1287,6 +1513,8 @@ function App:keypressed(key, scancode, isRepeat)
         self.actionBar:selectGroup("military")
     elseif kb:matches("toggle_ledger", key) then
         self:toggleLedgerOverlay()
+    elseif kb:matches("snap_raid", key) then
+        self:snapCameraToRaid()
     elseif kb:matches("quick_save", key) then
         local ok, infoOrErr = self:saveToSlot("quicksave")
         self.actionBar:showWarning(ok and "Quicksaved!" or ("Save failed: " .. tostring(infoOrErr)), 2.0)
@@ -1320,6 +1548,7 @@ function App:resize(width, height)
 end
 
 function App:quit()
+    if self.ambience then self.ambience:clearBirds() end
     self.inputStack:clear()
     self.dualGrid:clear()
     self.spriteRenderer:destroy()
