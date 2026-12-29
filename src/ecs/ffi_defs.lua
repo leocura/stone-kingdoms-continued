@@ -61,6 +61,19 @@ FfiDefs.ACCESS_MOAT = 0x20
 FfiDefs.ACCESS_WATER = 0x40
 FfiDefs.ACCESS_BLOCKED_TEMP = 0x80
 
+-- Workshop & Job authoritative bitflags
+FfiDefs.WORKSHOP_FLAG_FALLOW = 0x01
+FfiDefs.WORKSHOP_FLAG_WORKING = 0x02
+FfiDefs.WORKSHOP_FLAG_HAS_DEPOSIT = 0x04
+FfiDefs.WORKSHOP_FLAG_INPUT_RESERVED = 0x08
+FfiDefs.WORKSHOP_FLAG_OX_REQUESTED = 0x10
+
+FfiDefs.JOB_FLAG_ILL = 0x01
+FfiDefs.JOB_FLAG_CARRY_INPUT = 0x02
+FfiDefs.JOB_FLAG_CARRY_OUTPUT = 0x04
+FfiDefs.JOB_FLAG_PRESERVE = 0x08
+FfiDefs.JOB_FLAG_DEPOSIT_BOUND = 0x10
+
 -- Canonical default pool capacities
 FfiDefs.CAPACITIES = {
     TerrainChunk = 1024,
@@ -262,11 +275,19 @@ if not alreadyDefined then
             uint16_t recipe_id;
             uint32_t timer_ticks;
             uint32_t duration_ticks;
+            uint32_t worker_eid;
+            uint16_t staged_qty;
+            uint16_t reserved_variant_id;
+            uint16_t reserved_qty;
             uint8_t active_mode;
             uint8_t sleeping;
             uint8_t stage;
             uint8_t worker_cap;
-            uint32_t worker_eid;
+            uint8_t fertility_pct;
+            uint8_t repeat_count;
+            uint8_t last_family_id;
+            uint8_t flags;
+            uint16_t pad;
         } SK_Workshop;
 
         typedef struct {
@@ -275,7 +296,7 @@ if not alreadyDefined then
             uint8_t carry_qty;
             uint8_t flags;
             uint16_t carry_variant_id;
-            uint16_t pad;
+            uint16_t ill_ticks;
             uint32_t workplace_eid;
             uint32_t target_eid;
             uint32_t timer_ticks;

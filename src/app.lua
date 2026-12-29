@@ -16,11 +16,17 @@ local DualGridRenderer = require("src.terrain.DualGridRenderer")
 local TerrainDebugOverlay = require("src.terrain.TerrainDebugOverlay")
 local Spatial = require("src.sim.spatial")
 local NavSurface = require("src.sim.nav_surface")
+local PathPool = require("src.sim.path_pool")
+local Pathfinder = require("src.sim.pathfinder")
+local Kinematics = require("src.sim.kinematics")
 local MapGen = require("src.sim.mapgen")
 local Storage = require("src.sim.storage")
 local Ledger = require("src.sim.ledger")
 local Civic = require("src.sim.civic")
 local TradeLevies = require("src.sim.trade_levies")
+local Jobs = require("src.sim.jobs")
+local Production = require("src.sim.production")
+local ExtractionFarming = require("src.sim.extraction_farming")
 local Construction = require("src.sim.construction")
 local Camera = require("src.render.camera")
 local WorldSpriteRenderer = require("src.render.world_renderer")
@@ -30,6 +36,7 @@ local Widgets = require("src.ui.widgets")
 local UIInputStack = require("src.ui.input_stack")
 local ActionBar = require("src.ui.action_bar")
 local EconomyPanels = require("src.ui.panels.economy_panels")
+local ProductionPanels = require("src.ui.panels.production_panels")
 local LedgerOverlay = require("src.ui.overlays.ledger_overlay")
 local MainMenu = require("src.ui.screens.main_menu")
 local FreebuildModal = require("src.ui.screens.freebuild_modal")
@@ -110,6 +117,10 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
     local terrainView = TerrainChunkView.new(world)
     local spatial = Spatial.new(world)
     local navSurface = NavSurface.new(world, terrainView)
+    local wpCap = (world.worldW * world.worldH > 65536) and 262144 or 65536
+    local pathPool = PathPool.new(wpCap)
+    local pathfinder = Pathfinder.new(navSurface, pathPool)
+    local kinematics = Kinematics.new({ navSurface = navSurface, pathPool = pathPool, spatial = spatial })
     local storage = Storage.new(world)
     local ledger = Ledger.new(world, storage, { faction = fac })
     local civic = Civic.new(world, storage, ledger, {
@@ -128,16 +139,66 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
     civic.onMonthAdvance = function(f)
         tradeLevies:onMonthAdvance(f)
     end
+    local jobs = Jobs.new(world, {
+        spatial = spatial,
+        navSurface = navSurface,
+        pathfinder = pathfinder,
+        pathPool = pathPool,
+        kinematics = kinematics,
+        quads = quads,
+        storage = storage,
+        faction = fac,
+    })
+    local production = Production.new(world, jobs, storage, { faction = fac })
+    local extraction = ExtractionFarming.new(world, jobs, storage, {
+        spatial = spatial,
+        navSurface = navSurface,
+        terrainView = terrainView,
+        quads = quads,
+        faction = fac,
+        seed = (seed or App.DEFAULT_SEED) + 101,
+    })
     local construction = Construction.new(world, terrainView, spatial, navSurface, {
         quads = quads,
         faction = fac,
         economy = storage:makeConstructionEconomy(fac, civic:makeTreasury(fac)),
     })
+    world:addSystem("jobs", function(_w, dt, tick)
+        jobs:step(dt, tick, fac)
+    end, 15)
     world:addSystem("civic_economy", function(_w, dt, tick)
         civic:step(dt, tick, fac)
         tradeLevies:step(dt, tick, fac)
     end, 20)
-    return world, terrainView, spatial, navSurface, construction, storage, ledger, civic, tradeLevies
+    world:addSystem("production", function(_w, dt, tick)
+        production:step(dt, tick, fac)
+    end, 25)
+    world:addSystem("extraction_farming", function(_w, dt, tick)
+        extraction:step(dt, tick, fac)
+    end, 30)
+    world:addSystem("pathfinding", function(w)
+        pathfinder:processQueue(w)
+    end, 40)
+    world:addSystem("kinematics", function(w, dt)
+        kinematics:step(w, dt)
+    end, 45)
+    return {
+        world = world,
+        terrainView = terrainView,
+        spatial = spatial,
+        navSurface = navSurface,
+        pathPool = pathPool,
+        pathfinder = pathfinder,
+        kinematics = kinematics,
+        construction = construction,
+        storage = storage,
+        ledger = ledger,
+        civic = civic,
+        tradeLevies = tradeLevies,
+        jobs = jobs,
+        production = production,
+        extraction = extraction,
+    }
 end
 
 ---@param opts? table { chunksW, chunksH, preset, seed, headless, usePostGrade, quads, config, startInGame, locale }
@@ -172,8 +233,8 @@ function App.new(opts)
     end
 
     local quads = options.quads or Quads.getDefault()
-    local world, terrainView, spatial, navSurface, construction, storage, ledger, civic, tradeLevies =
-        createWorldStack(chunksW, chunksH, quads, 1, options.seed, options.biome)
+    local stack = createWorldStack(chunksW, chunksH, quads, 1, options.seed, options.biome)
+    local world = stack.world
     local clock = Clock.new({ hz = Clock.SIM_HZ, speed = 1 })
     local keybinds = KeybindManager.new(config)
     local locale = options.locale
@@ -221,14 +282,20 @@ function App.new(opts)
         world = world,
         clock = clock,
         quads = quads,
-        terrainView = terrainView,
-        spatial = spatial,
-        navSurface = navSurface,
-        storage = storage,
-        ledger = ledger,
-        civic = civic,
-        tradeLevies = tradeLevies,
-        construction = construction,
+        terrainView = stack.terrainView,
+        spatial = stack.spatial,
+        navSurface = stack.navSurface,
+        pathPool = stack.pathPool,
+        pathfinder = stack.pathfinder,
+        kinematics = stack.kinematics,
+        storage = stack.storage,
+        ledger = stack.ledger,
+        civic = stack.civic,
+        tradeLevies = stack.tradeLevies,
+        jobs = stack.jobs,
+        production = stack.production,
+        extraction = stack.extraction,
+        construction = stack.construction,
         dualGrid = dualGrid,
         spriteRenderer = spriteRenderer,
         camera = camera,
@@ -311,6 +378,19 @@ function App:_initActionBar()
             end
         end,
     })
+    ProductionPanels.registerAll(self.actionBar, {
+        world = self.world,
+        jobs = self.jobs,
+        production = self.production,
+        civic = self.civic,
+        getSelectedEntity = function() return self.selectedEntity end,
+        faction = 1,
+        onNotify = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.2)
+            end
+        end,
+    })
 end
 
 function App:openLedgerOverlay()
@@ -383,7 +463,7 @@ function App:_rebuildBaseInputStack()
             local eid, def = self.construction:getEntityAt(math.floor(gx), math.floor(gy))
             if eid ~= 0 and def then
                 self.selectedEntity = eid
-                local mode = EconomyPanels.MODE_BY_PREFAB[def.slug]
+                local mode = ProductionPanels.MODE_BY_PREFAB[def.slug] or EconomyPanels.MODE_BY_PREFAB[def.slug]
                 if mode and self.actionBar:hasPanel(mode) then
                     self.actionBar:setMode(mode)
                 end
@@ -668,9 +748,22 @@ function App:_reallocateWorld(chunksW, chunksH)
     if self.world.chunksW == chunksW and self.world.chunksH == chunksH then
         return
     end
-    self.world, self.terrainView, self.spatial, self.navSurface, self.construction,
-        self.storage, self.ledger, self.civic, self.tradeLevies =
-        createWorldStack(chunksW, chunksH, self.quads, 1, self.currentSeed, self.currentBiome)
+    local stack = createWorldStack(chunksW, chunksH, self.quads, 1, self.currentSeed, self.currentBiome)
+    self.world = stack.world
+    self.terrainView = stack.terrainView
+    self.spatial = stack.spatial
+    self.navSurface = stack.navSurface
+    self.pathPool = stack.pathPool
+    self.pathfinder = stack.pathfinder
+    self.kinematics = stack.kinematics
+    self.construction = stack.construction
+    self.storage = stack.storage
+    self.ledger = stack.ledger
+    self.civic = stack.civic
+    self.tradeLevies = stack.tradeLevies
+    self.jobs = stack.jobs
+    self.production = stack.production
+    self.extraction = stack.extraction
     self:_initActionBar()
     self.spriteRenderer:allocateChunks(chunksW, chunksH)
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
@@ -745,6 +838,9 @@ function App:setupStarterEstate(opts)
     for i = 1, startPop do
         self.civic:spawnPeasant(1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
     end
+    self.jobs:ensureWorkplaces(1)
+    self.extraction:seedHerds(sx, sy)
+    self.extraction:spawnAmbientPopulation(cpx, cpy, 4)
     self.ledger:rebuild()
     self.civic:recomputeFactors(1)
     self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
@@ -812,6 +908,8 @@ function App:loadFromSlot(slotName)
         terrainView = self.terrainView,
         spatial = self.spatial,
         navSurface = self.navSurface,
+        pathPool = self.pathPool,
+        pathfinder = self.pathfinder,
         dualGrid = self.dualGrid,
         spriteRenderer = self.spriteRenderer,
         storage = self.storage,
@@ -845,6 +943,8 @@ function App:generateWorld(preset, seed)
     })
     self.spatial:rebuildAll()
     self.navSurface:rebuildAll(self.spatial)
+    self.pathPool:clear()
+    self.pathfinder:clear()
     self.dualGrid:clear()
     self.dualGrid:ensureResources(self.terrainView, self.camera.isoX, self.camera.isoY)
     self.spriteRenderer:allocateChunks(self.world.chunksW, self.world.chunksH)

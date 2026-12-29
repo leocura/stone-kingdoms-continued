@@ -315,6 +315,15 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
     local elevPx = elevH * Config.CLIFF_HEIGHT_PX
     local palette = isQuat and 0 or vis.palette
     local flipX = band(vis.flags, VisualFlags.FLIP_X) ~= 0
+    local shade = 1.0
+    if st ~= nil then
+        local ws = pools.Workshop ~= nil and pools.Workshop:get(eid) or nil
+        if st.sleeping ~= 0 or (ws ~= nil and ws.sleeping ~= 0) then
+            shade = 0.55
+        elseif ws ~= nil and band(ws.flags, FfiDefs.WORKSHOP_FLAG_FALLOW) ~= 0 then
+            shade = 0.80
+        end
+    end
 
     local scale = 1.0
     local flora = pools.Flora:get(eid)
@@ -368,7 +377,7 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
                 instX = baseX + 16 + 16 * rightIdx
             end
             local z = TerrainGrounding.computeInstanceZ(terrainView, tileGx, tileGy, elevH)
-            cnt = pushInstance(rows, cnt, instX, instY, z, stripX, qy, stripW, qh, 1.0, 1.0, 1.0, palette)
+            cnt = pushInstance(rows, cnt, instX, instY, z, stripX, qy, stripW, qh, shade, 1.0, 1.0, palette)
         end
 
         if isQuat then
@@ -387,9 +396,9 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
     local y = baseY + qoy - elevPx
     local z = TerrainGrounding.computeInstanceZ(terrainView, gx, gy, elevH)
     if isQuat then
-        qCount = pushInstance(quatRows, qCount, x, y, z, rect.x, rect.y, rect.w, rect.h, 1.0, sx, sy, 0)
+        qCount = pushInstance(quatRows, qCount, x, y, z, rect.x, rect.y, rect.w, rect.h, shade, sx, sy, 0)
     else
-        lCount = pushInstance(legacyRows, lCount, x, y, z, rect.x, rect.y, rect.w, rect.h, 1.0, sx, sy, palette)
+        lCount = pushInstance(legacyRows, lCount, x, y, z, rect.x, rect.y, rect.w, rect.h, shade, sx, sy, palette)
     end
     return lCount, qCount
 end
@@ -439,6 +448,7 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
         Structure = world:getPool("Structure"),
         Flora = world:getPool("Flora"),
         Footprint = world:getPool("Footprint"),
+        Workshop = world:getPool("Workshop"),
     }
     local legacyRows = self._legacyRows
     local quatRows = self._quatRows

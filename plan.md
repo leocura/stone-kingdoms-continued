@@ -207,12 +207,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 - `spec/production_extraction_farming_spec.lua`
 
 **Phase 6 Tasks:**
-- [ ] Implement `JobSystem` (`src/sim/jobs.lua`) assigning/releasing `Villager` entities in-place via `JobComponent` and supporting building sleep/wake (`SleepTool` / panel toggle) without respawning entities.
-- [ ] Implement unified `ProductionSystem` (`src/sim/production.lua`) driving Windmill, Bakery, Brewery, Tanner, Fletcher, Poleturner, Blacksmith, Armorer, and preservation variants from `src/data/recipes.lua` using `uint32_t` tick timers and `StorageSystem` reservations.
-- [ ] Implement `ExtractionAndFarmingSystem` (`src/sim/extraction_farming.lua`) covering Woodcutter tree felling/stumps, Quarry + OxTether stone transport, Iron Mine, Pitch Rig, Wheat/Hops crop plots, Orchard trees, Dairy cows (cheese + hides), Hunter + Deer/Rabbit herds, and Apothecary healers.
-- [ ] Wire Workshop, Weapon-Toggle, Preservation, and Farm panels into `ActionBar` + `WorldSpriteRenderer` interior/activity visual states.
-- [ ] Write `spec/production_extraction_farming_spec.lua` verifying end-to-end chains (`Wheat -> Flour -> Bread/Hardtack`, `Trees + Iron + Hides -> Weapons/Armor` into `Armoury` pads, `Quarry -> Ox -> Stockpile`, job quit/rehire zero entity-count churn, and `SKV2` save/load mid-craft).
-- [ ] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
+- [x] Implement `JobSystem` (`src/sim/jobs.lua`) assigning/releasing `Villager` entities in-place via `JobComponent` and supporting building sleep/wake (`SleepTool` / panel toggle) without respawning entities.
+- [x] Implement unified `ProductionSystem` (`src/sim/production.lua`) driving Windmill, Bakery, Brewery, Tanner, Fletcher, Poleturner, Blacksmith, Armorer, and preservation variants from `src/data/recipes.lua` using `uint32_t` tick timers and `StorageSystem` reservations.
+- [x] Implement `ExtractionAndFarmingSystem` (`src/sim/extraction_farming.lua`) covering Woodcutter tree felling/stumps, Quarry + OxTether stone transport, Iron Mine, Pitch Rig, Wheat/Hops crop plots, Orchard trees, Dairy cows (cheese + hides), Hunter + Deer/Rabbit herds, and Apothecary healers.
+- [x] Wire Workshop, Weapon-Toggle, Preservation, and Farm panels into `ActionBar` + `WorldSpriteRenderer` interior/activity visual states.
+- [x] Write `spec/production_extraction_farming_spec.lua` verifying end-to-end chains (`Wheat -> Flour -> Bread/Hardtack`, `Trees + Iron + Hides -> Weapons/Armor` into `Armoury` pads, `Quarry -> Ox -> Stockpile`, job quit/rehire zero entity-count churn, and `SKV2` save/load mid-craft).
+- [x] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
 
 ---
 
@@ -260,19 +260,18 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 5 Complete:** Pad-authoritative FFI storage (`StorageSystem`), reactive `DerivedLedger`, `ConstructionSystem` cost/refund wiring, renderer-side storage pile projections, `CivicSystem`, `TradeAndLevySystem`, all 8 declarative economy `ActionBar` panels, `LedgerOverlay` (hotkey `L`), and full `SKV2` save/load parity implemented and verified.
-  - **Key Decisions:**
-    - Extended `src/ecs/ffi_defs.lua` with per-slot basis-point spoilage (`spoil_bp[64]` on `SK_StoragePad`) and three compact authoritative FFI pools—`KingdomState` (16), `FiefState` (16), and `LevyState` (32)—so calendar, weather shocks, taxes, stratified rations, popularity, productivity, neighboring fief stocks/prices, and Crown feudal levies serialize byte-for-byte in `SKV2` with zero Lua-table divergence.
-    - `src/sim/storage.lua` manages all 43 variants across `Stockpile`, `Granary`, and `Armoury` pads (`PAD_CAPACITIES`), supporting `HIGHEST_SPOILAGE`, `LOWEST_VALUE`, `HIGHEST_MORALE`, and `NEAREST_PAD` policies, all-or-nothing transactional batch deposits (`depositBatchTransactional`), `makeConstructionEconomy` (`LOWEST_VALUE` spend, `NEAREST_PAD` refund using demolished `(gx, gy)`), and pure `getVisualPilesForPad` metadata matching exact legacy quad prefixes and frame counts (`wood_stockpile`, `stone_stockpile`, `iron_stockpile`, `pitch_stockpile`, `hops_stockpile`, `kegs_stockpile`, `wheat_stockpile`, `flour_stockpile`, `apple_goods`, `bread_goods`, `cheese_goods`, `meat_goods`, and all 8 `*_goods` weapons). `WorldSpriteRenderer` projects piles directly from `SK_StoragePad` components without gameplay `*Pile` entities.
-    - `src/sim/ledger.lua` is a pure derived FFI aggregate cache (`byVariant`, `byCategory`, `byPhysical`, `capByPhysical`, `padCounts`, `flowIn`/`flowOut`, `foodDiversityCount`) that rebuilds cleanly on dirty version or entity/pad count changes—destroying a specific `Granary`/`Stockpile` removes its exact goods with zero drift.
-    - `src/sim/civic.lua` runs deterministically at `30 Hz` (`order = 20` system `"civic_economy"`), applying multiplicative seasonal + weather-shock spoilage modifiers (`spoilageRate * max(0, seasonMult + shockDelta)` so preserved goods like `hardtack` stay viable during droughts), stratified `Rations` (`HIGHEST_SPOILAGE` consumption), `Taxes`/bribes (falling back cleanly when treasury cannot afford a bribe), `Inn` ale coverage, `Chapel`/`Church`/`Cathedral` blessings, `fearDelta` trade-off (`[-5, +5]` popularity vs productivity), housing capacity/overcrowding, and `Campfire` peasant immigration/emigration.
-    - `src/sim/trade_levies.lua` implements classic Market trading, neighboring `FiefTradeNetwork` dynamic supply/demand pricing + monthly restocking, and Crown `FeudalLevy` issuance/fulfillment/deadline expiry—all strictly rollback-safe when physical storage pads are full.
-    - `src/ui/panels/economy_panels.lua` registers all 8 declarative panels (`stockpile`, `granary`, `armoury`, `keep`, `market`, `house`, `inn`, `religion`) on `ActionBar`, auto-selected when clicking matching structures. `src/ui/overlays/ledger_overlay.lua` adds the tabbed `Goods` / `Civic` / `Fiefs` / `Levies` modal overlay on `UIInputStack` bound to `toggle_ledger` (`L`).
-    - `src/app.lua` seeds a deterministic starter estate (`WoodenKeep`, `Campfire`, `Stockpile`, `Granary`, `Armoury`, starter resources/foods/weapons deposited on pads, and starter peasants) on `startFreebuild`, `startCampaignMission`, and `startInGame` boots, and passes `storage`, `ledger`, and `civic` into `Save.load` for immediate post-load cache sync.
+- **Phase 6 Complete:** Unified in-place `JobSystem`, table-driven `ProductionSystem`, `ExtractionAndFarmingSystem`, declarative `ProductionPanels` (`workshop`, `weapon_workshop`, `preserve_workshop`, `farm`), `WorldSpriteRenderer` interior/sleep/fallow visual feedback, full `App` simulation pipeline wiring (`PathPool`, `Pathfinder`, `Kinematics`, `Jobs`, `Production`, `ExtractionFarming`), and `SKV2` mid-craft save/load parity implemented and verified.
+  - **Key Decisions & Bug Fixes:**
+    - Extended `SK_Workshop` (32 bytes, 4-byte aligned) with `staged_qty`, `reserved_variant_id`, `reserved_qty`, `fertility_pct`, `repeat_count`, `last_family_id`, and `flags`, and replaced `SK_Job.pad` with `ill_ticks` (still 20 bytes) so all crafting timers, reservations, stone/hide staging, farm soil fertility/rotation/fallow, and village illness live authoritatively in FFI and serialize byte-for-byte in `SKV2`.
+    - `src/sim/jobs.lua` assigns/releases villagers strictly in-place via `SK_Job` (exact same `eid`, zero entity deletion/respawn), manages workplace sleep/wake (releasing workers back to `Campfire` cleanly), handles demolished workplaces without deleting villagers, provides perimeter-goal pathing around NxN footprints, and derives reservations directly from `SK_Workshop` components (`collectReservations`).
+    - `src/sim/production.lua` runs one unified `SEEK_INPUT -> FETCH_INPUT -> GO_WORKPLACE -> CRAFT_TICKS -> DELIVER_OUTPUT` state machine across `Windmill`, `Bakery`, `Brewery`, `TannerWorkshop`, `Fletcher`, `Poleturner`, `Blacksmith`, `Armorer`, `Inn`, and preservation-mode overrides on `HunterHut` (`salted_meat`/`smoked_fish`), `Orchard` (`dried_fruit`), and `DairyFarm` (`aged_cheese`), scaling `duration_ticks` by `SK_KingdomState.productivity_pct` and toggling `VisualFlags.INTERIOR` on chunk dirty transitions.
+    - `src/sim/extraction_farming.lua` drives `WoodcutterHut` tree felling to walkable `tree_*_stump` (`stage = 0`, `DECAL`), `Quarry` stone staging + `OxTether` companion `Ox` hauling to `Stockpile` (with orphan `Ox`/`Cow` cleanup on demolish), `Mine` iron and `PitchRig` pitch extraction, seasonal `WheatFarm`/`HopsFarm`/`Orchard`/`DairyFarm` crop cycles (fertility drain, rotation bonus, fallow recovery up to 115%, `DairyFarm` cheese + hides feeding `TannerWorkshop`), `HunterHut` + `Deer`/`Rabbit` herds, `Apothecary` `Healer` illness patrol, and bounded ambient townfolk/dogs.
+    - `src/ui/panels/production_panels.lua` registers all 4 declarative panels (`workshop`, `weapon_workshop`, `preserve_workshop`, `farm`) on `ActionBar`, wired into `src/app.lua` structure selection; `WorldSpriteRenderer` dims sleeping structures (`shade = 0.55`) and fallow farms (`shade = 0.80`).
+    - Fixed two real engine bugs discovered by Phase 6 integration tests: (1) in `src/sim/pathfinder.lua`, `hasUniformForcedNeighbor` used corner-cut-forbidden `fastCanStepSameLayer` on forced-neighbor checks and diagonal `jumpSameLayer` rays skipped cardinal sub-ray probing (`hasCardinalJumpPoint`), fixed to exact Harabor & Grastien no-corner-cutting JPS; (2) in `src/sim/extraction_farming.lua`, `stepHunter` re-fetches dense-pool `SK_Job`/`SK_Workshop` pointers after `world:destroy(preyEid)` swap-removal and both `stepHunter`/`stepHealer` re-path on `STATE_ARRIVED` when targets move.
   - **Verification:**
-    - `luacheck .`: `Total: 0 warnings / 0 errors in 83 files` (strict `allow_defined = false`).
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `53 successes / 0 failures / 0 errors / 0 pending : 4.295334 seconds` (exit code `0`).
-- **Next Step:** Ready to begin **Phase 6** (Unified data-driven `JobSystem`, `ProductionSystem`, and `ExtractionAndFarmingSystem`) in a fresh chat session.
+    - `luacheck .`: `Total: 0 warnings / 0 errors in 88 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `61 successes / 0 failures / 0 errors / 0 pending : 6.495078 seconds` (exit code `0`).
+- **Next Step:** Ready to begin **Phase 7** (Castle-Siege Fortifications, Two-Layer Gatehouses, Wall-Scaling, Sapping & Elevated Combat) in a fresh chat session.
 
 ---
 
@@ -305,7 +304,7 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1–5 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
+- **Phase 1–6 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
   - `src/core/visual_flags.lua`
@@ -340,6 +339,9 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/sim/ledger.lua`
   - `src/sim/civic.lua`
   - `src/sim/trade_levies.lua`
+  - `src/sim/jobs.lua`
+  - `src/sim/production.lua`
+  - `src/sim/extraction_farming.lua`
   - `src/render/camera.lua`
   - `src/render/world_renderer.lua`
   - `src/ui/theme.lua`
@@ -357,6 +359,7 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/ui/tools/wall_tool.lua`
   - `src/ui/tools/demolish_tool.lua`
   - `src/ui/panels/economy_panels.lua`
+  - `src/ui/panels/production_panels.lua`
   - `src/ui/overlays/ledger_overlay.lua`
   - `spec/love-mocks.lua`
   - `spec/runner.lua`
@@ -367,3 +370,4 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/nav_jps_kinematics_spec.lua`
   - `spec/ui_stack_and_construction_spec.lua`
   - `spec/storage_ledger_civic_spec.lua`
+  - `spec/production_extraction_farming_spec.lua`

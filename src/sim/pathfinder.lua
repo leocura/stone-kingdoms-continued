@@ -212,46 +212,34 @@ local function fastCanStepSameLayer(cells, ww, wh, fx, fy, tx, ty, layer, canCli
     return true
 end
 
--- Returns true if tile (nx, ny) on `layer` qualifies as a uniform flat JPS jump interior step
--- (no special transition flags, same height as neighbor, and no forced neighbors).
+-- Strict no-corner-cutting forced-neighbor test (Harabor & Grastien JPS).
+-- Coming from (x - dx, y - dy) onto (x, y): orthogonal rays must stop when a side wall
+-- just ended behind (x, y) so paths can turn cleanly around corners without corner cutting.
 local function hasUniformForcedNeighbor(cells, ww, wh, x, y, dx, dy, layer, h, canClimb, factionMask, nav)
     if dx ~= 0 and dy == 0 then
-        local upWalk = fastCanStepSameLayer(cells, ww, wh, x, y, x, y - 1, layer, canClimb, factionMask, nav)
-        local upDiag = fastCanStepSameLayer(cells, ww, wh, x, y, x + dx, y - 1, layer, canClimb, factionMask, nav)
-        if not upWalk and upDiag then
+        local prevX = x - dx
+        if not fastCanStepSameLayer(cells, ww, wh, prevX, y, prevX, y - 1, layer, canClimb, factionMask, nav)
+            and fastCanStepSameLayer(cells, ww, wh, x, y, x, y - 1, layer, canClimb, factionMask, nav) then
             return true
         end
-        local dnWalk = fastCanStepSameLayer(cells, ww, wh, x, y, x, y + 1, layer, canClimb, factionMask, nav)
-        local dnDiag = fastCanStepSameLayer(cells, ww, wh, x, y, x + dx, y + 1, layer, canClimb, factionMask, nav)
-        if not dnWalk and dnDiag then
+        if not fastCanStepSameLayer(cells, ww, wh, prevX, y, prevX, y + 1, layer, canClimb, factionMask, nav)
+            and fastCanStepSameLayer(cells, ww, wh, x, y, x, y + 1, layer, canClimb, factionMask, nav) then
             return true
         end
         return false
     elseif dx == 0 and dy ~= 0 then
-        local lWalk = fastCanStepSameLayer(cells, ww, wh, x, y, x - 1, y, layer, canClimb, factionMask, nav)
-        local lDiag = fastCanStepSameLayer(cells, ww, wh, x, y, x - 1, y + dy, layer, canClimb, factionMask, nav)
-        if not lWalk and lDiag then
+        local prevY = y - dy
+        if not fastCanStepSameLayer(cells, ww, wh, x, prevY, x - 1, prevY, layer, canClimb, factionMask, nav)
+            and fastCanStepSameLayer(cells, ww, wh, x, y, x - 1, y, layer, canClimb, factionMask, nav) then
             return true
         end
-        local rWalk = fastCanStepSameLayer(cells, ww, wh, x, y, x + 1, y, layer, canClimb, factionMask, nav)
-        local rDiag = fastCanStepSameLayer(cells, ww, wh, x, y, x + 1, y + dy, layer, canClimb, factionMask, nav)
-        if not rWalk and rDiag then
+        if not fastCanStepSameLayer(cells, ww, wh, x, prevY, x + 1, prevY, layer, canClimb, factionMask, nav)
+            and fastCanStepSameLayer(cells, ww, wh, x, y, x + 1, y, layer, canClimb, factionMask, nav) then
             return true
         end
         return false
     end
-    -- Diagonal forced neighbors
-    local prevX = x - dx
-    local prevY = y - dy
-    if not fastCanStepSameLayer(cells, ww, wh, x, y, prevX, y, layer, canClimb, factionMask, nav)
-        and fastCanStepSameLayer(cells, ww, wh, x, y, prevX, y + dy, layer, canClimb, factionMask, nav) then
-        return true
-    end
-    if not fastCanStepSameLayer(cells, ww, wh, x, y, x, prevY, layer, canClimb, factionMask, nav)
-        and fastCanStepSameLayer(cells, ww, wh, x, y, x + dx, prevY, layer, canClimb, factionMask, nav) then
-        return true
-    end
-    -- Also check if cardinal legs are near any special cell/height change so we never skip ramps/overpasses.
+    -- Diagonal corner legs: stop if adjacent to any special cell/height change.
     local c1 = (x + dx >= 0 and x + dx < ww) and cells[y * ww + x + dx] or nil
     local c2 = (y + dy >= 0 and y + dy < wh) and cells[(y + dy) * ww + x] or nil
     if c1 ~= nil and (cellSpecial(c1) or ((layer == 1 and c1.overpass_height1 or c1.height0) ~= h)) then
@@ -285,6 +273,49 @@ local function isAdjacentToLayerOrSpecial(cells, ww, wh, x, y, layer, baseH, can
         end
     end
     return false
+end
+
+-- Non-allocating cardinal probe used by diagonal JPS rays to detect turning points toward goals,
+-- forced neighbors, or special/height transitions along orthogonal sub-rays.
+local function hasCardinalJumpPoint(self, cells, sx, sy, dx, dy, layer, canClimb, factionMask, stamp, stepLimit)
+    local ww = self.worldW
+    local wh = self.worldH
+    local layerOff = layer * self.totalTiles
+    local goalStamp = self.goalStamp
+    local nav = self.nav
+    local x, y = sx, sy
+    local prevH = (layer == 1) and cells[sy * ww + sx].overpass_height1 or cells[sy * ww + sx].height0
+    local steps = 0
+
+    while steps < stepLimit do
+        local nx = x + dx
+        local ny = y + dy
+        if not fastCanStepSameLayer(cells, ww, wh, x, y, nx, ny, layer, canClimb, factionMask, nav) then
+            return false
+        end
+        x = nx
+        y = ny
+        steps = steps + 1
+
+        local tidx = y * ww + x
+        local node = layerOff + tidx
+        if goalStamp[node] == stamp then
+            return true
+        end
+        local curCell = cells[tidx]
+        local curH = (layer == 1) and curCell.overpass_height1 or curCell.height0
+        if curH ~= prevH or cellSpecial(curCell) then
+            return true
+        end
+        if isAdjacentToLayerOrSpecial(cells, ww, wh, x, y, layer, curH, canClimb) then
+            return true
+        end
+        if hasUniformForcedNeighbor(cells, ww, wh, x, y, dx, dy, layer, curH, canClimb, factionMask, nav) then
+            return true
+        end
+        prevH = curH
+    end
+    return true
 end
 
 -- Jumps along direction (dx, dy) from (sx, sy) on `layer` over strictly uniform flat terrain.
@@ -334,10 +365,10 @@ local function jumpSameLayer(self, cells, sx, sy, dx, dy, layer, canClimb, facti
             return node, costAcc
         end
 
-        -- For diagonal jumps, also stop if either cardinal sub-ray hits a jump point.
+        -- For diagonal jumps, stop if either cardinal sub-ray reaches a goal, forced neighbor, or special cell.
         if dx ~= 0 and dy ~= 0 then
-            if hasUniformForcedNeighbor(cells, ww, wh, x, y, dx, 0, layer, curH, canClimb, factionMask, nav)
-                or hasUniformForcedNeighbor(cells, ww, wh, x, y, 0, dy, layer, curH, canClimb, factionMask, nav) then
+            if hasCardinalJumpPoint(self, cells, x, y, dx, 0, layer, canClimb, factionMask, stamp, stepLimit)
+                or hasCardinalJumpPoint(self, cells, x, y, 0, dy, layer, canClimb, factionMask, stamp, stepLimit) then
                 return node, costAcc
             end
         end
