@@ -6,6 +6,8 @@ local SPEC_MODULES = {
     "spec.ecs_kernel_spec",
     "spec.dual_grid_ecs_spec",
     "spec.mapgen_spatial_render_spec",
+    "spec.save_v2_spec",
+    "spec.nav_jps_kinematics_spec",
 }
 
 function Runner.run()

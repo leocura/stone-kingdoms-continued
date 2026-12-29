@@ -99,46 +99,47 @@ local function unlinkFromTile(self, eid, tidx)
         return false
     end
     local posPool = self.posPool
+    local posData = posPool.data
     local headEid = self.headEid
-    local prev = 0
+    local prevIdx = nil
     local cur = headEid[tidx]
     local guard = 0
     while cur ~= 0 and guard < 65536 do
         guard = guard + 1
-        local curPos = posPool:get(cur)
+        local curIdx = posPool:denseIndexOf(cur)
         if cur == eid then
-            local nxt = curPos and curPos.next_in_tile or 0
-            if prev == 0 then
+            local nxt = curIdx ~= nil and posData[curIdx].next_in_tile or 0
+            if prevIdx == nil then
                 headEid[tidx] = nxt
             else
-                local prevPos = posPool:get(prev)
-                if prevPos then
-                    prevPos.next_in_tile = nxt
-                end
+                posData[prevIdx].next_in_tile = nxt
             end
-            if curPos then
-                curPos.next_in_tile = 0
+            if curIdx ~= nil then
+                posData[curIdx].next_in_tile = 0
             end
             return true
         end
-        if not curPos then
+        if curIdx == nil then
             break
         end
-        prev = cur
-        cur = curPos.next_in_tile
+        prevIdx = curIdx
+        cur = posData[curIdx].next_in_tile
     end
     return false
 end
 
 ---O(1) incremental link of an entity at its current Position (gx, gy).
 function Spatial:linkEntity(eid)
-    local pos = self.posPool:get(eid)
-    if not pos then
+    local posPool = self.posPool
+    local pIdx = posPool:denseIndexOf(eid)
+    if pIdx == nil then
         return false
     end
+    local posData = posPool.data
     local slot = band(eid, SLOT_MASK)
     local prevTidx = self.linkedTile[slot]
-    local gx, gy = pos.gx, pos.gy
+    local gx = posData[pIdx].gx
+    local gy = posData[pIdx].gy
     if gx >= self.worldW or gy >= self.worldH then
         if prevTidx >= 0 then
             unlinkFromTile(self, eid, prevTidx)
@@ -153,7 +154,7 @@ function Spatial:linkEntity(eid)
     if prevTidx >= 0 then
         unlinkFromTile(self, eid, prevTidx)
     end
-    pos.next_in_tile = self.headEid[newTidx]
+    posData[pIdx].next_in_tile = self.headEid[newTidx]
     self.headEid[newTidx] = eid
     self.linkedTile[slot] = newTidx
     return true

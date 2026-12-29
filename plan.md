@@ -141,12 +141,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 - `spec/save_v2_spec.lua`, `spec/nav_jps_kinematics_spec.lua`
 
 **Phase 3 Tasks:**
-- [ ] Implement `src/core/save.lua` (`SKV2` header validation, raw FFI entity directory + dense pool byte serialization with LZ4 compression, atomic file commit/rollback, and full derived-cache dirty rebuild on load).
-- [ ] Implement `DerivedNavSystem` (`src/sim/nav_surface.lua`) projecting `TerrainChunk` + entity stacks (`Moat` overridden by lowered `Drawbridge`, sheer walls vs. stairs/climb bridges, `layer = 1` gatehouse arch overpasses) onto flat FFI `NavCell` arrays whenever tiles are marked dirty.
-- [ ] Implement `PathPool` & `PathCache` (`src/sim/path_pool.lua`) and pure-FFI two-layer `PathfindingSystem` (`src/sim/pathfinder.lua`) checking cache *before* search, supporting single-goal and multi-goal structure entry points without mutating `NavCell` walkability in place.
-- [ ] Implement `KinematicsSystem` (`src/sim/kinematics.lua`) advancing `Position` and `AnimState` deterministically at `30 Hz` with exact diagonal speed parity, `can_climb` height/overpass handling, and interpolated render coordinates.
-- [ ] Write `spec/save_v2_spec.lua` and `spec/nav_jps_kinematics_spec.lua` verifying bit-identical save/load round-trips, drawbridge-over-moat derived walkability without undo hooks, wall-over-closed-gate simultaneous 2-layer pathing, `1x` vs `10x` movement determinism, and zero Lua heap growth across 1,000 ticks.
-- [ ] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
+- [x] Implement `src/core/save.lua` (`SKV2` header validation, raw FFI entity directory + dense pool byte serialization with LZ4 compression, atomic file commit/rollback, and full derived-cache dirty rebuild on load).
+- [x] Implement `DerivedNavSystem` (`src/sim/nav_surface.lua`) projecting `TerrainChunk` + entity stacks (`Moat` overridden by lowered `Drawbridge`, sheer walls vs. stairs/climb bridges, `layer = 1` gatehouse arch overpasses) onto flat FFI `NavCell` arrays whenever tiles are marked dirty.
+- [x] Implement `PathPool` & `PathCache` (`src/sim/path_pool.lua`) and pure-FFI two-layer `PathfindingSystem` (`src/sim/pathfinder.lua`) checking cache *before* search, supporting single-goal and multi-goal structure entry points without mutating `NavCell` walkability in place.
+- [x] Implement `KinematicsSystem` (`src/sim/kinematics.lua`) advancing `Position` and `AnimState` deterministically at `30 Hz` with exact diagonal speed parity, `can_climb` height/overpass handling, and interpolated render coordinates.
+- [x] Write `spec/save_v2_spec.lua` and `spec/nav_jps_kinematics_spec.lua` verifying bit-identical save/load round-trips, drawbridge-over-moat derived walkability without undo hooks, wall-over-closed-gate simultaneous 2-layer pathing, `1x` vs `10x` movement determinism, and zero Lua heap growth across 1,000 ticks.
+- [x] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
 
 ---
 
@@ -260,21 +260,18 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 2 Complete:** Full legacy demolition & pure ECS cutover completed. Raw atlas quad tables relocated to `src/assets/raw/`; `objects/`, `states/`, `global.lua`, `misc.lua`, `libraries/{middleclass,loveframes,pathfinding_thread,compact_array,gamestate}`, `terrain/`, `shaders/terrain.glsl`, `saves/map_fernhaven*.bin`, `saves/Missions/`, and legacy OOP specs deleted.
+- **Phase 3 Complete:** Binary FFI save/load (`SKV2`), pure dirty-tile two-layer `NavSurface`, pure-FFI `PathPool` + generation-stamped LRU `PathCache`, main-thread deterministic FFI two-layer JPS pathfinder, and zero-GC-churn fixed-point `KinematicsSystem` completed and verified.
   - **Key Decisions:**
-    - `src/terrain/TerrainChunkView.lua` binds Dual-Grid SDF height/gradient/normal/footprint evaluation straight to `World`'s `SK_TerrainChunk` (`32×32`) FFI pool with zero duplicate authoritative terrain arrays; `footprint` (`uint16_t[]`) and `gpuDirtyChunks` are pure derived caches decoupled from `world.dirtyChunks`.
-    - `src/core/visual_flags.lua` shares `SK_Visual.flags` bit constants between `src/sim/mapgen.lua` and `src/render/world_renderer.lua` without any `sim -> render` dependency.
-    - `src/sim/mapgen.lua` uses an overflow-safe 32-bit unsigned Mulberry32 PRNG (16-bit split multiply) and 2D value noise/fBM so identical seeds produce byte-identical `TerrainChunk` pools and entity counts across runs (`fernhaven` valley/river/plateau/ramp and `grasslands` open plain).
-    - `src/sim/spatial.lua` implements `DerivedSpatialSystem` (`headEid[W*H]` + `SK_Position.next_in_tile`) with O(1) incremental `linkEntity`/`unlinkEntity`/`relocate` and stale-link pruning plus full `rebuildAll()`.
-    - `src/render/world_renderer.lua` keeps ECS components 100% free of GPU fields, builds per-chunk dynamic instanced `Mesh`es for both `stronghold_assets_packed_v12-hd.png` and `quaternius_atlas.png`, builds the 49-directory colortable `VolumeImage` lazily, slices `N×N` `MULTI_STRIP` structures into `2N-1` seamless strips aligned at uniform screen-space `Y` with SW/SE front-face depth sorting (zero `*Alias` entities), and swaps `INTERIOR` cutaway quads from `Prefabs`.
-    - `shaders/postshader.lua` removed its `TerrainPipeline` dependency and all `_G.LOVE_POSTSHADER_*` globals; `shaders/UniformCache.lua` dropped `_G.unpack`.
-    - `.luacheckrc` enforces strict `allow_defined = false` repo-wide (excluding only `busted/`, `libraries/`, `src/assets/raw/`, `scripts/`, `archive/`); `.github/workflows/ci.yml` runs `luacheck .` + headless Busted (Xvfb & `SDL_VIDEODRIVER=dummy`) + `.love` packaging.
-    - Note: `xvfb-run` is not installed locally in this environment (CI runs it on `ubuntu-24.04`); verified with `SDL_VIDEODRIVER=dummy` on LÖVE 11.5.
+    - `src/core/save.lua` encodes a naturally aligned 52-byte `SK_SaveHeader` (`magic="SKV2"`, `schema_version=2`, `tick`, `seed`, `chunks_w/h`, `max_entities`, `alive_count`, `free_top`, `pool_count`, `compression`, `meta_len`, `uncompressed_len`, `compressed_len`, `payload_crc32`), escaped `key=value` metadata (readable via `readMetadata`/`listSaves` without decompressing payloads), LZ4-compressed raw entity directory + dense pool byte slices, zero-mutation validation before applying state, atomic `.tmp`/`.bak` commit via `os.rename` (with fallback rollback), and full derived-cache dirty/rebuild callbacks on load.
+    - `src/sim/nav_surface.lua` implements `DerivedNavSystem` over canonical 6-byte `SK_NavCell` structs with zero imperative undo hooks: re-evaluates dirty tiles from `TerrainChunkView` + surviving entities in `SpatialTileHeads` (handling `Moat` overridden by lowered `Drawbridge`, `StoneWall`/`StoneStairs`/`WoodenStairs`/`WalkableWoodenWall` heights with `MAX_GROUND_STEP=16`, `MAX_CLIMB_STEP=24`, `MAX_BRIDGE_STEP=64`, `SiegeLadder`/climb bridges, flora vs stumps/shrubs, deposit walkability, and two-layer gatehouse arches + `layer=1` overpasses). Exposes zero-boxing scalar pointer views (`cellsU8`, `cellsU16`) and non-recursive `canStep`.
+    - `src/sim/spatial.lua` updated `unlinkFromTile` and `linkEntity` to use `posPool:denseIndexOf` + `posData[idx]` (avoiding boxed `SK_Position&` references on tile crossings).
+    - `src/sim/path_pool.lua` implements a segregated-size FFI `SK_Waypoint` slab arena (`16/64/256/1024`, positive 15-bit generational `uint32_t` handles) and an independent chained-hash FFI LRU `PathCache` keyed on `(start, goal, layers, profile, navVersion)`.
+    - `src/sim/pathfinder.lua` implements pure-FFI two-layer JPS with stamp-based `O(1)` reset, binary min-heap, uniform-flat jumping (stopping at goals, forced neighbors, height steps, overpasses, climb bridges, and auto-gates), cache lookup *before* search, multi-goal perimeter search (`findPathToGoals`) with bbox octile heuristic and zero `NavCell` mutation, and deterministic FIFO `processQueue` expansion budgeting.
+    - `src/sim/kinematics.lua` implements fixed-point `1/1024`-tile `30 Hz` movement with exact `INV_SQRT2` diagonal speed parity, `DIR_LUT` isometric screen-compass direction mapping, `FLAG_CLIMBING` & elevation/layer transitions, dynamic mid-path block handling (`STATE_BLOCKED`), deferred `spatial:linkEntity` relocation buffer (without marking `NavSurface` dirty), `getInterpolatedPos` smooth render interpolation, zero-allocation `SK_Visual` anim frame progression, and `ffi.offsetof`-verified scalar pointer views eliminating LuaJIT `struct&` cdata boxing (`< 32 KB` across 200 movers × 1,000 ticks even when LuaJIT side-exits hit interpreter fallback).
   - **Verification:**
-    - `luacheck .`: `0 warnings / 0 errors in 52 files` (strict `allow_defined = false`).
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `21 successes / 0 failures / 0 errors / 0 pending : 1.95s` (exit code `0`).
-    - Zero residual legacy imports (`objects.*`, `middleclass`, `loveframes`, `pathfinding_thread`, `TerrainPipeline`, `TerrainGrid`, `compact_array`, `gamestate`) across `src/`, `shaders/`, `main.lua`, `conf.lua`, and `spec/`.
-- **Next Step:** Ready to begin **Phase 3** (`src/core/save.lua` `SKV2` binary LZ4 FFI pool serialization, `src/sim/nav_surface.lua` `DerivedNavSystem`, `src/sim/path_pool.lua`, `src/sim/pathfinder.lua`, `src/sim/kinematics.lua`, and specs) in a fresh chat session.
+    - `luacheck .`: `0 warnings / 0 errors in 59 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `36 successes / 0 failures / 0 errors / 0 pending : 2.72514 seconds` (exit code `0`).
+- **Next Step:** Ready to begin **Phase 4** (`src/ui/` custom UI toolkit, LIFO `UIInputStack`, menus/settings, diegetic `ActionBar`, `src/sim/construction.lua`, `BuildTool`/`WallDragTool`/`DemolishTool`, and specs) in a fresh chat session.
 
 ---
 
@@ -307,10 +304,11 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1 & 2 Kernel, Assets, Raw Quads, Data, Sim, Render & Specs:**
+- **Phase 1–3 Kernel, Assets, Raw Quads, Data, Core, Sim, Render & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
   - `src/core/visual_flags.lua`
+  - `src/core/save.lua`
   - `src/ecs/ffi_defs.lua`
   - `src/ecs/pool.lua`
   - `src/ecs/world.lua`
@@ -331,6 +329,10 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/data/missions.lua`
   - `src/sim/spatial.lua`
   - `src/sim/mapgen.lua`
+  - `src/sim/nav_surface.lua`
+  - `src/sim/path_pool.lua`
+  - `src/sim/pathfinder.lua`
+  - `src/sim/kinematics.lua`
   - `src/render/camera.lua`
   - `src/render/world_renderer.lua`
   - `spec/love-mocks.lua`
@@ -338,3 +340,5 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/ecs_kernel_spec.lua`
   - `spec/dual_grid_ecs_spec.lua`
   - `spec/mapgen_spatial_render_spec.lua`
+  - `spec/save_v2_spec.lua`
+  - `spec/nav_jps_kinematics_spec.lua`
