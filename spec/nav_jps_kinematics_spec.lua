@@ -274,6 +274,7 @@ describe("Two-Layer Gatehouse Pathing, Climb Profiles, Cache & Multi-Goal JPS", 
             gateMode = NavSurface.GATE_MODE_AUTO,
             gateOpen = 0,
             faction = 1,
+            innerDir = FfiDefs.INNER_DIR_SOUTH_MAX, -- y=14 courtyard, y=10 sheer outer enemy face
         })
         -- Attach a SiegeLadder at (8, 11) against wall (8, 12)
         local ladderEid = world:create()

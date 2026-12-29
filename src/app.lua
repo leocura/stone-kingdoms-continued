@@ -27,6 +27,9 @@ local TradeLevies = require("src.sim.trade_levies")
 local Jobs = require("src.sim.jobs")
 local Production = require("src.sim.production")
 local ExtractionFarming = require("src.sim.extraction_farming")
+local Fortifications = require("src.sim.fortifications")
+local Combat = require("src.sim.combat")
+local SiegeUnits = require("src.sim.siege_units")
 local Construction = require("src.sim.construction")
 local Camera = require("src.render.camera")
 local WorldSpriteRenderer = require("src.render.world_renderer")
@@ -37,6 +40,7 @@ local UIInputStack = require("src.ui.input_stack")
 local ActionBar = require("src.ui.action_bar")
 local EconomyPanels = require("src.ui.panels.economy_panels")
 local ProductionPanels = require("src.ui.panels.production_panels")
+local MilitaryPanels = require("src.ui.panels.military_panels")
 local LedgerOverlay = require("src.ui.overlays.ledger_overlay")
 local MainMenu = require("src.ui.screens.main_menu")
 local FreebuildModal = require("src.ui.screens.freebuild_modal")
@@ -47,6 +51,7 @@ local SettingsModal = require("src.ui.screens.settings_modal")
 local BuildTool = require("src.ui.tools.build_tool")
 local WallDragTool = require("src.ui.tools.wall_tool")
 local DemolishTool = require("src.ui.tools.demolish_tool")
+local CommanderTool = require("src.ui.tools.commander_tool")
 
 local App = {}
 App.__index = App
@@ -163,6 +168,37 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         faction = fac,
         economy = storage:makeConstructionEconomy(fac, civic:makeTreasury(fac)),
     })
+    local fortifications = Fortifications.new(world, {
+        spatial = spatial,
+        navSurface = navSurface,
+        terrainView = terrainView,
+        pathPool = pathPool,
+    })
+    local combat = Combat.new(world, {
+        spatial = spatial,
+        navSurface = navSurface,
+        terrainView = terrainView,
+        pathfinder = pathfinder,
+        pathPool = pathPool,
+        kinematics = kinematics,
+        fortifications = fortifications,
+    })
+    fortifications:setDamageHandler(function(tid, dmg, aid, opts)
+        return combat:applyDamage(tid, dmg, aid, opts)
+    end)
+    local siegeUnits = SiegeUnits.new(world, {
+        spatial = spatial,
+        navSurface = navSurface,
+        terrainView = terrainView,
+        pathfinder = pathfinder,
+        pathPool = pathPool,
+        kinematics = kinematics,
+        storage = storage,
+        civic = civic,
+        combat = combat,
+        fortifications = fortifications,
+        quads = quads,
+    })
     world:addSystem("jobs", function(_w, dt, tick)
         jobs:step(dt, tick, fac)
     end, 15)
@@ -176,12 +212,21 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
     world:addSystem("extraction_farming", function(_w, dt, tick)
         extraction:step(dt, tick, fac)
     end, 30)
+    world:addSystem("fortifications", function(_w, dt, tick)
+        fortifications:step(dt, tick)
+    end, 32)
+    world:addSystem("siege_units", function(_w, dt, tick)
+        siegeUnits:step(dt, tick)
+    end, 34)
     world:addSystem("pathfinding", function(w)
         pathfinder:processQueue(w)
     end, 40)
     world:addSystem("kinematics", function(w, dt)
         kinematics:step(w, dt)
     end, 45)
+    world:addSystem("combat", function(_w, dt, tick)
+        combat:step(dt, tick)
+    end, 50)
     return {
         world = world,
         terrainView = terrainView,
@@ -191,6 +236,9 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         pathfinder = pathfinder,
         kinematics = kinematics,
         construction = construction,
+        fortifications = fortifications,
+        combat = combat,
+        siegeUnits = siegeUnits,
         storage = storage,
         ledger = ledger,
         civic = civic,
@@ -295,7 +343,11 @@ function App.new(opts)
         jobs = stack.jobs,
         production = stack.production,
         extraction = stack.extraction,
+        fortifications = stack.fortifications,
+        combat = stack.combat,
+        siegeUnits = stack.siegeUnits,
         construction = stack.construction,
+        commander = nil,
         dualGrid = dualGrid,
         spriteRenderer = spriteRenderer,
         camera = camera,
@@ -325,8 +377,38 @@ function App.new(opts)
         _popularity = 50,
     }, App)
 
+    self:_initCommander()
     self:_initActionBar()
     return self
+end
+
+function App:_initCommander()
+    self.commander = CommanderTool.new({
+        world = self.world,
+        spatial = self.spatial,
+        navSurface = self.navSurface,
+        terrainView = self.terrainView,
+        pathfinder = self.pathfinder,
+        kinematics = self.kinematics,
+        construction = self.construction,
+        siegeUnits = self.siegeUnits,
+        camera = self.camera,
+        faction = 1,
+        onSelectionChanged = function(sel)
+            if not self.actionBar then return end
+            if #sel > 0 then
+                self.selectedEntity = 0
+                self.actionBar:setMode("units_control")
+            elseif self.actionBar.mode == "units_control" then
+                self.actionBar:setMode("build")
+            end
+        end,
+        onWarning = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.5)
+            end
+        end,
+    })
 end
 
 function App:_initActionBar()
@@ -385,6 +467,18 @@ function App:_initActionBar()
         civic = self.civic,
         getSelectedEntity = function() return self.selectedEntity end,
         faction = 1,
+        onNotify = function(msg)
+            if self.actionBar and msg then
+                self.actionBar:showWarning(msg, 2.2)
+            end
+        end,
+    })
+    MilitaryPanels.registerAll(self.actionBar, {
+        world = self.world,
+        fortifications = self.fortifications,
+        siegeUnits = self.siegeUnits,
+        commander = self.commander,
+        getSelectedEntity = function() return self.selectedEntity end,
         onNotify = function(msg)
             if self.actionBar and msg then
                 self.actionBar:showWarning(msg, 2.2)
@@ -462,8 +556,11 @@ function App:_rebuildBaseInputStack()
             local gx, gy = self.camera:screenPixelToGrid(x, y)
             local eid, def = self.construction:getEntityAt(math.floor(gx), math.floor(gy))
             if eid ~= 0 and def then
+                if self.commander then self.commander:clearSelection() end
                 self.selectedEntity = eid
-                local mode = ProductionPanels.MODE_BY_PREFAB[def.slug] or EconomyPanels.MODE_BY_PREFAB[def.slug]
+                local mode = MilitaryPanels.MODE_BY_PREFAB[def.slug]
+                    or ProductionPanels.MODE_BY_PREFAB[def.slug]
+                    or EconomyPanels.MODE_BY_PREFAB[def.slug]
                 if mode and self.actionBar:hasPanel(mode) then
                     self.actionBar:setMode(mode)
                 end
@@ -490,7 +587,12 @@ function App:_rebuildBaseInputStack()
         end,
     })
 
-    -- 3. Diegetic ActionBar HUD (captures pointer inside bar; lets Escape fall through to active_tool)
+    -- 3. Commander unit selection & right-click orders (above world_selection, below active_tool & action_bar)
+    if self.inGame and self.commander then
+        self.inputStack:push(self.commander:toInputLayer())
+    end
+
+    -- 4. Diegetic ActionBar HUD (captures pointer inside bar; lets Escape fall through to active_tool)
     if self.inGame then
         self.inputStack:push(self.actionBar:toInputLayer(self.widgets))
     end
@@ -764,6 +866,10 @@ function App:_reallocateWorld(chunksW, chunksH)
     self.jobs = stack.jobs
     self.production = stack.production
     self.extraction = stack.extraction
+    self.fortifications = stack.fortifications
+    self.combat = stack.combat
+    self.siegeUnits = stack.siegeUnits
+    self:_initCommander()
     self:_initActionBar()
     self.spriteRenderer:allocateChunks(chunksW, chunksH)
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
@@ -1046,6 +1152,9 @@ function App:draw()
 
         local terrainDraws = self.dualGrid:draw(self.terrainView, viewBounds, self.camera.isoX, self.camera.isoY)
         local spriteDraws = self.spriteRenderer:draw(self.terrainView, self.dualGrid, self.camera)
+        if self.inGame and self.commander then
+            self.commander:drawWorld()
+        end
         if self.activeTool and self.activeTool.drawWorld then
             self.activeTool:drawWorld(self.theme)
         end
@@ -1077,6 +1186,9 @@ function App:draw()
 
     if self.inGame then
         self:drawStatusHud()
+        if self.commander then
+            self.commander:drawScreen()
+        end
         if self.activeTool and self.activeTool.drawScreen then
             self.activeTool:drawScreen(self.widgets, sw, sh)
         end

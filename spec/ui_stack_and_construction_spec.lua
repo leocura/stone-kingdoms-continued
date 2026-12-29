@@ -244,7 +244,7 @@ describe("Custom UI Widgets, ActionBar & App integration", function()
         assert.is_not_nil(wallTool)
         assert.are.equal("wall_tool", wallTool.kind)
         local ids = app.inputStack:getIds()
-        assert.are.same({ "camera", "world_selection", "active_tool", "action_bar" }, ids)
+        assert.are.same({ "camera", "world_selection", "commander_tool", "active_tool", "action_bar" }, ids)
 
         -- Clicking inside ActionBar consumes click via action_bar, NOT active_tool
         app.widgets:beginFrame(0, 0)

@@ -228,12 +228,12 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 - `spec/fortifications_combat_siege_spec.lua`
 
 **Phase 7 Tasks:**
-- [ ] Implement `FortificationSystem` (`src/sim/fortifications.lua`) with sheer tower decks, courtyard-oriented `Gatehouse` inner stairs + `layer = 1` arch overpasses, Smart `"auto"` slam/nudge + roof capture, `Drawbridge` over `Moat` entities, `KillingPits`, `PitchDitch` ignition, and `BoilingOilPot` attachment pouring onto ground (`h = 0`) and climbers (`h = 18/24`).
-- [ ] Implement `CombatSystem` (`src/sim/combat.lua`) with FFI spatial hash, elevation range bonus, directional crenellation/tower/gate cover, layer-aware parabolic projectiles, height-isolated melee + ramp-climbing adjacency + `3.0s` unreachable target drop, and fortification-collapse fall damage.
-- [ ] Implement `SiegeAndRecruitmentSystem` (`src/sim/siege_units.lua`) for Barracks/Guilds/Stable recruitment, `Ladderman` `SiegeLadder` placement & defender push-off, non-bashing grounded `SiegeTower` docking, artillery engines, and `Digger` moat dig/fill & wall/small-tower undermining.
-- [ ] Implement `CommanderTool` & Military/Gatehouse ActionBar panels (`src/ui/tools/commander_tool.lua`, `src/ui/panels/military_panels.lua`).
-- [ ] Write `spec/fortifications_combat_siege_spec.lua` covering 2-layer gatehouse overpass combat, `"auto"` gate friendly retreat vs. enemy slam, drawbridge destruction exposing underlying moat, ladder push-off & oil boil, siege tower boarding, moat-blocked vs. completed sapping, and `SKV2` save/load mid-siege.
-- [ ] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
+- [x] Implement `FortificationSystem` (`src/sim/fortifications.lua`) with sheer tower decks, courtyard-oriented `Gatehouse` inner stairs + `layer = 1` arch overpasses, Smart `"auto"` slam/nudge + roof capture, `Drawbridge` over `Moat` entities, `KillingPits`, `PitchDitch` ignition, and `BoilingOilPot` attachment pouring onto ground (`h = 0`) and climbers (`h = 18/24`).
+- [x] Implement `CombatSystem` (`src/sim/combat.lua`) with FFI spatial hash, elevation range bonus, directional crenellation/tower/gate cover, layer-aware parabolic projectiles, height-isolated melee + ramp-climbing adjacency + `3.0s` unreachable target drop, and fortification-collapse fall damage.
+- [x] Implement `SiegeAndRecruitmentSystem` (`src/sim/siege_units.lua`) for Barracks/Guilds/Stable recruitment, `Ladderman` `SiegeLadder` placement & defender push-off, non-bashing grounded `SiegeTower` docking, artillery engines, and `Digger` moat dig/fill & wall/small-tower undermining.
+- [x] Implement `CommanderTool` & Military/Gatehouse ActionBar panels (`src/ui/tools/commander_tool.lua`, `src/ui/panels/military_panels.lua`).
+- [x] Write `spec/fortifications_combat_siege_spec.lua` covering 2-layer gatehouse overpass combat, `"auto"` gate friendly retreat vs. enemy slam, drawbridge destruction exposing underlying moat, ladder push-off & oil boil, siege tower boarding, moat-blocked vs. completed sapping, and `SKV2` save/load mid-siege.
+- [x] Run `love . --test` and strict repo-wide `luacheck`; confirm `0 failures, 0 warnings`.
 
 ---
 
@@ -260,18 +260,20 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
 ## Current State
 
 - **Previous Fortifications Plan:** Completed and archived at `archive/plans/fortifications_siege_plan.md`.
-- **Phase 6 Complete:** Unified in-place `JobSystem`, table-driven `ProductionSystem`, `ExtractionAndFarmingSystem`, declarative `ProductionPanels` (`workshop`, `weapon_workshop`, `preserve_workshop`, `farm`), `WorldSpriteRenderer` interior/sleep/fallow visual feedback, full `App` simulation pipeline wiring (`PathPool`, `Pathfinder`, `Kinematics`, `Jobs`, `Production`, `ExtractionFarming`), and `SKV2` mid-craft save/load parity implemented and verified.
+- **Phase 7 Complete:** Full castle-siege fortifications, courtyard-oriented two-layer Gatehouses, Smart `"auto"` slam/nudge & `4.0s` roof capture, linked Drawbridges over surviving Moats, KillingPits, PitchDitch ignition/spread, BoilingOilPot pouring onto ground & climbers, FFI `CombatSpatialHash`, elevated ranged bonuses, directional cover, layer-aware parabolic projectiles, height-isolated melee + ramp-climbing adjacency + `3.0s` unreachable drop, wall-collapse fall damage & cascade, Barracks/Guilds/Stable recruitment, Ladderman/SiegeLadder push-off, non-bashing grounded SiegeTower boarding, Digger Bresenham moat dig/fill & wall/small-tower sapping, `CommanderTool`, `MilitaryPanels`, `App` pipeline wiring, and `SKV2` mid-siege save/load parity implemented and verified.
   - **Key Decisions & Bug Fixes:**
-    - Extended `SK_Workshop` (32 bytes, 4-byte aligned) with `staged_qty`, `reserved_variant_id`, `reserved_qty`, `fertility_pct`, `repeat_count`, `last_family_id`, and `flags`, and replaced `SK_Job.pad` with `ill_ticks` (still 20 bytes) so all crafting timers, reservations, stone/hide staging, farm soil fertility/rotation/fallow, and village illness live authoritatively in FFI and serialize byte-for-byte in `SKV2`.
-    - `src/sim/jobs.lua` assigns/releases villagers strictly in-place via `SK_Job` (exact same `eid`, zero entity deletion/respawn), manages workplace sleep/wake (releasing workers back to `Campfire` cleanly), handles demolished workplaces without deleting villagers, provides perimeter-goal pathing around NxN footprints, and derives reservations directly from `SK_Workshop` components (`collectReservations`).
-    - `src/sim/production.lua` runs one unified `SEEK_INPUT -> FETCH_INPUT -> GO_WORKPLACE -> CRAFT_TICKS -> DELIVER_OUTPUT` state machine across `Windmill`, `Bakery`, `Brewery`, `TannerWorkshop`, `Fletcher`, `Poleturner`, `Blacksmith`, `Armorer`, `Inn`, and preservation-mode overrides on `HunterHut` (`salted_meat`/`smoked_fish`), `Orchard` (`dried_fruit`), and `DairyFarm` (`aged_cheese`), scaling `duration_ticks` by `SK_KingdomState.productivity_pct` and toggling `VisualFlags.INTERIOR` on chunk dirty transitions.
-    - `src/sim/extraction_farming.lua` drives `WoodcutterHut` tree felling to walkable `tree_*_stump` (`stage = 0`, `DECAL`), `Quarry` stone staging + `OxTether` companion `Ox` hauling to `Stockpile` (with orphan `Ox`/`Cow` cleanup on demolish), `Mine` iron and `PitchRig` pitch extraction, seasonal `WheatFarm`/`HopsFarm`/`Orchard`/`DairyFarm` crop cycles (fertility drain, rotation bonus, fallow recovery up to 115%, `DairyFarm` cheese + hides feeding `TannerWorkshop`), `HunterHut` + `Deer`/`Rabbit` herds, `Apothecary` `Healer` illness patrol, and bounded ambient townfolk/dogs.
-    - `src/ui/panels/production_panels.lua` registers all 4 declarative panels (`workshop`, `weapon_workshop`, `preserve_workshop`, `farm`) on `ActionBar`, wired into `src/app.lua` structure selection; `WorldSpriteRenderer` dims sleeping structures (`shade = 0.55`) and fallow farms (`shade = 0.80`).
-    - Fixed two real engine bugs discovered by Phase 6 integration tests: (1) in `src/sim/pathfinder.lua`, `hasUniformForcedNeighbor` used corner-cut-forbidden `fastCanStepSameLayer` on forced-neighbor checks and diagonal `jumpSameLayer` rays skipped cardinal sub-ray probing (`hasCardinalJumpPoint`), fixed to exact Harabor & Grastien no-corner-cutting JPS; (2) in `src/sim/extraction_farming.lua`, `stepHunter` re-fetches dense-pool `SK_Job`/`SK_Workshop` pointers after `world:destroy(preyEid)` swap-removal and both `stepHunter`/`stepHealer` re-path on `STATE_ARRIVED` when targets move.
+    - Added bitflag constants (`JOB_FLAG_HAS_LADDER`, `FORT_FLAG_*`, `ATTACH_FLAG_*`, `COMBAT_FLAG_*`, `PROJ_FLAG_*`, `INNER_DIR_*`) in `src/ecs/ffi_defs.lua` with **zero** C-struct layout changes so `SKV2` binary save compatibility stayed completely intact.
+    - Upgraded `src/sim/nav_surface.lua` (`gateTileRole`) to separate `interior_arch` (`layer = 1` overpass + mode-gated `layer = 0`), `road_end` (ground roadway without protruding overpass), `inner_flank_end` (courtyard-only `ENTRY_HEIGHT` 24/18), and sheer `flank` (`WALKABLE_HEIGHT` 48/36), plus `climbBridgeH` (`24`/`18`) height steps on `ACCESS_CLIMB_BRIDGE` tiles so non-climbing units stay blocked while infantry climb in two steps and remain vulnerable to `BoilingOilPot`.
+    - Updated `src/sim/construction.lua` to orient `fort.inner_dir` toward the owning faction's Keep, default Gatehouses to `gate_open = 1`, and leave `Drawbridge.linked_eid = 0` so `FortificationSystem` links strictly to Gatehouses within Chebyshev distance `<= 2` (never to underlying `Moat` entities).
+    - Implemented `src/sim/fortifications.lua` (`AUTO_SLAM_RADIUS = 3.5`, `AUTO_CLEAR_RADIUS = 4.5`, `2.0s` reopen delay, `4.0s` roof capture/reclaim forcing portcullis & linked drawbridge open, `KillingPits` 70 dmg, `PitchDitch` 8s burn + cardinal spread, `BoilingOilPot` pouring hitting `unitH <= max(0, potElev - 12)`, integer-deterministic `SiegeLadder` push-off knocking down climbers, and `onStructureDestroyed` fall damage + pot/ladder cascade + `SiegeTower` undock).
+    - Implemented `src/sim/combat.lua` (flat FFI 4x4 `CombatHash`, `+floor((ah - th) / 12)` range bonus clamped `[-2, +6]`, tile-accurate `floor(fx / FX_ONE)` directional cover `0.55x`/`0.60x`/`0.75x`/`0.80x` + `0.5x` `PortableShield`, exact-intercept parabolic `SK_Projectile` arcs targeting `layer = 1` overpasses + boulder AoE + fire ignition, `|dh| <= 28` melee isolation + elevation-filtered `findBestMeleeApproach`, and `3.0s` `unreachable_ticks` target drop).
+    - Implemented `src/sim/siege_units.lua` (atomic Barracks/StoneBarracks/Cathedral/EngineersGuild/TunnelersGuild recruitment converting idle peasants in-place, `Stable` horse breeding stored in `SK_Workshop.staged_qty`, `Engineer` oil crewing, `Ladderman` `SiegeLadder` placement, non-bashing grounded `SiegeTower` docking with `elev_px = 0`, and `Digger` Bresenham moat dig/fill lines encoded directly in `SK_Job` for zero-table `SKV2` persistence + sapping whitelist blocked by unfilled Moats).
+    - Implemented `src/ui/tools/commander_tool.lua` (box/grid selection, layer-aware rampart floodfill formations, context right-click routing, `"assign_oil"` & `"dig_moat"` Bresenham drag modes preserving selection) and `src/ui/panels/military_panels.lua` (`barracks`, `guild`, `gatehouse`, `units_control`); wired into `src/app.lua` between `world_selection` and `active_tool`/`action_bar`.
+    - Fixed `CommanderTool:toInputLayer()` to handle `Escape` in `onKeyPressed` rather than `onCancel` so `Escape` falls straight through to `world_selection`/`PauseModal` when nothing is selected, matching `UIInputStack`'s exact Phase 4 contract; updated `spec/nav_jps_kinematics_spec.lua` (`INNER_DIR_SOUTH_MAX` so `(8,10)` is the sheer outer face) and `spec/ui_stack_and_construction_spec.lua` (expected layer order including `commander_tool`).
   - **Verification:**
-    - `luacheck .`: `Total: 0 warnings / 0 errors in 88 files` (strict `allow_defined = false`).
-    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `61 successes / 0 failures / 0 errors / 0 pending : 6.495078 seconds` (exit code `0`).
-- **Next Step:** Ready to begin **Phase 7** (Castle-Siege Fortifications, Two-Layer Gatehouses, Wall-Scaling, Sapping & Elevated Combat) in a fresh chat session.
+    - `luacheck .`: `Total: 0 warnings / 0 errors in 94 files` (strict `allow_defined = false`).
+    - `XDG_DATA_HOME=/tmp/sk_xdg_data SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy love . --test`: `67 successes / 0 failures / 0 errors / 0 pending : 7.629624 seconds` (exit code `0`).
+- **Next Step:** Ready to begin **Phase 8** (Rival AI Lords, Combined-Arms Siege Director, Campaigns, HUD Overlays & Final Polish) in a fresh chat session.
 
 ---
 
@@ -304,7 +306,7 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `shaders/post_grade.glsl`
   - `shaders/postshader.lua`
   - `shaders/UniformCache.lua`
-- **Phase 1–6 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
+- **Phase 1–7 Kernel, Assets, Raw Quads, Data, Core, Sim, Render, UI & Specs:**
   - `src/core/registry.lua`
   - `src/core/clock.lua`
   - `src/core/visual_flags.lua`
@@ -342,6 +344,9 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/sim/jobs.lua`
   - `src/sim/production.lua`
   - `src/sim/extraction_farming.lua`
+  - `src/sim/fortifications.lua`
+  - `src/sim/combat.lua`
+  - `src/sim/siege_units.lua`
   - `src/render/camera.lua`
   - `src/render/world_renderer.lua`
   - `src/ui/theme.lua`
@@ -358,8 +363,10 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `src/ui/tools/build_tool.lua`
   - `src/ui/tools/wall_tool.lua`
   - `src/ui/tools/demolish_tool.lua`
+  - `src/ui/tools/commander_tool.lua`
   - `src/ui/panels/economy_panels.lua`
   - `src/ui/panels/production_panels.lua`
+  - `src/ui/panels/military_panels.lua`
   - `src/ui/overlays/ledger_overlay.lua`
   - `spec/love-mocks.lua`
   - `spec/runner.lua`
@@ -371,3 +378,4 @@ Each dense component pool uses a **paged sparse array** (`uint32_t pages[128][10
   - `spec/ui_stack_and_construction_spec.lua`
   - `spec/storage_ledger_civic_spec.lua`
   - `spec/production_extraction_farming_spec.lua`
+  - `spec/fortifications_combat_siege_spec.lua`

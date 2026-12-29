@@ -36,8 +36,8 @@ NavSurface.GATE_MODE_AUTO = 0
 NavSurface.GATE_MODE_LOCKED_OPEN = 1
 NavSurface.GATE_MODE_LOCKED_CLOSED = 2
 
-NavSurface.FORT_FLAG_CLIMB_BRIDGE = 0x01
-NavSurface.FORT_FLAG_NON_BLOCKING = 0x02
+NavSurface.FORT_FLAG_CLIMB_BRIDGE = FfiDefs.FORT_FLAG_CLIMB_BRIDGE
+NavSurface.FORT_FLAG_NON_BLOCKING = FfiDefs.FORT_FLAG_NON_BLOCKING
 
 -- Height step thresholds (exact alignment with prefabs.lua: Wood stairs=18, Stone stairs=24, Wood wall=36, Stone wall=48)
 NavSurface.MAX_GROUND_STEP = 16
@@ -51,28 +51,54 @@ NavSurface.MAX_FOOTPRINT_SPAN = 12
 local LADDER_PREFAB_ID = Prefabs.REGISTRY:requireId("SiegeLadder")
 local SHRUB_SPECIES_ID = Prefabs.FLORA_REGISTRY:requireId("Shrub")
 
-local function isGateArchTile(def, fort, lx, ly, w, h)
-    local isEast
-    if fort ~= nil and fort.inner_dir ~= 0 then
-        local d = fort.inner_dir
-        isEast = (d == 2 or d == 6)
+local function gateTileRole(def, fort, lx, ly, w, h)
+    local isEast, isMin
+    local d = fort ~= nil and fort.inner_dir or 0
+    if d == FfiDefs.INNER_DIR_EAST_MIN then
+        isEast, isMin = true, true
+    elseif d == FfiDefs.INNER_DIR_EAST_MAX then
+        isEast, isMin = true, false
+    elseif d == FfiDefs.INNER_DIR_SOUTH_MIN then
+        isEast, isMin = false, true
+    elseif d == FfiDefs.INNER_DIR_SOUTH_MAX then
+        isEast, isMin = false, false
     elseif def.gateDir == "east" then
-        isEast = true
+        isEast, isMin = true, true
     elseif def.gateDir == "south" then
-        isEast = false
+        isEast, isMin = false, true
     else
-        isEast = true
+        isEast, isMin = true, true
     end
     if isEast then
         local mid = floor(h * 0.5)
         local half = (h >= 5) and 1 or 0
-        return ly >= mid - half and ly <= mid + half
+        if ly >= mid - half and ly <= mid + half then
+            if lx >= 1 and lx <= w - 2 then
+                return "interior_arch"
+            end
+            return "road_end"
+        end
+        if (isMin and lx == 0) or (not isMin and lx == w - 1) then
+            return "inner_flank_end"
+        end
+        return "flank"
     else
         local mid = floor(w * 0.5)
         local half = (w >= 5) and 1 or 0
-        return lx >= mid - half and lx <= mid + half
+        if lx >= mid - half and lx <= mid + half then
+            if ly >= 1 and ly <= h - 2 then
+                return "interior_arch"
+            end
+            return "road_end"
+        end
+        if (isMin and ly == 0) or (not isMin and ly == h - 1) then
+            return "inner_flank_end"
+        end
+        return "flank"
     end
 end
+
+NavSurface.gateTileRole = gateTileRole
 
 local function isDepositWalkable(kindId)
     local slug = Prefabs.DEPOSIT_REGISTRY:slug(kindId)
@@ -105,12 +131,15 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
     local hasRampart = false
     local maxRampartH = 0
     local hasClimbBridge = false
+    local climbBridgeH = 0
     local hasGate = false
+    local gateRole = nil
     local gateArchWalkable = false
     local gateArchAutoFlags = 0
     local gateArchH = baseElevPx
     local gateOverpassH = 0
     local gateFlankH = baseElevPx
+    local gateEntryH = baseElevPx
 
     local world = self.world
     local headEid = spatial.headEid
@@ -145,12 +174,27 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
                                 local fort = fortPool:get(cur)
                                 if fort ~= nil and band(fort.flags, NavSurface.FORT_FLAG_CLIMB_BRIDGE) ~= 0 then
                                     hasClimbBridge = true
+                                    local bh = fort.walk_height > 0 and fort.walk_height or 24
+                                    if bh > climbBridgeH then climbBridgeH = bh end
                                 end
                                 if def.isMoat then
                                     hasMoat = true
                                 elseif def.isDrawbridge then
-                                    if fort == nil or fort.gate_open ~= 0 then
+                                    local mode = fort ~= nil and fort.gate_mode or NavSurface.GATE_MODE_AUTO
+                                    local isOpen = (fort == nil) or (fort.gate_open ~= 0)
+                                    local owner = fort ~= nil and fort.owner_faction or st.faction
+                                    if mode == NavSurface.GATE_MODE_LOCKED_OPEN or isOpen then
                                         hasLoweredDrawbridge = true
+                                        if mode == NavSurface.GATE_MODE_AUTO
+                                            and fort ~= nil
+                                            and fort.linked_eid ~= 0
+                                            and band(fort.flags, FfiDefs.FORT_FLAG_CAPTURED) == 0 then
+                                            if owner >= 2 then
+                                                gateArchAutoFlags = bor(gateArchAutoFlags, ACCESS_AUTO_GATE_ENEMY)
+                                            else
+                                                gateArchAutoFlags = bor(gateArchAutoFlags, ACCESS_AUTO_GATE_PLAYER)
+                                            end
+                                        end
                                     else
                                         hasRaisedDrawbridge = true
                                     end
@@ -159,29 +203,35 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
                                     local overH = (fort ~= nil and fort.overpass_height > 0)
                                         and fort.overpass_height
                                         or (def.overpassHeight or def.walkHeight or 48)
-                                    local h1 = baseElevPx + overH
-                                    if h1 > gateOverpassH then
-                                        gateOverpassH = h1
-                                    end
                                     local flankWalk = (fort ~= nil and fort.walk_height > 0)
                                         and fort.walk_height
                                         or (def.walkHeight or overH)
-                                    if baseElevPx + flankWalk > gateFlankH then
-                                        gateFlankH = baseElevPx + flankWalk
-                                    end
-                                    if isGateArchTile(def, fort, gx - ax, gy - ay, fw, fh) then
+                                    local flankEntry = (fort ~= nil and fort.entry_height > 0)
+                                        and fort.entry_height
+                                        or (def.entryHeight or floor(flankWalk * 0.5))
+                                    local role = gateTileRole(def, fort, gx - ax, gy - ay, fw, fh)
+                                    gateRole = role
+                                    if role == "interior_arch" then
+                                        local h1 = baseElevPx + overH
+                                        if h1 > gateOverpassH then
+                                            gateOverpassH = h1
+                                        end
                                         local mode = fort ~= nil and fort.gate_mode or NavSurface.GATE_MODE_AUTO
                                         local isOpen = fort ~= nil and fort.gate_open ~= 0
                                         local owner = fort ~= nil and fort.owner_faction or st.faction
-                                        if mode == NavSurface.GATE_MODE_LOCKED_OPEN then
+                                        local captured = fort ~= nil and band(fort.flags, FfiDefs.FORT_FLAG_CAPTURED) ~= 0
+                                        if captured or mode == NavSurface.GATE_MODE_LOCKED_OPEN then
                                             gateArchWalkable = true
+                                            gateArchAutoFlags = 0
                                         elseif mode == NavSurface.GATE_MODE_LOCKED_CLOSED then
                                             -- Locked closed blocks layer 0 for everyone; layer 1 overpass stays open.
+                                            gateArchWalkable = false
                                             gateArchAutoFlags = 0
                                         else
-                                            -- Smart auto gate: open allows passage, closed permits owning faction bit.
+                                            -- Smart auto gate: open allows friendly passage while closed blocks enemies;
+                                            -- owners retain ACCESS_AUTO_GATE_* so retreating troops path smoothly.
                                             if isOpen then
-                                                gateArchWalkable = true
+                                                gateArchWalkable = false
                                             end
                                             if owner >= 2 then
                                                 gateArchAutoFlags = bor(gateArchAutoFlags, ACCESS_AUTO_GATE_ENEMY)
@@ -190,6 +240,16 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
                                             end
                                         end
                                         gateArchH = baseElevPx
+                                    elseif role == "road_end" then
+                                        gateArchH = baseElevPx
+                                    elseif role == "inner_flank_end" then
+                                        if baseElevPx + flankEntry > gateEntryH then
+                                            gateEntryH = baseElevPx + flankEntry
+                                        end
+                                    else
+                                        if baseElevPx + flankWalk > gateFlankH then
+                                            gateFlankH = baseElevPx + flankWalk
+                                        end
                                     end
                                 elseif def.isRampart then
                                     hasRampart = true
@@ -202,7 +262,12 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
                                     end
                                 elseif def.isTrap or def.isWallAttachment or def.slug == "Crenellation" or def.slug == "Campfire" then
                                     if def.slug == "SiegeLadder" then
-                                        hasClimbBridge = true
+                                        local att = attachPool:get(cur)
+                                        if att == nil or att.active ~= 0 then
+                                            hasClimbBridge = true
+                                            local bh = (att ~= nil and att.charges > 0 and att.charges <= 36) and att.charges or 24
+                                            if bh > climbBridgeH then climbBridgeH = bh end
+                                        end
                                     end
                                 elseif def.slug == "SmallPond" or def.slug == "LargePond" then
                                     hasGroundBlock = true
@@ -217,10 +282,14 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
                             local att = attachPool:get(cur)
                             if att ~= nil and att.active ~= 0 and att.kind == LADDER_PREFAB_ID then
                                 hasClimbBridge = true
+                                local bh = (att.charges > 0 and att.charges <= 36) and att.charges or 24
+                                if bh > climbBridgeH then climbBridgeH = bh end
                             end
                             local fort = fortPool:get(cur)
                             if fort ~= nil and band(fort.flags, NavSurface.FORT_FLAG_CLIMB_BRIDGE) ~= 0 then
                                 hasClimbBridge = true
+                                local bh = fort.walk_height > 0 and fort.walk_height or 24
+                                if bh > climbBridgeH then climbBridgeH = bh end
                             end
                             local fl = floraPool:get(cur)
                             if fl ~= nil and fl.species ~= SHRUB_SPECIES_ID and fl.stage ~= 0 then
@@ -239,25 +308,36 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
     end
 
     -- Resolve authoritative entity stack into 2-layer SK_NavCell (purely derived, zero undo state).
-    local walkable0 = 0
+    local walkable0, height0
     local access = 0
-    local height0 = baseElevPx
     local overpassH1 = 0
 
     if hasGate then
-        overpassH1 = gateOverpassH > 65535 and 65535 or gateOverpassH
-        access = bor(access, ACCESS_OVERPASS)
-        if gateArchAutoFlags ~= 0 then
-            access = bor(access, gateArchAutoFlags)
+        if gateRole == "interior_arch" then
+            overpassH1 = gateOverpassH > 65535 and 65535 or gateOverpassH
+            access = bor(access, ACCESS_OVERPASS)
             height0 = gateArchH
-        end
-        if gateArchWalkable then
+            if gateArchWalkable then
+                walkable0 = 1
+                access = bor(access, ACCESS_WALKABLE)
+            elseif gateArchAutoFlags ~= 0 then
+                walkable0 = 0
+                access = bor(access, gateArchAutoFlags)
+            else
+                walkable0 = 0
+            end
+        elseif gateRole == "road_end" then
             walkable0 = 1
             access = bor(access, ACCESS_WALKABLE)
             height0 = gateArchH
-        elseif gateArchAutoFlags == 0 then
-            walkable0 = 0
-            height0 = gateFlankH
+        elseif gateRole == "inner_flank_end" then
+            walkable0 = 1
+            access = bor(access, ACCESS_WALKABLE)
+            height0 = gateEntryH > 65535 and 65535 or gateEntryH
+        else
+            walkable0 = 1
+            access = bor(access, ACCESS_WALKABLE)
+            height0 = gateFlankH > 65535 and 65535 or gateFlankH
         end
     elseif hasRampart then
         walkable0 = 1
@@ -265,9 +345,15 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
         height0 = maxRampartH > 65535 and 65535 or maxRampartH
     elseif hasLoweredDrawbridge then
         -- Lowered drawbridge overrides underlying moat/water entities cleanly.
-        walkable0 = 1
-        access = bor(access, ACCESS_WALKABLE)
         height0 = baseElevPx
+        if gateArchAutoFlags ~= 0 then
+            -- Auto lowered drawbridge allows owner traffic while blocking enemies from pathing through.
+            walkable0 = 0
+            access = bor(access, gateArchAutoFlags)
+        else
+            walkable0 = 1
+            access = bor(access, ACCESS_WALKABLE)
+        end
     elseif hasMoat or hasRaisedDrawbridge then
         walkable0 = 0
         access = bor(access, ACCESS_MOAT)
@@ -287,6 +373,12 @@ local function evaluateTile(self, gx, gy, spatial, posPool, structPool, fpPool, 
 
     if hasClimbBridge then
         access = bor(access, ACCESS_CLIMB_BRIDGE)
+        if not hasRampart and not hasGate and climbBridgeH > 0 then
+            local bh = baseElevPx + climbBridgeH
+            if bh > height0 then
+                height0 = bh > 65535 and 65535 or bh
+            end
+        end
     end
 
     local changed = (cell.walkable0 ~= walkable0)

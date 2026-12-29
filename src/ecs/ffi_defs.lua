@@ -73,6 +73,37 @@ FfiDefs.JOB_FLAG_CARRY_INPUT = 0x02
 FfiDefs.JOB_FLAG_CARRY_OUTPUT = 0x04
 FfiDefs.JOB_FLAG_PRESERVE = 0x08
 FfiDefs.JOB_FLAG_DEPOSIT_BOUND = 0x10
+FfiDefs.JOB_FLAG_HAS_LADDER = 0x20
+
+-- Fortification, WallAttachment, Combat & Projectile authoritative bitflags
+FfiDefs.FORT_FLAG_CLIMB_BRIDGE = 0x01
+FfiDefs.FORT_FLAG_NON_BLOCKING = 0x02
+FfiDefs.FORT_FLAG_CAPTURED = 0x04
+FfiDefs.FORT_FLAG_CONTESTED = 0x08
+FfiDefs.FORT_FLAG_IGNITED = 0x10
+FfiDefs.FORT_FLAG_SPRUNG = 0x20
+FfiDefs.FORT_FLAG_BURNED = 0x40
+
+FfiDefs.ATTACH_FLAG_PUSHING = 0x01
+FfiDefs.ATTACH_FLAG_CREWED = 0x02
+
+FfiDefs.COMBAT_FLAG_RANGED = 0x01
+FfiDefs.COMBAT_FLAG_SIEGE = 0x02
+FfiDefs.COMBAT_FLAG_CREWED = 0x04
+FfiDefs.COMBAT_FLAG_HOLD_POSITION = 0x08
+FfiDefs.COMBAT_FLAG_ATTACK_MOVE = 0x10
+FfiDefs.COMBAT_FLAG_SHIELD_COVER = 0x20
+FfiDefs.COMBAT_FLAG_FIRE_ARROWS = 0x40
+FfiDefs.COMBAT_FLAG_DOCKED = 0x80
+
+FfiDefs.PROJ_FLAG_FIRE = 0x01
+FfiDefs.PROJ_FLAG_HIGH_ARC = 0x02
+
+-- SK_Fortification.inner_dir encoding (courtyard-facing flank end; 0 = unset default "min")
+FfiDefs.INNER_DIR_EAST_MIN = 2  -- passage along X, courtyard at lx == 0
+FfiDefs.INNER_DIR_EAST_MAX = 6  -- passage along X, courtyard at lx == w - 1
+FfiDefs.INNER_DIR_SOUTH_MIN = 4 -- passage along Y, courtyard at ly == 0
+FfiDefs.INNER_DIR_SOUTH_MAX = 8 -- passage along Y, courtyard at ly == h - 1
 
 -- Canonical default pool capacities
 FfiDefs.CAPACITIES = {

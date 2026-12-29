@@ -718,14 +718,37 @@ function Construction:place(prefabOrId, gx, gy, opts)
         fort.entry_height = def.entryHeight or 0
         fort.overpass_height = def.overpassHeight or 0
         fort.gate_mode = 0
-        fort.gate_open = def.isDrawbridge and 1 or 0
-        fort.inner_dir = (def.gateDir == "east") and 2 or ((def.gateDir == "south") and 4 or 0)
+        fort.gate_open = (def.isDrawbridge or def.isGate) and 1 or 0
+        local innerDir = 0
+        if def.isGate then
+            local isEast = (def.gateDir ~= "south")
+            local keeps = findStructuresByPredicate(self, function(_e, s, d)
+                return s.faction == ctx.faction and d.keepTier ~= nil and d.keepTier > 0
+            end)
+            if #keeps > 0 then
+                local kp = keeps[1]
+                local kcx = kp.gx + kp.w * 0.5
+                local kcy = kp.gy + kp.h * 0.5
+                if isEast then
+                    innerDir = (kcx <= tx + w * 0.5) and FfiDefs.INNER_DIR_EAST_MIN or FfiDefs.INNER_DIR_EAST_MAX
+                else
+                    innerDir = (kcy <= ty + h * 0.5) and FfiDefs.INNER_DIR_SOUTH_MIN or FfiDefs.INNER_DIR_SOUTH_MAX
+                end
+            else
+                innerDir = isEast and FfiDefs.INNER_DIR_EAST_MIN or FfiDefs.INNER_DIR_SOUTH_MIN
+            end
+        elseif def.gateDir == "east" then
+            innerDir = FfiDefs.INNER_DIR_EAST_MIN
+        elseif def.gateDir == "south" then
+            innerDir = FfiDefs.INNER_DIR_SOUTH_MIN
+        end
+        fort.inner_dir = innerDir
         fort.owner_faction = ctx.faction
         fort.capture_ticks = 0
         fort.cooldown_ticks = 0
         fort.charges = (def.params and def.params.charges) or 0
         fort.flags = 0
-        fort.linked_eid = ctx.hostEid
+        fort.linked_eid = def.isDrawbridge and 0 or ctx.hostEid
     end
 
     if def.isWallAttachment then
