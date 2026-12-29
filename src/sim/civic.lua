@@ -821,7 +821,7 @@ function Civic:spawnPeasant(faction, gx, gy)
     end
     vis.quad_id = qid
     vis.flags = vflags
-    vis.palette = fac
+    vis.palette = (fac and fac > 0) and fac or 1
 
     if self.spatial and self.spatial.linkEntity then
         self.spatial:linkEntity(eid)

@@ -521,7 +521,16 @@ function Jobs:pathToTile(workerEid, gx, gy, opts)
     if self.navSurface then
         self.navSurface:sync(self.spatial)
     end
+    if mot.state == Kinematics.STATE_WAITING_PATH and mot.goal_gx == tx and mot.goal_gy == ty then
+        return true
+    end
     local fMask = entityFactionMask(world, workerEid)
+    if self.pathfinder:enqueue(workerEid, pos.gx, pos.gy, pos.layer, tx, ty, 0, false, fMask) then
+        mot.state = Kinematics.STATE_WAITING_PATH
+        mot.goal_gx = tx
+        mot.goal_gy = ty
+        return true
+    end
     local handle, len = self.pathfinder:findPath(pos.gx, pos.gy, pos.layer, tx, ty, 0, {
         canClimb = false,
         factionMask = fMask,

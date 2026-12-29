@@ -10,6 +10,7 @@ local Units = require("src.data.units")
 local Config = require("src.terrain.TerrainConfig")
 local Construction = require("src.sim.construction")
 local Fortifications = require("src.sim.fortifications")
+local Kinematics = require("src.sim.kinematics")
 local SiegeUnits = require("src.sim.siege_units")
 local PathPoolMod = require("src.sim.path_pool")
 
@@ -67,6 +68,7 @@ function CommanderTool.new(opts)
         siegeUnits = opts.siegeUnits,
         camera = opts.camera,
         faction = opts.faction or 1,
+        audio = opts.audio,
         selectedUnits = {},
         commandMode = nil, -- nil | "assign_oil" | "dig_moat"
         dragging = false,
@@ -243,15 +245,24 @@ function CommanderTool:selectUnitsInScreenRect(sx0, sy0, sx1, sy1)
     local uPool = self.world.pools.Unit
     local cPool = self.world.pools.Combat
     local pPool = self.world.pools.Position
+    local tv = self.terrainView
     local picked = {}
     for i = 0, uPool.count - 1 do
         local eid = uPool.denseToEid[i]
         if self.world:alive(eid) and uPool.data[i].faction == self.faction and cPool:has(eid) then
             local p = pPool:get(eid)
             if p ~= nil then
-                local wx, wy = self.camera:isoToScreen(p.fx / FX_ONE, p.fy / FX_ONE, p.elev_px / CLIFF_PX)
-                local px, py = self.camera:worldToScreenPixel(wx, wy)
-                if px >= minX and px <= maxX and py >= minY and py <= maxY then
+                local tx = p.fx / FX_ONE
+                local ty = p.fy / FX_ONE
+                local terrElev = tv and tv:sampleHeight(tx, ty) or 0
+                local wx, wy = self.camera:isoToScreen(tx, ty, terrElev)
+                wy = wy - (p.elev_px or 0)
+                -- Match WorldSpriteRenderer unit visual bounds (UNIT_OFFSET_X = -30, UNIT_OFFSET_Y = -57)
+                local bx0, by0 = self.camera:worldToScreenPixel(wx - 16, wy - 48)
+                local bx1, by1 = self.camera:worldToScreenPixel(wx + 16, wy + 6)
+                local sMinX, sMaxX = min(bx0, bx1), max(bx0, bx1)
+                local sMinY, sMaxY = min(by0, by1), max(by0, by1)
+                if sMaxX >= minX and sMinX <= maxX and sMaxY >= minY and sMinY <= maxY then
                     picked[#picked + 1] = eid
                 end
             end
@@ -259,6 +270,9 @@ function CommanderTool:selectUnitsInScreenRect(sx0, sy0, sx1, sy1)
     end
     table.sort(picked)
     self:setSelection(picked)
+    if #picked > 0 and self.audio then
+        self.audio:playFx("clickglove")
+    end
     return picked
 end
 
@@ -356,15 +370,29 @@ function CommanderTool:issueMoveOrder(gx, gy, explicitLayer)
             slot = { gx = gx, gy = gy, layer = canClimb and tgtLayer or 0 }
         end
         if p ~= nil and self.pathfinder and self.kinematics then
-            local handle, plen = self.pathfinder:findPath(p.gx, p.gy, p.layer, slot.gx, slot.gy, slot.layer, {
-                canClimb = canClimb,
-                factionMask = factionAccessMask(self.faction),
-            })
-            if handle ~= NULL_HANDLE and plen > 0 then
-                self.kinematics:assignPath(self.world, eid, handle, plen, slot.gx, slot.gy)
+            local mot = self.world.pools.Motion:get(eid)
+            local queued = self.pathfinder:enqueue(
+                eid, p.gx, p.gy, p.layer, slot.gx, slot.gy, slot.layer, canClimb, factionAccessMask(self.faction)
+            )
+            if queued and mot ~= nil then
+                mot.state = Kinematics.STATE_WAITING_PATH
+                mot.goal_gx = slot.gx
+                mot.goal_gy = slot.gy
                 moved = moved + 1
+            else
+                local handle, plen = self.pathfinder:findPath(p.gx, p.gy, p.layer, slot.gx, slot.gy, slot.layer, {
+                    canClimb = canClimb,
+                    factionMask = factionAccessMask(self.faction),
+                })
+                if handle ~= NULL_HANDLE and plen > 0 then
+                    self.kinematics:assignPath(self.world, eid, handle, plen, slot.gx, slot.gy)
+                    moved = moved + 1
+                end
             end
         end
+    end
+    if moved > 0 and self.audio then
+        self.audio:playFx("shieldclick")
     end
     return moved
 end

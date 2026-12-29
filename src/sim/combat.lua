@@ -180,6 +180,7 @@ function Combat.new(world, opts)
         pathPool = options.pathPool,
         kinematics = options.kinematics,
         fortifications = options.fortifications,
+        audio = options.audio,
         hash = CombatHash.new(world.worldW, world.worldH, world.maxEntities),
         hitsCount = 0,
         projectilesFired = 0,
@@ -600,6 +601,63 @@ function Combat:findBestMeleeApproach(attackerEid, targetEid)
     })
 end
 
+
+---Finds a walkable tile within firing range of a target (essential when attacking unwalkable structures).
+function Combat:findRangedApproachTile(attackerEid, targetEid, effRangeFx, fMask, canClimb)
+    local world = self.world
+    local nav = self.navSurface
+    if nav == nil or not world:alive(attackerEid) or not world:alive(targetEid) then
+        return -1, -1, 0
+    end
+    local ap = world.pools.Position:get(attackerEid)
+    local tp = world.pools.Position:get(targetEid)
+    if ap == nil or tp == nil then
+        return -1, -1, 0
+    end
+    local isStruct = world.pools.Structure:has(targetEid)
+    if not isStruct and nav:isWalkable(tp.gx, tp.gy, tp.layer, fMask) then
+        return tp.gx, tp.gy, tp.layer
+    end
+    local rx, ry, rw, rh = Fortifications.getRect(world, targetEid)
+    local rangeTiles = max(1, floor((effRangeFx or (FX_ONE * 4)) / FX_ONE) - 1)
+    local ww, wh = world.worldW, world.worldH
+    local bestGx, bestGy, bestLayer = -1, -1, 0
+    local bestDistSq = 1e18
+
+    -- Search a bounded ring around the target structure for the closest walkable firing tile
+    local pad = min(rangeTiles, 6)
+    local x0 = max(0, rx - pad)
+    local x1 = min(ww - 1, rx + rw - 1 + pad)
+    local y0 = max(0, ry - pad)
+    local y1 = min(wh - 1, ry + rh - 1 + pad)
+    for gy = y0, y1 do
+        for gx = x0, x1 do
+            local inside = gx >= rx and gx < rx + rw and gy >= ry and gy < ry + rh
+            if not inside then
+                local dToStruct = distTilePointToRect(gx + 0.5, gy + 0.5, rx, ry, rw, rh)
+                if dToStruct <= rangeTiles + 0.5 then
+                    local layer = 0
+                    local ok = nav:isWalkable(gx, gy, 0, fMask)
+                    if not ok and canClimb and nav:isWalkable(gx, gy, 1, fMask) then
+                        ok = true
+                        layer = 1
+                    end
+                    if ok then
+                        local dx = gx - ap.gx
+                        local dy = gy - ap.gy
+                        local d2 = dx * dx + dy * dy
+                        if d2 < bestDistSq then
+                            bestDistSq = d2
+                            bestGx, bestGy, bestLayer = gx, gy, layer
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestGx, bestGy, bestLayer
+end
+
 function Combat:findNearestHostile(attackerEid)
     local world = self.world
     local c = world.pools.Combat:get(attackerEid)
@@ -877,6 +935,14 @@ local function stepCombatants(self)
                                 if c.timer_ticks == 0 then
                                     c.timer_ticks = max(1, c.cooldown_ticks)
                                     local mult = (udef and udef.structureDamageMultiplier) or 1.0
+                                    local vis = world.pools.Visual:get(eid)
+                                    if vis ~= nil then
+                                        vis.anim_id = Kinematics.ANIM_ATTACK
+                                        vis.frame = 0
+                                    end
+                                    if self.audio then
+                                        self.audio:playFx("swordbasic_01")
+                                    end
                                     self:applyDamage(target, c.melee_dmg, eid, {
                                         isRanged = false,
                                         structureMult = isStruct and mult or 1.0,
@@ -892,6 +958,15 @@ local function stepCombatants(self)
                                         pKind = Combat.PROJ_KIND_BY_NAME[udef.projectileType]
                                     elseif udef and udef.slug == "Crossbowman" then
                                         pKind = Combat.PROJ_BOLT
+                                    end
+                                    local vis = world.pools.Visual:get(eid)
+                                    if vis ~= nil then
+                                        vis.anim_id = Kinematics.ANIM_ATTACK
+                                        vis.frame = 0
+                                    end
+                                    if self.audio then
+                                        local cue = (pKind == Combat.PROJ_BOLT) and "cbow_01" or "bowtwang 22k"
+                                        self.audio:playFx(cue)
                                     end
                                     self:spawnProjectile(eid, target, pKind, c.ranged_dmg, {
                                         originHeight = self:getUnitHeight(eid),
@@ -918,15 +993,33 @@ local function stepCombatants(self)
                                         end
                                     end
                                 elseif isRanged and distFx > effRangeFx then
-                                    if mot.state ~= Kinematics.STATE_MOVING and self.pathfinder and self.kinematics then
+                                    if mot.state == Kinematics.STATE_BLOCKED then
+                                        c.unreachable_eid = target
+                                        c.unreachable_ticks = Combat.UNREACHABLE_COOLDOWN_TICKS
+                                        c.target_eid = 0
+                                    elseif mot.state ~= Kinematics.STATE_MOVING and mot.state ~= Kinematics.STATE_WAITING_PATH
+                                        and self.pathfinder and self.kinematics then
                                         local fMask = factionAccessMask(self:getEntityFaction(eid))
                                         local canClimb = Fortifications.canUnitClimb(world, eid)
-                                        local handle, plen = self.pathfinder:findPath(pos.gx, pos.gy, pos.layer, tp.gx, tp.gy, tp.layer, {
-                                            canClimb = canClimb,
-                                            factionMask = fMask,
-                                        })
-                                        if handle ~= NULL_HANDLE and plen > 0 then
-                                            self.kinematics:assignPath(world, eid, handle, plen, tp.gx, tp.gy)
+                                        local ggx, ggy, glayer = self:findRangedApproachTile(eid, target, effRangeFx, fMask, canClimb)
+                                        if ggx >= 0 and ggy >= 0 then
+                                            if self.pathfinder:enqueue(eid, pos.gx, pos.gy, pos.layer, ggx, ggy, glayer, canClimb, fMask) then
+                                                mot.state = Kinematics.STATE_WAITING_PATH
+                                                mot.goal_gx = ggx
+                                                mot.goal_gy = ggy
+                                            else
+                                                local handle, plen = self.pathfinder:findPath(pos.gx, pos.gy, pos.layer, ggx, ggy, glayer, {
+                                                    canClimb = canClimb,
+                                                    factionMask = fMask,
+                                                })
+                                                if handle ~= NULL_HANDLE and plen > 0 then
+                                                    self.kinematics:assignPath(world, eid, handle, plen, ggx, ggy)
+                                                end
+                                            end
+                                        else
+                                            c.unreachable_eid = target
+                                            c.unreachable_ticks = Combat.UNREACHABLE_COOLDOWN_TICKS
+                                            c.target_eid = 0
                                         end
                                     end
                                 elseif not isRanged and distFx > meleeRangeFx and mot.state ~= Kinematics.STATE_MOVING then

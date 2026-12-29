@@ -6,8 +6,11 @@ local ffi = require("ffi")
 local FfiDefs = require("src.ecs.ffi_defs")
 
 local CHUNK_SIZE = FfiDefs.CHUNK_SIZE
+local CHUNK_SHIFT = FfiDefs.CHUNK_SHIFT
 local SLOT_MASK = FfiDefs.SLOT_MASK
-local band = require("bit").band
+local bit = require("bit")
+local band, rshift = bit.band, bit.rshift
+local floor = math.floor
 
 local Spatial = {}
 Spatial.__index = Spatial
@@ -144,6 +147,9 @@ function Spatial:linkEntity(eid)
         if prevTidx >= 0 then
             unlinkFromTile(self, eid, prevTidx)
             self.linkedTile[slot] = -1
+            local oldGx = prevTidx % self.worldW
+            local oldGy = floor(prevTidx / self.worldW)
+            self.world:markChunkDirty(rshift(oldGx, CHUNK_SHIFT), rshift(oldGy, CHUNK_SHIFT))
         end
         return false
     end
@@ -153,10 +159,14 @@ function Spatial:linkEntity(eid)
     end
     if prevTidx >= 0 then
         unlinkFromTile(self, eid, prevTidx)
+        local oldGx = prevTidx % self.worldW
+        local oldGy = floor(prevTidx / self.worldW)
+        self.world:markChunkDirty(rshift(oldGx, CHUNK_SHIFT), rshift(oldGy, CHUNK_SHIFT))
     end
     posData[pIdx].next_in_tile = self.headEid[newTidx]
     self.headEid[newTidx] = eid
     self.linkedTile[slot] = newTidx
+    self.world:markChunkDirty(rshift(gx, CHUNK_SHIFT), rshift(gy, CHUNK_SHIFT))
     return true
 end
 
@@ -172,6 +182,9 @@ function Spatial:unlinkEntity(eid)
     end
     unlinkFromTile(self, eid, prevTidx)
     self.linkedTile[slot] = -1
+    local oldGx = prevTidx % self.worldW
+    local oldGy = floor(prevTidx / self.worldW)
+    self.world:markChunkDirty(rshift(oldGx, CHUNK_SHIFT), rshift(oldGy, CHUNK_SHIFT))
     return true
 end
 

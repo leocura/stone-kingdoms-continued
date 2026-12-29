@@ -5,6 +5,7 @@
 local bit = require("bit")
 local FfiDefs = require("src.ecs.ffi_defs")
 local Prefabs = require("src.data.prefabs")
+local Kinematics = require("src.sim.kinematics")
 local Variants = require("src.data.variants")
 local VisualFlags = require("src.core.visual_flags")
 local Config = require("src.terrain.TerrainConfig")
@@ -146,6 +147,9 @@ function Construction.new(world, terrainView, spatial, navSurface, opts)
         faction = options.faction or 1,
         economy = options.economy or makeDefaultEconomy(),
         requireStarterFlow = options.requireStarterFlow == true,
+        audio = options.audio,
+        onPlaced = options.onPlaced,
+        onDemolished = options.onDemolished,
         lockedCheck = options.lockedCheck,
     }, Construction)
 end
@@ -266,9 +270,11 @@ function Construction:canPlace(prefabOrId, gx, gy, opts)
         end
     end
 
-    -- World bounds & optional edge margin
+    -- World bounds & optional edge margin (account for extended farm placementW/placementH)
+    local pw = def.placementW or w
+    local ph = def.placementH or h
     local margin = placement.edgeMargin and Construction.EDGE_MARGIN or 0
-    if tx < margin or ty < margin or tx + w > self.world.worldW - margin or ty + h > self.world.worldH - margin then
+    if tx < margin or ty < margin or tx + pw > self.world.worldW - margin or ty + ph > self.world.worldH - margin then
         return false, placement.edgeMargin and "Too close to map edge" or "Out of map bounds"
     end
 
@@ -713,7 +719,7 @@ function Construction:place(prefabOrId, gx, gy, opts)
     local vis = world:add("Visual", eid)
     local qid, vflags = resolveStructureVisual(self.quads, def)
     vis.quad_id = qid
-    vis.anim_id = 0
+    vis.anim_id = (def.slug == "Campfire") and Kinematics.ANIM_CAMPFIRE or 0
     vis.frame = 0
     vis.timer_ticks = 0
     vis.palette = 0
@@ -782,6 +788,13 @@ function Construction:place(prefabOrId, gx, gy, opts)
     self.spatial:linkEntity(eid)
     world:markRectDirty(tx, ty, w, h)
     self:syncDerivedCaches()
+    if self.audio then
+        local cue = (def.material == "stone") and "stckstone1" or "woodhit_01"
+        self.audio:playFx(cue)
+    end
+    if self.onPlaced then
+        self.onPlaced(eid, def, tx, ty, ctx.faction)
+    end
     return eid, nil, ctx
 end
 

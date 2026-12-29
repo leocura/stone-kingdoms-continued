@@ -278,6 +278,7 @@ Prefabs.DEFS = {
         hp = 1000, armor = 0, material = "wood",
         destructible = false, refundable = true,
         cost = {},
+        visual = { legacyQuad = "campfire (1)", previewOffsetX = 10, previewOffsetY = 14 },
     },
     Cathedral = {
         slug = "Cathedral",
@@ -710,7 +711,7 @@ Prefabs.DEFS = {
         slug = "Orchard",
         category = "farm",
         buildable = true,
-        w = 12, h = 12, placementW = 12, placementH = 12,
+        w = 3, h = 3, placementW = 12, placementH = 12,
         height = 19, walkHeight = 0, entryHeight = 0, overpassHeight = 0,
         hp = 400, armor = 0, material = "wood",
         destructible = true, refundable = true,

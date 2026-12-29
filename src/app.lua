@@ -6,6 +6,7 @@
 local Clock = require("src.core.clock")
 local Save = require("src.core.save")
 local KeybindManager = require("src.core.keybinds")
+local AudioManager = require("src.core.audio_manager")
 local World = require("src.ecs.world")
 local Quads = require("src.assets.quads")
 local Locale = require("src.assets.locale")
@@ -59,6 +60,7 @@ local DemolishTool = require("src.ui.tools.demolish_tool")
 local CommanderTool = require("src.ui.tools.commander_tool")
 
 local App = {}
+local placeNearSpawn
 App.__index = App
 
 App.DEFAULT_CHUNKS_W = 8
@@ -121,7 +123,7 @@ local function loadCursor(path, hx, hy)
     return okCur and cur or nil
 end
 
-local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
+local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome, audio)
     local fac = faction or 1
     local world = World.new({ chunksW = chunksW, chunksH = chunksH })
     local terrainView = TerrainChunkView.new(world)
@@ -172,12 +174,14 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         quads = quads,
         faction = fac,
         economy = storage:makeConstructionEconomy(fac, civic:makeTreasury(fac)),
+        audio = audio,
     })
     local fortifications = Fortifications.new(world, {
         spatial = spatial,
         navSurface = navSurface,
         terrainView = terrainView,
         pathPool = pathPool,
+        audio = audio,
     })
     local combat = Combat.new(world, {
         spatial = spatial,
@@ -187,6 +191,7 @@ local function createWorldStack(chunksW, chunksH, quads, faction, seed, biome)
         pathPool = pathPool,
         kinematics = kinematics,
         fortifications = fortifications,
+        audio = audio,
     })
     fortifications:setDamageHandler(function(tid, dmg, aid, opts)
         return combat:applyDamage(tid, dmg, aid, opts)
@@ -335,7 +340,8 @@ function App.new(opts)
     end
 
     local quads = options.quads or Quads.getDefault()
-    local stack = createWorldStack(chunksW, chunksH, quads, 1, options.seed, options.biome)
+    local audio = AudioManager.new({ headless = headless, config = config })
+    local stack = createWorldStack(chunksW, chunksH, quads, 1, options.seed, options.biome, audio)
     local world = stack.world
     local clock = Clock.new({ hz = Clock.SIM_HZ, speed = 1 })
     local keybinds = KeybindManager.new(config)
@@ -381,6 +387,7 @@ function App.new(opts)
         startInGame = startInGame,
         inGame = false,
         config = config,
+        audio = audio,
         keybinds = keybinds,
         locale = locale,
         world = world,
@@ -489,6 +496,75 @@ function App:_initPhase8Bindings()
             end
         end,
     })
+    if self.construction then
+        self.construction.onPlaced = function(_eid, def, tx, ty, fac)
+            self:_onStarterBuildingPlaced(def, tx, ty, fac)
+        end
+    end
+end
+
+function App:_depositStarterTables(resTbl, foodTbl, wepTbl)
+    local function depositSorted(tbl)
+        if not tbl then return end
+        local keys = {}
+        for k, q in pairs(tbl) do
+            if q and q > 0 then keys[#keys + 1] = k end
+        end
+        table.sort(keys)
+        for i = 1, #keys do
+            local k = keys[i]
+            local v = Variants.PHYSICAL_TO_DEFAULT_VARIANT[k]
+            if v then self.storage:depositVariant(1, v, tbl[k], { skipFlow = true }) end
+        end
+    end
+    depositSorted(resTbl)
+    depositSorted(foodTbl)
+    depositSorted(wepTbl)
+end
+
+function App:_onStarterBuildingPlaced(def, tx, ty, fac)
+    if not self.construction or not self.construction.requireStarterFlow then
+        return
+    end
+    if not def then return end
+    local pending = self._pendingStarter
+    if def.keepTier and def.keepTier > 0 then
+        -- Spawn Campfire beside Keep + starting peasants & Lord
+        local _, cpx, cpy = placeNearSpawn(self.construction, "Campfire", tx + (def.w or 7) + 1, ty + 2, 16)
+        local startPop = (pending and pending.startPopulation) or 5
+        for i = 1, startPop do
+            self.civic:spawnPeasant(fac or 1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
+        end
+        if (not pending or pending.spawnLord ~= false) and self.siegeUnits then
+            self.siegeUnits:spawnUnit("Lord", fac or 1, tx + 2, ty + (def.h or 7) + 1)
+        end
+        if self.actionBar then
+            self.actionBar:showWarning("Place your Stockpile next.", 3.0)
+        end
+        self:selectBuildTool("Stockpile")
+    elseif def.storageKind == "stockpile" then
+        if pending and not pending.depositedRes then
+            self:_depositStarterTables(pending.startResources, nil, pending.startWeapon)
+            pending.depositedRes = true
+        end
+        if self.construction:getStarterStage(fac or 1) == "granary" then
+            if self.actionBar then
+                self.actionBar:showWarning("Place your Granary next.", 3.0)
+            end
+            self:selectBuildTool("Granary")
+        end
+    elseif def.storageKind == "granary" then
+        if pending and not pending.depositedFood then
+            self:_depositStarterTables(nil, pending.startFood, nil)
+            pending.depositedFood = true
+        end
+        if self.construction:getStarterStage(fac or 1) == "free" then
+            self:clearActiveTool()
+            if self.actionBar then
+                self.actionBar:showWarning("Your castle estate is ready!", 2.5)
+            end
+        end
+    end
 end
 
 function App:snapCameraToRaid()
@@ -585,6 +661,7 @@ function App:_initCommander()
         siegeUnits = self.siegeUnits,
         camera = self.camera,
         faction = 1,
+        audio = self.audio,
         onSelectionChanged = function(sel)
             if not self.actionBar then return end
             if #sel > 0 then
@@ -826,6 +903,7 @@ function App:selectBuildTool(prefabSlug)
         construction = self.construction,
         camera = self.camera,
         terrainView = self.terrainView,
+        spriteRenderer = self.spriteRenderer,
         prefabSlug = def.slug,
         onPlaced = function()
             self.actionBar:showWarning("Placed " .. def.slug, 1.2)
@@ -1043,7 +1121,7 @@ function App:_reallocateWorld(chunksW, chunksH)
     if self.world.chunksW == chunksW and self.world.chunksH == chunksH then
         return
     end
-    local stack = createWorldStack(chunksW, chunksH, self.quads, 1, self.currentSeed, self.currentBiome)
+    local stack = createWorldStack(chunksW, chunksH, self.quads, 1, self.currentSeed, self.currentBiome, self.audio)
     self.world = stack.world
     self.terrainView = stack.terrainView
     self.spatial = stack.spatial
@@ -1072,7 +1150,7 @@ function App:_reallocateWorld(chunksW, chunksH)
     self.camera:setWorldSize(self.world.worldW, self.world.worldH)
 end
 
-local function placeNearSpawn(construction, prefabSlug, anchorGx, anchorGy, maxRadius)
+placeNearSpawn = function(construction, prefabSlug, anchorGx, anchorGy, maxRadius)
     for r = 0, (maxRadius or 18) do
         for dy = -r, r do
             for dx = -r, r do
@@ -1111,38 +1189,38 @@ function App:setupStarterEstate(opts)
     self.civic:setPopularityImmediate(1, cfg.startPopularity or 50)
     self.tradeLevies:ensureFiefs(1)
 
-    placeNearSpawn(self.construction, "WoodenKeep", sx - 3, sy - 3, 20)
-    local _, cpx, cpy = placeNearSpawn(self.construction, "Campfire", sx + 1, sy + 5, 20)
-    placeNearSpawn(self.construction, "Stockpile", sx + 5, sy - 2, 20)
-    placeNearSpawn(self.construction, "Granary", sx + 5, sy + 4, 20)
-    placeNearSpawn(self.construction, "Armoury", sx - 8, sy + 2, 20)
-
     local startRes = cfg.startResources or { wood = 120, stone = 40, wheat = 0, iron = 0, flour = 0, hop = 0, tar = 0, ale = 0 }
     local startFood = cfg.startFood or { apples = 15, bread = 30, cheese = 0, meat = 0 }
     local startWep = cfg.startWeapon or {}
-    local function depositSorted(tbl)
-        local keys = {}
-        for k, q in pairs(tbl) do
-            if q and q > 0 then keys[#keys + 1] = k end
-        end
-        table.sort(keys)
-        for i = 1, #keys do
-            local k = keys[i]
-            local v = Variants.PHYSICAL_TO_DEFAULT_VARIANT[k]
-            if v then self.storage:depositVariant(1, v, tbl[k], { skipFlow = true }) end
-        end
-    end
-    depositSorted(startRes)
-    depositSorted(startFood)
-    depositSorted(startWep)
-
     local startPop = cfg.startPopulation
     if startPop == nil then startPop = 5 end
-    for i = 1, startPop do
-        self.civic:spawnPeasant(1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
-    end
-    if cfg.spawnLord ~= false and self.siegeUnits then
-        self.siegeUnits:spawnUnit("Lord", 1, sx, sy + 2)
+    local cpx, cpy = sx + 1, sy + 5
+
+    if cfg.spawnPrebuilt == false then
+        self._pendingStarter = {
+            startResources = startRes,
+            startFood = startFood,
+            startWeapon = startWep,
+            startPopulation = startPop,
+            spawnLord = cfg.spawnLord,
+            depositedRes = false,
+            depositedFood = false,
+        }
+    else
+        self._pendingStarter = nil
+        placeNearSpawn(self.construction, "WoodenKeep", sx - 3, sy - 3, 20)
+        local _, acpx, acpy = placeNearSpawn(self.construction, "Campfire", sx + 1, sy + 5, 20)
+        cpx, cpy = acpx, acpy
+        placeNearSpawn(self.construction, "Stockpile", sx + 5, sy - 2, 20)
+        placeNearSpawn(self.construction, "Granary", sx + 5, sy + 4, 20)
+        placeNearSpawn(self.construction, "Armoury", sx - 8, sy + 2, 20)
+        self:_depositStarterTables(startRes, startFood, startWep)
+        for i = 1, startPop do
+            self.civic:spawnPeasant(1, cpx + ((i - 1) % 3) - 1, cpy + math.floor((i - 1) / 3))
+        end
+        if cfg.spawnLord ~= false and self.siegeUnits then
+            self.siegeUnits:spawnUnit("Lord", 1, sx, sy + 2)
+        end
     end
     self.jobs:ensureWorkplaces(1)
     self.extraction:seedHerds(sx, sy)
@@ -1170,15 +1248,30 @@ function App:startFreebuild(cfg)
     self._popularity = 50
     self.inGame = true
     self:generateWorld(opts.preset or self.currentPreset, opts.seed or self.currentSeed)
+    local useStarterFlow = opts.requireStarterFlow
+    if useStarterFlow == nil then
+        useStarterFlow = (not self.headless) and (opts.prebuiltEstate ~= true)
+    end
+    self.construction.requireStarterFlow = useStarterFlow
     self:setupStarterEstate({
         startGold = 1000,
         startPopularity = 50,
         startPopulation = 5,
+        spawnPrebuilt = not useStarterFlow,
     })
     if self.missions then
         self.missions:startFreebuildEndless(self.rivalLordSlug, self.raidsEnabled, { seed = self.currentSeed })
     end
     self:_rebuildBaseInputStack()
+    if useStarterFlow then
+        self:selectBuildTool("WoodenKeep")
+        if self.actionBar then
+            self.actionBar:showWarning("Place your Wooden Keep to found your castle.", 3.5)
+        end
+    end
+    if self.audio then
+        self.audio:setPlaylist("peaceful")
+    end
     self.clock:setPaused(false)
 end
 
@@ -1407,10 +1500,35 @@ function App:update(dt, input)
     if self.world.dirtyTileCount > 0 then
         self.navSurface:sync(self.spatial)
     end
+    -- Mark chunks with actively moving units dirty so sub-tick interpolation renders smoothly
+    local motPool = self.world.pools.Motion
+    local posPool = self.world.pools.Position
+    if motPool ~= nil and posPool ~= nil and motPool.count > 0 then
+        for i = 0, motPool.count - 1 do
+            if motPool.data[i].state == Kinematics.STATE_MOVING then
+                local pos = posPool:get(motPool.denseToEid[i])
+                if pos ~= nil then
+                    self.world:markChunkDirty(math.floor(pos.gx / 32), math.floor(pos.gy / 32))
+                end
+            end
+        end
+    end
     if self.world.dirtyChunkCount > 0 then
-        self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial)
+        local alpha = (self.clock and self.clock.getAlpha) and self.clock:getAlpha() or 1.0
+        self.spriteRenderer:syncDirty(self.world, self.terrainView, self.spatial, alpha)
         self.world:clearDirtyTiles()
         self.world:clearDirtyChunks()
+    end
+
+    if self.audio then
+        if self.inGame and self.siegeAI and self.siegeAI:getActiveEnemyCount() > 0 then
+            self.audio:setPlaylist("combat")
+        elseif self.inGame then
+            self.audio:setPlaylist("peaceful")
+        else
+            self.audio:setPlaylist("menu")
+        end
+        self.audio:update(delta)
     end
 
     self.dualGrid:update(delta)
@@ -1468,7 +1586,18 @@ function App:draw()
                 PostShader.draw()
             end
         end
-        drawCalls = terrainDraws + spriteDraws
+        local selSet
+        if self.commander and self.commander.selected and #self.commander.selected > 0 then
+            selSet = {}
+            for i = 1, #self.commander.selected do
+                selSet[self.commander.selected[i]] = true
+            end
+        end
+        local overlayDraws = self.spriteRenderer:drawOverlays(self.world, self.terrainView, self.camera, {
+            selectedSet = selSet,
+            fortifications = self.fortifications,
+        })
+        drawCalls = terrainDraws + spriteDraws + overlayDraws
     end
 
     -- Draw UI frame (ActionBar + active tool labels + stacked modals)

@@ -35,6 +35,7 @@ function BuildTool.new(opts)
         construction = opts.construction,
         camera = opts.camera,
         terrainView = opts.terrainView,
+        spriteRenderer = opts.spriteRenderer,
         prefabSlug = opts.prefabSlug,
         def = def,
         hoverGx = -1,
@@ -87,11 +88,25 @@ function BuildTool:drawWorld(theme)
     local fill = self.canPlaceHere and c.goodFill or c.badFill
     local stroke = self.canPlaceHere and c.good or c.bad
     love.graphics.push("all")
+    local pw = self.def.placementW or self.def.w
+    local ph = self.def.placementH or self.def.h
+    if pw > self.def.w or ph > self.def.h then
+        local plotFill = { fill[1], fill[2], fill[3], fill[4] * 0.5 }
+        local plotStroke = { stroke[1], stroke[2], stroke[3], stroke[4] * 0.65 }
+        drawIsoFootprint(self.camera, self.terrainView, self.hoverGx, self.hoverGy, pw, ph, plotFill, plotStroke)
+    end
     drawIsoFootprint(self.camera, self.terrainView, self.hoverGx, self.hoverGy, self.def.w, self.def.h, fill, stroke)
-    -- Small center label indicator inside ghost diamond
-    local cx, cy = self.camera:isoToScreen(self.hoverGx + self.def.w * 0.5, self.hoverGy + self.def.h * 0.5, self.terrainView:getElevation(self.hoverGx, self.hoverGy))
-    love.graphics.setColor(stroke[1], stroke[2], stroke[3], 0.95)
-    love.graphics.print(self.def.slug, cx - HALF_TW * 0.6, cy - HALF_TH * 0.8)
+    local drewSprite = false
+    if self.spriteRenderer and self.spriteRenderer.drawBuildingGhostWorld then
+        drewSprite = self.spriteRenderer:drawBuildingGhostWorld(
+            self.def, self.hoverGx, self.hoverGy, self.terrainView, self.camera, self.canPlaceHere
+        )
+    end
+    if not drewSprite then
+        local cx, cy = self.camera:isoToScreen(self.hoverGx + self.def.w * 0.5, self.hoverGy + self.def.h * 0.5, self.terrainView:getElevation(self.hoverGx, self.hoverGy))
+        love.graphics.setColor(stroke[1], stroke[2], stroke[3], 0.95)
+        love.graphics.print(self.def.slug, cx - HALF_TW * 0.6, cy - HALF_TH * 0.8)
+    end
     love.graphics.pop()
 end
 

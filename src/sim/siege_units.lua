@@ -309,7 +309,7 @@ local function configureUnitComponents(world, eid, def, faction, quads)
             vis.flags = band(vis.flags, bnot(VisualFlags.QUATERNIUS))
         end
     end
-    vis.palette = faction
+    vis.palette = (def and def.colortable) and math.max(1, faction or 1) or 0
 end
 
 ---@param world table FFI ECS World

@@ -5,6 +5,7 @@
 
 local bit = require("bit")
 local FfiDefs = require("src.ecs.ffi_defs")
+local Kinematics = require("src.sim.kinematics")
 local Units = require("src.data.units")
 
 local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
@@ -181,6 +182,7 @@ function Ambience:seedBirds(centerGx, centerGy, count)
         end
         vis.flags = 0
         vis.palette = 0
+        vis.anim_id = Kinematics.ANIM_FLIGHT
 
         if self.spatial and self.spatial.linkEntity then
             self.spatial:linkEntity(eid)

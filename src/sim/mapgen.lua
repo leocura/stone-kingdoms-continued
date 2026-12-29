@@ -541,9 +541,54 @@ function MapGen.generate(world, view, opts)
         end
     end
 
-    placeCluster("stone", preset.stoneClusters, 0.14, 0.34, 4, 8)
-    placeCluster("iron", preset.ironClusters, 0.24, 0.44, 4, 7)
-    placeCluster("pitch", preset.pitchClusters, 0.20, 0.42, 3, 5)
+    local function placeDenseDepositPatch(kind, clusterCount, minDistFrac, maxDistFrac, patchW, patchH)
+        local spec = depositIds[kind]
+        if not spec or #spec.ids == 0 then
+            return
+        end
+        local placed = 0
+        for _ = 1, clusterCount * 16 do
+            if placed >= clusterCount then
+                break
+            end
+            local angle = rng.range(0, math.pi * 2)
+            local dist = rng.range(minDim * minDistFrac, minDim * maxDistFrac)
+            local cx = floor(spawnGx + math.cos(angle) * dist) - floor(patchW * 0.5)
+            local cy = floor(spawnGy + math.sin(angle) * dist) - floor(patchH * 0.5)
+            if view:canPlaceFootprint(cx, cy, patchW, patchH, false) then
+                local blocked = false
+                for dy = 0, patchH - 1 do
+                    for dx = 0, patchW - 1 do
+                        if occupied[(cy + dy) * w + (cx + dx)] then
+                            blocked = true
+                            break
+                        end
+                    end
+                    if blocked then break end
+                end
+                if not blocked then
+                    local spawned = 0
+                    for dy = 0, patchH - 1 do
+                        for dx = 0, patchW - 1 do
+                            local qid = spec.ids[rng.int(1, #spec.ids)]
+                            if qid ~= 0 and spawnDeposit(world, view, occupied, cx + dx, cy + dy, spec, qid, spec.defaultAmount) ~= 0 then
+                                depositCount = depositCount + 1
+                                spawned = spawned + 1
+                            end
+                        end
+                    end
+                    if spawned > 0 then
+                        placed = placed + 1
+                    end
+                end
+            end
+        end
+    end
+
+    -- Spawn dense contiguous deposit patches sized for Quarry (6x6), Mine (4x4), and PitchRig (3x3)
+    placeDenseDepositPatch("stone", preset.stoneClusters, 0.14, 0.34, 6, 6)
+    placeDenseDepositPatch("iron", preset.ironClusters, 0.24, 0.44, 4, 4)
+    placeDenseDepositPatch("pitch", preset.pitchClusters, 0.20, 0.42, 3, 3)
     placeCluster("rock_2x2", max(2, floor(preset.rockClusters * 0.5)), 0.22, 0.45, 1, 2)
     placeCluster("rock_1x1", preset.rockClusters, 0.20, 0.46, 1, 3)
 

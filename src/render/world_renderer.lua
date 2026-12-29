@@ -8,14 +8,17 @@ local FfiDefs = require("src.ecs.ffi_defs")
 local VisualFlags = require("src.core.visual_flags")
 local Quads = require("src.assets.quads")
 local ColorTables = require("src.assets.colortables")
+local Animations = require("src.assets.animations")
 local Prefabs = require("src.data.prefabs")
+local Units = require("src.data.units")
+local Kinematics = require("src.sim.kinematics")
 local Storage = require("src.sim.storage")
 local Config = require("src.terrain.TerrainConfig")
 local TerrainGrounding = require("src.terrain.TerrainGrounding")
 local UniformCache = require("shaders.UniformCache")
 
 local band = bit.band
-local floor, max, min = math.floor, math.max, math.min
+local floor, max, min, atan2 = math.floor, math.max, math.min, math.atan2
 
 local CHUNK_SIZE = FfiDefs.CHUNK_SIZE
 local HALF_TW = Config.HALF_TILE_WIDTH
@@ -50,6 +53,72 @@ local FLORA_STAGE_SCALES = {
 local WorldSpriteRenderer = {}
 WorldSpriteRenderer.__index = WorldSpriteRenderer
 WorldSpriteRenderer.FLAGS = VisualFlags
+WorldSpriteRenderer.UNIT_OFFSET_X = -30
+WorldSpriteRenderer.UNIT_OFFSET_Y = -57
+
+local UNIT_ANIM_SET_MAP = {
+    Peasant = "Peasant",
+    Woodcutter = "Woodcutter",
+    OrchardFarmer = "Farmer",
+    WheatFarmer = "Farmer",
+    HopsFarmer = "Farmer",
+    DairyFarmer = "Farmer",
+    Baker = "Baker",
+    Brewer = "Brewer",
+    Miller = "Miller",
+    Miner = "IronMiner",
+    Stonemason = "Stonemason",
+    Hunter = "Hunter",
+    Blacksmith = "Blacksmith",
+    Armorer = "Blacksmith",
+    Fletcher = "Fletcher",
+    Poleturner = "Fletcher",
+    Tanner = "Fletcher",
+    Innkeeper = "Innkeeper",
+    PitchDigger = "PitchDigger",
+    OxHandler = "OxHandler",
+    Healer = "Healer",
+    Archer = "Archer",
+    Crossbowman = "Crossbowman",
+    Spearman = "Spearman",
+    Pikeman = "Pikeman",
+    Maceman = "Maceman",
+    Swordsman = "Swordsman",
+    Knight = "Knight",
+    Monk = "Monk",
+    Engineer = "Engineer",
+    Ladderman = "Ladderman",
+    Lord = "Lord",
+    Catapult = "Catapult",
+    Trebuchet = "Trebuchet",
+    Ballista = "Ballista",
+    Mangonel = "Mangonel",
+    BatteringRam = "BatteringRam",
+    SiegeTower = "SiegeTower",
+    Cow = "Cow",
+    Ox = "Ox",
+    Deer = "Deer",
+    Rabbit = "Rabbit",
+    Dog = "Dog",
+    Bear = "Bear",
+    Wolf = "Wolf",
+    Chicken = "Chicken",
+}
+
+local function buildPaletteSliceIndex()
+    local sliceMap = {}
+    local idx = 0
+    local slugs = ColorTables.REGISTRY:slugs()
+    for i = 1, #slugs do
+        local group = slugs[i]
+        local count = ColorTables.getCount(group)
+        for pIdx = 1, count do
+            idx = idx + 1
+            sliceMap[group .. ":" .. tostring(pIdx)] = idx
+        end
+    end
+    return sliceMap
+end
 
 ---@param opts? table { quads, headless, recordInstances, chunksW, chunksH }
 ---@return table
@@ -64,7 +133,7 @@ function WorldSpriteRenderer.new(opts)
         legacyAtlas = nil,
         quaterniusAtlas = nil,
         colortableVolume = nil,
-        paletteSliceIndex = {}, -- "GroupName:idx" -> 1-based shader palette index
+        paletteSliceIndex = buildPaletteSliceIndex(), -- "GroupName:idx" -> 1-based shader palette index
         cloudTex = nil,
         mainShader = nil,
         mainUniformCache = nil,
@@ -261,7 +330,66 @@ local function pushInstance(rows, count, x, y, z, qx, qy, qw, qh, shade, sx, sy,
     return idx
 end
 
-local function resolveEntityQuad(self, vis, st)
+local function resolveAnimatedUnitKey(quads, baseKey, udef, animId, frame, dirIdx)
+    local dirName = Animations.DIRECTIONS[(dirIdx % 8) + 1] or "s"
+    if udef then
+        local setName = UNIT_ANIM_SET_MAP[udef.slug] or udef.slug
+        local set = Animations.getSet(setName)
+        if set then
+            local prefix
+            if animId == Kinematics.ANIM_ATTACK then
+                prefix = "attack"
+            elseif animId == Kinematics.ANIM_WORK then
+                prefix = "work"
+            elseif animId == Kinematics.ANIM_CARRY then
+                prefix = "carry"
+            elseif animId == Kinematics.ANIM_DIE then
+                prefix = "die"
+            elseif animId == Kinematics.ANIM_WALK then
+                prefix = "walk"
+            else
+                prefix = "idle"
+            end
+            local clip = set[prefix .. "_" .. dirName]
+                or set["walk_" .. dirName]
+                or set["idle_" .. dirName]
+                or set[prefix]
+            if clip and #clip > 0 then
+                local k = clip[(frame % #clip) + 1]
+                if k and quads:getLegacyRect(k) then
+                    return k
+                end
+            end
+        end
+    end
+    -- Fallback: substitute direction and frame on legacy quad key (e.g. "body_archer_walk_s (1)")
+    if baseKey then
+        local stem = baseKey:match("^(.-)_%a+ %(%d+%)$")
+        if stem then
+            local fIdx = (frame % 8) + 1
+            local cand = stem .. "_" .. dirName .. " (" .. tostring(fIdx) .. ")"
+            if quads:getLegacyRect(cand) then
+                return cand
+            end
+            local cand1 = stem .. "_" .. dirName .. " (1)"
+            if quads:getLegacyRect(cand1) then
+                return cand1
+            end
+        else
+            local prefix2 = baseKey:match("^(.-) %(%d+%)$")
+            if prefix2 then
+                local fIdx = (frame % 8) + 1
+                local cand = prefix2 .. " (" .. tostring(fIdx) .. ")"
+                if quads:getLegacyRect(cand) then
+                    return cand
+                end
+            end
+        end
+    end
+    return baseKey
+end
+
+local function resolveEntityQuad(self, vis, st, pos, u)
     local isQuat = band(vis.flags, VisualFlags.QUATERNIUS) ~= 0
     local quads = self.quads
 
@@ -285,23 +413,79 @@ local function resolveEntityQuad(self, vis, st)
     else
         local key = quads.legacyRegistry:slug(vis.quad_id)
         if not key then return nil end
+        if vis.anim_id == Kinematics.ANIM_CAMPFIRE then
+            local fIdx = (vis.frame % 19) + 1
+            local cfKey = "campfire (" .. tostring(fIdx) .. ")"
+            if quads:getLegacyRect(cfKey) then
+                key = cfKey
+            end
+        elseif vis.anim_id == Kinematics.ANIM_OIL_FIRE then
+            local fIdx = (vis.frame % 16) + 1
+            local ofKey = "anim_boiled_oil_fire (" .. tostring(fIdx) .. ")"
+            if quads:getLegacyRect(ofKey) then
+                key = ofKey
+            end
+        elseif u ~= nil and (vis.anim_id > 0 or (pos ~= nil and pos.dir ~= 4)) then
+            local udef = Units.getById(u.unit_type_id)
+            local dirIdx = pos ~= nil and pos.dir or 4
+            local animId = vis.anim_id > 0 and vis.anim_id or Kinematics.ANIM_IDLE
+            key = resolveAnimatedUnitKey(quads, key, udef, animId, vis.frame, dirIdx)
+        end
         return key, quads:getLegacyRect(key), quads:getLegacyOffset(key), false
     end
 end
 
-local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legacyRows, lCount, quatRows, qCount)
+local function resolvePaletteIndex(self, vis, u, flora, isQuat)
+    if isQuat then
+        return 0
+    end
+    if u ~= nil then
+        local udef = Units.getById(u.unit_type_id)
+        if udef ~= nil then
+            if not udef.colortable then
+                return 0
+            end
+            local variant = vis.palette
+            if variant <= 0 then
+                variant = (u.faction > 0) and u.faction or 1
+            end
+            return self:getPaletteSlice(udef.colortable, variant)
+        end
+    end
+    if flora ~= nil then
+        local fdef = Prefabs.getFloraById(flora.species_id)
+        if fdef ~= nil then
+            if not fdef.colortable then
+                return 0
+            end
+            if vis.palette > 0 then
+                return self:getPaletteSlice(fdef.colortable, vis.palette)
+            end
+            return 0
+        end
+    end
+    return vis.palette
+end
+
+local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legacyRows, lCount, quatRows, qCount, alpha)
     if band(vis.flags, VisualFlags.HIDDEN) ~= 0 or vis.quad_id == 0 then
         return lCount, qCount
     end
     local st = pools.Structure:get(eid)
-    local key, rect, offset, isQuat = resolveEntityQuad(self, vis, st)
+    local u = pools.Unit ~= nil and pools.Unit:get(eid) or nil
+    local key, rect, offset, isQuat = resolveEntityQuad(self, vis, st, pos, u)
     if not rect then
         return lCount, qCount
     end
 
     local gx, gy = pos.gx, pos.gy
-    local subX = pos.fx * FX_INV - gx - 0.5
-    local subY = pos.fy * FX_INV - gy - 0.5
+    local mot = pools.Motion ~= nil and pools.Motion:get(eid) or nil
+    local useFx, useFy = pos.fx, pos.fy
+    if mot ~= nil and alpha ~= nil and alpha < 1.0 then
+        useFx, useFy = Kinematics.getInterpolatedPos(pos, mot, alpha)
+    end
+    local subX = useFx * FX_INV - gx - 0.5
+    local subY = useFy * FX_INV - gy - 0.5
     -- Keep static centered items exact on (0, 0) sub-tile offset
     if subX > -0.002 and subX < 0.002 then subX = 0 end
     if subY > -0.002 and subY < 0.002 then subY = 0 end
@@ -313,7 +497,8 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
 
     local elevH = terrainView:sampleHeight(gx + subX + 0.5, gy + subY + 0.5)
     local elevPx = elevH * Config.CLIFF_HEIGHT_PX
-    local palette = isQuat and 0 or vis.palette
+    local flora = pools.Flora:get(eid)
+    local palette = resolvePaletteIndex(self, vis, u, flora, isQuat)
     local flipX = band(vis.flags, VisualFlags.FLIP_X) ~= 0
     local shade = 1.0
     if st ~= nil then
@@ -326,7 +511,6 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
     end
 
     local scale = 1.0
-    local flora = pools.Flora:get(eid)
     if isQuat and flora ~= nil then
         scale = FLORA_STAGE_SCALES[flora.stage] or 1.0
     end
@@ -337,18 +521,28 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
     local fp = pools.Footprint:get(eid)
     if band(vis.flags, VisualFlags.MULTI_STRIP) ~= 0 and fp ~= nil and fp.w >= 2 and fp.w == fp.h then
         local n = fp.w
-        local structOffY = 0
+        local def = st ~= nil and Prefabs.getById(st.prefab_id) or nil
+        local structOffY
         if isQuat then
             local meta = self.quads:getQuaterniusMeta(key)
             if meta and meta.structureOffset then
                 structOffY = meta.structureOffset[2] or 0
+            else
+                structOffY = -(rect.h - 16 * n)
             end
-        elseif offset then
-            structOffY = offset[2] or 0
+        else
+            if def and def.visual and def.visual.previewOffsetY and def.visual.previewOffsetY ~= 0 then
+                structOffY = -def.visual.previewOffsetY
+            elseif offset and offset[2] and offset[2] ~= 0 then
+                structOffY = offset[2]
+            else
+                structOffY = -(rect.h - 16 * n)
+            end
         end
         local midCount = n - 1
         local totalStrips = 2 * n - 1
         local qx, qy, qw, qh = rect.x, rect.y, rect.w, rect.h
+        local qRight = qx + qw
         local rows = isQuat and quatRows or legacyRows
         local cnt = isQuat and qCount or lCount
         local trimTail = isQuat and 2 or 8
@@ -371,13 +565,19 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
             else
                 local rightIdx = s - (midCount + 1)
                 stripX = qx + 16 * (midCount + 1 + rightIdx)
-                stripW = (s == totalStrips) and max(1, min(16, qx + qw - stripX - trimTail)) or 16
+                stripW = (s == totalStrips) and max(1, min(16, qRight - stripX - trimTail)) or 16
                 tileGx = gx + (n - 1)
                 tileGy = gy + (n - 1 - rightIdx)
                 instX = baseX + 16 + 16 * rightIdx
             end
-            local z = TerrainGrounding.computeInstanceZ(terrainView, tileGx, tileGy, elevH)
-            cnt = pushInstance(rows, cnt, instX, instY, z, stripX, qy, stripW, qh, shade, 1.0, 1.0, palette)
+            -- Clamp strip strictly inside source quad rect to prevent atlas bleeding
+            if stripX < qRight then
+                local clampedW = min(stripW, qRight - stripX)
+                if clampedW > 0 then
+                    local z = TerrainGrounding.computeInstanceZ(terrainView, tileGx, tileGy, elevH)
+                    cnt = pushInstance(rows, cnt, instX, instY, z, stripX, qy, clampedW, qh, shade, 1.0, 1.0, palette)
+                end
+            end
         end
 
         if isQuat then
@@ -386,15 +586,43 @@ local function emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legac
         return cnt, qCount
     end
 
+    local isDecal = band(vis.flags, VisualFlags.DECAL) ~= 0
     local qox = offset and offset[1] or 0
     local qoy = offset and offset[2] or 0
+    local unitElevPx = 0
+    if u ~= nil then
+        qox = qox + WorldSpriteRenderer.UNIT_OFFSET_X
+        qoy = qoy + WorldSpriteRenderer.UNIT_OFFSET_Y
+        unitElevPx = pos.elev_px or 0
+    elseif st ~= nil and not isQuat and not isDecal then
+        local def = Prefabs.getById(st.prefab_id)
+        if def and def.visual then
+            if def.visual.previewOffsetX and def.visual.previewOffsetX ~= 0 then
+                qox = qox - def.visual.previewOffsetX
+            end
+            if def.visual.previewOffsetY and def.visual.previewOffsetY ~= 0 then
+                qoy = qoy - def.visual.previewOffsetY
+            elseif qoy == 0 and rect.h > 16 then
+                local n = (fp ~= nil and fp.w > 0) and fp.w or (def.w or 1)
+                qoy = -(rect.h - 16 * n)
+            end
+        end
+    end
     if isQuat and scale ~= 1.0 then
         qox = 16 - scale * (16 - qox)
         qoy = 8 - scale * (8 - qoy)
     end
     local x = baseX + qox
-    local y = baseY + qoy - elevPx
-    local z = TerrainGrounding.computeInstanceZ(terrainView, gx, gy, elevH)
+    local y = baseY + qoy - elevPx - unitElevPx
+    local z = TerrainGrounding.computeInstanceZ(terrainView, gx + subX, gy + subY, elevH)
+    local zUnit = 1.0 / max(1, terrainView.mapW + terrainView.mapH)
+    if isDecal then
+        -- Ground decals (deposits, moats, pitch ditches, crop tiles) sort flat beneath vertical entities
+        z = z - 2.0 * zUnit
+    elseif unitElevPx > 0 then
+        -- Elevated rampart/wall defenders sort cleanly above the wall surface
+        z = z + (1.0 + unitElevPx / 64.0) * zUnit
+    end
     if isQuat then
         qCount = pushInstance(quatRows, qCount, x, y, z, rect.x, rect.y, rect.w, rect.h, shade, sx, sy, 0)
     else
@@ -419,8 +647,14 @@ local function emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, lega
     end
     local quads = self.quads
     local gx, gy = pos.gx, pos.gy
+    local fp = world.pools.Footprint:get(eid)
+    local fw = (fp ~= nil and fp.w > 0) and fp.w or 4
+    local fh = (fp ~= nil and fp.h > 0) and fp.h or 4
     local elevH = terrainView:sampleHeight(gx + 0.5, gy + 0.5)
     local elevPx = elevH * Config.CLIFF_HEIGHT_PX
+    local zUnit = 1.0 / max(1, terrainView.mapW + terrainView.mapH)
+    -- Compute front-most corner Z of the Stockpile/Granary pad so piles never depth-cull below the pad floor
+    local padFrontZ = TerrainGrounding.computeInstanceZ(terrainView, gx + fw - 1, gy + fh - 1, elevH)
     for i = 1, #piles do
         local p = piles[i]
         local rect = quads:getLegacyRect(p.quadName)
@@ -431,8 +665,9 @@ local function emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, lega
             local localI = tx - cx * CHUNK_SIZE
             local localO = ty - cy * CHUNK_SIZE
             local x = (localI - localO) * HALF_TW + (offset and offset[1] or 0)
-            local y = (localI + localO) * HALF_TH + (offset and offset[2] or 0) - elevPx
-            local z = TerrainGrounding.computeInstanceZ(terrainView, tx, ty, elevH) + (0.5 / max(1, terrainView.mapW + terrainView.mapH))
+            local y = (localI + localO) * HALF_TH + (offset and offset[2] or -(rect.h - 16)) - elevPx
+            local tileZ = TerrainGrounding.computeInstanceZ(terrainView, tx, ty, elevH)
+            local z = max(tileZ, padFrontZ) + (0.5 + i * 0.02) * zUnit
             lCount = pushInstance(legacyRows, lCount, x, y, z, rect.x, rect.y, rect.w, rect.h, 1.0, 1.0, 1.0, 0)
         end
     end
@@ -440,7 +675,7 @@ local function emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, lega
 end
 
 ---Rebuilds dynamic GPU instance buffers for a single chunk (cx, cy).
-function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
+function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial, alpha)
     local cidx = cy * self.chunksW + cx
     local visPool = world:getPool("Visual")
     local padPool = world:getPool("StoragePad")
@@ -449,6 +684,8 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
         Flora = world:getPool("Flora"),
         Footprint = world:getPool("Footprint"),
         Workshop = world:getPool("Workshop"),
+        Unit = world:getPool("Unit"),
+        Motion = world:getPool("Motion"),
     }
     local legacyRows = self._legacyRows
     local quatRows = self._quatRows
@@ -458,7 +695,7 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
         spatial:forEachInChunk(cx, cy, function(eid, pos)
             local vis = visPool:get(eid)
             if vis ~= nil then
-                lCount, qCount = emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legacyRows, lCount, quatRows, qCount)
+                lCount, qCount = emitEntity(self, cx, cy, eid, pos, vis, pools, terrainView, legacyRows, lCount, quatRows, qCount, alpha)
             end
             if padPool ~= nil and padPool:has(eid) then
                 lCount = emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, legacyRows, lCount)
@@ -474,7 +711,7 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
             local eid = visPool.denseToEid[i]
             local pos = posPool:get(eid)
             if pos ~= nil and pos.gx >= x0 and pos.gx <= x1 and pos.gy >= y0 and pos.gy <= y1 then
-                lCount, qCount = emitEntity(self, cx, cy, eid, pos, visPool.data[i], pools, terrainView, legacyRows, lCount, quatRows, qCount)
+                lCount, qCount = emitEntity(self, cx, cy, eid, pos, visPool.data[i], pools, terrainView, legacyRows, lCount, quatRows, qCount, alpha)
                 if padPool ~= nil and padPool:has(eid) then
                     lCount = emitStoragePiles(self, world, cx, cy, eid, pos, terrainView, legacyRows, lCount)
                 end
@@ -495,7 +732,7 @@ function WorldSpriteRenderer:rebuildChunk(cx, cy, world, terrainView, spatial)
     return lCount, qCount
 end
 
-function WorldSpriteRenderer:syncDirty(world, terrainView, spatial)
+function WorldSpriteRenderer:syncDirty(world, terrainView, spatial, alpha)
     if self.chunksW ~= world.chunksW or self.chunksH ~= world.chunksH then
         self:allocateChunks(world.chunksW, world.chunksH)
     end
@@ -510,7 +747,7 @@ function WorldSpriteRenderer:syncDirty(world, terrainView, spatial)
         local row = cy * self.chunksW
         for cx = 0, self.chunksW - 1 do
             if self.dirtyChunks[row + cx] then
-                self:rebuildChunk(cx, cy, world, terrainView, spatial)
+                self:rebuildChunk(cx, cy, world, terrainView, spatial, alpha)
                 rebuilt = rebuilt + 1
             end
         end
@@ -718,6 +955,297 @@ function WorldSpriteRenderer:destroy()
     self.mainUniformCache = nil
     self.shadowShader = nil
     self.shadowUniformCache = nil
+end
+
+
+local function projectTileToScreen(camera, gx, gy, elevH)
+    local wx, wy = camera:isoToScreen(gx, gy, elevH or 0)
+    return camera:worldToScreenPixel(wx, wy)
+end
+
+---Draws dynamic world overlays in screen space: projectiles, healthbars, fire/damage,
+---boiling oil pours, and spinning windmill sails.
+---@param world table FFI ECS World
+---@param terrainView table
+---@param camera table
+---@param opts? table { selectedUnits, fortifications }
+---@return integer drawnCount
+function WorldSpriteRenderer:drawOverlays(world, terrainView, camera, opts)
+    if self.headless or not love or not love.graphics then
+        return 0
+    end
+    local options = opts or {}
+    local drawn = 0
+    local lg = love.graphics
+    local scale = camera.scale or 1.0
+    local tNow = self.elapsedTime or 0
+
+    -- 1. Spinning Windmill sails & fire/damage overlays on damaged structures and ignited PitchDitch
+    local stPool = world.pools.Structure
+    local posPool = world.pools.Position
+    local hpPool = world.pools.Health
+    local fortPool = world.pools.Fortification
+    if stPool ~= nil and posPool ~= nil then
+        for i = 0, stPool.count - 1 do
+            local eid = stPool.denseToEid[i]
+            if world:alive(eid) then
+                local pos = posPool:get(eid)
+                if pos ~= nil then
+                    local def = Prefabs.getById(stPool.data[i].prefab_id)
+                    local elevH = terrainView and terrainView:getElevation(pos.gx, pos.gy) or 0
+                    local sx, sy = projectTileToScreen(camera, pos.gx + 0.5, pos.gy + 0.5, elevH)
+                    -- Spinning windmill sails
+                    if def and def.slug == "Windmill" and self.legacyAtlas then
+                        local fIdx = (floor(tNow * 10) % 16) + 1
+                        local sailQuad = self.quads:getLoveQuad("anim_windmill_fan (" .. tostring(fIdx) .. ")")
+                        if sailQuad then
+                            lg.setColor(1, 1, 1, 1)
+                            lg.draw(self.legacyAtlas, sailQuad, sx - 20 * scale, sy - 165 * scale, 0, scale, scale)
+                            drawn = drawn + 1
+                        end
+                    end
+                    -- Ignited PitchDitch / BoilingOilPot fire overlay
+                    local fort = fortPool ~= nil and fortPool:get(eid) or nil
+                    local isBurning = fort ~= nil and band(fort.flags, FfiDefs.FORT_FLAG_IGNITED) ~= 0
+                    local hp = hpPool ~= nil and hpPool:get(eid) or nil
+                    local isDamagedFire = hp ~= nil and hp.max_hp > 0 and hp.hp > 0 and hp.hp < hp.max_hp * 0.5
+                    if (isBurning or isDamagedFire) and self.legacyAtlas then
+                        local fIdx = (floor(tNow * 12) % 16) + 1
+                        local fKey = isBurning and ("anim_boiled_oil_fire (" .. tostring(fIdx) .. ")")
+                            or ("anim_inn_fire (" .. tostring((fIdx % 8) + 1) .. ")")
+                        local fq = self.quads:getLoveQuad(fKey)
+                        if fq then
+                            lg.setColor(1, 1, 1, 0.92)
+                            lg.draw(self.legacyAtlas, fq, sx - 25 * scale, sy - 28 * scale, 0, scale, scale)
+                            drawn = drawn + 1
+                        end
+                    end
+                    -- Structure healthbar when damaged
+                    if hp ~= nil and hp.max_hp > 0 and hp.hp > 0 and hp.hp < hp.max_hp then
+                        local ratio = max(0, min(1, hp.hp / hp.max_hp))
+                        local bw = max(24, 34 * scale)
+                        local bh = max(4, 5 * scale)
+                        local bx = sx - bw * 0.5
+                        local by = sy - 58 * scale
+                        lg.setColor(0.08, 0.06, 0.05, 0.85)
+                        lg.rectangle("fill", bx - 1, by - 1, bw + 2, bh + 2)
+                        lg.setColor(ratio > 0.5 and 0.25 or 0.88, ratio > 0.25 and 0.78 or 0.22, 0.18, 0.95)
+                        lg.rectangle("fill", bx, by, bw * ratio, bh)
+                        drawn = drawn + 1
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Boiling oil pour visual bursts tracked by Fortifications
+    local forts = options.fortifications
+    if forts and forts.recentOilPours then
+        for i = #forts.recentOilPours, 1, -1 do
+            local p = forts.recentOilPours[i]
+            local age = tNow - (p.time or tNow)
+            if age > 1.2 then
+                table.remove(forts.recentOilPours, i)
+            else
+                local elevH = terrainView and terrainView:getElevation(p.gx, p.gy) or 0
+                local sx, sy = projectTileToScreen(camera, p.gx + 0.5, p.gy + 0.5, elevH)
+                local alpha = max(0, 1.0 - age / 1.2)
+                lg.setColor(0.95, 0.42, 0.08, alpha * 0.85)
+                lg.circle("fill", sx, sy, (10 + age * 18) * scale)
+                lg.setColor(0.12, 0.08, 0.05, alpha * 0.75)
+                lg.circle("line", sx, sy, (12 + age * 20) * scale)
+                drawn = drawn + 1
+            end
+        end
+    end
+
+    -- 3. Unit healthbars (damaged or selected)
+    local unitPool = world.pools.Unit
+    local selectedSet = options.selectedSet
+    if unitPool ~= nil and posPool ~= nil and hpPool ~= nil then
+        for i = 0, unitPool.count - 1 do
+            local eid = unitPool.denseToEid[i]
+            if world:alive(eid) then
+                local hp = hpPool:get(eid)
+                local isSel = selectedSet ~= nil and selectedSet[eid] == true
+                if hp ~= nil and hp.max_hp > 0 and hp.hp > 0 and (hp.hp < hp.max_hp or isSel) then
+                    local pos = posPool:get(eid)
+                    if pos ~= nil then
+                        local tx = pos.fx * FX_INV
+                        local ty = pos.fy * FX_INV
+                        local elevH = terrainView and terrainView:sampleHeight(tx, ty) or 0
+                        local sx, sy = projectTileToScreen(camera, tx, ty, elevH)
+                        sy = sy - (pos.elev_px or 0) * scale
+                        local ratio = max(0, min(1, hp.hp / hp.max_hp))
+                        local bw = max(18, 22 * scale)
+                        local bh = max(3, 4 * scale)
+                        local bx = sx - bw * 0.5
+                        local by = sy - 44 * scale
+                        lg.setColor(0.08, 0.06, 0.05, 0.85)
+                        lg.rectangle("fill", bx - 1, by - 1, bw + 2, bh + 2)
+                        lg.setColor(ratio > 0.5 and 0.22 or 0.90, ratio > 0.25 and 0.82 or 0.20, 0.18, 0.95)
+                        lg.rectangle("fill", bx, by, bw * ratio, bh)
+                        drawn = drawn + 1
+                    end
+                end
+            end
+        end
+    end
+
+    -- 4. Active SK_Projectile arrows, bolts, fire arrows, and boulders
+    local projPool = world.pools.Projectile
+    if projPool ~= nil then
+        for i = 0, projPool.count - 1 do
+            local peid = projPool.denseToEid[i]
+            if world:alive(peid) then
+                local p = projPool.data[i]
+                local tx = p.fx * FX_INV
+                local ty = p.fy * FX_INV
+                local elevH = terrainView and terrainView:sampleHeight(tx, ty) or 0
+                local gxScr, gyScr = projectTileToScreen(camera, tx, ty, elevH)
+                local pz = max(0, p.fz * FX_INV) * 16 * scale
+                local pyScr = gyScr - pz
+                -- Ground shadow
+                lg.setColor(0, 0, 0, 0.30)
+                lg.ellipse("fill", gxScr, gyScr, 4 * scale, 2 * scale)
+                -- Velocity vector in isometric screen space for orientation
+                local vIsoX = (p.vfx - p.vfy) * HALF_TW
+                local vIsoY = (p.vfx + p.vfy) * HALF_TH - p.vfz * 16
+                local angle = atan2(vIsoY, vIsoX)
+                local isFire = band(p.flags, FfiDefs.PROJ_FLAG_FIRE) ~= 0
+                local isRock = (p.kind == 3 or p.kind == 4) -- boulder / cow / siege stone
+                if isRock then
+                    local rockQuad = self.legacyAtlas and self.quads:getLoveQuad("body_missile_stone_big (1)") or nil
+                    if rockQuad then
+                        lg.setColor(1, 1, 1, 1)
+                        lg.draw(self.legacyAtlas, rockQuad, gxScr, pyScr, angle, scale, scale, 9, 9)
+                    else
+                        lg.setColor(0.55, 0.53, 0.50, 1)
+                        lg.circle("fill", gxScr, pyScr, 5 * scale)
+                    end
+                else
+                    local len = 10 * scale
+                    local dx = math.cos(angle) * len
+                    local dy = math.sin(angle) * len
+                    lg.setLineWidth(max(1.5, 2.0 * scale))
+                    if isFire then
+                        lg.setColor(1.0, 0.52, 0.12, 0.95)
+                        lg.line(gxScr - dx, pyScr - dy, gxScr + dx, pyScr + dy)
+                        lg.setColor(1.0, 0.85, 0.25, 0.95)
+                        lg.circle("fill", gxScr + dx, pyScr + dy, 3 * scale)
+                    else
+                        lg.setColor(0.88, 0.82, 0.68, 0.95)
+                        lg.line(gxScr - dx, pyScr - dy, gxScr + dx, pyScr + dy)
+                    end
+                    lg.setLineWidth(1)
+                end
+                drawn = drawn + 1
+            end
+        end
+    end
+
+    lg.setColor(1, 1, 1, 1)
+    return drawn
+end
+
+---Draws a translucent tinted building sprite ghost for BuildTool preview.
+function WorldSpriteRenderer:drawBuildingGhost(def, gx, gy, terrainView, camera, valid)
+    if self.headless or not love or not love.graphics or not def or not def.visual then
+        return false
+    end
+    self:ensureGpuResources()
+    local quads = self.quads
+    local atlas, loveQuad, rect, isQuat
+    local qKey = def.visual.quaterniusKey
+    if qKey and self.quaterniusAtlas and quads:getQuaterniusRect(qKey) then
+        atlas = self.quaterniusAtlas
+        rect = quads:getQuaterniusRect(qKey)
+        loveQuad = quads:getLoveQuad(qKey, true)
+        isQuat = true
+    else
+        local lKey = def.visual.legacyQuad
+        if lKey and self.legacyAtlas and quads:getLegacyRect(lKey) then
+            atlas = self.legacyAtlas
+            rect = quads:getLegacyRect(lKey)
+            loveQuad = quads:getLoveQuad(lKey, false)
+            isQuat = false
+        end
+    end
+    if not atlas or not loveQuad or not rect then
+        return false
+    end
+    local elevH = terrainView and terrainView:getElevation(gx, gy) or 0
+    local sx, sy = projectTileToScreen(camera, gx, gy, elevH)
+    local scale = camera.scale or 1.0
+    local n = def.w or 1
+    local offX, offY
+    if isQuat then
+        local meta = quads:getQuaterniusMeta(qKey)
+        offX = -16 * (n - 1)
+        offY = (meta and meta.structureOffset and meta.structureOffset[2]) or -(rect.h - 16 * n)
+    else
+        offX = -(def.visual.previewOffsetX or (16 * (n - 1)))
+        offY = -(def.visual.previewOffsetY or max(0, rect.h - 16 * n))
+    end
+    local lg = love.graphics
+    if valid then
+        lg.setColor(0.55, 1.0, 0.58, 0.68)
+    else
+        lg.setColor(1.0, 0.35, 0.30, 0.65)
+    end
+    lg.draw(atlas, loveQuad, sx + offX * scale, sy + offY * scale, 0, scale, scale)
+    lg.setColor(1, 1, 1, 1)
+    return true
+end
+
+
+---Draws a translucent tinted building sprite ghost in world camera space (for BuildTool:drawWorld).
+function WorldSpriteRenderer:drawBuildingGhostWorld(def, gx, gy, terrainView, camera, valid)
+    if self.headless or not love or not love.graphics or not def or not def.visual then
+        return false
+    end
+    self:ensureGpuResources()
+    local quads = self.quads
+    local atlas, loveQuad, rect, isQuat
+    local qKey = def.visual.quaterniusKey
+    if qKey and self.quaterniusAtlas and quads:getQuaterniusRect(qKey) then
+        atlas = self.quaterniusAtlas
+        rect = quads:getQuaterniusRect(qKey)
+        loveQuad = quads:getLoveQuad(qKey, true)
+        isQuat = true
+    else
+        local lKey = def.visual.legacyQuad
+        if lKey and self.legacyAtlas and quads:getLegacyRect(lKey) then
+            atlas = self.legacyAtlas
+            rect = quads:getLegacyRect(lKey)
+            loveQuad = quads:getLoveQuad(lKey, false)
+            isQuat = false
+        end
+    end
+    if not atlas or not loveQuad or not rect then
+        return false
+    end
+    local elevH = terrainView and terrainView:getElevation(gx, gy) or 0
+    local wx, wy = camera:isoToScreen(gx, gy, elevH)
+    local n = def.w or 1
+    local offX, offY
+    if isQuat then
+        local meta = quads:getQuaterniusMeta(qKey)
+        offX = -16 * (n - 1)
+        offY = (meta and meta.structureOffset and meta.structureOffset[2]) or -(rect.h - 16 * n)
+    else
+        offX = -(def.visual.previewOffsetX or (16 * (n - 1)))
+        offY = -(def.visual.previewOffsetY or max(0, rect.h - 16 * n))
+    end
+    local lg = love.graphics
+    if valid then
+        lg.setColor(0.58, 1.0, 0.62, 0.72)
+    else
+        lg.setColor(1.0, 0.35, 0.30, 0.68)
+    end
+    lg.draw(atlas, loveQuad, wx + offX, wy + offY)
+    lg.setColor(1, 1, 1, 1)
+    return true
 end
 
 return WorldSpriteRenderer

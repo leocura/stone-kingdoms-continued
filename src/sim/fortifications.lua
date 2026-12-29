@@ -289,6 +289,8 @@ function Fortifications.new(world, opts)
         onEvent = options.onEvent,
         onDamage = options.onDamage,
         onHostileFortDestroyed = options.onHostileFortDestroyed,
+        audio = options.audio,
+        recentOilPours = {},
         requireCrew = options.requireCrew ~= false,
         oilPourCount = 0,
         lastOilPourTick = 0,
@@ -1231,6 +1233,10 @@ local function stepWallAttachments(self, tick)
             att.charges = att.charges - 1
             att.timer_ticks = max(1, floor(cdSec * SIM_HZ + 0.5))
             self.oilPourCount = self.oilPourCount + 1
+    self.recentOilPours[#self.recentOilPours + 1] = { gx = info.gx, gy = info.gy, time = (love and love.timer and love.timer.getTime) and love.timer.getTime() or 0 }
+    if self.audio then
+        self.audio:playFx("oildump_1")
+    end
             self.lastOilPourTick = tick
 
             -- Hit ground attackers (h = 0) AND climbers (h = 18/24), sparing rampart defenders (h >= 36).

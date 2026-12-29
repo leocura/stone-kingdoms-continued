@@ -276,11 +276,13 @@ function ExtractionFarming.new(world, jobs, storage, opts)
         quads = options.quads or jobs.quads,
         faction = options.faction or 1,
         rngState = u32(options.seed or 9001),
+        farmPlots = {},
     }, ExtractionFarming)
 end
 
 function ExtractionFarming:reset(seed)
     self.rngState = u32(seed or self.rngState or 9001)
+    self.farmPlots = {}
 end
 
 function ExtractionFarming:exportMeta()
@@ -535,6 +537,10 @@ local function stepWoodcutter(self, fac, wpEid, ws, wEid, job, pos, mot)
             return
         end
         ws.timer_ticks = ws.timer_ticks + 1
+        local wVis = self.world.pools.Visual:get(wEid)
+        if wVis ~= nil and wVis.anim_id ~= Kinematics.ANIM_WORK then
+            wVis.anim_id = Kinematics.ANIM_WORK
+        end
         if ws.timer_ticks >= max(1, ws.duration_ticks) then
             ws.timer_ticks = 0
             local timberId, qty = fellTreeToStump(self, treeEid)
@@ -765,7 +771,191 @@ local function stepOxHauler(self, fac, tetherEid, ws, oxEid, oxJob)
     end
 end
 
+
+local function destroyFarmPlot(self, wpEid)
+    local plot = self.farmPlots[wpEid]
+    if not plot then
+        return
+    end
+    local world = self.world
+    for i = 1, #plot.eids do
+        local peid = plot.eids[i]
+        if world:alive(peid) then
+            if self.spatial and self.spatial.unlinkEntity then
+                self.spatial:unlinkEntity(peid)
+            end
+            world:destroy(peid)
+        end
+    end
+    self.farmPlots[wpEid] = nil
+end
+
+local function ensureFarmPlot(self, wpEid, ws)
+    local existing = self.farmPlots[wpEid]
+    if existing then
+        return existing
+    end
+    local world = self.world
+    local pos = world.pools.Position:get(wpEid)
+    local def = Prefabs.getById(ws.prefab_id)
+    if pos == nil or def == nil then
+        return nil
+    end
+    local px, py = pos.gx, pos.gy
+    local hw, hh = def.w or 3, def.h or 3
+    local pw = def.placementW or hw
+    local ph = def.placementH or hh
+    local plot = { kind = def.slug, eids = {}, stage = 0 }
+    self.farmPlots[wpEid] = plot
+    if pw <= hw and ph <= hh then
+        return plot
+    end
+    local ww, wh = world.worldW, world.worldH
+    local quads = self.quads
+    local tv = self.terrainView
+
+    local function tileFreeForPlot(gx, gy)
+        if gx < 0 or gy < 0 or gx >= ww or gy >= wh then
+            return false
+        end
+        if gx >= px and gx < px + hw and gy >= py and gy < py + hh then
+            return false
+        end
+        if tv and tv.isWater and tv:isWater(gx, gy) then
+            return false
+        end
+        return true
+    end
+
+    if def.slug == "WheatFarm" or def.slug == "HopsFarm" then
+        local qKey = (def.slug == "WheatFarm") and "tile_farmland_stage_0 (1)" or "tile_farmland_hops_1 (1)"
+        local qid = quads and quads:getLegacyQuadId(qKey) or 0
+        for dy = 0, ph - 1, 2 do
+            for dx = 0, pw - 1, 2 do
+                local gx, gy = px + dx, py + dy
+                if tileFreeForPlot(gx, gy) and world.aliveCount < world.maxEntities - 64 then
+                    local ceid = world:create()
+                    local cp = world:add("Position", ceid)
+                    cp.gx, cp.gy = gx, gy
+                    cp.fx, cp.fy = gx * FX_ONE + 512, gy * FX_ONE + 512
+                    cp.elev_px = 0
+                    cp.layer = 0
+                    cp.dir = 0
+                    local cv = world:add("Visual", ceid)
+                    cv.quad_id = qid
+                    cv.flags = VisualFlags.DECAL
+                    cv.palette = 0
+                    if self.spatial and self.spatial.linkEntity then
+                        self.spatial:linkEntity(ceid)
+                    end
+                    plot.eids[#plot.eids + 1] = ceid
+                end
+            end
+        end
+    elseif def.slug == "Orchard" then
+        local qid = quads and quads:getLegacyQuadId("tree_apple (1)") or 0
+        for dy = 1, ph - 2, 3 do
+            for dx = 1, pw - 2, 3 do
+                local gx, gy = px + dx, py + dy
+                if tileFreeForPlot(gx, gy) and world.aliveCount < world.maxEntities - 64 then
+                    local teid = world:create()
+                    local tp = world:add("Position", teid)
+                    tp.gx, tp.gy = gx, gy
+                    tp.fx, tp.fy = gx * FX_ONE + 512, gy * FX_ONE + 512
+                    tp.elev_px = 0
+                    tp.layer = 0
+                    tp.dir = 0
+                    local fl = world:add("Flora", teid)
+                    fl.species = ORCHARD_SPECIES_ID
+                    fl.stage = 4
+                    fl.amount = 8
+                    fl.reserved_by = 0
+                    local tv2 = world:add("Visual", teid)
+                    tv2.quad_id = qid
+                    tv2.flags = 0
+                    tv2.palette = 0
+                    if self.spatial and self.spatial.linkEntity then
+                        self.spatial:linkEntity(teid)
+                    end
+                    plot.eids[#plot.eids + 1] = teid
+                end
+            end
+        end
+    elseif def.slug == "DairyFarm" then
+        local qid = quads and quads:getLegacyQuadId("tile_farmland_hay (1)") or 0
+        for dy = 1, ph - 2, 3 do
+            for dx = 1, pw - 2, 3 do
+                local gx, gy = px + dx, py + dy
+                if tileFreeForPlot(gx, gy) and world.aliveCount < world.maxEntities - 64 then
+                    local heid = world:create()
+                    local hp2 = world:add("Position", heid)
+                    hp2.gx, hp2.gy = gx, gy
+                    hp2.fx, hp2.fy = gx * FX_ONE + 512, gy * FX_ONE + 512
+                    hp2.elev_px = 0
+                    hp2.layer = 0
+                    hp2.dir = 0
+                    local hv = world:add("Visual", heid)
+                    hv.quad_id = qid
+                    hv.flags = VisualFlags.DECAL
+                    hv.palette = 0
+                    if self.spatial and self.spatial.linkEntity then
+                        self.spatial:linkEntity(heid)
+                    end
+                    plot.eids[#plot.eids + 1] = heid
+                end
+            end
+        end
+    end
+    return plot
+end
+
+local function updateFarmPlotVisualStage(self, plot, ratio)
+    if not plot or not self.quads then
+        return
+    end
+    if plot.kind == "WheatFarm" then
+        local stIdx = min(4, max(0, floor(ratio * 4 + 0.5)))
+        if stIdx ~= plot.stage then
+            plot.stage = stIdx
+            local qid = self.quads:getLegacyQuadId("tile_farmland_stage_" .. tostring(stIdx) .. " (1)") or 0
+            if qid ~= 0 then
+                for i = 1, #plot.eids do
+                    local peid = plot.eids[i]
+                    local vis = self.world:alive(peid) and self.world.pools.Visual:get(peid) or nil
+                    if vis ~= nil then
+                        vis.quad_id = qid
+                        local pp = self.world.pools.Position:get(peid)
+                        if pp ~= nil then
+                            self.world:markChunkDirty(floor(pp.gx / 32), floor(pp.gy / 32))
+                        end
+                    end
+                end
+            end
+        end
+    elseif plot.kind == "HopsFarm" then
+        local stIdx = (ratio >= 0.5) and 2 or 1
+        if stIdx ~= plot.stage then
+            plot.stage = stIdx
+            local qid = self.quads:getLegacyQuadId("tile_farmland_hops_" .. tostring(stIdx) .. " (1)") or 0
+            if qid ~= 0 then
+                for i = 1, #plot.eids do
+                    local peid = plot.eids[i]
+                    local vis = self.world:alive(peid) and self.world.pools.Visual:get(peid) or nil
+                    if vis ~= nil then
+                        vis.quad_id = qid
+                        local pp = self.world.pools.Position:get(peid)
+                        if pp ~= nil then
+                            self.world:markChunkDirty(floor(pp.gx / 32), floor(pp.gy / 32))
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function stepFarm(self, fac, wpEid, ws, wEid, job, pos, mot)
+    local plot = ensureFarmPlot(self, wpEid, ws)
     local isFallow = band(ws.flags, FfiDefs.WORKSHOP_FLAG_FALLOW) ~= 0
     local stage = job.stage
 
@@ -823,6 +1013,13 @@ local function stepFarm(self, fac, wpEid, ws, wEid, job, pos, mot)
             return
         end
         ws.timer_ticks = ws.timer_ticks + 1
+        local wVis = self.world.pools.Visual:get(wEid)
+        if wVis ~= nil and wVis.anim_id ~= Kinematics.ANIM_WORK then
+            wVis.anim_id = Kinematics.ANIM_WORK
+        end
+        if plot ~= nil then
+            updateFarmPlotVisualStage(self, plot, ws.timer_ticks / max(1, ws.duration_ticks))
+        end
         if ws.timer_ticks >= max(1, ws.duration_ticks) then
             ws.timer_ticks = 0
             self.jobs:setWorkplaceVisualWorking(wpEid, false)
@@ -1161,6 +1358,11 @@ end
 
 ---Steps all extraction, farming, ox-hauling, healer patrol, livestock, and wildlife herd ticks.
 function ExtractionFarming:step(_dt, _tick, faction)
+    for wpEid in pairs(self.farmPlots) do
+        if not self.world:alive(wpEid) then
+            destroyFarmPlot(self, wpEid)
+        end
+    end
     local fac = faction or self.faction
     local world = self.world
     local wsPool = world.pools.Workshop

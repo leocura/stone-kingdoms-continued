@@ -12,6 +12,7 @@ local band = bit.band
 local bor = bit.bor
 local bnot = bit.bnot
 local rshift = bit.rshift
+local lshift = bit.lshift
 local abs = math.abs
 local floor = math.floor
 local sqrt = math.sqrt
@@ -19,6 +20,7 @@ local sqrt = math.sqrt
 local FX_ONE = FfiDefs.FX_ONE
 local FX_HALF = 512
 local FX_SHIFT = FfiDefs.FX_SHIFT
+local CHUNK_SHIFT = FfiDefs.CHUNK_SHIFT
 local NULL_HANDLE = PathPoolMod.NULL_HANDLE
 local INV_SQRT2 = 0.7071067811865476
 
@@ -62,9 +64,37 @@ Kinematics.FLAG_CLIMBING = 0x02
 Kinematics.INV_SQRT2 = INV_SQRT2
 Kinematics.MAX_ANIMS = MAX_ANIMS
 
+-- Semantic animation clip IDs registered by default in Kinematics.new()
+Kinematics.ANIM_NONE = 0
+Kinematics.ANIM_IDLE = 1
+Kinematics.ANIM_WALK = 2
+Kinematics.ANIM_WORK = 3
+Kinematics.ANIM_ATTACK = 4
+Kinematics.ANIM_CARRY = 5
+Kinematics.ANIM_DIE = 6
+Kinematics.ANIM_CAMPFIRE = 7
+Kinematics.ANIM_WINDMILL_SAIL = 8
+Kinematics.ANIM_OIL_FIRE = 9
+Kinematics.ANIM_FLIGHT = 10
+
 -- Maps (sy + 1) * 3 + (sx + 1) to isometric screen compass direction 0..7 matching Animations.DIRECTIONS:
 -- { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
 local DIR_LUT = ffi.new("uint8_t[9]", { 0, 1, 2, 7, 4, 3, 6, 5, 4 })
+
+local function markChunkDirtyFast(world, cx, cy)
+    local cw = world.chunksW
+    if cx < 0 or cy < 0 or cx >= cw or cy >= world.chunksH then
+        return
+    end
+    local cidx = cy * cw + cx
+    local wordIdx = rshift(cidx, 5)
+    local mask = lshift(1, band(cidx, 31))
+    local cur = world.dirtyChunks[wordIdx]
+    if band(cur, mask) == 0 then
+        world.dirtyChunks[wordIdx] = bor(cur, mask)
+        world.dirtyChunkCount = world.dirtyChunkCount + 1
+    end
+end
 
 local function computeIsoDir(dx, dy)
     local sx = (dx > 0) and 2 or ((dx < 0) and 0 or 1)
@@ -135,7 +165,7 @@ function Kinematics.new(opts)
     local options = opts or {}
     local pp = options.pathPool
     local relocCap = FfiDefs.CAPACITIES.Motion
-    return setmetatable({
+    local inst = setmetatable({
         nav = options.navSurface,
         pathPool = pp,
         wpU16 = pp and ffi.cast("uint16_t*", pp.data) or nil,
@@ -150,6 +180,17 @@ function Kinematics.new(opts)
         _viewsWorld = nil,
         _views = nil,
     }, Kinematics)
+    inst:registerAnim(Kinematics.ANIM_IDLE, 8, 6, true)
+    inst:registerAnim(Kinematics.ANIM_WALK, 16, 2, true)
+    inst:registerAnim(Kinematics.ANIM_WORK, 16, 3, true)
+    inst:registerAnim(Kinematics.ANIM_ATTACK, 12, 2, true)
+    inst:registerAnim(Kinematics.ANIM_CARRY, 16, 2, true)
+    inst:registerAnim(Kinematics.ANIM_DIE, 12, 3, false)
+    inst:registerAnim(Kinematics.ANIM_CAMPFIRE, 19, 3, true)
+    inst:registerAnim(Kinematics.ANIM_WINDMILL_SAIL, 16, 3, true)
+    inst:registerAnim(Kinematics.ANIM_OIL_FIRE, 16, 3, true)
+    inst:registerAnim(Kinematics.ANIM_FLIGHT, 16, 2, true)
+    return inst
 end
 
 ---Registers animation clip playback parameters for an integer SK_Visual.anim_id.
@@ -188,7 +229,7 @@ function Kinematics:assignPath(world, eid, handle, pathLen, goalGx, goalGy)
 end
 
 -- Single-step fixed-point movement update using zero-boxing primitive FFI pointer views.
-local function advanceMoverStep(self, v, eid, pIdx, mIdx, stepBudget)
+local function advanceMoverStep(self, world, v, eid, pIdx, mIdx, stepBudget)
     local p5 = pIdx * 5
     local p10 = pIdx * 10
     local p20 = pIdx * 20
@@ -337,6 +378,14 @@ local function advanceMoverStep(self, v, eid, pIdx, mIdx, stepBudget)
 
     posI32[p5] = nextFx
     posI32[p5 + 1] = nextFy
+    if nextFx ~= fx or nextFy ~= fy or newGx ~= gx or newGy ~= gy then
+        local oldCx, oldCy = rshift(gx, CHUNK_SHIFT), rshift(gy, CHUNK_SHIFT)
+        markChunkDirtyFast(world, oldCx, oldCy)
+        local newCx, newCy = rshift(newGx, CHUNK_SHIFT), rshift(newGy, CHUNK_SHIFT)
+        if newCx ~= oldCx or newCy ~= oldCy then
+            markChunkDirtyFast(world, newCx, newCy)
+        end
+    end
 
     if reached then
         posU8[p20 + 14] = wpLayer
@@ -354,6 +403,25 @@ local function advanceMoverStep(self, v, eid, pIdx, mIdx, stepBudget)
         motU8[m24 + 19] = bor(motU8[m24 + 19], Kinematics.FLAG_CLIMBING)
     else
         motU8[m24 + 19] = band(motU8[m24 + 19], bnot(Kinematics.FLAG_CLIMBING))
+    end
+    local visPool = v.visPool
+    if visPool ~= nil then
+        local vIdx = visPool:denseIndexOf(eid)
+        if vIdx ~= nil then
+            local v5 = vIdx * 5
+            local curAid = v.visU16[v5 + 1]
+            if motU8[m24 + 18] == Kinematics.STATE_MOVING then
+                if curAid == 0 or curAid == Kinematics.ANIM_IDLE or curAid == Kinematics.ANIM_WORK or curAid == Kinematics.ANIM_ATTACK then
+                    v.visU16[v5 + 1] = Kinematics.ANIM_WALK
+                    v.visU16[v5 + 2] = 0
+                    v.visU16[v5 + 3] = 0
+                end
+            elseif curAid == Kinematics.ANIM_WALK or curAid == Kinematics.ANIM_CARRY then
+                v.visU16[v5 + 1] = Kinematics.ANIM_IDLE
+                v.visU16[v5 + 2] = 0
+                v.visU16[v5 + 3] = 0
+            end
+        end
     end
 end
 
@@ -378,7 +446,7 @@ function Kinematics:step(world, dt)
                 if stepBudget < 0 then
                     stepBudget = 0
                 end
-                advanceMoverStep(self, v, eid, pIdx, i, stepBudget)
+                advanceMoverStep(self, world, v, eid, pIdx, i, stepBudget)
             end
         end
         local spatial = self.spatial
@@ -396,6 +464,8 @@ function Kinematics:step(world, dt)
     if visPool ~= nil then
         local vCount = visPool.count
         local visU16 = v.visU16
+        local visEids = visPool.denseToEid
+        local posU16 = v.posU16
         local fCounts = self.animFrameCounts
         local fTicks = self.animFrameTicks
         local loops = self.animLoops
@@ -409,11 +479,20 @@ function Kinematics:step(world, dt)
                     local tpf = fTicks[aid]
                     if t >= tpf then
                         visU16[v5 + 3] = 0
-                        local nextFrame = visU16[v5 + 2] + 1
+                        local oldFrame = visU16[v5 + 2]
+                        local nextFrame = oldFrame + 1
                         if nextFrame >= fc then
-                            visU16[v5 + 2] = (loops[aid] ~= 0) and 0 or (fc - 1)
-                        else
+                            nextFrame = (loops[aid] ~= 0) and 0 or (fc - 1)
+                        end
+                        if nextFrame ~= oldFrame then
                             visU16[v5 + 2] = nextFrame
+                            if posPool ~= nil then
+                                local pIdx = posPool:denseIndexOf(visEids[i])
+                                if pIdx ~= nil then
+                                    local p10 = pIdx * 10
+                                    markChunkDirtyFast(world, rshift(posU16[p10 + 4], CHUNK_SHIFT), rshift(posU16[p10 + 5], CHUNK_SHIFT))
+                                end
+                            end
                         end
                     else
                         visU16[v5 + 3] = t
